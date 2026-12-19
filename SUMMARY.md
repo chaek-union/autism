@@ -25,7 +25,7 @@
 * [11장. 엑솜 시퀀싱과 신생 코딩 변이](part3/chapter11.md)
 * [12장. 유전되는 희귀 변이](part3/chapter12.md)
 * [13장. 일반 변이와 양적유전 구조](part3/chapter13.md)
-* [14장. 전장 유전체 시퀀싱이 바꾼 것](part3/chapter14.md)
+* [14장. 전장 유전체 시퀀싱의 기여](part3/chapter14.md)
 * [15장. 비코딩 유전 변이](part3/chapter15.md)
 * [16장. 반복 서열 — 단축 반복과 구조 변이](part3/chapter16.md)
 * [17장. 열성 변이와 동형접합 구간](part3/chapter17.md)
