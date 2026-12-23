@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>짝이 맞는 자리를 찾아 붙는 ASO</title>
+</head>
+<body>
+<noscript><img src="aso-cut-or-block.png" alt="ASO가 짝이 맞는 자리에 붙은 mRNA는 잘리거나 리보솜이 앉을 자리가 막혀, 만들어지는 단백질이 줄어든다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 42장 ASO가 mRNA에 붙은 뒤 일어나는 일. 짝 맞추기, RNase H의 절단, 번역 차단.
+ *
+ * 위의 염기 서열은 예시이고, 짝은 코드에서 A-U, G-C로 계산한다.
+ * 아래 세 줄의 mRNA에는 리보솜이 같은 간격으로 들어온다. 단백질의 수는 그 시간표에서 센 모의 값이다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const VIOLET = [150, 112, 168]
+  const WHITE = [255, 255, 255]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], U: [214, 106, 84] }
+  const PAIR = { A: 'U', U: 'A', G: 'C', C: 'G' }
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const lit = (t, a, b, f = 0.5) => phase(t, a, a + f) * (1 - phase(t, b, b + f))
+
+  let P
+  function text(pen, x, y, str, alpha = 1, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function shape(pen, fill, stroke, width, path) {
+    pen.beginPath()
+    path()
+    if (fill) (pen.fillStyle = fill), pen.fill()
+    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+  }
+  function card(pen, { x, y, w, h }, r = 6) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    shape(pen, '#fff', null, 0, () => pen.roundRect(x, y, w, h, r))
+    pen.restore()
+  }
+  /** 노란 형광을 깐 이름표 */
+  function tag(pen, x, y, str, alpha, { size = 12, align = 'left', fill = MARK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `600 ${size}px ${P.font}`
+    const w = pen.measureText(str).width
+    const left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2
+    shape(pen, rgba(fill, 0.85 * alpha), null, 0, () => pen.roundRect(left - 5, y - size - 1, w + 10, size + 7, 4))
+    text(pen, left, y, str, alpha, { size, weight: 600, align: 'left' })
+  }
+  /** 염기 한 글자 */
+  function base(pen, x, y, ch, w, h, alpha = 1, size = 12) {
+    if (alpha <= 0) return
+    shape(pen, rgba(BASE[ch], alpha), null, 0, () => pen.roundRect(x - w / 2, y - h / 2, w, h, 3))
+    text(pen, x, y + size * 0.36, ch, alpha, { size, weight: 600, color: WHITE })
+  }
+  /** 단백질을 자르거나 가리는 덩어리 모양의 단백질 */
+  function blob(pen, x, y, rx, ry, color, alpha) {
+    if (alpha <= 0) return
+    shape(pen, rgba(color, alpha), rgba(WHITE, alpha), 1.4, () => pen.ellipse(x, y, rx, ry, 0, 0, 7))
+  }
+  const RNA = 'GCAUGGCUAACGUCCAUGAUCGGAUCAAGUCU'
+  const HOME = 9 // ASO와 짝이 맞는 자리의 시작
+
+  // 시각(초)
+  const TRY = [1.6, 4.2] // 맞지 않는 자리에 닿는 동안
+  const ZIP = [5.4, 7.6]
+  const RUN = 9
+  const EVERY = 2.4
+  const TRANSIT = 4.2
+  const BIND = 14.4
+  const CUT = 15.6
+  const END = 31
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 536 : 474
+    const top = narrow ? { x: 8, y: 8, w: 334, h: 142 } : { x: 14, y: 12, w: 694, h: 150 }
+    const rows = [0, 1, 2].map((k) => (narrow ? { x: 8, y: 158 + k * 125, w: 334, h: 117 } : { x: 14, y: 172 + k * 98, w: 694, h: 90 }))
+    P = { W, H, top, rows, narrow }
+  }
+
+  function zoom(pen, time, view) {
+    const { narrow } = P
+    // 처음에는 화면 가운데에 있다가 아래 줄이 나올 때 위로 올라간다.
+    const c = { ...P.top, y: P.top.y + ((P.H - P.top.h) / 2 - P.top.y - 20) * (1 - phase(time, RUN - 1.9, RUN - 1)) }
+    card(pen, c)
+    const from = narrow ? 5 : 0
+    const count = narrow ? 20 : RNA.length
+    const len = narrow ? 14 : 18
+    const home = HOME - (narrow ? 1 : 1)
+    const pitch = narrow ? 16 : 20.4
+    const bw = pitch - 2
+    const bh = narrow ? 18 : 21
+    const size = narrow ? 11.5 : 13
+    const x0 = c.x + c.w / 2 - ((count - 1) * pitch) / 2
+    const y = c.y + (narrow ? 105 : 109)
+    const px = (i) => x0 + (i - from) * pitch
+    text(pen, c.x + 16, c.y + (narrow ? 23 : 27), view.L('mRNA의 서열과 ASO', 'An mRNA sequence and an ASO'), 1, { size: narrow ? 13 : 14.5, weight: 600, align: 'left' })
+    text(pen, c.x + c.w - 16, c.y + (narrow ? 23 : 27), view.L('예시 서열', 'Example sequence'), 0.7, { size: 11.5, align: 'right' })
+    // ASO의 자리. 처음에는 맞지 않는 곳에 닿았다가 옮겨 간다.
+    const wrong = narrow ? home + 3 : home + 5
+    const slide = phase(time, TRY[1], ZIP[0] - 0.2)
+    const at = mix(wrong, home, slide)
+    const come = phase(time, 0.5, TRY[0])
+    const lift = mix(narrow ? 34 : 38, narrow ? 24 : 27, Math.max(lit(time, TRY[0] - 0.4, TRY[1] - 0.3, 0.4), phase(time, ZIP[0] - 0.4, ZIP[0]))) + mix(narrow ? 10 : 14, 0, come)
+    const ay = y - lift
+    const probe = RNA.slice(home, home + len).split('').map((b) => PAIR[b])
+    const drift = mix(narrow ? 30 : 90, 0, come)
+    const testing = lit(time, TRY[0], TRY[1] - 0.4, 0.3)
+    // 지금 짝을 맞추는 자리
+    for (let k = 0; k < len; k++) {
+      const t = mix(ZIP[0], ZIP[1], k / len)
+      const hot = lit(time, t, t + 0.35, 0.15)
+      if (hot > 0) shape(pen, rgba(MARK, hot), null, 0, () => pen.roundRect(px(home + k) - pitch / 2 - 1, ay - bh / 2 - 6, pitch + 2, y - ay + bh + 12, 4))
+    }
+    // mRNA
+    shape(pen, null, 'rgb(150,164,166)', 4, () => (pen.moveTo(px(from) - pitch * 0.5, y + bh / 2 + 1), pen.lineTo(px(from + count - 1) + pitch * 0.5, y + bh / 2 + 1)))
+    for (let i = from; i < from + count; i++) base(pen, px(i), y, RNA[i], bw, bh, 1, size)
+    // 짝이 맞은 글자 사이의 결합
+    probe.forEach((ch, k) => {
+      const x = px(at + k) + drift
+      const here = Math.round(at) + k
+      const match = PAIR[RNA[here]] === ch
+      const zipped = clamp((time - mix(ZIP[0], ZIP[1], k / len)) * 5)
+      const bond = slide > 0.99 ? zipped : match ? testing : 0
+      if (bond > 0) shape(pen, null, rgba(INK, 0.75 * bond), 2, () => (pen.moveTo(x, ay + bh / 2), pen.lineTo(x, y - bh / 2)))
+    })
+    shape(pen, null, rgba(TEAL, come), 5, () => (pen.moveTo(px(at) + drift - bw / 2, ay - bh / 2 - 2), pen.lineTo(px(at + len - 1) + drift + bw / 2, ay - bh / 2 - 2)))
+    probe.forEach((ch, k) => base(pen, px(at + k) + drift, ay, ch, bw, bh, come, size))
+    if (narrow) {
+      text(pen, px(at + (len - 1) / 2) + drift, ay - bh / 2 - 9, 'ASO', come, { size: 12, weight: 600, color: TEAL })
+    } else {
+      text(pen, px(at) + drift - bw / 2 - 9, ay + 4, 'ASO', come, { size: 13, weight: 600, align: 'right', color: TEAL })
+    }
+    text(pen, c.x + 16, y + bh / 2 + (narrow ? 16 : 17), 'mRNA', 1, { size: 12, weight: 600, align: 'left' })
+    if (testing > 0) {
+      const n = probe.filter((ch, k) => PAIR[RNA[wrong + k]] === ch).length
+      text(pen, c.x + c.w - 16, y + bh / 2 + (narrow ? 16 : 17), view.L(`맞는 글자 ${len}개 중 ${n}개`, `${n} of ${len} letters pair`), testing, { size: 12, align: 'right' })
+    }
+    const all = phase(time, ZIP[1], ZIP[1] + 0.4)
+    text(pen, c.x + c.w - 16, y + bh / 2 + (narrow ? 16 : 17), view.L(`맞는 글자 ${len}개 중 ${len}개`, `${len} of ${len} letters pair`), all, { size: 12, weight: 600, align: 'right' })
+  }
+
+  /** 리보솜. 큰 덩이와 작은 덩이가 mRNA를 위아래로 문다. */
+  function ribosome(pen, x, y, s, alpha) {
+    if (alpha <= 0) return
+    const c = [188, 176, 150]
+    shape(pen, rgba(c, 0.95 * alpha), rgba(WHITE, alpha), 1.2, () => pen.ellipse(x, y - 8 * s, 14 * s, 10.5 * s, 0, 0, 7))
+    shape(pen, rgba([164, 152, 126], 0.95 * alpha), rgba(WHITE, alpha), 1.2, () => pen.ellipse(x, y + 6 * s, 11.5 * s, 5.5 * s, 0, 0, 7))
+  }
+  const CHAIN = [[0, 0], [6, -3], [11, 1], [9, 7], [2, 8], [-4, 5], [-6, -2], [-1, -7], [6, -9]]
+  /** 접힌 단백질 */
+  function folded(pen, x, y, s, alpha) {
+    if (alpha <= 0) return
+    for (const [dx, dy] of CHAIN) shape(pen, rgba([92, 126, 178], alpha), rgba(WHITE, alpha), 0.9, () => pen.arc(x + (dx - 2.5) * s, y + dy * s, 4.4 * s, 0, 7))
+  }
+
+  function lane(pen, time, view, k) {
+    const c = P.rows[k]
+    const { narrow } = P
+    const on = phase(time, RUN - 1.4 + 0.2 * k, RUN - 0.6 + 0.2 * k)
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha = on
+    card(pen, c)
+    const names = [view.L('ASO가 없을 때', 'Without an ASO'), view.L('자르게 하는 ASO', 'An ASO that leads to cutting'), view.L('자리를 막는 ASO', 'An ASO that blocks the way')]
+    text(pen, c.x + 16, c.y + (narrow ? 22 : 24), names[k], 1, { size: narrow ? 13 : 14, weight: 600, align: 'left' })
+    const a = c.x + (narrow ? 20 : 34)
+    const b = c.x + (narrow ? 226 : 520)
+    const y = c.y + (narrow ? 80 : 62)
+    const at = (u) => mix(a, b, u)
+    const s = narrow ? 0.92 : 1
+    const start = 0.06
+    // mRNA
+    const site = 0.6
+    const cut = k === 1 ? phase(time, CUT, CUT + 0.5) : 0
+    const eaten = k === 1 ? phase(time, CUT + 0.6, CUT + 3.4) : 0
+    const line = (u1, u2, dx, dy) => {
+      if (u2 <= u1) return
+      pen.lineCap = 'round'
+      pen.lineJoin = 'round'
+      shape(pen, null, 'rgb(120,138,140)', 3.4, () => {
+        for (let i = 0; i <= 60; i++) {
+          const u = mix(u1, u2, i / 60)
+          pen[i ? 'lineTo' : 'moveTo'](at(u) + dx, y + dy + 1.8 * Math.sin(u * 60))
+        }
+      })
+    }
+    if (k === 1 && cut > 0) {
+      line(mix(0, site, 0.72 * eaten), site - 0.01, -7 * cut, 3 * cut)
+      line(site + 0.01, mix(1, site, 0.72 * eaten), 7 * cut, 3 * cut)
+    } else line(0, 1, 0, 0)
+    text(pen, b, y + (narrow ? 24 : 23), 'mRNA', 1 - eaten, { size: 11.5, align: 'right' })
+    if (k === 1) text(pen, at(site), y + (narrow ? 27 : 23), view.L('잘린 mRNA', 'Cut mRNA'), phase(time, CUT + 2.4, CUT + 3.2), { size: 11.5 })
+    // 붙은 ASO
+    const asoAt = k === 1 ? site : start
+    const got = k ? phase(time, BIND - 0.8, BIND) : 0
+    const free = k === 1 ? phase(time, CUT + 0.8, CUT + 2.2) : 0
+    if (got > 0) {
+      const w = narrow ? 34 : 44
+      const x = at(asoAt)
+      const ay = y - mix(34, 5, got) - 14 * free
+      const al = got * (1 - 0.0 * free)
+      pen.lineCap = 'round'
+      shape(pen, null, rgba(TEAL, al), 5, () => (pen.moveTo(x - w / 2, ay - 3), pen.lineTo(x + w / 2, ay - 3)))
+      for (let i = 0; i <= 6; i++) shape(pen, null, rgba(TEAL, al), 1.6, () => (pen.moveTo(x - w / 2 + (w * i) / 6, ay - 3), pen.lineTo(x - w / 2 + (w * i) / 6, ay + 4)))
+      text(pen, x, ay - 11, 'ASO', al, { size: 12, weight: 600, color: TEAL })
+    }
+    // RNase H
+    if (k === 1) {
+      const come = phase(time, BIND - 0.1, CUT - 0.3)
+      const leave = phase(time, CUT + 0.6, CUT + 1.8)
+      const x = at(site) + mix(46, 0, come) + 40 * leave
+      const ey = y + mix(26, narrow ? 13 : 12, come) + 4 * leave
+      const al = come * (1 - leave)
+      blob(pen, x, ey, 17, 9.5, VIOLET, al)
+      text(pen, narrow ? x - 22 : x + 22, ey + 7, 'RNase H', al, { size: 12, weight: 600, align: narrow ? 'right' : 'left', color: VIOLET })
+      const f = motion.flash(time, CUT, 0.9)
+      if (f > 0.02) shape(pen, null, rgba([232, 170, 20], f), 2.6, () => {
+        for (let i = 0; i < 6; i++) {
+          const g = (i / 6) * Math.PI * 2 + 0.3
+          pen.moveTo(at(site) + 7 * Math.cos(g), y + 7 * Math.sin(g))
+          pen.lineTo(at(site) + 15 * Math.cos(g), y + 15 * Math.sin(g))
+        }
+      })
+    }
+    // 리보솜과 단백질
+    let made = 0
+    const shelf = c.x + (narrow ? 246 : 556)
+    const cols = 4
+    const step = narrow ? 23 : 34
+    const slot = (n) => [shelf + (n % cols) * step + (narrow ? 6 : 12), c.y + (narrow ? 56 : 45) + Math.floor(n / cols) * (narrow ? 28 : 28)]
+    for (let n = 0; n < 9; n++) {
+      const t0 = RUN + n * EVERY
+      const u = (time - t0) / TRANSIT
+      if (u < -0.35) break
+      const blocked = k === 2 && t0 > BIND - 0.5
+      if (k === 1 && t0 > CUT) break
+      if (blocked) {
+        // 앉을 자리가 막혀 되돌아간다.
+        const p = clamp((time - t0 + 0.8) / 1.9)
+        if (p > 0 && p < 1) {
+          const near = Math.sin(Math.PI * p)
+          pen.save()
+          pen.beginPath(); pen.rect(c.x, c.y, c.w, c.h); pen.clip()
+          ribosome(pen, at(start) - mix(narrow ? 14 : 30, narrow ? 4 : 8, near), y + mix(44, narrow ? 24 : 22, near) - (narrow ? 6 : 6), s * 0.9, 0.95 * Math.min(1, near * 2))
+          pen.restore()
+        }
+        continue
+      }
+      if (u < 0) {
+        const p = phase(u, -0.35, 0)
+        ribosome(pen, at(start), y - 18 * (1 - p), s, p)
+        continue
+      }
+      let v = Math.min(u, 1)
+      let al = 1 - phase(u, 1, 1.12)
+      if (k === 1) {
+        const stop = (CUT - t0) / TRANSIT
+        if (stop < 1 && mix(start, 0.98, stop) < site) {
+          v = Math.min(v, stop)
+          al *= 1 - phase(time, CUT + 0.3, CUT + 1.1)
+        }
+      }
+      const x = at(mix(start, 0.98, v))
+      const beads = Math.floor(v * 9)
+      for (let i = 0; i < beads; i++) shape(pen, rgba([92, 126, 178], al), rgba(WHITE, al), 0.8, () => pen.arc(x - 4 - i * 4.6 * s, y - (20 + 3 * Math.sin(i * 1.1)) * s, 3.3 * s, 0, 7))
+      ribosome(pen, x, y, s, al)
+      const lost = k === 1 && mix(start, 0.98, (CUT - t0) / TRANSIT) < site
+      if (u >= 1 && !lost) {
+        const p = phase(u, 1, 1.2)
+        const [sx, sy] = slot(made++)
+        folded(pen, mix(x, sx, p), mix(y - 18, sy, p), narrow ? 0.72 : 0.9, phase(u, 1, 1.06))
+      }
+    }
+    text(pen, shelf + (narrow ? 0 : 0), c.y + (narrow ? 22 : 24), view.L(`단백질 ${made}개`, `${made} protein${made === 1 ? '' : 's'}`), 1, { size: narrow ? 12.5 : 13, weight: 600, align: 'left' })
+    pen.restore()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 536] : [722, 474]),
+    setup(view) {
+      setup(view)
+      P.font = view.font
+    },
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      zoom(pen, time, view)
+      for (const k of [0, 1, 2]) lane(pen, time, view, k)
+    },
+    caption(time, { L }) {
+      if (time < RUN - 1) return L('ASO는 스무 글자 안팎의 짧은 가닥이다. 글자의 짝(A와 U, G와 C)이 차례로 모두 맞는 자리에서만 단단히 붙는다.', 'An ASO is a short strand of about twenty letters. It holds firmly only where its letters pair in order, A with U and G with C.')
+      if (time < BIND - 1) return L('mRNA에는 리보솜이 앉아 서열을 따라가며 단백질을 만든다.', 'Ribosomes settle on an mRNA and travel along it, building protein as they go.')
+      if (time < CUT + 3) return L('어떤 ASO가 붙으면 RNase H라는 효소가 그 자리를 알아보고 mRNA를 자른다. 어떤 ASO는 리보솜이 앉을 자리에 붙어 길을 막는다.', 'Some ASOs draw in an enzyme called RNase H, which cuts the mRNA at that spot. Others sit where the ribosome would land and block it.')
+      return L('두 방식 모두 단백질을 줄인다. 단백질이 너무 많거나 다르게 작동할 때 쓰는 방법이다. 단백질의 수는 모의 데이터다.', 'Both ways lower the amount of protein, which suits cases where there is too much of it or it works differently. The protein counts are simulated.')
+    },
+    alt: ({ L }) => L('ASO가 짝이 맞는 자리에 붙은 mRNA는 잘리거나 리보솜이 앉을 자리가 막혀, 만들어지는 단백질이 줄어든다', 'Once an ASO pairs with its matching site, the mRNA is cut or the ribosome is blocked, and less protein is made'),
+  })
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASO로 가릴 수 있는 변이와 가릴 수 없는 변이</title>
+</head>
+<body>
+<noscript><img src="covering-a-splice-error.png" alt="인트론의 변이로 끼어든 조각은 ASO로 가려 뺄 수 있지만, 엑손에서 사라진 글자는 ASO를 붙여도 채워지지 않는다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 42장 변이의 성격에 따른 ASO의 가능성.
+ *
+ * 왼쪽: 인트론의 글자 하나가 바뀌어 인트론의 조각이 엑손처럼 끼어든다. ASO가 그 자리를 가리면 조각이 고리와 함께 빠진다.
+ * 오른쪽: 엑손 2의 일부가 사라졌다. 스플라이싱은 그대로여서 ASO를 붙여도 사라진 글자가 채워지지 않는다.
+ * 마지막에는 엑솜 시퀀싱이 읽는 자리(엑손)와 변이의 자리를 견준다. 특정 유전자를 그리지 않은 모식도다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const VIOLET = [150, 112, 168]
+  const WHITE = [255, 255, 255]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], U: [214, 106, 84] }
+  const PAIR = { A: 'U', U: 'A', G: 'C', C: 'G' }
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const lit = (t, a, b, f = 0.5) => phase(t, a, a + f) * (1 - phase(t, b, b + f))
+
+  let P
+  function text(pen, x, y, str, alpha = 1, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function shape(pen, fill, stroke, width, path) {
+    pen.beginPath()
+    path()
+    if (fill) (pen.fillStyle = fill), pen.fill()
+    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+  }
+  function card(pen, { x, y, w, h }, r = 6) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    shape(pen, '#fff', null, 0, () => pen.roundRect(x, y, w, h, r))
+    pen.restore()
+  }
+  /** 노란 형광을 깐 이름표 */
+  function tag(pen, x, y, str, alpha, { size = 12, align = 'left', fill = MARK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `600 ${size}px ${P.font}`
+    const w = pen.measureText(str).width
+    const left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2
+    shape(pen, rgba(fill, 0.85 * alpha), null, 0, () => pen.roundRect(left - 5, y - size - 1, w + 10, size + 7, 4))
+    text(pen, left, y, str, alpha, { size, weight: 600, align: 'left' })
+  }
+  /** 염기 한 글자 */
+  function base(pen, x, y, ch, w, h, alpha = 1, size = 12) {
+    if (alpha <= 0) return
+    shape(pen, rgba(BASE[ch], alpha), null, 0, () => pen.roundRect(x - w / 2, y - h / 2, w, h, 3))
+    text(pen, x, y + size * 0.36, ch, alpha, { size, weight: 600, color: WHITE })
+  }
+  /** 단백질을 자르거나 가리는 덩어리 모양의 단백질 */
+  function blob(pen, x, y, rx, ry, color, alpha) {
+    if (alpha <= 0) return
+    shape(pen, rgba(color, alpha), rgba(WHITE, alpha), 1.4, () => pen.ellipse(x, y, rx, ry, 0, 0, 7))
+  }
+  /**
+   * RNA 한 가닥과 스플라이싱. segs는 차례대로 { len, color, name, keep, faint }이고 color가 없으면 인트론이다.
+   * keep이 참인 조각은 남고, 그 사이의 조각들은 한 고리로 빠진다. u는 고리가 빠진 정도(0~1)다.
+   * 고리는 길이가 일정한 원호로 계산한다. mark(point, s)는 고리 위의 점을 돌려받아 붙은 것을 그린다.
+   */
+  function splice(pen, x, y, segs, u, { h = 16, size = 13, drop = 0, alpha = 1, on = null, left = false } = {}) {
+    if (alpha <= 0) return 0
+    const items = []
+    for (const s of segs) {
+      if (s.keep) items.push({ exon: s })
+      else {
+        const last = items[items.length - 1]
+        if (last && last.loop) last.loop.push(s)
+        else items.push({ loop: [s] })
+      }
+    }
+    const theta = Math.max(1e-3, 2 * Math.PI * Math.min(u, 0.999))
+    let total = 0
+    for (const it of items) {
+      it.L = it.exon ? it.exon.len : it.loop.reduce((a, s) => a + s.len, 0)
+      it.w = it.exon ? it.L : (it.L * Math.sin(theta / 2)) / (theta / 2)
+      total += it.w
+    }
+    let cx = left ? x : x - total / 2
+    const gone = phase(u, 0.98, 1) * drop
+    pen.save()
+    pen.globalAlpha *= alpha
+    for (const it of items) {
+      it.x = cx
+      cx += it.w
+    }
+    pen.save()
+    pen.globalAlpha *= 1 - gone
+    for (const it of items) {
+      if (!it.loop) continue
+      const R = it.L / theta
+      const at = (s) => {
+        const f = theta * (s / it.L - 0.5)
+        return [it.x + it.w / 2 + R * Math.sin(f), y - R * (Math.cos(f) - Math.cos(theta / 2)) - 14 * gone]
+      }
+      const path = (a, b) => {
+        for (let k = 0; k <= 40; k++) pen[k ? 'lineTo' : 'moveTo'](...at(mix(a, b, k / 40)))
+      }
+      shape(pen, null, 'rgb(150,164,166)', Math.max(1.6, h * 0.16), () => path(0, it.L))
+      let s = 0
+      for (const seg of it.loop) {
+        if (seg.color) {
+          pen.lineCap = 'butt'
+          shape(pen, null, rgba(seg.color, seg.faint ?? 1), h, () => path(s, s + seg.len))
+          const m = at(s + seg.len / 2)
+          if (seg.name) text(pen, m[0], m[1] + size * 0.36, seg.name, 1, { size, weight: 600, color: WHITE })
+        }
+        if (on && seg.id) on(seg.id, at, s, s + seg.len)
+        s += seg.len
+      }
+    }
+    pen.restore()
+    for (const it of items) {
+      if (!it.exon) continue
+      const e = it.exon
+      shape(pen, rgba(e.color), null, 0, () => pen.roundRect(it.x, y - h / 2, e.len, h, u > 0.98 ? 0 : 2))
+      if (e.name) text(pen, it.x + e.len / 2, y + size * 0.36, e.name, 1, { size, weight: 600, color: WHITE })
+      if (on && e.id) on(e.id, (s) => [it.x + s, y], 0, e.len)
+    }
+    pen.restore()
+    return total
+  }
+  /** 고리나 엑손 위의 한 구간에 붙은 ASO. 짧은 빗 모양이고 이는 RNA 쪽을 본다. */
+  function aso(pen, at, a, b, lift, h, alpha) {
+    if (alpha <= 0) return
+    const n = 6
+    const pts = Array.from({ length: n + 1 }, (_, k) => {
+      const s = mix(a, b, k / n)
+      const [x, y] = at(s)
+      const [x2, y2] = at(s + 0.5)
+      const d = Math.hypot(x2 - x, y2 - y) || 1
+      return [x, y, (y2 - y) / d, -(x2 - x) / d]
+    })
+    pen.lineCap = 'round'
+    const out = h * 0.62 + lift
+    for (const [x, y, nx, ny] of pts) shape(pen, null, rgba(TEAL, alpha), 1.6, () => (pen.moveTo(x + nx * out, y + ny * out), pen.lineTo(x + nx * (out - h * 0.42), y + ny * (out - h * 0.42))))
+    shape(pen, null, rgba(TEAL, alpha), Math.max(3, h * 0.26), () => pts.forEach(([x, y, nx, ny], k) => pen[k ? 'lineTo' : 'moveTo'](x + nx * out, y + ny * out)))
+  }
+  /** 엑손마다 한 덩이를 이루는 단백질. lobes = [색, x, y, 가로 반지름, 세로 반지름] */
+  function protein(pen, x, y, s, lobes, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    for (const [, lx, ly, a, b] of lobes) shape(pen, null, '#fff', 4, () => pen.ellipse(lx, ly, a, b, 0.3, 0, 7))
+    for (const [c, lx, ly, a, b] of lobes) shape(pen, rgba(c), rgba(INK, 0.25), 1, () => pen.ellipse(lx, ly, a, b, 0.3, 0, 7))
+    pen.restore()
+  }
+  const EXON = [[92, 126, 178], [58, 142, 128], [150, 112, 168]]
+  const EXTRA = [214, 106, 84]
+  const LOST = 0.45 // 엑손 2에서 사라진 비율
+
+  // 시각(초)
+  const MARKED = 1.8
+  const FIRST = 5
+  const SECOND = 13
+  const EXOME = 22
+  const END = 32
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 652 : 452
+    const cards = narrow ? [{ x: 8, y: 8, w: 334, h: 314 }, { x: 8, y: 330, w: 334, h: 314 }] : [{ x: 14, y: 14, w: 342, h: 424 }, { x: 366, y: 14, w: 342, h: 424 }]
+    const ys = narrow ? [76, 175, 272] : [92, 232, 352]
+    P = { W, H, cards, ys, narrow, e: narrow ? 40 : 42, i: narrow ? 68 : 70 }
+  }
+  /** keepExtra: 끼어든 조각을 남기는지 */
+  function parts(k, keepExtra, f = 1) {
+    const { e, i } = P
+    const cutE = e * (1 - LOST)
+    const out = [{ len: e, color: EXON[0], name: '1', keep: true }]
+    if (k === 0) out.push({ len: 18 }, { len: 24, color: keepExtra ? EXTRA : null, keep: keepExtra, id: 'extra' }, { len: i - 42 })
+    else out.push({ len: i })
+    out.push({ len: k ? cutE : e, color: EXON[1], name: '2', keep: true, id: 'two' }, { len: i }, { len: e, color: EXON[2], name: '3', keep: true })
+    return out.map((s) => ({ ...s, len: s.len * f }))
+  }
+  const lobes = (k, extra) => {
+    if (k) return [[EXON[0], -15, 5, 13, 11], [EXON[1], 0, -4, 7, 6.5], [EXON[2], 14, 5, 12, 11]]
+    return extra ? [[EXON[0], -7, 2, 13, 11], [EXTRA, 8, 5, 6, 5.5]] : [[EXON[0], -15, 5, 13, 11], [EXON[1], 1, -7, 13, 12], [EXON[2], 16, 5, 12, 11]]
+  }
+
+  function row(pen, time, view, k, n) {
+    // n = 0 ASO 없이, 1 ASO를 붙여
+    const c = P.cards[k]
+    const { narrow } = P
+    const t0 = n ? SECOND : FIRST
+    const on = phase(time, t0, t0 + 0.7)
+    if (on <= 0) return
+    const y = c.y + P.ys[n + 1]
+    const extra = k === 0 && n === 0
+    const bound = n ? phase(time, t0 + 1, t0 + 2.2) : 0
+    const l0 = t0 + (n ? 3 : 1)
+    const u = phase(time, l0, l0 + 2.2)
+    const drop = phase(time, l0 + 2.2, l0 + 3)
+    const side = phase(time, l0 + 2.6, l0 + 3.4)
+    const segs = parts(k, extra)
+    const kept = segs.filter((s) => s.keep).reduce((a, s) => a + s.len, 0)
+    const x = mix(c.x + c.w / 2, c.x + 18 + kept / 2, side)
+    text(pen, c.x + 16, y - (narrow ? 42 : 60), n ? view.L('ASO를 붙이면', 'With an ASO') : view.L('ASO가 없으면', 'Without an ASO'), on, { size: narrow ? 12.5 : 13.5, weight: 600, align: 'left' })
+    let gap = null
+    splice(pen, x, y, segs, u, {
+      h: 20, drop, alpha: on, size: 13,
+      on(id, at, s0, s1) {
+        if (id === 'extra') {
+          const m = at((s0 + s1) / 2)
+          if (n) aso(pen, at, s0, s1, 14 * (1 - bound), 13, bound)
+          star(pen, at(s1)[0], at(s1)[1] - (n ? 0 : 0), 1 - side)
+        }
+        if (id === 'two' && k) {
+          gap = at(s1)
+          if (n) aso(pen, at, s0 - 1, s1 + 1, 6 + 14 * (1 - bound), 14, bound * (1 - phase(time, l0 + 2.4, l0 + 3)))
+        }
+      },
+    })
+    if (k && gap) notch(pen, gap[0], y, 20, on)
+    const pa = phase(time, l0 + 3.1, l0 + 3.9)
+    const px = c.x + c.w - (narrow ? 56 : 58)
+    protein(pen, px, y - 5, (narrow ? 1.2 : 1.3) * mix(0.6, 1, pa), lobes(k, extra), pa)
+    const word = k
+      ? n ? view.L('빈 곳은 그대로다', 'The gap remains') : view.L('일부가 빠져 있다', 'Part is missing')
+      : n ? view.L('원래대로 이어졌다', 'Joined as before') : view.L('조각이 끼어들었다', 'An extra piece slips in')
+    text(pen, c.x + 18, y + 27, word, side, { size: 12, weight: 600, align: 'left' })
+    text(pen, px, y + 27, extra ? view.L('짧게 끝난 단백질', 'Protein ends early') : k ? view.L('일부가 빠진 단백질', 'Part missing') : view.L('원래의 단백질', 'Original protein'), pa, { size: 12, weight: 600 })
+  }
+  /** 바뀐 글자 하나의 자리 */
+  function star(pen, x, y, alpha) {
+    if (alpha <= 0) return
+    shape(pen, rgba(MARK, alpha), rgba(INK, 0.8 * alpha), 1.3, () => pen.rect(x - 3.5, y - 7.5, 7, 15))
+  }
+  /** 사라진 글자가 있던 자리 */
+  function notch(pen, x, y, h, alpha) {
+    pen.save()
+    pen.setLineDash([3, 2.5])
+    shape(pen, null, rgba(INK, 0.75 * alpha), 1.3, () => (pen.moveTo(x, y - h / 2 - 6), pen.lineTo(x, y + h / 2 + 6)))
+    pen.restore()
+  }
+
+  function lane(pen, time, view, k) {
+    const c = P.cards[k]
+    const { narrow } = P
+    card(pen, c)
+    text(pen, c.x + 16, c.y + (narrow ? 23 : 29), k ? view.L('엑손의 일부가 사라진 변이', 'Part of an exon is missing') : view.L('인트론의 글자 하나가 바뀐 변이', 'One letter changed in an intron'), 1, { size: narrow ? 13 : 14.5, weight: 600, align: 'left' })
+    const y = c.y + P.ys[0]
+    const grow = phase(time, 0.3, 1.6)
+    const segs = parts(k, false)
+    const total = segs.reduce((a, s) => a + s.len, 0)
+    const left = c.x + c.w / 2 - total / 2
+    // 엑솜 시퀀싱이 읽는 자리
+    const read = phase(time, EXOME, EXOME + 0.8)
+    pen.save()
+    pen.beginPath(); pen.rect(c.x, c.y + 30, c.w * grow, c.h - 30); pen.clip()
+    let vx = 0
+    let cx = left
+    for (const s of segs) {
+      if (s.keep && read > 0) shape(pen, rgba(MARK, 0.6 * read), null, 0, () => pen.roundRect(cx - 5, y - 17, s.len + 10, 34, 5))
+      cx += s.len
+      if (s.id === (k ? 'two' : 'extra')) vx = cx
+    }
+    splice(pen, c.x + c.w / 2, y, segs, 0, { h: 20, size: 13 })
+    if (k) notch(pen, vx, y, 20, 1)
+    else star(pen, vx, y, phase(time, MARKED - 0.6, MARKED))
+    pen.restore()
+    const a = phase(time, MARKED, MARKED + 0.6)
+    const lx = vx
+    text(pen, lx, y + 32, k ? view.L('사라진 자리', 'Missing part') : view.L('바뀐 글자', 'Changed letter'), a, { size: 12, weight: 600 })
+    const seen = phase(time, EXOME + 1.4, EXOME + 2)
+    if (seen > 0) {
+      const str = k ? view.L('엑솜 시퀀싱이 읽는 곳에 있다', 'Exome sequencing reads here') : view.L('엑솜 시퀀싱이 읽지 않는 곳에 있다', 'Exome sequencing does not read here')
+      const yy = y - 26
+      tag(pen, vx, yy, str, seen, { size: narrow ? 11.5 : 12, align: 'center' })
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 652] : [722, 452]),
+    setup(view) {
+      setup(view)
+      P.font = view.font
+    },
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      for (const k of [0, 1]) {
+        lane(pen, time, view, k)
+        for (const n of [0, 1]) row(pen, time, view, k, n)
+      }
+    },
+    caption(time, { L, narrow }) {
+      const a = narrow ? L('위', 'The upper gene') : L('왼쪽', 'The left gene')
+      const b = narrow ? L('아래', 'the lower one') : L('오른쪽', 'the right one')
+      if (time < FIRST - 0.2) return L(`${a}은 엑손 사이의 인트론에서 글자 하나가 바뀌었다. ${b}은 엑손 2의 일부가 사라졌다.`.replace('위은', '위는').replace('아래은', '아래는'), `${a} has one changed letter in an intron, between exons. In ${b}, part of exon 2 is missing.`)
+      if (time < SECOND - 0.2) return L('인트론의 글자가 바뀌면 빠져야 할 조각이 엑손처럼 끼어들기도 한다. 그러면 단백질이 짧게 끝날 수 있다.', 'A changed letter in an intron can make a stretch that should be removed slip in like an exon. The protein may then end early.')
+      if (time < EXOME - 0.2) return L('ASO가 끼어든 조각을 가리면 엑손이 원래대로 이어질 수 있다. 엑손에서 사라진 글자는 ASO를 붙여도 채워지지 않는다.', 'If an ASO covers the extra piece, the exons can be joined as before. Letters missing from an exon are not filled in by an ASO.')
+      return L('가려서 바로잡을 수 있는 변이는 인트론에 있는 경우가 많아 엑손만 읽는 검사로는 찾기 어렵다. 변이를 찾았다고 모두 ASO로 바로잡을 수 있는 것은 아니다.', 'Variants that can be covered often lie in introns, where a test that reads only exons will miss them. Finding a variant does not mean an ASO can correct it.')
+    },
+    alt: ({ L }) => L('인트론의 변이로 끼어든 조각은 ASO로 가려 뺄 수 있지만, 엑손에서 사라진 글자는 ASO를 붙여도 채워지지 않는다', 'An ASO can hide an extra piece created by an intron variant, but it cannot fill in letters missing from an exon'),
+  })
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>누시너르센이 SMN2의 엑손 7을 남기는 과정</title>
+</head>
+<body>
+<noscript><img src="smn2-exon7.png" alt="누시너르센이 SMN2 RNA의 인트론 7에 붙으면 억제 단백질이 앉지 못하고, 엑손 7이 든 RNA와 SMN 단백질이 늘어난다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 42장 척수성 근위축증의 누시너르센. SMN2의 엑손 7.
+ *
+ * 서열은 GRCh38 5번 염색체 70,076,572~70,076,604의 엑손 7 끝과 인트론 7의 시작이다(ENST00000380743).
+ * 누시너르센(UCACUUUCAUAAUGCUGG)은 인트론 7의 10~27번째 글자와 짝을 이룬다. 짝은 코드에서 계산한다.
+ * 이 자리에는 hnRNP A1과 A2가 앉아 엑손 7이 빠지게 한다. 아래 RNA의 수는 모의 데이터다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const VIOLET = [150, 112, 168]
+  const WHITE = [255, 255, 255]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], U: [214, 106, 84] }
+  const PAIR = { A: 'U', U: 'A', G: 'C', C: 'G' }
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const lit = (t, a, b, f = 0.5) => phase(t, a, a + f) * (1 - phase(t, b, b + f))
+
+  let P
+  function text(pen, x, y, str, alpha = 1, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function shape(pen, fill, stroke, width, path) {
+    pen.beginPath()
+    path()
+    if (fill) (pen.fillStyle = fill), pen.fill()
+    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+  }
+  function card(pen, { x, y, w, h }, r = 6) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    shape(pen, '#fff', null, 0, () => pen.roundRect(x, y, w, h, r))
+    pen.restore()
+  }
+  /** 노란 형광을 깐 이름표 */
+  function tag(pen, x, y, str, alpha, { size = 12, align = 'left', fill = MARK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `600 ${size}px ${P.font}`
+    const w = pen.measureText(str).width
+    const left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2
+    shape(pen, rgba(fill, 0.85 * alpha), null, 0, () => pen.roundRect(left - 5, y - size - 1, w + 10, size + 7, 4))
+    text(pen, left, y, str, alpha, { size, weight: 600, align: 'left' })
+  }
+  /** 염기 한 글자 */
+  function base(pen, x, y, ch, w, h, alpha = 1, size = 12) {
+    if (alpha <= 0) return
+    shape(pen, rgba(BASE[ch], alpha), null, 0, () => pen.roundRect(x - w / 2, y - h / 2, w, h, 3))
+    text(pen, x, y + size * 0.36, ch, alpha, { size, weight: 600, color: WHITE })
+  }
+  /** 단백질을 자르거나 가리는 덩어리 모양의 단백질 */
+  function blob(pen, x, y, rx, ry, color, alpha) {
+    if (alpha <= 0) return
+    shape(pen, rgba(color, alpha), rgba(WHITE, alpha), 1.4, () => pen.ellipse(x, y, rx, ry, 0, 0, 7))
+  }
+  /**
+   * RNA 한 가닥과 스플라이싱. segs는 차례대로 { len, color, name, keep, faint }이고 color가 없으면 인트론이다.
+   * keep이 참인 조각은 남고, 그 사이의 조각들은 한 고리로 빠진다. u는 고리가 빠진 정도(0~1)다.
+   * 고리는 길이가 일정한 원호로 계산한다. mark(point, s)는 고리 위의 점을 돌려받아 붙은 것을 그린다.
+   */
+  function splice(pen, x, y, segs, u, { h = 16, size = 13, drop = 0, alpha = 1, on = null, left = false } = {}) {
+    if (alpha <= 0) return 0
+    const items = []
+    for (const s of segs) {
+      if (s.keep) items.push({ exon: s })
+      else {
+        const last = items[items.length - 1]
+        if (last && last.loop) last.loop.push(s)
+        else items.push({ loop: [s] })
+      }
+    }
+    const theta = Math.max(1e-3, 2 * Math.PI * Math.min(u, 0.999))
+    let total = 0
+    for (const it of items) {
+      it.L = it.exon ? it.exon.len : it.loop.reduce((a, s) => a + s.len, 0)
+      it.w = it.exon ? it.L : (it.L * Math.sin(theta / 2)) / (theta / 2)
+      total += it.w
+    }
+    let cx = left ? x : x - total / 2
+    const gone = phase(u, 0.98, 1) * drop
+    pen.save()
+    pen.globalAlpha *= alpha
+    for (const it of items) {
+      it.x = cx
+      cx += it.w
+    }
+    pen.save()
+    pen.globalAlpha *= 1 - gone
+    for (const it of items) {
+      if (!it.loop) continue
+      const R = it.L / theta
+      const at = (s) => {
+        const f = theta * (s / it.L - 0.5)
+        return [it.x + it.w / 2 + R * Math.sin(f), y - R * (Math.cos(f) - Math.cos(theta / 2)) - 14 * gone]
+      }
+      const path = (a, b) => {
+        for (let k = 0; k <= 40; k++) pen[k ? 'lineTo' : 'moveTo'](...at(mix(a, b, k / 40)))
+      }
+      shape(pen, null, 'rgb(150,164,166)', Math.max(1.6, h * 0.16), () => path(0, it.L))
+      let s = 0
+      for (const seg of it.loop) {
+        if (seg.color) {
+          pen.lineCap = 'butt'
+          shape(pen, null, rgba(seg.color, seg.faint ?? 1), h, () => path(s, s + seg.len))
+          const m = at(s + seg.len / 2)
+          if (seg.name) text(pen, m[0], m[1] + size * 0.36, seg.name, 1, { size, weight: 600, color: WHITE })
+        }
+        if (on && seg.id) on(seg.id, at, s, s + seg.len)
+        s += seg.len
+      }
+    }
+    pen.restore()
+    for (const it of items) {
+      if (!it.exon) continue
+      const e = it.exon
+      shape(pen, rgba(e.color), null, 0, () => pen.roundRect(it.x, y - h / 2, e.len, h, u > 0.98 ? 0 : 2))
+      if (e.name) text(pen, it.x + e.len / 2, y + size * 0.36, e.name, 1, { size, weight: 600, color: WHITE })
+      if (on && e.id) on(e.id, (s) => [it.x + s, y], 0, e.len)
+    }
+    pen.restore()
+    return total
+  }
+  /** 고리나 엑손 위의 한 구간에 붙은 ASO. 짧은 빗 모양이고 이는 RNA 쪽을 본다. */
+  function aso(pen, at, a, b, lift, h, alpha) {
+    if (alpha <= 0) return
+    const n = 6
+    const pts = Array.from({ length: n + 1 }, (_, k) => {
+      const s = mix(a, b, k / n)
+      const [x, y] = at(s)
+      const [x2, y2] = at(s + 0.5)
+      const d = Math.hypot(x2 - x, y2 - y) || 1
+      return [x, y, (y2 - y) / d, -(x2 - x) / d]
+    })
+    pen.lineCap = 'round'
+    const out = h * 0.62 + lift
+    for (const [x, y, nx, ny] of pts) shape(pen, null, rgba(TEAL, alpha), 1.6, () => (pen.moveTo(x + nx * out, y + ny * out), pen.lineTo(x + nx * (out - h * 0.42), y + ny * (out - h * 0.42))))
+    shape(pen, null, rgba(TEAL, alpha), Math.max(3, h * 0.26), () => pts.forEach(([x, y, nx, ny], k) => pen[k ? 'lineTo' : 'moveTo'](x + nx * out, y + ny * out)))
+  }
+  /** 엑손마다 한 덩이를 이루는 단백질. lobes = [색, x, y, 가로 반지름, 세로 반지름] */
+  function protein(pen, x, y, s, lobes, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    for (const [, lx, ly, a, b] of lobes) shape(pen, null, '#fff', 4, () => pen.ellipse(lx, ly, a, b, 0.3, 0, 7))
+    for (const [c, lx, ly, a, b] of lobes) shape(pen, rgba(c), rgba(INK, 0.25), 1, () => pen.ellipse(lx, ly, a, b, 0.3, 0, 7))
+    pen.restore()
+  }
+  const EXON7_END = 'GGA'
+  const INTRON = 'GUAAGUCUGCCAGCAUUAUGAAAGUGAAUCUUACUUU'
+  const SITE = 9 // 인트론 7의 열째 글자부터
+  const LEN = 18
+  const COLOR = { 6: [92, 126, 178], 7: [214, 106, 84], 8: TEAL }
+  const REP = VIOLET
+
+  // 시각(초)
+  const SIT = [3, 4.4]
+  const LOOP = [5.6, 18.6]
+  const PROT = [8.6, 21.4]
+  const COME = 11.4
+  const ZIP = [12, 14.4]
+  const COUNT = 23.4
+  const END = 33
+  const KEEP = [[0, 0, 0, 1, 0, 0, 0, 0, 0, 0], [1, 1, 0, 1, 1, 1, 0, 1, 1, 1]]
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 584 : 508
+    const lanes = narrow ? [{ x: 8, y: 8, w: 334, h: 128 }, { x: 8, y: 144, w: 334, h: 128 }] : [{ x: 14, y: 12, w: 342, h: 190 }, { x: 366, y: 12, w: 342, h: 190 }]
+    const zoom = narrow ? { x: 8, y: 280, w: 334, h: 122 } : { x: 14, y: 212, w: 694, h: 122 }
+    const shelves = narrow ? [{ x: 8, y: 410, w: 163, h: 166 }, { x: 179, y: 410, w: 163, h: 166 }] : [{ x: 14, y: 344, w: 342, h: 152 }, { x: 366, y: 344, w: 342, h: 152 }]
+    P = { W, H, lanes, zoom, shelves, narrow }
+  }
+  const FULL = [[COLOR[6], -15, 5, 13, 11], [COLOR[7], 1, -7, 11, 10], [COLOR[8], 16, 5, 12, 11]]
+  const SHORT = [[COLOR[6], -8, 2, 13, 11], [COLOR[8], 9, 3, 11, 10]]
+
+  function lane(pen, time, view, k) {
+    const { narrow } = P
+    // 처음에는 화면 가운데에 있다가 서열이 나올 때 위로 올라간다.
+    const mid = (P.H - (P.lanes[1].y + P.lanes[1].h + P.lanes[0].y)) / 2
+    const c = { ...P.lanes[k], y: P.lanes[k].y + mid * (1 - phase(time, COME - 2.2, COME - 1.2)) }
+    card(pen, c)
+    const known = phase(time, COME - 0.4, COME + 0.2)
+    text(pen, c.x + 16, c.y + (narrow ? 22 : 27), view.L('SMN2 유전자의 RNA', 'RNA from the SMN2 gene'), 1 - known, { size: narrow ? 13 : 14.5, weight: 600, align: 'left' })
+    text(pen, c.x + 16, c.y + (narrow ? 22 : 27), k ? view.L('누시너르센이 붙을 때', 'With nusinersen') : view.L('누시너르센이 없을 때', 'Without nusinersen'), known, { size: narrow ? 13 : 14.5, weight: 600, align: 'left' })
+    const e = narrow ? 46 : 50
+    const e7 = narrow ? 34 : 38
+    const i = narrow ? 58 : 64
+    const y = c.y + (narrow ? 96 : 132)
+    const u = phase(time, LOOP[k], LOOP[k] + 2.2)
+    const drop = phase(time, LOOP[k] + 2.2, LOOP[k] + 3)
+    const side = phase(time, PROT[k] - 0.4, PROT[k] + 0.4)
+    const whole = 2 * e + e7
+    const done = c.x + 18 + (k ? whole : 2 * e) / 2
+    const x = mix(c.x + c.w / 2, done, side)
+    const sit = k ? 0 : phase(time, ...SIT)
+    const bound = k ? phase(time, ZIP[1] + 0.2, ZIP[1] + 1) : 0
+    const h = 20
+    const segs = [
+      { len: e, color: COLOR[6], name: '6', keep: true },
+      { len: i },
+      { len: e7, color: COLOR[7], name: '7', keep: !!k, id: 'seven' },
+      { len: 6 },
+      { len: 26, id: 'site' },
+      { len: i - 32 },
+      { len: e, color: COLOR[8], name: '8', keep: true },
+    ]
+    const grow = phase(time, 0.4, 1.8)
+    pen.save()
+    pen.beginPath(); pen.rect(c.x, c.y + 28, c.w * grow, c.h - 28); pen.clip()
+    splice(pen, x, y, segs, u, {
+      h, drop,
+      on(id, at, s0, s1) {
+        if (id !== 'site') return
+        const mid = at((s0 + s1) / 2)
+        const spot = lit(time, 2, k ? ZIP[1] + 0.2 : SIT[1], 0.4)
+        pen.lineCap = 'butt'
+        if (spot > 0) shape(pen, null, rgba(MARK, spot), 9, () => (pen.moveTo(...at(s0)), pen.lineTo(...at(s1))))
+        if (sit > 0) {
+          blob(pen, mid[0], mid[1] - 9 - 34 * (1 - sit), 17, 10, REP, sit)
+        }
+        aso(pen, at, s0, s1, 16 * (1 - bound), h * 0.62, bound)
+      },
+    })
+    pen.restore()
+    // 붙지 못하고 돌아가는 억제 단백질
+    if (k) {
+      const p = clamp((time - ZIP[1] - 1.4) / 2.4)
+      if (p > 0 && p < 1) {
+        const near = Math.sin(Math.PI * p)
+        blob(pen, x + e7 / 2 + 19 + 30 * (1 - near), y - 22 - 30 * (1 - near), 17, 10, REP, Math.min(1, near * 2))
+      }
+    }
+    // 이름
+    const foot = y + (narrow ? 23 : 27)
+    const word = lit(time, 1.6, LOOP[k] - 0.4, 0.4)
+    const l = x - (2 * e + e7 + 2 * i) / 2
+    text(pen, l + e / 2, foot, view.L('엑손 6', 'Exon 6'), word, { size: 11.5 })
+    text(pen, l + e + i + e7 / 2, foot, view.L('엑손 7', 'Exon 7'), word, { size: 11.5 })
+    text(pen, l + e + i + e7 + i + e / 2, foot, view.L('엑손 8', 'Exon 8'), word, { size: 11.5 })
+    const top = y - (narrow ? 27 : 30)
+    if (!k) text(pen, l + e + i + e7 + 19, top, view.L('억제 단백질', 'Repressor protein'), lit(time, SIT[1], LOOP[0] - 0.3, 0.3), { size: 12, weight: 600, color: REP })
+    else text(pen, l + e + i + e7 + 19, top + 4, 'ASO', lit(time, ZIP[1] + 0.6, ZIP[1] + 1.4, 0.3), { size: 12, weight: 600, color: TEAL })
+    // 고리가 빠지기 전의 모습을 작게 남긴다.
+    const past = phase(time, PROT[k], PROT[k] + 0.8)
+    if (past > 0) {
+      const f = 0.62
+      splice(pen, c.x + 18, c.y + (narrow ? 54 : 78), segs.map((s) => ({ ...s, len: s.len * f, keep: !!s.color })), 0, {
+        h: 11, size: 9.5, alpha: past, left: true,
+        on(id, at, s0, s1) {
+          if (id !== 'site') return
+          const m = at((s0 + s1) / 2)
+          if (k) aso(pen, at, s0, s1, 0, 9, past)
+          else blob(pen, m[0], m[1] - 6, 11, 6.5, REP, past)
+        },
+      })
+      const lx = c.x + 18 + (e + i + e7 + i + e) * f + 9
+      text(pen, lx, c.y + (narrow ? 58 : 82), k ? 'ASO' : view.L('억제 단백질', 'Repressor'), past, { size: 11.5, weight: 600, align: 'left', color: k ? TEAL : REP })
+    }
+    const px = c.x + c.w - (narrow ? 50 : 62)
+    const pa = phase(time, PROT[k], PROT[k] + 0.8)
+    const fade = k ? 1 : 1 - 0.62 * phase(time, PROT[0] + 1.2, PROT[0] + 2.8)
+    protein(pen, px, y - (narrow ? 6 : 8), (narrow ? 1.05 : 1.35) * mix(0.6, 1, pa), k ? FULL : SHORT, pa * fade)
+    text(pen, px, foot, k ? view.L('SMN 단백질', 'SMN protein') : view.L('곧 분해된다', 'Broken down'), phase(time, PROT[k] + 0.4, PROT[k] + 1), { size: 12, weight: 600 })
+    text(pen, x, foot, k ? view.L('엑손 7이 남았다', 'Exon 7 is kept') : view.L('엑손 7이 빠졌다', 'Exon 7 is left out'), side, { size: 12, weight: 600 })
+  }
+
+  function zoom(pen, time, view) {
+    const { zoom: c, narrow } = P
+    const on = phase(time, COME - 1.4, COME - 0.6)
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha = on
+    card(pen, c)
+    text(pen, c.x + 16, c.y + (narrow ? 22 : 25), view.L('엑손 7 바로 뒤 인트론의 글자', 'Letters of the intron just after exon 7'), 1, { size: narrow ? 13 : 14, weight: 600, align: 'left' })
+    const all = (EXON7_END + INTRON).split('')
+    const from = narrow ? 10 : 0
+    const count = narrow ? 22 : 33
+    const pitch = narrow ? 14.6 : 20.4
+    const bw = pitch - (narrow ? 1.6 : 2)
+    const bh = narrow ? 18 : 20
+    const size = narrow ? 10.8 : 12.5
+    const x0 = c.x + c.w / 2 - ((count - 1) * pitch) / 2
+    const y = c.y + (narrow ? 93 : 93)
+    const px = (n) => x0 + (n - from) * pitch
+    const s = 3 + SITE
+    const come = phase(time, COME, ZIP[0])
+    const ay = y - mix(46, narrow ? 24 : 26, come)
+    const drift = mix(narrow ? 20 : 60, 0, come)
+    for (let k = 0; k < LEN; k++) {
+      const t = mix(ZIP[0], ZIP[1], k / LEN)
+      const hot = lit(time, t, t + 0.35, 0.15)
+      if (hot > 0) shape(pen, rgba(MARK, hot), null, 0, () => pen.roundRect(px(s + k) - pitch / 2 - 1, ay - bh / 2 - 6, pitch + 2, y - ay + bh + 12, 4))
+    }
+    shape(pen, null, 'rgb(150,164,166)', 4, () => (pen.moveTo(px(from) - pitch / 2, y + bh / 2 + 1), pen.lineTo(px(from + count - 1) + pitch / 2, y + bh / 2 + 1)))
+    if (!narrow) shape(pen, null, rgba(COLOR[7]), 7, () => (pen.lineCap = 'butt', pen.moveTo(px(0) - pitch / 2, y + bh / 2 + 2.5), pen.lineTo(px(2) + pitch / 2, y + bh / 2 + 2.5)))
+    for (let n = from; n < from + count; n++) base(pen, px(n), y, all[n], bw, bh, 1, size)
+    if (!narrow) text(pen, px(1), y - bh / 2 - 7, view.L('엑손 7', 'Exon 7'), 1, { size: 11.5, weight: 600, color: COLOR[7] })
+    shape(pen, null, rgba(TEAL, come), 5, () => (pen.moveTo(px(s) + drift - bw / 2, ay - bh / 2 - 2), pen.lineTo(px(s + LEN - 1) + drift + bw / 2, ay - bh / 2 - 2)))
+    for (let k = 0; k < LEN; k++) {
+      const bond = clamp((time - mix(ZIP[0], ZIP[1], k / LEN)) * 5)
+      if (bond > 0) shape(pen, null, rgba(INK, 0.75 * bond), 2, () => (pen.moveTo(px(s + k), ay + bh / 2), pen.lineTo(px(s + k), y - bh / 2)))
+      base(pen, px(s + k) + drift, ay, PAIR[all[s + k]], bw, bh, come, size)
+    }
+    const name = view.L('누시너르센(ASO)', 'Nusinersen (ASO)')
+    text(pen, px(s + (LEN - 1) / 2) + drift, ay - bh / 2 - 8, name, come, { size: narrow ? 12 : 13, weight: 600, color: TEAL })
+    pen.restore()
+  }
+
+  function shelf(pen, time, view, k) {
+    const c = P.shelves[k]
+    const { narrow } = P
+    const on = phase(time, COUNT - 0.8, COUNT)
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha = on
+    card(pen, c)
+    text(pen, c.x + (narrow ? 10 : 16), c.y + (narrow ? 20 : 25), k ? view.L('누시너르센이 붙을 때', 'With nusinersen') : view.L('누시너르센이 없을 때', 'Without nusinersen'), 1, { size: narrow ? 12.5 : 14, weight: 600, align: 'left' })
+    if (!narrow) text(pen, c.x + c.w - 16, c.y + 25, view.L('모의 데이터', 'Simulated'), 0.7, { size: 11.5, align: 'right' })
+    const cols = 2
+    const rows = 5
+    const cw = (c.w - (narrow ? 12 : 32)) / cols
+    KEEP[k].forEach((keep, n) => {
+      const col = Math.floor(n / rows)
+      const x = c.x + (narrow ? 8 : 16) + cw * col
+      const y = c.y + (narrow ? 41 : 45) + (n % rows) * (narrow ? 20 : 17)
+      const a = phase(time, COUNT + 0.25 * n, COUNT + 0.25 * n + 0.5)
+      const [e, e7, h] = narrow ? [15, 11, 8] : [32, 24, 9]
+      const segs = [{ len: e, color: COLOR[6], keep: true }, ...(keep ? [{ len: e7, color: COLOR[7], keep: true }] : []), { len: e, color: COLOR[8], keep: true }]
+      splice(pen, x, y, segs, 1, { h, alpha: a, left: true })
+      protein(pen, x + cw - (narrow ? 18 : 42), y, narrow ? 0.34 : 0.42, keep ? FULL : SHORT, a * (keep ? 1 : 0.38))
+    })
+    const kept = KEEP[k].filter(Boolean).length
+    const b = phase(time, COUNT + 3, COUNT + 3.6)
+    const foot = c.y + c.h - (narrow ? 11 : 13)
+    tag(pen, c.x + (narrow ? 13 : 21), foot, narrow ? view.L(`10개 중 ${kept}개에 엑손 7`, `Exon 7 in ${kept} of 10`) : view.L(`RNA 10개 중 ${kept}개에 엑손 7이 있다`, `${kept} of 10 RNAs keep exon 7`), b, { size: narrow ? 12 : 12.5 })
+    pen.restore()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 584] : [722, 508]),
+    setup(view) {
+      setup(view)
+      P.font = view.font
+    },
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      for (const k of [0, 1]) lane(pen, time, view, k)
+      zoom(pen, time, view)
+      for (const k of [0, 1]) shelf(pen, time, view, k)
+    },
+    caption(time, { L }) {
+      if (time < COME - 1) return L('SMN2의 RNA에서는 엑손 7 뒤에 억제 단백질이 앉아 엑손 7이 고리와 함께 빠지기 쉽다. 이렇게 만들어진 단백질은 곧 분해된다.', 'In SMN2 RNA, a repressor protein sits just after exon 7, so exon 7 is often looped out. The protein made this way is soon broken down.')
+      if (time < LOOP[1] - 0.6) return L('누시너르센은 열여덟 글자의 ASO다. 억제 단백질이 앉던 자리와 짝을 이루어 그 자리를 먼저 차지한다.', 'Nusinersen is an ASO of eighteen letters. It pairs with the spot where the repressor would sit and takes the place first.')
+      if (time < COUNT - 0.4) return L('엑손 7이 남으면 기능이 온전한 SMN 단백질이 만들어진다.', 'With exon 7 kept, fully working SMN protein is made.')
+      return L('누시너르센은 척수성 근위축증의 치료제로 2016년에 미국 식품의약국(FDA)의 승인을 받았다. 자폐의 치료제는 아니다. RNA의 수는 모의 데이터다.', 'The FDA approved nusinersen in 2016 to treat spinal muscular atrophy. It is not a treatment for autism. The RNA counts are simulated.')
+    },
+    alt: ({ L }) => L('누시너르센이 SMN2 RNA의 인트론 7에 붙으면 억제 단백질이 앉지 못하고, 엑손 7이 든 RNA와 SMN 단백질이 늘어난다', 'When nusinersen binds intron 7 of SMN2 RNA, the repressor protein cannot sit there, and more RNAs keep exon 7 and yield SMN protein'),
+  })
+})()
+</script>
+</body>
+</html>

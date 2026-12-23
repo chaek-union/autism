@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 글자가 다른 RNA만 골라 줄이기</title>
+</head>
+<body>
+<noscript><img src="one-letter-silencing.png" alt="변이 글자에 맞춘 ASO는 변이 RNA를 더 많이 줄였고, ASO를 넣은 배양 뉴런의 신경돌기는 대조 뉴런과 비슷한 길이로 자랐다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 42장 변이 특이적 침묵. PPP2R5D E198K(c.592G>A), Young et al. 2025.
+ *
+ * 서열은 ENST00000485511의 c.592 주변이고 ASO는 논문 그림 5A의 ASO243(UCAUCUUUCUCUGGGUCAAA)이다. 짝은 코드에서 계산한다.
+ * 남은 RNA의 비율: 넣은 지 4주에 변이 RNA는 81%, 기준 RNA는 36% 줄었다(ASO243).
+ * 신경돌기의 평균 길이(µm): 배양 11일 49.33, 59.04, 54.78, 배양 35일 123.9, 148.5, 126.9(대조, 변이, 변이+ASO243).
+ * 그 사이의 길이는 직선으로 이었다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const VIOLET = [150, 112, 168]
+  const WHITE = [255, 255, 255]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], U: [214, 106, 84] }
+  const PAIR = { A: 'U', U: 'A', G: 'C', C: 'G' }
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const lit = (t, a, b, f = 0.5) => phase(t, a, a + f) * (1 - phase(t, b, b + f))
+
+  let P
+  function text(pen, x, y, str, alpha = 1, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function shape(pen, fill, stroke, width, path) {
+    pen.beginPath()
+    path()
+    if (fill) (pen.fillStyle = fill), pen.fill()
+    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+  }
+  function card(pen, { x, y, w, h }, r = 6) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    shape(pen, '#fff', null, 0, () => pen.roundRect(x, y, w, h, r))
+    pen.restore()
+  }
+  /** 노란 형광을 깐 이름표 */
+  function tag(pen, x, y, str, alpha, { size = 12, align = 'left', fill = MARK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `600 ${size}px ${P.font}`
+    const w = pen.measureText(str).width
+    const left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2
+    shape(pen, rgba(fill, 0.85 * alpha), null, 0, () => pen.roundRect(left - 5, y - size - 1, w + 10, size + 7, 4))
+    text(pen, left, y, str, alpha, { size, weight: 600, align: 'left' })
+  }
+  /** 염기 한 글자 */
+  function base(pen, x, y, ch, w, h, alpha = 1, size = 12) {
+    if (alpha <= 0) return
+    shape(pen, rgba(BASE[ch], alpha), null, 0, () => pen.roundRect(x - w / 2, y - h / 2, w, h, 3))
+    text(pen, x, y + size * 0.36, ch, alpha, { size, weight: 600, color: WHITE })
+  }
+  /** 단백질을 자르거나 가리는 덩어리 모양의 단백질 */
+  function blob(pen, x, y, rx, ry, color, alpha) {
+    if (alpha <= 0) return
+    shape(pen, rgba(color, alpha), rgba(WHITE, alpha), 1.4, () => pen.ellipse(x, y, rx, ry, 0, 0, 7))
+  }
+  const REF = 'GAGUUUGACCCAGAGGAAGAUGAGCCC' // c.577~603
+  const SPOT = 15 // c.592
+  const START = 3 // ASO가 붙는 첫 글자
+  const ASO = 'UCAUCUUUCUCUGGGUCAAA'.split('').reverse() // RNA와 나란히 놓으려고 뒤집었다
+  const SEQ = [REF, REF.slice(0, SPOT) + 'A' + REF.slice(SPOT + 1)]
+  const LEFT = [0.64, 0.19]
+  const DAYS = [0, 11, 35]
+  const LENGTH = [[0, 49.33, 123.9], [0, 59.04, 148.5], [0, 54.78, 126.9]]
+
+  // 시각(초)
+  const COME = [4.4, 6]
+  const OFF = 9.4
+  const CUT = 11.2
+  const COUNT = 14
+  const GROW = [18.4, 27.4]
+  const END = 34
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 664 : 508
+    const top = narrow ? { x: 8, y: 8, w: 334, h: 244 } : { x: 14, y: 12, w: 694, h: 236 }
+    const count = narrow ? { x: 8, y: 260, w: 334, h: 140 } : { x: 14, y: 258, w: 228, h: 238 }
+    const dish = narrow ? { x: 8, y: 408, w: 334, h: 248 } : { x: 252, y: 258, w: 456, h: 238 }
+    P = { W, H, top, count, dish, narrow }
+  }
+
+  function strands(pen, time, view) {
+    const { narrow } = P
+    const c = { ...P.top, y: P.top.y + ((P.H - P.top.h) / 2 - P.top.y - 14) * (1 - phase(time, COUNT - 1.4, COUNT - 0.5)) }
+    card(pen, c)
+    text(pen, c.x + 16, c.y + (narrow ? 22 : 27), view.L('PPP2R5D 유전자의 두 가지 RNA', 'Two kinds of RNA from the PPP2R5D gene'), 1, { size: narrow ? 13 : 14.5, weight: 600, align: 'left' })
+    const from = narrow ? 3 : 0
+    const count = narrow ? 22 : 27
+    const pitch = narrow ? 14.6 : 24.2
+    const bw = pitch - (narrow ? 1.6 : 2.4)
+    const bh = narrow ? 18 : 20
+    const size = narrow ? 10.8 : 13
+    const x0 = c.x + c.w / 2 - ((count - 1) * pitch) / 2
+    const px = (n) => x0 + (n - from) * pitch
+    for (const k of [0, 1]) {
+      const y = c.y + (narrow ? 102 : 101) + k * (narrow ? 104 : 98)
+      const cut = k ? phase(time, CUT, CUT + 0.7) : 0
+      const shift = (n) => (n >= SPOT ? 1 : -1) * (narrow ? 4 : 9) * cut
+      const come = phase(time, ...COME)
+      const off = k ? 0 : phase(time, OFF - 0.8, OFF + 0.6)
+      const lift = mix(narrow ? 42 : 46, narrow ? 24 : 27, come) + (narrow ? 14 : 14) * off
+      const ay = y - lift
+      const alpha = come * (1 - 0.72 * off)
+      // 다른 글자
+      const m = Math.max(phase(time, 1.4, 2), 0)
+      shape(pen, rgba(MARK, m), null, 0, () => pen.roundRect(px(SPOT) + shift(SPOT) - pitch / 2 - 1.5, y - bh / 2 - 4, pitch + 3, bh + 8, 4))
+      for (const [a, b] of [[from, SPOT - 1], [SPOT, from + count - 1]]) shape(pen, null, 'rgb(150,164,166)', 4, () => (pen.moveTo(px(a) + shift(a) - pitch / 2, y + bh / 2 + 1), pen.lineTo(px(b) + shift(b) + pitch / 2, y + bh / 2 + 1)))
+      for (let n = from; n < from + count; n++) base(pen, px(n) + shift(n), y, SEQ[k][n], bw, bh, 1, size)
+      const pairs = ASO.filter((ch, i) => PAIR[SEQ[k][START + i]] === ch).length
+      ASO.forEach((ch, i) => {
+        const n = START + i
+        const ok = PAIR[SEQ[k][n]] === ch
+        const bond = clamp((time - COME[1] - i * 0.06) * 5) * (1 - off)
+        const x = px(n)
+        if (ok && bond > 0) shape(pen, null, rgba(INK, 0.75 * bond), 2, () => (pen.moveTo(x, ay + bh / 2), pen.lineTo(x + shift(n), y - bh / 2)))
+        base(pen, x, ay - (ok ? 0 : 5 * come), ch, bw, bh, alpha, size)
+      })
+      shape(pen, null, rgba(TEAL, alpha), 5, () => (pen.moveTo(px(START) - bw / 2, ay - bh / 2 - 3 - (narrow ? 2 : 3)), pen.lineTo(px(START + ASO.length - 1) + bw / 2, ay - bh / 2 - 3 - (narrow ? 2 : 3))))
+      text(pen, px(START) - bw / 2 - 8, ay + 4, 'ASO', narrow ? 0 : alpha, { size: 13, weight: 600, align: 'right', color: TEAL })
+      if (narrow) text(pen, px(START + ASO.length - 1) + bw / 2, ay - bh / 2 - 10, 'ASO', alpha, { size: 12, weight: 600, align: 'right', color: TEAL })
+      const foot = y + bh / 2 + (narrow ? 17 : 18)
+      text(pen, c.x + (narrow ? 10 : 24), foot, k ? view.L('변이 RNA', 'Variant RNA') : view.L('기준 RNA', 'Reference RNA'), 1, { size: 12.5, weight: 600, align: 'left' })
+      const word = phase(time, COME[1] + 1.4, COME[1] + 2)
+      const str = k ? view.L(`${ASO.length}글자가 모두 맞는다`, `All ${ASO.length} letters pair`) : view.L(`${ASO.length}글자 중 ${ASO.length - pairs}글자가 맞지 않는다`, `${ASO.length - pairs} of ${ASO.length} letters does not pair`)
+      text(pen, c.x + c.w - (narrow ? 10 : 24), foot, str, word, { size: 12, weight: k ? 600 : 400, align: 'right' })
+      // RNase H
+      if (k) {
+        const arrive = phase(time, CUT - 1.6, CUT - 0.3)
+        const leave = phase(time, CUT + 1, CUT + 2)
+        const a = arrive * (1 - leave)
+        const x = px(SPOT) - pitch / 2 + mix(60, 0, arrive)
+        const ey = y + bh / 2 + (narrow ? 11 : 12)
+        blob(pen, x, ey, 17, 8.5, VIOLET, a)
+        text(pen, x - 22, ey + 6, 'RNase H', a, { size: 12, weight: 600, align: 'right', color: VIOLET })
+      }
+    }
+  }
+
+  function remaining(pen, time, view) {
+    const { count: c, narrow } = P
+    const on = phase(time, COUNT - 0.6, COUNT + 0.2)
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha = on
+    card(pen, c)
+    text(pen, c.x + 16, c.y + (narrow ? 22 : 27), view.L('ASO를 넣고 4주 뒤의 RNA', narrow ? 'RNA four weeks after the ASO' : 'RNA after four weeks'), 1, { size: narrow ? 13 : 14, weight: 600, align: 'left' })
+    for (const k of [0, 1]) {
+      const y = c.y + (narrow ? 42 : 52) + k * (narrow ? 0 : 94)
+      const x = c.x + 16 + (narrow ? k * 160 : 0)
+      const cols = narrow ? 4 : 5
+      const total = 20
+      const left = Math.round(total * LEFT[k])
+      const gap = narrow ? 34 : 39
+      text(pen, x, y + 4, k ? view.L('변이 RNA', 'Variant RNA') : view.L('기준 RNA', 'Reference RNA'), 1, { size: 12, weight: 600, align: 'left' })
+      for (let n = 0; n < total; n++) {
+        const gone = n >= left ? phase(time, COUNT + 0.8 + (total - n) * 0.13, COUNT + 1.3 + (total - n) * 0.13) : 0
+        const sx = x + (n % cols) * gap
+        const sy = y + 19 + Math.floor(n / cols) * (narrow ? 11 : 12)
+        pen.lineCap = 'round'
+        shape(pen, null, rgba(INK, 0.7 * (1 - gone) + 0.1), 2.4, () => {
+          for (let i = 0; i <= 12; i++) pen[i ? 'lineTo' : 'moveTo'](sx + ((gap - 11) * i) / 12, sy + 1.8 * Math.sin(i * 1.05))
+        })
+        if (gone < 1) shape(pen, rgba(k ? BASE.A : BASE.G, 1 - gone), rgba(WHITE, 1 - gone), 1, () => pen.arc(sx + (gap - 11) / 2, sy, 3.4, 0, 7))
+      }
+      const a = phase(time, COUNT + 3.2, COUNT + 3.8)
+      tag(pen, narrow ? x + 4 : c.x + c.w - 16, narrow ? c.y + c.h - 10 : y + 4, view.L(`${Math.round(100 * (1 - LEFT[k]))}% 줄었다`, `${Math.round(100 * (1 - LEFT[k]))}% less`), a, { size: 12, align: narrow ? 'left' : 'right' })
+    }
+    pen.restore()
+  }
+
+  function dish(pen, time, view) {
+    const { dish: c, narrow } = P
+    const on = phase(time, GROW[0] - 1.4, GROW[0] - 0.6)
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha = on
+    card(pen, c)
+    text(pen, c.x + 16, c.y + (narrow ? 22 : 27), view.L('배양 접시의 뉴런', 'Neurons in a culture dish'), 1, { size: narrow ? 13 : 14, weight: 600, align: 'left' })
+    const day = mix(0, 35, clamp((time - GROW[0]) / (GROW[1] - GROW[0])))
+    text(pen, c.x + c.w - 16, c.y + (narrow ? 22 : 27), view.L(`배양 ${Math.round(day)}일`, `Day ${Math.round(day)}`), 1, { size: 13, weight: 600, align: 'right' })
+    const names = [view.L('변이를 바로잡은 대조 뉴런', 'Control: variant corrected'), view.L('변이가 있는 뉴런', 'With the variant'), view.L('변이가 있는 뉴런에 ASO를 넣음', 'With the variant, given the ASO')]
+    const unit = narrow ? 1.42 : 2.1
+    for (const k of [0, 1, 2]) {
+      const y = c.y + (narrow ? 72 : 74) + k * (narrow ? 68 : 66)
+      const x = c.x + (narrow ? 32 : 40)
+      const len = day < DAYS[1] ? mix(0, LENGTH[k][1], day / DAYS[1]) : mix(LENGTH[k][1], LENGTH[k][2], (day - DAYS[1]) / (DAYS[2] - DAYS[1]))
+      const color = [92, 126, 178]
+      text(pen, x + 16, y - 17, names[k], 1, { size: 12, weight: 600, align: 'left' })
+      const tip = x + 10 + len * unit
+      pen.lineCap = 'round'
+      pen.lineJoin = 'round'
+      // 짧은 돌기
+      for (const g of [2.2, 3.3, 4.2]) shape(pen, null, rgba(color), 2, () => (pen.moveTo(x, y), pen.quadraticCurveTo(x + 14 * Math.cos(g), y + 14 * Math.sin(g), x + 19 * Math.cos(g + 0.25), y + 19 * Math.sin(g + 0.25))))
+      const wave = (u) => 3 * Math.sin(u * 0.045 + k * 0.9) * clamp(u / 30)
+      if (len > 0) shape(pen, null, rgba(color), 3, () => {
+        for (let u = 0; u <= len * unit; u += 3) pen[u ? 'lineTo' : 'moveTo'](x + 10 + u, y + wave(u))
+        pen.lineTo(tip, y + wave(len * unit))
+      })
+      const ty = y + wave(len * unit)
+      for (const g of [-0.7, 0, 0.7]) shape(pen, null, rgba(color), 1.8, () => (pen.moveTo(tip, ty), pen.lineTo(tip + 7 * Math.cos(g), ty + 7 * Math.sin(g))))
+      shape(pen, rgba(color), rgba(WHITE), 1.5, () => pen.arc(x, y, 11, 0, 7))
+      shape(pen, rgba(WHITE, 0.65), null, 0, () => pen.arc(x, y, 4.5, 0, 7))
+      const a = phase(time, GROW[1] + 0.2, GROW[1] + 0.8)
+      tag(pen, tip + 16, ty + 4, view.L(`${Math.round(LENGTH[k][2])} µm`, `${Math.round(LENGTH[k][2])} µm`), a, { size: 12 })
+      if (a > 0) {
+        // 대조 뉴런의 길이
+        pen.save()
+        pen.setLineDash([3, 3])
+        const gx = x + 10 + LENGTH[0][2] * unit
+        shape(pen, null, rgba(INK, 0.35 * a), 1.2, () => (pen.moveTo(gx, y - 13), pen.lineTo(gx, y + 15)))
+        pen.restore()
+      }
+    }
+    pen.restore()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 664] : [722, 508]),
+    setup(view) {
+      setup(view)
+      P.font = view.font
+    },
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      strands(pen, time, view)
+      remaining(pen, time, view)
+      dish(pen, time, view)
+    },
+    caption(time, { L }) {
+      if (time < COME[0] - 0.2) return L('변이가 한쪽 복사본에만 있으면 두 가지 RNA가 만들어진다. 두 RNA는 글자 하나(G와 A)만 다르다.', 'When only one copy of the gene carries the variant, two kinds of RNA are made. They differ by a single letter, G or A.')
+      if (time < COUNT - 0.6) return L('ASO를 변이 글자에 맞추어 만들면 변이 RNA에 더 단단히 붙는다. 그 자리를 RNase H가 자른다.', 'An ASO matched to the variant letter holds the variant RNA more firmly, and RNase H cuts it there.')
+      if (time < GROW[0] - 1) return L('변이 RNA가 훨씬 많이 줄었다. 한 글자 차이로 가려내므로 기준 RNA도 일부 줄었다.', 'Variant RNA fell far more. Because only one letter tells them apart, some reference RNA was lost too.')
+      return L('이 ASO를 넣은 뉴런의 신경돌기는 대조 뉴런과 비슷한 길이로 자랐다(Young et al. 2025). 배양한 세포에서 본 결과이고, 사람에게 쓰는 치료는 아니다.', 'Neurons given this ASO grew neurites about as long as the control neurons did (Young et al. 2025). This was seen in cultured cells and is not a treatment used in people.')
+    },
+    alt: ({ L }) => L('변이 글자에 맞춘 ASO는 변이 RNA를 더 많이 줄였고, ASO를 넣은 배양 뉴런의 신경돌기는 대조 뉴런과 비슷한 길이로 자랐다', 'An ASO matched to the variant letter reduced variant RNA more, and cultured neurons given the ASO grew neurites about as long as the controls'),
+  })
+})()
+</script>
+</body>
+</html>
