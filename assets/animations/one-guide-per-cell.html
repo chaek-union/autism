@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세포마다 다른 안내서가 들어가고 안내서와 RNA를 함께 읽는 과정</title>
+</head>
+<body>
+<noscript><img src="one-guide-per-cell.png" alt="세포 스무 개를 하나씩 읽은 표. 안내서가 같은 세포끼리 모으면 유전자마다 달라진 RNA가 드러난다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 31장. Perturb-seq.
+ *
+ * 바이러스 하나가 안내서 하나를 세포에 넣는다. 세포마다 바뀐 유전자가 달라지고, 세포를 하나씩 읽어 안내서와
+ * RNA의 양을 한 줄에 적는다. 줄을 안내서끼리 모으면 섞여 있을 때 보이지 않던 차이가 드러난다.
+ * 세포 스무 개와 RNA의 양은 모의 데이터다. 세포의 색과 줄의 색은 같은 안내서를 뜻한다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const KIND = [
+    { name: null, color: [116, 132, 135] },
+    { name: 'A', color: [204, 96, 74] },
+    { name: 'B', color: [82, 116, 170] },
+    { name: 'C', color: [142, 102, 160] },
+  ]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const CELLS = 20
+  const GENES = 10
+  // 모의 데이터: 유전자마다 평소의 RNA 양과, 안내서마다 달라지는 유전자
+  const USUAL = [0.52, 0.3, 0.74, 0.62, 0.26, 0.68, 0.44, 0.78, 0.34, 0.58]
+  const SHIFT = [{}, { 2: 0.14, 3: 0.08, 6: 0.94 }, { 4: 0.86, 5: 0.1 }, { 0: 0.95, 7: 0.16, 9: 0.08 }]
+
+  const DATA = (() => {
+    const random = seeded(8)
+    const shuffle = (list) => {
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1))
+        ;[list[i], list[j]] = [list[j], list[i]]
+      }
+      return list
+    }
+    const kinds = shuffle(Array.from({ length: CELLS }, (_, i) => i % 4))
+    const order = shuffle(Array.from({ length: CELLS }, (_, i) => i))
+    const cells = kinds.map((kind, i) => ({
+      kind,
+      row: order.indexOf(i),
+      rna: USUAL.map((u, g) => clamp((SHIFT[kind][g] ?? u) + 0.2 * (random() - 0.5))),
+      jx: random() - 0.5,
+      jy: random() - 0.5,
+      from: random(),
+      wave: random() * 6,
+      edge: Array.from({ length: 10 }, () => 0.93 + 0.1 * random()),
+      land: 0,
+    }))
+    const sorted = [...cells].sort((a, b) => a.kind - b.kind || a.row - b.row)
+    sorted.forEach((c, i) => (c.place = i))
+    shuffle(cells.map((_, i) => i)).forEach((i, k) => (cells[i].land = 1.4 + 0.24 * k))
+    return cells
+  })()
+
+  // 시각(초)
+  const FLY = 1.6 // 바이러스가 닿기까지
+  const READ = 9.6 // 첫 세포를 읽는 시각
+  const REST = 12.6 // 나머지 세포를 읽는 시각
+  const STEP = 0.34
+  const SORT = [20.4, 23]
+  const LOOK = [24, 25.7, 27.4]
+  const END = 32
+  const readAt = (row) => (row === 0 ? READ : REST + STEP * (row - 1))
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 578, cols: 5, px: 65, py: 54, cx: 45, cy: 60, r: 23, tx: 10, ty: 296, tag: 42, gw: 28.6, rh: 12.6, split: 6, narrow, font }
+      : { W: 722, H: 432, cols: 4, px: 70, py: 72, cx: 50, cy: 82, r: 29, tx: 330, ty: 62, tag: 50, gw: 32.4, rh: 16.4, split: 8, narrow, font }
+    P.spot = DATA.map((c, i) => {
+      const col = i % P.cols
+      const row = Math.floor(i / P.cols)
+      return [P.cx + P.px * col + c.jx * 7, P.cy + P.py * row + (col % 2 ? P.py * 0.14 : -P.py * 0.06) + c.jy * 6]
+    })
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 안내서 RNA 한 가닥 */
+  function strand(pen, x, y, long, color, alpha, width = 2.6) {
+    pen.strokeStyle = rgba(color, alpha)
+    pen.lineWidth = width
+    pen.lineCap = 'round'
+    pen.beginPath()
+    for (let i = 0; i <= 12; i++) {
+      const u = i / 12 - 0.5
+      const at = [x + u * long, y + Math.sin(u * 13) * long * 0.13]
+      i ? pen.lineTo(...at) : pen.moveTo(...at)
+    }
+    pen.stroke()
+    pen.lineCap = 'butt'
+  }
+
+  function virus(pen, x, y, r, color, alpha, turn) {
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.strokeStyle = 'rgb(118,128,112)'
+    pen.fillStyle = 'rgb(118,128,112)'
+    pen.lineWidth = 1.4
+    for (let i = 0; i < 9; i++) {
+      const a = turn + (i * Math.PI * 2) / 9
+      pen.beginPath()
+      pen.moveTo(x + r * Math.cos(a), y + r * Math.sin(a))
+      pen.lineTo(x + (r + 3.4) * Math.cos(a), y + (r + 3.4) * Math.sin(a))
+      pen.stroke()
+      pen.beginPath()
+      pen.arc(x + (r + 4) * Math.cos(a), y + (r + 4) * Math.sin(a), 1.5, 0, Math.PI * 2)
+      pen.fill()
+    }
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fillStyle = 'rgb(240,242,234)'
+    pen.fill()
+    pen.stroke()
+    strand(pen, x, y, r * 1.35, color, 1, 2.4)
+    pen.restore()
+  }
+
+  /** 세포. got은 안내서가 들어와 유전자가 바뀐 정도 */
+  function cell(pen, c, x, y, r, got, L) {
+    const { color, name } = KIND[c.kind]
+    const spots = c.edge.map((e, i) => {
+      const a = (Math.PI * 2 * i) / c.edge.length
+      return [x + r * e * Math.cos(a), y + r * e * Math.sin(a)]
+    })
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+    pen.beginPath()
+    pen.moveTo(...mid(spots.at(-1), spots[0]))
+    spots.forEach((p, i) => pen.quadraticCurveTo(...p, ...mid(p, spots[(i + 1) % spots.length])))
+    pen.closePath()
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.fillStyle = rgba(color, 0.2 * got)
+    pen.fill()
+    pen.strokeStyle = rgba(color.map((v, k) => mix([150, 164, 166][k], v, got)), 0.9)
+    pen.lineWidth = 1.5
+    pen.stroke()
+    pen.beginPath()
+    pen.ellipse(x, y, r * 0.55, r * 0.5, 0, 0, Math.PI * 2)
+    pen.fillStyle = `rgb(${color.map((v, k) => Math.round(mix([206, 215, 217][k], v, got))).join(',')})`
+    pen.fill()
+    if (got > 0 && r > 12) text(pen, x, y + (name ? r * 0.22 : r * 0.16), name ?? L('대조', 'ctrl'), got, { size: name ? r * 0.64 : Math.max(11, r * 0.42), align: 'center', color: [255, 255, 255], weight: 700 })
+  }
+
+  /** 처음 몇 초 동안 세포 하나를 크게 보인다. 안내서가 Cas9과 함께 유전자 A에 닿아 바꾼다. */
+  function closeup(pen, time, L) {
+    const alpha = 1 - phase(time, READ - 2.4, READ - 1.8)
+    if (alpha <= 0) return
+    const { narrow } = P
+    const [x, y, r] = narrow ? [175, 442, 112] : [528, 236, 150]
+    const u = r / 150
+    const red = KIND[1].color
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.beginPath()
+    pen.ellipse(x, y, r * 1.12, r, 0, 0, Math.PI * 2)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.strokeStyle = 'rgb(150,164,166)'
+    pen.lineWidth = 2
+    pen.stroke()
+    pen.beginPath()
+    pen.ellipse(x, y + 18 * u, r * 0.92, r * 0.52, 0, 0, Math.PI * 2)
+    pen.fillStyle = 'rgb(226,233,234)'
+    pen.fill()
+    text(pen, x, y + 86 * u, L('세포핵', 'Nucleus'), 1, { size: narrow ? 12 : 13, align: 'center', color: [92, 108, 110] })
+    // 핵 안의 DNA와 유전자 셋
+    const gy = y + 34 * u
+    const gene = (k) => x + (k - 1) * 82 * u
+    const done = phase(time, 4.9, 5.5)
+    for (const side of [0, Math.PI]) {
+      pen.strokeStyle = 'rgba(38,56,58,0.42)'
+      pen.lineWidth = 1.8
+      pen.beginPath()
+      for (let i = 0; i <= 90; i++) {
+        const px = x + (i / 90 - 0.5) * 254 * u
+        const py = gy + 6 * u * Math.sin((i / 90) * 44 + side)
+        i ? pen.lineTo(px, py) : pen.moveTo(px, py)
+      }
+      pen.stroke()
+    }
+    ;['A', 'B', 'C'].forEach((name, k) => {
+      const w = 56 * u
+      const h = 23 * u
+      pen.beginPath()
+      pen.roundRect(gene(k) - w / 2, gy - h / 2, w, h, 4)
+      pen.fillStyle = k ? 'rgb(120,136,139)' : `rgb(${red.map((v, i) => Math.round(mix([120, 136, 139][i], v, done))).join(',')})`
+      pen.fill()
+      if (!k && done > 0) {
+        pen.fillStyle = rgba([226, 233, 234], done)
+        pen.fillRect(gene(k) + 12 * u, gy - h / 2 - 1, 5 * u, h + 2)
+      }
+      text(pen, gene(k) - (k ? 0 : 6 * u * done), gy + 5 * u, name, 1, { size: Math.max(12, 15 * u), align: 'center', color: [255, 255, 255], weight: 700 })
+    })
+    // 바이러스가 닿고 안내서가 핵으로 들어가 Cas9과 만난다
+    const near = phase(time, 0.3, 1.8)
+    const into = phase(time, 2, 3.3)
+    const meet = phase(time, 3.3, 4.3)
+    const top = y - r - 20 * u
+    const vx = mix(x + 120 * u, x + 26 * u, near)
+    const vy = mix(top - (narrow ? 14 : 30), top + 4, near)
+    virus(pen, vx, vy, 23 * u, red, 1 - phase(time, 3.4, 4.2), 0.3)
+    const nine = [gene(1) - 6 * u, y - 14 * u]
+    const over = [gene(0) + 14 * u, gy - 18 * u]
+    const cx = mix(nine[0], over[0], meet)
+    const cy = mix(nine[1], over[1], meet)
+    const away = 1 - phase(time, 5.6, 6.2)
+    pen.globalAlpha = alpha * away
+    pen.beginPath()
+    pen.ellipse(cx, cy, 25 * u, 17 * u, 0, 0, Math.PI * 2)
+    pen.fillStyle = 'rgb(204,215,225)'
+    pen.fill()
+    pen.strokeStyle = 'rgb(126,146,168)'
+    pen.lineWidth = 1.6
+    pen.stroke()
+    if (into > 0) strand(pen, mix(vx, cx, into), mix(vy, cy, into), 30 * u, red, 1, 3.4)
+    text(pen, cx + 31 * u, cy + 1, 'Cas9', 1 - phase(time, 3.3, 3.7), { size: narrow ? 12 : 13, color: [70, 90, 116] })
+    pen.globalAlpha = alpha
+    text(pen, vx + 36 * u, vy + 3, L('바이러스', 'Virus'), near * (1 - phase(time, 3.4, 4)), { size: narrow ? 12 : 13 })
+    text(pen, x + 40 * u, y - 62 * u, L('안내서 RNA', 'Guide RNA'), phase(time, 2.4, 2.8) * (1 - phase(time, 4.2, 4.6)), { size: narrow ? 12 : 13, color: red })
+    text(pen, x, y - 62 * u, L('유전자 A가 바뀌었다', 'Gene A is changed'), done, { size: narrow ? 12.5 : 14, align: 'center', color: red })
+    pen.restore()
+  }
+
+  const shade = (v) => {
+    const k = v ** 1.15
+    return `rgb(${Math.round(mix(247, 22, k))},${Math.round(mix(250, 92, k))},${Math.round(mix(249, 92, k))})`
+  }
+  const rowY = (c, sort) => P.ty + mix(c.row * P.rh, c.place * P.rh + c.kind * P.split, sort)
+
+  function paint(pen, time, { L }) {
+    const { W, H, r, tx, ty, tag, gw, rh, split, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const sort = phase(time, ...SORT)
+    const small = narrow ? 12 : 13
+
+    text(pen, narrow ? 10 : 16, narrow ? 20 : 28, L('세포', 'Cells'), 1, { size: narrow ? 13 : 14.5 })
+    text(pen, narrow ? 340 : 296, narrow ? 20 : 28, L('세포 하나에 안내서 하나', 'One guide per cell'), phase(time, 2.6, 3.4), { size: small, align: 'right', color: DEEP })
+
+    // 표
+    const board = phase(time, READ - 1.6, READ - 0.8)
+    if (board > 0) {
+      pen.save()
+      pen.globalAlpha = board
+      pen.save()
+      pen.shadowColor = 'rgba(28,52,56,0.2)'
+      pen.shadowBlur = 9
+      pen.shadowOffsetY = 2.5
+      pen.fillStyle = '#fff'
+      pen.beginPath()
+      pen.roundRect(tx - 6, ty - 6, tag + gw * GENES + 12, rh * CELLS + split * 3 * sort + 11, 5)
+      pen.fill()
+      pen.restore()
+      text(pen, tx, ty - (narrow ? 14 : 15), L('안내서', 'Guide'), 1, { size: small })
+      text(pen, tx + tag + 4, ty - (narrow ? 14 : 15), L('유전자 열 개의 RNA 양', narrow ? 'RNA from ten genes' : 'Amount of RNA from ten genes'), 1, { size: small })
+      text(pen, tx + tag + gw * GENES, ty - (narrow ? 14 : 15), L('모의 데이터', 'Simulated data'), 1, { size: narrow ? 11 : 12, align: 'right', weight: 400, color: [96, 112, 114] })
+      pen.restore()
+    }
+    for (const c of DATA) {
+      const start = readAt(c.row)
+      const slow = c.row === 0 ? 1.7 : 1
+      const seen = phase(time, start + 0.6 * slow, start + 0.8 * slow)
+      if (seen <= 0) continue
+      const y = rowY(c, sort)
+      pen.fillStyle = rgba(KIND[c.kind].color, seen)
+      pen.fillRect(tx, y, tag - 4, rh - 1.6)
+      text(pen, tx + (tag - 4) / 2, y + rh / 2 + 3.2, KIND[c.kind].name ?? L('대조', 'ctrl'), seen, { size: 11, align: 'center', color: [255, 255, 255], weight: 700 })
+      const wrote = clamp((time - start - 0.8 * slow) / (0.9 * slow)) * GENES
+      for (let g = 0; g < GENES; g++) {
+        const on = clamp(wrote - g)
+        if (on <= 0) break
+        pen.globalAlpha = on
+        pen.fillStyle = shade(c.rna[g])
+        pen.fillRect(tx + tag + g * gw, y, gw - 1.6, rh - 1.6)
+        pen.globalAlpha = 1
+      }
+      if (wrote > 0 && wrote < GENES) strand(pen, tx + tag + wrote * gw + 4, y + rh / 2, 22, DEEP, 1, 2.2)
+    }
+
+    // 안내서마다 달라진 유전자
+    const names = [null, 'A', 'B', 'C']
+    for (let k = 1; k < 4; k++) {
+      const on = phase(time, LOOK[k - 1], LOOK[k - 1] + 0.5)
+      if (on <= 0) continue
+      const y = ty + k * (CELLS / 4) * rh + k * split
+      for (const g of Object.keys(SHIFT[k]).map(Number)) {
+        pen.strokeStyle = rgba(MARK, on)
+        pen.lineWidth = 3.4
+        pen.beginPath()
+        pen.roundRect(tx + tag + g * gw - 1.8, y - 1.8, gw + 2, (CELLS / 4) * rh + 2, 2.5)
+        pen.stroke()
+      }
+    }
+
+    closeup(pen, time, L)
+
+    // 세포와 바이러스
+    DATA.forEach((c, i) => {
+      const [x, y] = P.spot[i]
+      const start = readAt(c.row)
+      const slow = c.row === 0 ? 1.7 : 1
+      const got = phase(time, c.land + FLY + 0.2, c.land + FLY + 0.9)
+      const gone = phase(time, start, start + 0.25)
+      pen.save()
+      pen.globalAlpha = 1 - 0.62 * gone
+      cell(pen, c, x, y, r, got, L)
+      pen.restore()
+      const near = phase(time, c.land - 0.6, c.land + FLY)
+      const into = phase(time, c.land + FLY, c.land + FLY + 0.6)
+      if (near > 0 && into < 1) {
+        const side = c.from < 0.5 ? -1 : 1
+        const far = [x + side * (40 + 50 * c.from), Math.max(narrow ? 40 : 52, y - 74 - 40 * c.from)]
+        const touch = [x + side * r * 0.62, y - r * 0.92]
+        const vx = mix(far[0], touch[0], near)
+        const vy = mix(far[1], touch[1], near) + 3 * Math.sin(3 * time + c.wave) * (1 - near)
+        virus(pen, vx, vy, narrow ? 8.5 : 10.5, KIND[c.kind].color, clamp(near * 5) * (1 - into), c.wave + 0.4 * time)
+        if (into > 0) strand(pen, mix(vx, x, into), mix(vy, y, into), narrow ? 13 : 17, KIND[c.kind].color, 1)
+      }
+    })
+    // 읽으러 가는 세포
+    DATA.forEach((c, i) => {
+      const start = readAt(c.row)
+      const slow = c.row === 0 ? 1.7 : 1
+      const go = phase(time, start, start + 0.8 * slow)
+      if (go <= 0 || go >= 1) return
+      const [x, y] = P.spot[i]
+      pen.save()
+      pen.globalAlpha = 1 - phase(time, start + 0.62 * slow, start + 0.8 * slow)
+      cell(pen, c, mix(x, tx + tag / 2, go), mix(y, rowY(c, 0) + rh / 2, go) - 18 * Math.sin(Math.PI * go), mix(r, rh * 0.62, go), 1, L)
+      pen.restore()
+    })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 578] : [722, 432]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 5.6) return L('바이러스가 안내서 RNA를 세포에 하나씩 전달한다. 안내서가 가리키는 유전자를 Cas9이 바꾼다.', 'Viruses deliver guide RNAs, one to a cell. Cas9 changes the gene that the guide points to.')
+      if (time < READ - 0.4) return L('A, B, C는 바뀐 유전자이고 대조 안내서는 유전자를 바꾸지 않는다. 어떤 안내서가 들어갈지는 우연히 정해진다.', 'A, B and C are the changed genes, and the control guide changes no gene. Which guide a cell receives is a matter of chance.')
+      if (time < REST - 0.2) return L('세포 하나를 읽어 안내서와 RNA를 한 줄에 함께 적는다. 색이 진할수록 RNA가 많다.', 'Reading one cell puts its guide and its RNA together in one row. Darker means more RNA.')
+      if (time < SORT[0]) return L('나머지 세포도 하나씩 읽는다. 읽은 차례대로 놓으면 무엇이 달라졌는지 알아보기 어렵다.', 'The other cells are read one by one. In the order they were read, it is hard to see what changed.')
+      if (time < LOOK[0] - 0.2) return L('안내서가 같은 세포끼리 줄을 모은다.', 'Rows from cells with the same guide are brought together.')
+      return L('대조 세포와 견주면 유전자마다 어떤 RNA가 늘고 줄었는지 보인다. 한 번의 실험으로 여러 유전자의 역할을 함께 살핀다.', 'Compared with the control cells, each changed gene shows which RNAs rose or fell. One experiment examines many genes together.')
+    },
+    alt: ({ L }) =>
+      L(
+        '세포 스무 개에 안내서가 하나씩 들어간다. 세포를 하나씩 읽어 안내서와 유전자 열 개의 RNA 양을 한 줄에 적고, 안내서가 같은 줄끼리 모으면 A, B, C마다 달라진 RNA가 드러난다.',
+        'Twenty cells each receive one guide. Every cell is read into a row holding its guide and the amount of RNA from ten genes, and grouping rows by guide reveals the RNAs that changed for A, B and C.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

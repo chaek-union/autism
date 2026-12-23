@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유전자를 바꾸었을 때의 반응을 겹쳐 보고 닮은 것끼리 묶는 과정</title>
+</head>
+<body>
+<noscript><img src="matching-responses.png" alt="SHANK3와 SYNGAP1의 반응이 서로 닮았고 CHD8과 ARID1B의 반응이 서로 닮았다. 역할을 모르는 유전자의 반응은 둘째 묶음과 닮았다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 31장. 반응이 닮은 유전자끼리 묶기.
+ *
+ * 카드 하나는 유전자 하나를 바꾼 세포에서 RNA 열두 가지가 늘고 준 정도다. 한 카드의 윤곽을 떠서 다른
+ * 카드에 겹치고, 방향과 크기가 비슷한 막대를 센다. 역할을 모르는 유전자도 같은 방법으로 견준다.
+ * 막대의 값은 모의 데이터이고, 닮은 막대의 수는 그 값에서 계산한다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const UP = [214, 106, 84]
+  const DOWN = [92, 126, 178]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  // 모의 데이터: 평소보다 늘면 +, 줄면 -
+  const RESPONSE = {
+    SHANK3: [0.62, 0.84, 0.3, -0.72, -0.5, 0.22, -0.86, -0.3, 0.7, 0.42, -0.58, 0.16],
+    SYNGAP1: [0.74, 0.7, 0.18, -0.84, -0.38, 0.34, -0.74, 0.12, 0.8, 0.3, -0.7, 0.24],
+    CHD8: [-0.66, 0.2, 0.86, 0.4, -0.7, -0.56, 0.3, 0.74, -0.24, -0.82, 0.5, 0.4],
+    ARID1B: [-0.52, 0.32, 0.72, 0.52, -0.8, -0.44, -0.2, 0.86, -0.34, -0.7, 0.62, 0.52],
+    unknown: [-0.74, 0.14, 0.76, 0.3, -0.6, -0.66, 0.22, 0.64, -0.12, -0.76, 0.18, 0.74],
+  }
+  const N = 12
+  const near = (a, b, i) => Math.abs(RESPONSE[a][i] - RESPONSE[b][i]) <= 0.25
+  const alike = (a, b) => RESPONSE[a].filter((_, i) => near(a, b, i)).length
+
+  // 겹쳐 보는 차례: [윤곽을 뜰 카드, 겹칠 카드, 시작]
+  const TRY = [
+    ['SHANK3', 'CHD8', 5],
+    ['SHANK3', 'SYNGAP1', 8.4],
+    ['CHD8', 'ARID1B', 11.8],
+    ['unknown', 'SYNGAP1', 20.2],
+    ['unknown', 'ARID1B', 23.6],
+  ]
+  const GO = 1 // 옮겨 가는 시간
+  const STAY = 3 // 떠나는 시각
+  const SWAP = [15, 16.6]
+  const GUEST = 17.6 // 역할을 모르는 유전자가 나오는 시각
+  const JOIN = [27, 28.2]
+  const END = 32
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 438, w: 160, h: 112, gx: 10, gy: 8, x: 10, y: 44, narrow, font }
+      : { W: 722, H: 428, w: 335, h: 108, gx: 20, gy: 10, x: 16, y: 46, narrow, font }
+  }
+  const slot = (col, row) => [P.x + col * (P.w + P.gx), P.y + row * (P.h + P.gy)]
+  function place(name, time) {
+    const swap = phase(time, ...SWAP)
+    const lerp = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)]
+    if (name === 'SHANK3') return slot(0, 0)
+    if (name === 'CHD8') return slot(1, 0)
+    if (name === 'ARID1B') return lerp(slot(0, 1), slot(1, 1), swap)
+    if (name === 'SYNGAP1') return lerp(slot(1, 1), slot(0, 1), swap)
+    return lerp(slot(0.5, 2), slot(1, 2), phase(time, ...JOIN))
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 막대 하나의 자리: [왼쪽, 위, 너비, 높이] */
+  function bar(x, y, i, v) {
+    const { w, h, narrow } = P
+    const pad = narrow ? 8 : 16
+    const step = (w - pad * 2) / N
+    const mid = y + h * 0.61
+    const long = v * h * 0.335
+    return [x + pad + i * step + step * 0.13, long > 0 ? mid - long : mid, step * 0.74, Math.abs(long)]
+  }
+
+  function card(pen, name, time, grow, L) {
+    const { w, h, narrow } = P
+    const [x, y] = place(name, time)
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2.5
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 5)
+    pen.fill()
+    pen.restore()
+    // 겹쳐서 비슷한 막대
+    for (const [a, b, t] of TRY) {
+      if (b !== name) continue
+      const on = phase(time, t + GO + 0.1, t + GO + 0.7) * (1 - phase(time, t + STAY - 0.2, t + STAY + 0.2))
+      if (on <= 0) continue
+      for (let i = 0; i < N; i++) {
+        if (!near(a, b, i)) continue
+        const [bx, , bw] = bar(x, y, i, 1)
+        pen.fillStyle = rgba(MARK, 0.62 * on)
+        pen.fillRect(bx - bw * 0.16, y + h * 0.24, bw * 1.32, h * 0.73)
+      }
+      text(pen, x + w - (narrow ? 8 : 14), y + (narrow ? 18 : 20), L(`${N}개 중 ${alike(a, b)}개 닮음`, `${alike(a, b)} of ${N} alike`), on, { size: narrow ? 11.5 : 13, align: 'right', color: DEEP })
+    }
+    const pad = narrow ? 8 : 16
+    pen.fillStyle = rgba(INK, 0.5)
+    pen.fillRect(x + pad - 3, y + h * 0.61 - 0.5, w - pad * 2 + 6, 1)
+    RESPONSE[name].forEach((v, i) => {
+      const g = clamp(grow * 1.8 - (i / N) * 0.8)
+      const [bx, by, bw, bh] = bar(x, y, i, v * g)
+      pen.fillStyle = rgba(v > 0 ? UP : DOWN, 1)
+      pen.fillRect(bx, by, bw, bh)
+    })
+    const label = name === 'unknown' ? L('역할을 모르는 유전자', narrow ? 'Role unknown' : 'Gene with an unknown role') : name
+    text(pen, x + (narrow ? 8 : 14), y + (narrow ? 18 : 20), label, 1, { size: narrow ? 13 : 14.5 })
+  }
+
+  /** 한 카드에서 뜬 막대의 윤곽 */
+  function outline(pen, name, x, y, alpha) {
+    if (alpha <= 0) return
+    pen.strokeStyle = rgba(INK, alpha)
+    pen.lineWidth = 1.8
+    RESPONSE[name].forEach((v, i) => {
+      const [bx, by, bw, bh] = bar(x, y, i, v)
+      pen.strokeRect(bx, by, bw, bh)
+    })
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, w, h, gy, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    // 묶음
+    const grouped = phase(time, SWAP[1] - 0.2, SWAP[1] + 0.5)
+    const third = phase(time, ...JOIN)
+    if (grouped > 0) {
+      ;[DEEP, [142, 102, 160]].forEach((color, col) => {
+        const [x, y] = slot(col, 0)
+        pen.fillStyle = rgba(color, 0.16 * grouped)
+        pen.beginPath()
+        pen.roundRect(x - 5, y - 6, w + 10, 2 * h + gy + 12, 8)
+        pen.fill()
+        pen.strokeStyle = rgba(color, 0.75 * grouped)
+        pen.lineWidth = 1.6
+        pen.stroke()
+      })
+      if (third > 0) {
+        const [x, y] = slot(1, 2)
+        pen.strokeStyle = rgba([142, 102, 160], 0.9 * third)
+        pen.lineWidth = 1.8
+        pen.setLineDash([6, 4])
+        pen.beginPath()
+        pen.roundRect(x - 5, y - 1, w + 10, h + 7, 8)
+        pen.stroke()
+        pen.setLineDash([])
+      }
+      const size = narrow ? 12 : 14.5
+      text(pen, slot(0, 0)[0], P.y - 15, L('시냅스 유전자', 'Synaptic genes'), grouped, { size, color: DEEP })
+      text(pen, slot(1, 0)[0], P.y - 15, L('크로마틴 리모델링 유전자', narrow ? 'Chromatin genes' : 'Chromatin remodeling genes'), grouped, { size, color: [122, 82, 142] })
+    }
+    text(pen, narrow ? 10 : 16, P.y - 15, L('유전자 하나를 바꾸었을 때 RNA 열두 가지의 변화', narrow ? 'RNA changes after one gene is changed' : 'Changes in twelve RNAs after one gene is changed'), 1 - phase(time, SWAP[0], SWAP[0] + 0.6), { size: narrow ? 12.5 : 14.5 })
+
+    // 카드
+    ;['SHANK3', 'CHD8', 'ARID1B', 'SYNGAP1'].forEach((name, k) => card(pen, name, time, phase(time, 0.5 + 0.5 * k, 2.2 + 0.5 * k), L))
+    const guest = phase(time, GUEST, GUEST + 0.6)
+    if (guest > 0) {
+      pen.save()
+      pen.globalAlpha = guest
+      card(pen, 'unknown', time, phase(time, GUEST + 0.4, GUEST + 2.2), L)
+      pen.restore()
+    }
+
+    if (third > 0) {
+      const [x, y] = slot(1, 2)
+      text(pen, x + w - (narrow ? 8 : 14), y + (narrow ? 34 : 20), L('반응이 닮음', 'Similar response'), third, { size: narrow ? 11.5 : 13, align: 'right', color: [122, 82, 142] })
+    }
+
+    // 윤곽을 떠서 겹친다
+    for (const [a, b, t] of TRY) {
+      if (time < t - 0.6 || time > t + STAY + 0.4) continue
+      const go = phase(time, t, t + GO)
+      const from = place(a, time)
+      const to = place(b, time)
+      outline(pen, a, mix(from[0], to[0], go), mix(from[1], to[1], go), phase(time, t - 0.6, t - 0.1) * (1 - phase(time, t + STAY - 0.1, t + STAY + 0.3)))
+    }
+
+    // 범례
+    const y = H - 10
+    const size = narrow ? 11.5 : 12.5
+    pen.fillStyle = rgba(UP, 1)
+    pen.fillRect(narrow ? 10 : 16, y - 9, 10, 10)
+    text(pen, narrow ? 24 : 31, y, L('늘어난 RNA', 'RNA increased'), 1, { size })
+    pen.fillStyle = rgba(DOWN, 1)
+    pen.fillRect(narrow ? 112 : 126, y - 9, 10, 10)
+    text(pen, narrow ? 126 : 141, y, L('줄어든 RNA', 'RNA decreased'), 1, { size })
+    text(pen, W - (narrow ? 10 : 16), y, L('모의 데이터', 'Simulated data'), 1, { size, align: 'right', weight: 400, color: [96, 112, 114] })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 438] : [722, 428]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 4.4) return L('카드 하나는 유전자 하나를 바꾼 세포의 반응이다. 막대는 RNA가 늘거나 줄어든 정도다.', 'Each card is the response of cells in which one gene was changed. Bars show how much each RNA rose or fell.')
+      if (time < TRY[1][2] - 0.4) return L('SHANK3의 반응을 CHD8의 반응에 겹쳐 본다. 두 반응은 거의 닮지 않았다.', 'The SHANK3 response is laid over the CHD8 response. The two are hardly alike.')
+      if (time < TRY[2][2] - 0.4) return L('SYNGAP1에 겹치면 대부분의 막대가 닮았다.', 'Laid over SYNGAP1, most of the bars are alike.')
+      if (time < SWAP[0]) return L('CHD8과 ARID1B의 반응도 서로 닮았다.', 'The CHD8 and ARID1B responses are also alike.')
+      if (time < GUEST) return L('반응이 닮은 유전자끼리 모으면 시냅스 유전자와 크로마틴 리모델링 유전자로 나뉜다.', 'Grouping genes with similar responses separates synaptic genes from chromatin remodeling genes.')
+      if (time < JOIN[0] - 0.2) return L('역할을 모르는 유전자의 반응도 두 묶음에 차례로 겹쳐 본다.', 'The response of a gene with an unknown role is laid over each group in turn.')
+      return L('반응이 닮은 유전자는 같은 과정에 관여할 가능성이 있다. 역할을 확인하려면 후속 연구가 필요하다.', 'Genes with similar responses may take part in the same process. Confirming the role needs further research.')
+    },
+    alt: ({ L }) =>
+      L(
+        '유전자를 하나씩 바꾼 세포의 반응을 막대로 나타낸 카드를 겹쳐 본다. SHANK3와 SYNGAP1이 닮았고 CHD8과 ARID1B가 닮았다. 역할을 모르는 유전자의 반응은 크로마틴 리모델링 유전자의 묶음과 닮아 그 아래에 놓인다.',
+        'Cards show the responses of cells with one changed gene as bars, and the cards are laid over each other. SHANK3 resembles SYNGAP1, and CHD8 resembles ARID1B. The gene with an unknown role resembles the chromatin remodeling group and is placed under it.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

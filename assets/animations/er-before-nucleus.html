@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이동하는 억제성 뉴런에서 소포체가 핵보다 먼저 나아가는 과정</title>
+</head>
+<body>
+<noscript><img src="er-before-nucleus.png" alt="이동하는 억제성 뉴런 두 개. LNPK를 비활성화한 뉴런이 같은 시간 동안 더 짧은 거리를 움직였다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 31장. LNPK와 억제성 뉴런의 이동(Meng et al. 2023).
+ *
+ * 뉴런이 앞쪽 돌기를 뻗고, 소포체가 돌기를 따라 먼저 나아가 뭉친 뒤, 핵이 그 자리로 건너간다. LNPK를
+ * 비활성화하면 소포체가 먼저 나아가는 세포의 비율이 줄고 핵이 한 번에 건너는 거리도 짧아진다(논문의 그림 3, 4).
+ * 두 줄은 그 차이를 세포 하나씩으로 나타낸 것이고, 건너는 거리와 걸린 시간은 그림을 위해 정한 값이다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const ER = [40, 138, 112]
+  const NUCLEUS = [122, 146, 190]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  // 핵 앞에 놓인 소포체의 마디. 바깥쪽 마디가 먼저 나아간다.
+  const KNOTS = Array.from({ length: 16 }, (_, i) => {
+    const row = i < 8 ? 1 : 0
+    const a = (((i % 8) - 3.5) / 3.5) * (row ? 1.0 : 1.25)
+    return { x: (row ? 25 : 19.5) * Math.cos(a), y: (row ? 11.5 : 12.4) * Math.sin(a), late: (row ? 0 : 0.09) + 0.013 * (row ? Math.abs((i % 8) - 3.5) : i % 8), row }
+  })
+
+  // 시각(초)
+  const ONE = [1.6, 10] // 세포 하나를 크게 보는 동안의 한 걸음
+  const TWO = 11.2 // 두 세포를 견주는 화면
+  const WALK = 12.4
+  const PACE = 3.5
+  const STEPS = 4
+  const DONE = WALK + PACE * STEPS
+  const END = 32
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 400, big: { s: 1.62, x: 66, y: 196, J: 122, rest: 74 }, s: 0.86, x0: 40, J: 53, lanes: [58, 226], lh: 126, narrow, font }
+      : { W: 722, H: 396, big: { s: 2.7, x: 190, y: 200, J: 236, rest: 150 }, s: 1.28, x0: 92, J: 116, lanes: [52, 222], lh: 128, narrow, font }
+    const random = seeded(12)
+    P.around = Array.from({ length: narrow ? 16 : 34 }, (_, i) => ({
+      x: 10 + (P.W - 20) * random(),
+      y: i % 2 ? 0.06 + 0.1 * random() : 0.84 + 0.1 * random(),
+      r: 7 + 5 * random(),
+      turn: random() * 3,
+    }))
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** u가 0에서 1로 가는 동안의 한 걸음. reach는 소포체가 앞으로 나아가는 정도 */
+  function step(from, J, rest, u, reach) {
+    const jump = phase(u, 0.66, 0.86)
+    return {
+      nucleus: from + J * jump,
+      squeeze: Math.sin(Math.PI * jump),
+      swell: from + J,
+      swollen: phase(u, 0.1, 0.32) * (1 - phase(u, 0.84, 1)),
+      tip: from + rest + J * phase(u, 0, 0.3),
+      er: KNOTS.map((k) => reach * phase(u, 0.26 + k.late, 0.46 + k.late) * (1 - phase(u, 0.84, 0.99))),
+    }
+  }
+
+  function neuron(pen, st, y, s, time) {
+    const curve = (x) => y + 4 * s * Math.sin(x / (46 * s))
+    const tail = st.nucleus - 52 * s
+    const half = (x) => {
+      const along = clamp((x - st.nucleus) / Math.max(1, st.tip - st.nucleus))
+      const branch = x < st.nucleus ? mix(1.2, 4.6, clamp((x - tail) / (34 * s))) : mix(5, 3.2, along)
+      const soma = 14.5 * Math.exp(-(((x - st.nucleus - 3 * s) / (27 * s)) ** 4))
+      const bulb = 9.5 * st.swollen * Math.exp(-(((x - st.swell) / (17 * s)) ** 2))
+      return s * Math.max(branch, soma, branch + bulb)
+    }
+    pen.lineJoin = 'round'
+    pen.lineCap = 'round'
+    // 돌기 끝
+    pen.strokeStyle = 'rgb(150,138,112)'
+    pen.lineWidth = 2.2 * s
+    for (const a of [-0.62, -0.05, 0.55]) {
+      const long = (11 + 2 * Math.sin(2.2 * time + a * 5)) * s
+      pen.beginPath()
+      pen.moveTo(st.tip - 2 * s, curve(st.tip))
+      pen.lineTo(st.tip + long * Math.cos(a), curve(st.tip) + long * Math.sin(a))
+      pen.stroke()
+    }
+    // 세포의 윤곽
+    pen.beginPath()
+    const xs = []
+    for (let x = tail; x < st.tip; x += 2 * s) xs.push(x)
+    xs.push(st.tip)
+    xs.forEach((x, i) => (i ? pen.lineTo(x, curve(x) - half(x)) : pen.moveTo(x, curve(x) - half(x))))
+    ;[...xs].reverse().forEach((x) => pen.lineTo(x, curve(x) + half(x)))
+    pen.closePath()
+    pen.fillStyle = 'rgb(250,243,226)'
+    pen.fill()
+    pen.strokeStyle = 'rgb(150,138,112)'
+    pen.lineWidth = 1.3 * s
+    pen.stroke()
+    // 핵
+    const ny = curve(st.nucleus)
+    pen.beginPath()
+    pen.ellipse(st.nucleus, ny, 15 * s * (1 + 0.22 * st.squeeze), 10.6 * s * (1 - 0.2 * st.squeeze), 0, 0, Math.PI * 2)
+    pen.fillStyle = rgba(NUCLEUS, 1)
+    pen.fill()
+    // 소포체. 일부는 핵을 둘러싼 채 남고 마디들은 돌기를 따라 나아간다.
+    pen.strokeStyle = rgba(ER, 0.75)
+    pen.lineWidth = 1.5 * s
+    pen.beginPath()
+    pen.ellipse(st.nucleus, ny, 16.4 * s * (1 + 0.22 * st.squeeze), 12 * s * (1 - 0.2 * st.squeeze), 0, 0, Math.PI * 2)
+    pen.stroke()
+    const at = KNOTS.map((k, i) => {
+      const e = st.er[i]
+      const x = mix(st.nucleus + k.x * s, st.swell + (k.x - 17) * 0.95 * s, e)
+      const limit = Math.max(0, half(x) - 3 * s)
+      const want = mix(k.y, k.y * 0.72, e) * s
+      return [x, curve(x) + Math.max(-limit, Math.min(limit, want))]
+    })
+    pen.strokeStyle = rgba(ER, 1)
+    pen.lineWidth = 2.1 * s
+    for (const row of [at.slice(0, 8), at.slice(8)]) {
+      pen.beginPath()
+      row.forEach((p, i) => (i ? pen.lineTo(...p) : pen.moveTo(...p)))
+      pen.stroke()
+    }
+    pen.lineWidth = 1.4 * s
+    for (let i = 0; i < 8; i += 2) {
+      pen.beginPath()
+      pen.moveTo(...at[i])
+      pen.lineTo(...at[8 + i])
+      pen.stroke()
+    }
+    pen.fillStyle = rgba(ER, 1)
+    for (const [x, yy] of at) {
+      pen.beginPath()
+      pen.arc(x, yy, 2 * s, 0, Math.PI * 2)
+      pen.fill()
+    }
+    pen.lineCap = 'butt'
+    return { curve }
+  }
+
+  function strip(pen, y, h, alpha) {
+    const { W, around } = P
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.fillStyle = '#fff'
+    pen.fillRect(0, y, W, h)
+    pen.beginPath()
+    pen.rect(0, y, W, h)
+    pen.clip()
+    for (const c of around) {
+      pen.beginPath()
+      pen.ellipse(c.x, y + h * c.y, c.r * 1.25, c.r * 0.85, c.turn, 0, Math.PI * 2)
+      pen.fillStyle = 'rgba(38,56,58,0.045)'
+      pen.fill()
+      pen.strokeStyle = 'rgba(38,56,58,0.13)'
+      pen.lineWidth = 1
+      pen.stroke()
+    }
+    pen.restore()
+  }
+
+  function arrow(pen, x0, x1, y, color, width) {
+    pen.strokeStyle = color
+    pen.fillStyle = color
+    pen.lineWidth = width
+    pen.beginPath()
+    pen.moveTo(x0, y)
+    pen.lineTo(x1 - 7, y)
+    pen.stroke()
+    pen.beginPath()
+    pen.moveTo(x1, y)
+    pen.lineTo(x1 - 9, y - 5)
+    pen.lineTo(x1 - 9, y + 5)
+    pen.closePath()
+    pen.fill()
+  }
+
+  function lead(pen, x0, y0, x1, y1, alpha) {
+    pen.strokeStyle = rgba(INK, 0.55 * alpha)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.moveTo(x0, y0)
+    pen.lineTo(x1, y1)
+    pen.stroke()
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, narrow, big, s, x0, J, lanes, lh } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    // 세포 하나
+    const first = 1 - phase(time, TWO - 0.9, TWO - 0.3)
+    if (first > 0) {
+      pen.save()
+      pen.globalAlpha = first
+      const h = narrow ? 290 : 316
+      strip(pen, big.y - h / 2, h, 1)
+      const u = clamp((time - ONE[0]) / (ONE[1] - ONE[0]))
+      const st = step(big.x, big.J, big.rest, u, 1)
+      const { curve } = neuron(pen, st, big.y, big.s, time)
+      const up = big.y - (narrow ? 56 : 72)
+      const low = big.y + (narrow ? 66 : 84)
+      const still = 1 - phase(u, 0.2, 0.28)
+      const size = narrow ? 13 : 15
+      lead(pen, big.x, big.y - 5 * big.s, big.x - 16, up + 6, still)
+      text(pen, big.x - 16, up, L('핵', 'Nucleus'), still, { size, align: 'center', color: [70, 92, 140] })
+      lead(pen, big.x + 25 * big.s, big.y + 6 * big.s, big.x + 25 * big.s + 12, low - 14, still)
+      text(pen, big.x + 25 * big.s + 12, low, L('소포체', narrow ? 'ER' : 'Endoplasmic reticulum (ER)'), still, { size, align: narrow ? 'center' : 'left', color: ER })
+      const out = still * phase(time, 0.4, 0.8)
+      text(pen, big.x + big.rest - (narrow ? 6 : 20), up, L('앞쪽 돌기', narrow ? 'Leading branch' : 'Leading branch'), out, { size, align: narrow ? 'left' : 'center' })
+      lead(pen, big.x + big.rest - (narrow ? -16 : 20), up + 6, big.x + big.rest - (narrow ? -2 : 20), curve(big.x + big.rest - 20) - 5 * big.s, out)
+      const go = phase(u, 0.36, 0.42) * (1 - phase(u, 0.62, 0.67))
+      text(pen, big.x + big.J, up, L('소포체가 먼저 나아간다', 'The ER goes first'), go, { size, align: 'center', color: ER })
+      const then = phase(u, 0.72, 0.8)
+      text(pen, big.x + big.J, up, L('핵이 뒤따른다', 'The nucleus follows'), then, { size, align: 'center', color: [70, 92, 140] })
+      // 핵이 있던 자리
+      pen.strokeStyle = rgba(NUCLEUS, 0.8 * phase(u, 0.72, 0.8))
+      pen.setLineDash([4, 4])
+      pen.lineWidth = 1.6
+      pen.beginPath()
+      pen.ellipse(big.x, big.y + 4 * big.s * Math.sin(big.x / (46 * big.s)), 15 * big.s, 10.6 * big.s, 0, 0, Math.PI * 2)
+      pen.stroke()
+      pen.setLineDash([])
+      pen.restore()
+    }
+
+    // 두 세포
+    const second = phase(time, TWO - 0.4, TWO + 0.3)
+    if (second > 0) {
+      pen.save()
+      pen.globalAlpha = second
+      const kinds = [
+        { name: L('그대로 둔 뉴런', 'Unchanged neuron'), jump: 1, reach: 1, note: L('소포체가 먼저 나아간다', 'ER goes first') },
+        { name: L('LNPK를 비활성화한 뉴런', 'Neuron with LNPK inactivated'), jump: 0.55, reach: 0.14, note: L('소포체가 핵 곁에 머문다', 'ER stays close') },
+      ]
+      kinds.forEach((k, n) => {
+        const top = lanes[n]
+        const y = top + lh * 0.46
+        text(pen, narrow ? 10 : 16, top - 11, k.name, 1, { size: narrow ? 13 : 14.5 })
+        text(pen, W - (narrow ? 10 : 16), top - 11, k.note, 1, { size: narrow ? 12 : 13.5, align: 'right', color: ER })
+        strip(pen, top, lh, 1)
+        const walked = Math.max(0, time - WALK) / PACE
+        const count = Math.min(STEPS, Math.floor(walked))
+        const u = count >= STEPS ? 0 : walked - count
+        const j = J * k.jump
+        const wave = (x) => y + 4 * s * Math.sin(x / (46 * s))
+        // 핵이 머물렀던 자리
+        for (let i = 0; i <= count; i++) {
+          const shown = i < count ? 1 : phase(u, 0.72, 0.84)
+          if (i === STEPS || !shown) continue
+          pen.strokeStyle = rgba(NUCLEUS, 0.85 * shown)
+          pen.lineWidth = 1.3
+          pen.setLineDash([3, 3])
+          pen.beginPath()
+          pen.ellipse(x0 + i * j, wave(x0 + i * j), 15 * s, 10.6 * s, 0, 0, Math.PI * 2)
+          pen.stroke()
+          pen.setLineDash([])
+        }
+        const st = step(x0 + count * j, j, narrow ? 40 : 68, u, k.reach)
+        neuron(pen, st, y, s, time + n)
+        const line = phase(time, DONE + 0.2, DONE + 1.4)
+        if (line > 0) {
+          const yy = top + lh * 0.84
+          pen.fillStyle = rgba(MARK, 1)
+          pen.fillRect(x0, yy - 4.5, STEPS * j * line, 9)
+          for (const x of [x0, x0 + STEPS * j * line]) {
+            pen.fillStyle = rgba(INK, 0.8)
+            pen.fillRect(x - 0.9, yy - 8, 1.8, 16)
+          }
+        }
+      })
+      text(pen, W / 2 - (narrow ? 20 : 26), H - 13, L('나아가는 방향', 'Direction of travel'), 1, { size: narrow ? 12 : 13, align: 'center', color: DEEP })
+      arrow(pen, W / 2 + (narrow ? 42 : 46), W / 2 + (narrow ? 92 : 110), H - 17, rgba(DEEP, 1), 2.2)
+      pen.restore()
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 400] : [722, 396]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 4.2) return L('자리를 찾아 이동하는 억제성 뉴런이다. 나아갈 쪽으로 돌기를 뻗는다.', 'This is an inhibitory neuron moving to its place. It extends a branch in the direction of travel.')
+      if (time < TWO - 0.4) return L('소포체가 돌기를 따라 먼저 나아가 뭉치고, 핵이 그 자리로 건너간다. 뉴런은 이 걸음을 되풀이하며 이동한다.', 'The endoplasmic reticulum (ER) moves ahead along the branch and gathers, and then the nucleus crosses to that spot. The neuron travels by repeating this step.')
+      if (time < DONE - 0.2) return L('LNPK를 비활성화하면 소포체가 먼저 나아가는 뉴런이 줄고, 핵이 한 번에 건너는 거리도 짧아진다.', 'With LNPK inactivated, fewer neurons send the ER ahead, and the nucleus crosses a shorter distance each time.')
+      return L('같은 시간 동안 LNPK를 비활성화한 뉴런이 덜 나아갔다. 거리는 차이를 보이기 위해 정한 값이다.', 'In the same time, the neuron with LNPK inactivated has travelled less. The distances are chosen to show the difference.')
+    },
+    alt: ({ L }) =>
+      L(
+        '이동하는 억제성 뉴런에서 소포체가 앞쪽 돌기를 따라 먼저 나아가고 핵이 그 자리로 건너간다. LNPK를 비활성화한 뉴런에서는 소포체가 핵 곁에 남고 한 번에 건너는 거리가 짧아 같은 시간 동안 덜 나아간다.',
+        'In a migrating inhibitory neuron, the endoplasmic reticulum moves ahead along the leading branch and the nucleus crosses to that spot. In the neuron with LNPK inactivated, the reticulum stays near the nucleus, each crossing is shorter, and the neuron travels less in the same time.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

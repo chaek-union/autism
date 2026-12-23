@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>안내서 RNA가 맞는 자리를 찾고 Cas9이 DNA를 자르는 과정</title>
+</head>
+<body>
+<noscript><img src="guide-and-scissors.png" alt="안내서 RNA의 열 글자가 모두 짝을 이룬 자리에서 DNA가 잘리고, 수리된 DNA에는 두 글자가 빠져 있다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 31장. 안내서 RNA와 Cas9.
+ *
+ * Cas9이 DNA 위에서 세 자리에 멈춘다. 멈춘 자리마다 DNA를 열고 안내서의 글자를 오른쪽 끝부터 하나씩
+ * 맞추어 본다. 앞의 두 자리에서는 짝이 맞지 않는 글자가 나와 떠나고, 세 번째 자리에서는 모두 맞아 자른다.
+ * 수리될 때 두 글자가 빠진다. 짝이 맞는지는 서열에서 계산한다. 서열은 설명을 위해 지어낸 것이고
+ * 실제 안내서의 약 20글자를 10글자로 줄였다.
+ */
+(() => {
+  const { clamp, mix, phase, flash, seeded } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const RED = [190, 78, 58]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84], U: [214, 106, 84] }
+  const PAIR = { A: 'T', T: 'A', C: 'G', G: 'C' }
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const SITE = 'CTGATACGTC' // 지어낸 서열. 아래 가닥에서 안내서와 같은 글자를 가진 자리
+  const N = SITE.length
+  const GUIDE = [...SITE].map((b) => (b === 'T' ? 'U' : b)) // 위 가닥과 짝을 이룬다
+  const STOPS = [18, 37, 56] // 멈추는 자리의 첫 글자
+  const CUT = 7 // 자리의 일곱째 글자 뒤에서 자른다
+
+  /** 아래 가닥. 두 자리는 오른쪽 끝의 몇 글자만 안내서와 맞는다. */
+  const LOWER = (() => {
+    const random = seeded(196)
+    const line = Array.from({ length: 90 }, () => 'ACGT'[Math.floor(random() * 4)])
+    const other = (b) => 'ACGT'.replace(b, '')[Math.floor(random() * 3)]
+    ;[2, 5, N].forEach((same, k) => {
+      for (let i = 0; i < N; i++) {
+        const back = N - 1 - i
+        line[STOPS[k] + i] = back < same ? SITE[i] : back === same ? other(SITE[i]) : line[STOPS[k] + i]
+      }
+      line[STOPS[k] + N + 1] = line[STOPS[k] + N + 2] = 'G' // Cas9이 멈추는 데 필요한 글자
+    })
+    return line
+  })()
+  const UPPER = LOWER.map((b) => PAIR[b])
+  /** 오른쪽 끝부터 이어서 맞는 글자 수 */
+  const fits = STOPS.map((s) => {
+    let n = 0
+    while (n < N && LOWER[s + N - 1 - n] === SITE[N - 1 - n]) n++
+    return n
+  })
+
+  // 시각(초). 멈춤마다 도착, 열기, 짝 맞추기, 닫기
+  const VISIT = [
+    { come: 3.4, pair: 4.2, step: 0.42, leave: 6.6 },
+    { come: 9, pair: 9.7, step: 0.36, leave: 12.6 },
+    { come: 15, pair: 15.7, step: 0.32, leave: 99 },
+  ]
+  const SNIP = 20.2
+  const AWAY = [21, 22.4]
+  const LOST = [22.8, 24.2]
+  const JOIN = [24.4, 25.8]
+  const PART = [27, 28.4]
+  const END = 32
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 366, c: 17.4, th: 19, gap: 23, y: 172, yA: 104, yB: 268, drop: 22, size: 12, narrow, font }
+      : { W: 722, H: 372, c: 23, th: 22, gap: 27, y: 170, yA: 104, yB: 272, drop: 26, size: 14, narrow, font }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  function tile(pen, letter, x, y, { solid = false, glow = 0, alpha = 1, turn = 0 } = {}) {
+    const { c, th, size } = P
+    const w = c - 1.8
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.rotate(turn)
+    if (glow > 0) {
+      pen.fillStyle = rgba(MARK, glow)
+      pen.beginPath()
+      pen.roundRect(-w / 2 - 2.6, -th / 2 - 2.6, w + 5.2, th + 5.2, 4)
+      pen.fill()
+    }
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(-w / 2, -th / 2, w, th, 2.5)
+    pen.fill()
+    pen.fillStyle = rgba(BASE[letter], solid ? 1 : 0.26)
+    pen.fill()
+    pen.fillStyle = solid ? '#fff' : rgba(BASE[letter].map((v) => v * 0.66), 1)
+    pen.font = `700 ${size}px ui-monospace, Menlo, Consolas, monospace`
+    pen.textAlign = 'center'
+    pen.fillText(letter, 0, size * 0.35)
+    pen.restore()
+  }
+
+  function bar(pen, x0, y0, x1, y1, color, width = 1.6) {
+    pen.strokeStyle = color
+    pen.lineWidth = width
+    pen.beginPath()
+    pen.moveTo(x0, y0)
+    pen.lineTo(x1, y1)
+    pen.stroke()
+  }
+
+  /** 이중 가닥. open은 stop번째 자리가 열린 정도, gap은 잘린 두 끝이 벌어진 칸 수, short는 두 글자가 빠졌는지 */
+  function strands(pen, y, cam, { stop = 2, open = 0, gap = 0, lost = null, closed = 0, mark = 0, aligned = 0 }) {
+    const { W, c, th } = P
+    const s = STOPS[stop]
+    const cut = STOPS[2] + CUT
+    const list = []
+    for (let i = 0; i < LOWER.length; i++) {
+      const side = i < cut ? -1 : 1
+      // 두 글자가 빠진 뒤 양쪽 끝이 한 칸씩 다가온다. aligned는 왼쪽 끝을 원래 서열에 맞춘다.
+      const move = side * gap * 0.5 - side * closed - aligned * closed
+      const x = W / 2 + (i - cam + move) * c
+      if (x < -c || x > W + c) continue
+      const inside = Math.min(clamp(i - s + 1.6), clamp(s + N + 0.6 - i))
+      list.push({ i, x, down: P.gap + P.drop * open * inside, inside, gone: i === cut - 1 || i === cut })
+    }
+    const kept = list.filter((b) => !b.gone || lost === null)
+    // 뼈대
+    for (let k = 1; k < kept.length; k++) {
+      const [a, b] = [kept[k - 1], kept[k]]
+      if (b.x - a.x > c * 1.25) continue
+      bar(pen, a.x, y, b.x, y, rgba(INK, 0.3), 3)
+      bar(pen, a.x, y + a.down, b.x, y + b.down, rgba(INK, 0.3), 3)
+    }
+    for (const b of list) {
+      const { i, x, down } = b
+      if (b.gone && lost !== null) {
+        if (lost >= 1) continue
+        const side = i < cut ? -1 : 1
+        const fall = lost * lost
+        tile(pen, UPPER[i], x + side * -4 * lost, y + 96 * fall, { alpha: 1 - lost ** 2, turn: side * 0.7 * lost, glow: 0.9 })
+        tile(pen, LOWER[i], x + side * 6 * lost, y + P.gap + 84 * fall, { alpha: 1 - lost ** 2, turn: -side * 0.5 * lost, glow: 0.9 })
+        continue
+      }
+      const tie = 1 - open * b.inside
+      if (tie > 0.02) bar(pen, x, y + th / 2, x, y + down - th / 2, rgba(INK, 0.4 * tie))
+      const glow = b.gone ? mark : 0
+      tile(pen, UPPER[i], x, y, { glow })
+      tile(pen, LOWER[i], x, y + down, { glow })
+    }
+  }
+
+  /** 안내서와 맞추어 본 짝. seen은 오른쪽 끝부터 맞추어 본 글자 수(소수) */
+  function guide(pen, x, y, yUpper, seen, fit, time, alpha = 1) {
+    const { c, th } = P
+    pen.save()
+    pen.globalAlpha *= alpha
+    const at = (i) => x + (i - (N - 1) / 2) * c
+    bar(pen, at(0), y, at(N - 1), y, rgba(DEEP, 0.7), 3.4)
+    for (let i = 0; i < N; i++) {
+      const back = N - 1 - i
+      const on = clamp(seen - back)
+      const good = back < fit
+      if (on > 0 && good) bar(pen, at(i), y + th / 2, at(i), mix(y + th / 2, yUpper - th / 2, on), rgba(INK, 0.9), 2.4)
+      tile(pen, GUIDE[i], at(i), y, { solid: true, glow: good ? clamp(on * 1.4) * 0.95 : 0 })
+      if (on > 0 && !good && back === fit) {
+        const m = (y + yUpper) / 2
+        const r = 4.6 * on
+        pen.fillStyle = '#fff'
+        pen.beginPath()
+        pen.arc(at(i), m, r + 1.6, 0, Math.PI * 2)
+        pen.fill()
+        bar(pen, at(i) - r * 0.6, m - r * 0.6, at(i) + r * 0.6, m + r * 0.6, rgba(RED, 1), 2.6)
+        bar(pen, at(i) + r * 0.6, m - r * 0.6, at(i) - r * 0.6, m + r * 0.6, rgba(RED, 1), 2.6)
+      }
+    }
+    pen.restore()
+  }
+
+  /** DNA를 감싸는 Cas9 단백질 */
+  function cas9(pen, x, y, alpha) {
+    const { c } = P
+    const R = c * 7.6
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    const shape = () => {
+      pen.beginPath()
+      pen.ellipse(-R * 0.22, -34, R * 0.76, 66, -0.05, 0, Math.PI * 2)
+      pen.moveTo(R * 0.98, -8)
+      pen.ellipse(R * 0.36, -10, R * 0.62, 64, 0.12, 0, Math.PI * 2)
+      pen.moveTo(R * 0.7, 48)
+      pen.ellipse(-R * 0.02, 46, R * 0.8, 54, 0.02, 0, Math.PI * 2)
+      pen.moveTo(R * 0.97, 12)
+      pen.ellipse(0, 12, R * 0.97, 58, 0, 0, Math.PI * 2)
+    }
+    shape()
+    pen.strokeStyle = 'rgb(126,146,168)'
+    pen.lineWidth = 3.4
+    pen.stroke()
+    shape()
+    pen.fillStyle = 'rgb(204,215,225)'
+    pen.fill()
+    pen.restore()
+  }
+
+  /** 두 가닥 사이의 자르는 부분. bite가 1이면 양쪽 가닥에 닿는다. */
+  function blades(pen, x, yUpper, yLower, bite, alpha) {
+    if (alpha <= 0) return
+    const { th } = P
+    const m = (yUpper + yLower) / 2
+    for (const dir of [-1, 1]) {
+      const reach = mix(8, (yLower - yUpper) / 2 + th * 0.52, bite)
+      pen.fillStyle = rgba([84, 104, 130], alpha)
+      pen.beginPath()
+      pen.moveTo(x - 6, m)
+      pen.lineTo(x + 6, m)
+      pen.lineTo(x, m + dir * reach)
+      pen.closePath()
+      pen.fill()
+    }
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, c, th, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    // 지금 보는 자리
+    const mid = (k) => STOPS[k] + (N - 1) / 2
+    const slide = [phase(time, 0.6, VISIT[0].come), phase(time, 7.2, VISIT[1].come), phase(time, 13.2, VISIT[2].come)]
+    const cam = mix(mix(mix(mid(0) - 6, mid(0), slide[0]), mid(1), slide[1]), mid(2), slide[2])
+    const k = time < 7.2 ? 0 : time < 13.2 ? 1 : 2
+    const v = VISIT[k]
+    const leaving = phase(time, ...AWAY)
+    const open = phase(time, v.come, v.come + 0.6) * (1 - phase(time, v.leave - 0.4, v.leave + 0.2)) * (1 - leaving)
+    const seen = clamp((time - v.pair) / (v.step * (fits[k] + 1))) * (fits[k] + 1) * (time < v.leave - 0.3 ? 1 : 0)
+    const down = phase(time, ...PART)
+    const y = mix(P.y, P.yB, down)
+
+    // 원래 DNA와 안내서(완성 그림의 위쪽)
+    if (down > 0) {
+      pen.save()
+      pen.globalAlpha = phase(time, PART[0] + 0.5, PART[1])
+      strands(pen, P.yA, cam, { mark: 1 })
+      guide(pen, W / 2, P.yA - th - 10, P.yA, N, N, time)
+      const left = W / 2 - ((N - 1) / 2) * c - c * 0.8
+      text(pen, left, P.yA - th - 5, L('안내서 RNA', 'Guide RNA'), 1, { align: 'right', size: narrow ? 12 : 13.5, color: DEEP })
+      text(pen, narrow ? 10 : 16, P.yA + P.gap + th + 12, L('원래 DNA', 'Original DNA'), 1)
+      const x = W / 2 + (STOPS[2] + CUT - 0.5 - cam) * c
+      text(pen, x, P.yA + P.gap + th + 12, L('잘린 자리', 'Cut site'), 1, { align: 'center', color: RED })
+      pen.restore()
+    }
+
+    // Cas9, DNA, 안내서
+    const lift = -(y + 130) * leaving
+    const here = leaving < 1 ? 1 : 0
+    if (here > 0) cas9(pen, W / 2, y + lift, here)
+    const gap = phase(time, SNIP, SNIP + 0.5) * 0.5 + phase(time, AWAY[0] + 0.5, AWAY[1] + 0.3) * 1.7
+    const closed = phase(time, ...JOIN)
+    strands(pen, y, cam, {
+      stop: k,
+      open,
+      gap: gap * (1 - closed),
+      lost: time < LOST[0] ? null : clamp((time - LOST[0]) / (LOST[1] - LOST[0])),
+      closed,
+      aligned: down,
+    })
+    if (here > 0) {
+      const rest = 52
+      guide(pen, W / 2, y - mix(rest, th + 12, open) + lift, y + lift, leaving > 0 ? 0 : seen, fits[k], time, here)
+      const xc = W / 2 + (STOPS[2] + CUT - 0.5 - cam) * c
+      if (k === 2) blades(pen, xc, y, y + P.gap + P.drop, phase(time, SNIP - 0.5, SNIP) * (1 - phase(time, SNIP + 0.4, SNIP + 0.8)), here * phase(time, SNIP - 1.1, SNIP - 0.7) * (1 - phase(time, SNIP + 0.6, AWAY[0] + 0.1)))
+      const snap = flash(time, SNIP, 0.7)
+      if (snap > 0.02 && k === 2) for (const yy of [y, y + P.gap + P.drop]) bar(pen, xc, yy - th * 0.75, xc, yy + th * 0.75, rgba(MARK, snap), 5)
+      text(pen, W / 2 - c * 5, y - 72 + lift, L('안내서 RNA', 'Guide RNA'), here * phase(time, 0.8, 1.4), { size: narrow ? 12 : 13.5, color: DEEP })
+      text(pen, W / 2, y + 86 + lift, L('Cas9 단백질', 'Cas9 protein'), here * phase(time, 0.8, 1.4), { size: narrow ? 12 : 13.5, align: 'center', color: [70, 90, 116] })
+    }
+
+    // 판정
+    const says = (a, b) => phase(time, a, a + 0.3) * (1 - phase(time, b, b + 0.4))
+    const under = P.y + (narrow ? 142 : 140)
+    for (const j of [0, 1]) {
+      const done = VISIT[j].pair + VISIT[j].step * (fits[j] + 1)
+      text(pen, W / 2, under, L('짝이 맞지 않는 글자가 있다', 'A letter does not pair'), says(done, VISIT[j].leave), { align: 'center', size: 14.5, color: RED })
+    }
+    text(pen, W / 2, under, L('모든 글자가 짝을 이룬다', 'Every letter pairs'), says(VISIT[2].pair + VISIT[2].step * N, SNIP - 0.3), { align: 'center', size: 14.5, color: DEEP })
+    text(pen, W / 2, under, L('두 가닥이 잘린다', 'Both strands are cut'), says(SNIP + 0.1, AWAY[0] + 0.5), { align: 'center', size: 14.5 })
+
+    // 수리된 DNA
+    if (closed > 0) {
+      const x = W / 2 + (STOPS[2] + CUT - 0.5 - cam - down) * c
+      const show = phase(time, JOIN[1] - 0.2, JOIN[1] + 0.4)
+      bar(pen, x, y - th * 0.95, x, y + P.gap + th * 0.95, rgba(MARK, show), 3.4)
+      text(pen, x, y + P.gap + th + 14, L('두 글자가 빠졌다', 'Two letters are missing'), show, { align: 'center', color: RED })
+      text(pen, narrow ? 10 : 16, y - th - 3, L('수리된 DNA', 'Repaired DNA'), phase(time, PART[0], PART[1]))
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 366] : [722, 372]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 3.4) return L('Cas9 단백질이 안내서 RNA를 품고 DNA에서 맞는 자리를 찾는다. 서열은 설명을 위해 지어낸 것이다.', 'The Cas9 protein carries a guide RNA and looks for the matching place on the DNA. The sequence is made up for this illustration.')
+      if (time < 13.4) return L('DNA를 열고 안내서의 글자를 하나씩 맞추어 본다. 짝이 맞지 않으면 자르지 않고 떠난다.', 'It opens the DNA and checks the guide letter by letter. When the letters do not pair, it leaves without cutting.')
+      if (time < SNIP - 0.6) return L('안내서의 글자가 모두 짝을 이루는 자리를 찾았다. 실제 안내서는 약 20글자이고 여기서는 10글자로 줄여 그렸다.', 'It has found the place where every letter of the guide pairs. A real guide has about 20 letters, shortened to 10 here.')
+      if (time < LOST[0] - 0.2) return L('Cas9이 그 자리에서 DNA의 두 가닥을 자르고 떠난다.', 'Cas9 cuts both strands of the DNA there and leaves.')
+      if (time < PART[0]) return L('세포가 잘린 곳을 다시 잇는 동안 글자 몇 개가 빠지기도 한다.', 'While the cell rejoins the cut ends, a few letters can be lost.')
+      return L('안내서와 맞는 자리에서만 글자가 바뀌었다. 이런 작은 변화로 그 유전자가 작동하지 않게 될 수 있다.', 'The letters changed only where the guide matched. A small change like this can stop the gene from working.')
+    },
+    alt: ({ L }) =>
+      L(
+        'Cas9 단백질이 안내서 RNA를 품고 DNA의 여러 자리를 열어 본다. 글자가 모두 짝을 이루는 자리에서만 두 가닥을 자르고, 수리된 DNA에는 두 글자가 빠져 있다.',
+        'The Cas9 protein carries a guide RNA and opens several places on the DNA. It cuts both strands only where every letter pairs, and the repaired DNA is missing two letters.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
