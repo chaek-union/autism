@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 시점의 측정으로는 순서를 알 수 없는 까닭</title>
+</head>
+<body>
+<noscript><img src="one-time-point.png" alt="차이가 태아기, 살아가는 동안, 기증 뒤 보관하는 동안에 생긴 세 경우가 모두 같은 측정값에 닿는다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 29장 사후 뇌 연구의 한계.
+ *
+ * 기증된 조직에서는 마지막 한 시점의 RNA만 잰다. 같은 측정값에 닿는 과거가 여럿이다.
+ * 세 줄은 차이가 생긴 때만 다르고 끝값은 같다. 끝값(LEVEL)과 시험관의 RNA 수는 같은 수에서 나온다.
+ * 선의 높이와 갈라지는 때는 모의 데이터다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const lit = (t, a, b, f = 0.5) => phase(t, a, a + f) * (1 - phase(t, b, b + f))
+
+  let P
+  function text(pen, x, y, str, alpha = 1, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function shape(pen, fill, stroke, width, path) {
+    pen.beginPath()
+    path()
+    if (fill) (pen.fillStyle = fill), pen.fill()
+    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+  }
+  function card(pen, x, y, w, h, r = 6) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    shape(pen, '#fff', null, 0, () => pen.roundRect(x, y, w, h, r))
+    pen.restore()
+  }
+  /** RNA 한 가닥. grow는 자란 정도 */
+  function strand(pen, x, y, len, angle, color, { grow = 1, wave = 0, width = 2.6, alpha = 1 } = {}) {
+    if (grow <= 0 || alpha <= 0) return
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(angle)
+    pen.lineCap = 'round'
+    pen.lineJoin = 'round'
+    shape(pen, null, rgba(color, alpha), width, () => {
+      const n = Math.max(2, Math.ceil(18 * grow))
+      for (let i = 0; i <= n; i++) {
+        const u = ((i / n) * grow - 0.5) * len
+        pen[i ? 'lineTo' : 'moveTo'](u, 2.8 * Math.sin(u * 0.42 + wave))
+      }
+    })
+    pen.restore()
+  }
+  const CTRL = [92, 126, 178]
+  const AUT = [214, 106, 84]
+  const LEVEL = [5, 9] // 대조군, 자폐 진단군
+  // 시간축의 구간 경계(0~1). 태아기, 아동기, 성인기, 기증 뒤
+  const AGE = [0, 0.15, 0.42, 0.82, 1]
+  const SPLIT = [[0.03, 0.14], [0.47, 0.76], [0.84, 0.97]] // 차이가 생기는 때
+
+  // 시각(초)
+  const TUBES = 0.6
+  const HIDE = 4.6
+  const RUN = [8, 13.4, 19] // 세 과거를 차례로 그린다
+  const LONG = 3.8
+  const SAME = 25
+  const END = 31
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 588 : 436
+    const main = narrow ? { x: 8, y: 166, w: 334, h: 414 } : { x: 14, y: 12, w: 510, h: 412 }
+    const plot = narrow ? { x0: 24, x1: 326, top: 218, h: 118 } : { x0: 38, x1: 498, top: 78, h: 114 }
+    const tubes = narrow ? { x: 8, y: 8, w: 334, h: 150 } : { x: 536, y: 12, w: 172, h: 412 }
+    P = { W, H, main, plot, tubes, narrow }
+  }
+  const px = (u) => mix(P.plot.x0, P.plot.x1, u)
+
+  function person(pen, x, y, s, alpha) {
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.fillStyle = 'rgb(118,136,140)'
+    pen.beginPath(); pen.arc(0, -21, 5.2, 0, 7); pen.fill()
+    pen.beginPath(); pen.roundRect(-6.6, -14.5, 13, 14.5, 5.5); pen.fill()
+    pen.restore()
+  }
+  const ICONS = {
+    dna(pen) {
+      for (const o of [0, Math.PI]) shape(pen, null, rgba(INK, 0.75), 2, () => { for (let i = 0; i <= 24; i++) pen[i ? 'lineTo' : 'moveTo'](-14 + i * 1.17, 5 * Math.sin(i * 0.42 + o)) })
+      for (const x of [-10, -5, 2, 6, 12]) shape(pen, null, rgba(INK, 0.35), 1.2, () => { pen.moveTo(x, -3); pen.lineTo(x, 3) })
+    },
+    pill(pen) {
+      pen.rotate(-0.6)
+      shape(pen, '#fff', rgba(INK, 0.75), 1.6, () => pen.roundRect(-10, -5, 20, 10, 5))
+      shape(pen, rgba(INK, 0.75), null, 0, () => pen.roundRect(-10, -5, 10, 10, [5, 0, 0, 5]))
+    },
+    moon(pen) {
+      shape(pen, rgba(INK, 0.75), null, 0, () => { pen.arc(0, 0, 8.5, 0.6, 5.1); pen.arc(3.6, -2.6, 7, 4.5, 1.1, true); pen.closePath() })
+    },
+    meal(pen) {
+      shape(pen, '#fff', rgba(INK, 0.75), 1.6, () => pen.arc(0, 0, 7, 0, 7))
+      shape(pen, null, rgba(INK, 0.5), 1.1, () => pen.arc(0, 0, 3.8, 0, 7))
+      shape(pen, null, rgba(INK, 0.75), 1.6, () => { pen.moveTo(-11, -7); pen.lineTo(-11, 7); pen.moveTo(11, -7); pen.lineTo(11, 7) })
+    },
+    cold(pen) {
+      pen.lineCap = 'round'
+      for (let i = 0; i < 3; i++) {
+        pen.save(); pen.rotate((i * Math.PI) / 3)
+        shape(pen, null, rgba(INK, 0.75), 1.6, () => { pen.moveTo(0, -9); pen.lineTo(0, 9); pen.moveTo(-3, -7.5); pen.lineTo(0, -4.6); pen.lineTo(3, -7.5); pen.moveTo(-3, 7.5); pen.lineTo(0, 4.6); pen.lineTo(3, 7.5) })
+        pen.restore()
+      }
+    },
+    clock(pen) {
+      shape(pen, '#fff', rgba(INK, 0.75), 1.6, () => pen.arc(0, 0, 8.5, 0, 7))
+      shape(pen, null, rgba(INK, 0.75), 1.6, () => { pen.moveTo(0, -5); pen.lineTo(0, 0); pen.lineTo(4, 2) })
+    },
+  }
+  const MARKS = [[[0.075, 'dna']], [[0.5, 'pill'], [0.6, 'moon'], [0.7, 'meal']], [[0.875, 'clock'], [0.945, 'cold']]]
+
+  /** 줄 k에서 높이 v(RNA의 양)의 y 좌표 */
+  const level = (k, v) => P.plot.top + P.plot.h * k + P.plot.h - 14 - (v - 2.5) * ((P.plot.h - 48) / 8)
+  const curve = (k, who, u) => {
+    const wig = 0.22 * Math.sin(u * 17 + who * 2 + k) * (1 - phase(u, 0.9, 1))
+    return (who ? mix(LEVEL[0], LEVEL[1], phase(u, ...SPLIT[k])) : LEVEL[0]) + wig
+  }
+
+  function rows(pen, time, view) {
+    const { main, plot, narrow } = P
+    const on = phase(time, HIDE - 1.4, HIDE - 0.6)
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha = on
+    card(pen, main.x, main.y, main.w, main.h)
+    // 시간축
+    const names = [view.L('태아기', 'Before birth'), view.L('아동기', 'Childhood'), view.L('성인기', 'Adulthood'), view.L('기증 뒤', 'After donation')]
+    const short = ['Fetal', 'Child', 'Adult', 'Donated']
+    names.forEach((n, i) => {
+      const x = px((AGE[i] + AGE[i + 1]) / 2)
+      const last = i === 3
+      if (i % 2) shape(pen, 'rgb(243,246,246)', null, 0, () => pen.rect(px(AGE[i]), plot.top - 2, px(AGE[i + 1]) - px(AGE[i]), 3 * plot.h + 2))
+      text(pen, x, plot.top - 10, narrow && view.lang === 'en' ? short[i] : n, 1, { size: narrow ? 11.5 : 12.5, weight: 600 })
+      if (i === 1) person(pen, x, plot.top - 24, narrow ? 0.72 : 0.8, 1)
+      if (i === 2) person(pen, x, plot.top - 24, narrow ? 1 : 1.2, 1)
+      if (last) {
+        // 보관한 조직이 든 관
+        shape(pen, 'rgb(238,226,220)', rgba(INK, 0.6), 1.3, () => pen.roundRect(x - 6, plot.top - 42, 12, 18, [1, 1, 6, 6]))
+        shape(pen, rgba(INK, 0.6), null, 0, () => pen.roundRect(x - 8, plot.top - 46, 16, 5, 2))
+      }
+    })
+    for (let k = 1; k < 3; k++) shape(pen, null, rgba(INK, 0.16), 1, () => { pen.moveTo(plot.x0 - 8, plot.top + plot.h * k); pen.lineTo(plot.x1, plot.top + plot.h * k) })
+    // 재는 때
+    const same = phase(time, SAME, SAME + 0.8)
+    const band = Math.max(lit(time, HIDE - 0.6, RUN[0] - 0.4), same)
+    shape(pen, rgba(MARK, 0.35 + 0.5 * band), null, 0, () => pen.rect(plot.x1 - 6, plot.top - 2, 12, 3 * plot.h + 2))
+    for (let k = 0; k < 3; k++) {
+      const top = plot.top + plot.h * k
+      const u = clamp((time - RUN[k]) / LONG)
+      const seen = phase(time, RUN[k] - 0.5, RUN[k])
+      // 아직 모르는 과거
+      const hide = (1 - seen) * phase(time, HIDE - 0.4, HIDE + 0.4)
+      if (hide > 0) {
+        text(pen, px(0.44), top + plot.h / 2 + 12, '?', 0.5 * hide, { size: 34, weight: 600 })
+      }
+      const label = [view.L('태아기부터 달랐다', 'Different from before birth'), view.L('살아가는 동안 달라졌다', 'Changed over the years of life'), view.L('기증 뒤에 달라졌다', 'Changed after donation')][k]
+      text(pen, plot.x0 - 6, top + 19, label, seen, { size: narrow ? 12.5 : 13.5, weight: 600, align: 'left' })
+      if (seen > 0) {
+        for (const who of [0, 1]) {
+          shape(pen, null, rgba(who ? AUT : CTRL, 0.95), 2.6, () => {
+            pen.lineJoin = 'round'
+            for (let i = 0; i <= 140; i++) {
+              const v = Math.min(u, i / 140)
+              pen[i ? 'lineTo' : 'moveTo'](px(v), level(k, curve(k, who, v)) + (who ? 1.4 : -1.4) * (1 - phase(v, ...SPLIT[k])))
+              if (v >= u) break
+            }
+          })
+        }
+        for (const [at, icon] of MARKS[k]) {
+          const a = phase(u, at - 0.04, at)
+          if (a <= 0) continue
+          pen.save()
+          pen.globalAlpha = on * a
+          pen.translate(px(at), k === 0 ? level(k, 2.9) : level(k, 2.9))
+          pen.scale(narrow ? 0.85 : 1, narrow ? 0.85 : 1)
+          ICONS[icon](pen)
+          pen.restore()
+        }
+      }
+      // 재어 얻은 값
+      for (const who of [0, 1]) {
+        const big = 1 + 0.35 * same
+        shape(pen, rgba(who ? AUT : CTRL), '#fff', 1.6, () => pen.arc(plot.x1, level(k, LEVEL[who]), 5.6 * big, 0, 7))
+      }
+    }
+    pen.restore()
+  }
+
+  /** 재어 얻은 것. 시험관 두 개에 든 RNA의 수가 선의 끝값이다. */
+  function tubes(pen, time, view) {
+    const { tubes: c, narrow } = P
+    const go = phase(time, HIDE - 1.8, HIDE - 0.6)
+    const y0 = narrow ? mix((P.H - c.h) / 2 - 30, c.y, go) : c.y
+    const x0 = narrow ? c.x : mix((P.W - c.w) / 2 - 60, c.x, go)
+    const w = narrow ? c.w : mix(c.w + 120, c.w, go)
+    card(pen, x0, y0, w, c.h)
+    const cx = x0 + w / 2
+    text(pen, narrow ? x0 + 14 : cx, y0 + (narrow ? 24 : 30), view.L('기증된 조직에서 잰 RNA', narrow ? 'RNA measured in donated tissue' : 'RNA measured'), 1, { size: narrow ? 13.5 : 14, weight: 600, align: narrow ? 'left' : 'center' })
+    if (view.lang === 'en' && !narrow) text(pen, cx, y0 + 48, 'in donated tissue', 1, { size: 14, weight: 600 })
+    const s = narrow ? 0.41 : 1
+    ;[0, 1].forEach((who) => {
+      const color = who ? AUT : CTRL
+      const x = narrow ? x0 + (who ? 268 : 120) : cx + (who ? 1 : -1) * mix(66, 40, go)
+      const y = y0 + (narrow ? 93 : 214)
+      const h = 118 * s
+      const r = narrow ? 24 : 26
+      const outline = () => { pen.moveTo(x - r, y - h); pen.lineTo(x - r, y + h - r); pen.quadraticCurveTo(x - r, y + h, x, y + h); pen.quadraticCurveTo(x + r, y + h, x + r, y + h - r); pen.lineTo(x + r, y - h); pen.closePath() }
+      shape(pen, 'rgb(222,236,239)', null, 0, outline)
+      const each = narrow ? 9.4 : 22
+      for (let i = 0; i < LEVEL[who]; i++) {
+        const a = phase(time, TUBES + 0.18 * i, TUBES + 0.18 * i + 0.5)
+        strand(pen, x, mix(y - h, y + h - (narrow ? 9 : 20) - each * i, a), narrow ? 26 : 34, 0.12 * Math.sin(i * 2.3), color, { width: narrow ? 2.6 : 3.2, wave: i * 1.3, alpha: a })
+      }
+      shape(pen, null, rgba(INK, 0.6), 1.8, outline)
+      shape(pen, '#fff', rgba(INK, 0.6), 1.8, () => pen.roundRect(x - r - 4, y - h - 6, 2 * r + 8, 7, 3))
+      const name = who ? view.L('자폐 진단군', 'Autism group') : view.L('대조군', 'Control group')
+      if (narrow) text(pen, x - r - 8, y + 5, name, 1, { size: 12, weight: 600, color, align: 'right' })
+      else {
+        const parts = go > 0.5 && view.lang === 'en' ? name.split(' ') : [name]
+        parts.forEach((p, i) => text(pen, x, y + h + 24 + 16 * i, p, 1, { size: 13, weight: 600, color }))
+      }
+    })
+    if (!narrow) text(pen, cx, y0 + c.h - 14, view.L('모의 데이터', 'Simulated'), 0.65, { size: 11.5 })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 588] : [722, 436]),
+    setup(view) {
+      setup(view)
+      P.font = view.font
+    },
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      rows(pen, time, view)
+      tubes(pen, time, view)
+    },
+    caption(time, { L }) {
+      if (time < HIDE - 1.2) return L('기증된 조직에서 어떤 유전자의 RNA를 재니 두 집단의 양이 다르다.', 'RNA of one gene is measured in donated tissue, and the two groups differ.')
+      if (time < RUN[0] - 0.4) return L('이 값은 기증된 뒤 한 번 잰 것이다. 차이가 언제 생겼는지는 보이지 않는다.', 'It was measured once, after donation. When the difference arose cannot be seen.')
+      if (time < RUN[1] - 0.4) return L('태아기에 뇌가 만들어질 때부터 달랐을 수 있다. 선의 높이는 RNA의 양이다.', 'The groups may have differed since the brain was forming before birth. The height of a line is the amount of RNA.')
+      if (time < RUN[2] - 0.4) return L('약, 수면, 식사 같은 오랜 생활이 발현을 바꾸었을 수도 있다.', 'Years of medication, sleep patterns and diet may have changed the expression.')
+      if (time < SAME - 0.2) return L('조직을 얻기까지 걸린 시간이나 보관한 방법이 달라서 측정값이 달라졌을 수도 있다.', 'Differences in how long collection took, or how the tissue was stored, may have changed the measurement.')
+      return L('세 과거가 모두 같은 측정값에 닿고, 함께 섞였을 수도 있다. 그래서 이 값만으로는 차이가 원인인지 결과인지 가릴 수 없다.', 'All three pasts end at the same measurement, and they may be mixed. The value alone cannot tell a cause from a consequence.')
+    },
+    alt: ({ L }) => L('기증된 조직에서 잰 RNA의 차이가 태아기부터 있었는지, 살아가는 동안 생겼는지, 기증 뒤에 생겼는지는 측정값만으로 알 수 없다. 세 경우의 끝값이 모두 같다', 'A difference measured in donated tissue may date from before birth, from the years of life, or from after donation. All three end at the same measured value'),
+  })
+})()
+</script>
+</body>
+</html>

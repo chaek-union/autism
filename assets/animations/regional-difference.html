@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전두엽과 측두엽의 유전자 발현 차이</title>
+</head>
+<body>
+<noscript><img src="regional-difference.png" alt="대조군에서는 전두엽과 측두엽의 RNA 양이 유전자마다 크게 다르고, 자폐 진단군에서는 두 영역의 양이 더 가깝다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 29장 뇌 영역 사이의 발현 차이(Voineagu et al. 2011).
+ *
+ * 한 뇌의 전두엽과 측두엽에서 같은 유전자의 RNA를 세고, 그 수를 한 줄 위의 두 점으로 옮긴다.
+ * 두 점의 간격이 두 영역의 차이다. 대조군에서 차이가 큰 유전자들을 자폐 진단군에서도 센다.
+ * 유전자마다 센 RNA의 수(CONTROL, AUTISM)는 모의 데이터다. 점의 자리는 그 수로 정해진다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const lit = (t, a, b, f = 0.5) => phase(t, a, a + f) * (1 - phase(t, b, b + f))
+
+  let P
+  function text(pen, x, y, str, alpha = 1, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function shape(pen, fill, stroke, width, path) {
+    pen.beginPath()
+    path()
+    if (fill) (pen.fillStyle = fill), pen.fill()
+    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+  }
+  function card(pen, x, y, w, h, r = 6) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    shape(pen, '#fff', null, 0, () => pen.roundRect(x, y, w, h, r))
+    pen.restore()
+  }
+  /** RNA 한 가닥. grow는 자란 정도 */
+  function strand(pen, x, y, len, angle, color, { grow = 1, wave = 0, width = 2.6, alpha = 1 } = {}) {
+    if (grow <= 0 || alpha <= 0) return
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(angle)
+    pen.lineCap = 'round'
+    pen.lineJoin = 'round'
+    shape(pen, null, rgba(color, alpha), width, () => {
+      const n = Math.max(2, Math.ceil(18 * grow))
+      for (let i = 0; i <= n; i++) {
+        const u = ((i / n) * grow - 0.5) * len
+        pen[i ? 'lineTo' : 'moveTo'](u, 2.8 * Math.sin(u * 0.42 + wave))
+      }
+    })
+    pen.restore()
+  }
+  /** 왼쪽이 앞인 뇌의 옆모습. 220 x 165 크기로 그린다. */
+  const FRONTAL = 'M30 98C10 92 8 62 24 44C40 18 84 6 121 8C117 32 108 56 100 91C84 95 70 98 56 100C48 104 38 102 30 98Z'
+  const TEMPORAL = 'M56 100C80 96 104 88 136 70C147 84 152 100 150 118C126 130 92 138 68 130C50 124 46 108 56 100Z'
+  const CEREBRUM = 'M30 98C10 92 8 62 24 44C40 18 84 6 118 8C160 10 200 34 208 72C213 96 204 112 188 116C172 119 160 116 150 118C126 130 92 138 68 130C50 124 46 108 56 100C48 104 38 102 30 98Z'
+  const FOLDS = 'M56 100C80 96 104 88 136 70M121 8C117 32 108 56 102 82M96 12C92 30 90 48 80 66M70 18C70 34 62 44 60 60M44 32C46 48 38 58 42 76M22 70C32 72 40 80 48 88M84 84C78 78 74 74 66 76M142 14C140 32 132 44 132 58M166 24C160 38 154 48 156 66M190 42C180 50 172 58 174 76M152 84C164 82 178 90 200 88M70 114C92 116 116 108 140 92M82 126C102 126 122 120 144 108'
+  function brain(pen, x, y, s, { frontal = 0, temporal = 0, colors = [], alpha = 1 } = {}) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    shape(pen, 'rgb(214,206,204)', null, 0, () => { pen.moveTo(134, 112); pen.lineTo(160, 112); pen.bezierCurveTo(156, 130, 154, 146, 154, 162); pen.lineTo(134, 162); pen.bezierCurveTo(138, 146, 136, 130, 134, 112) })
+    shape(pen, 'rgb(220,210,206)', null, 0, () => pen.ellipse(178, 126, 28, 18, -0.12, 0, 7))
+    pen.strokeStyle = rgba(INK, 0.22)
+    pen.lineWidth = 1
+    for (let i = 0; i < 4; i++) shape(pen, null, rgba(INK, 0.2), 1, () => pen.ellipse(178, 118 + 5 * i, 25 - 2 * i, 5, -0.12, 0.2, Math.PI - 0.2))
+    pen.fillStyle = 'rgb(238,226,220)'
+    pen.fill(new Path2D(CEREBRUM))
+    if (frontal > 0) (pen.fillStyle = rgba(colors[0], frontal)), pen.fill(new Path2D(FRONTAL))
+    if (temporal > 0) (pen.fillStyle = rgba(colors[1], temporal)), pen.fill(new Path2D(TEMPORAL))
+    pen.lineCap = 'round'
+    pen.strokeStyle = rgba([128, 98, 92], 0.42)
+    pen.lineWidth = 2
+    pen.stroke(new Path2D(FOLDS))
+    pen.strokeStyle = rgba([96, 78, 76], 0.75)
+    pen.lineWidth = 1.8
+    pen.stroke(new Path2D(CEREBRUM))
+    pen.restore()
+  }
+  const FRONT = [92, 126, 178]
+  const TEMP = [214, 106, 84]
+  const CONTROL = [[9, 3], [4, 10], [10, 6], [3, 8], [9, 2], [5, 11], [11, 6], [3, 7], [9, 4], [6, 12]]
+  const AUTISM = [[7, 5], [7, 8], [8, 7], [5, 7], [5, 4], [8, 9], [9, 7], [4, 5], [7, 6], [9, 10]]
+  const DATA = [CONTROL, AUTISM]
+
+  // 시각(초)
+  const HERO = [2.6, 14.6] // 첫 유전자를 천천히 센다
+  const REST = [7.6, 18]
+  const EACH = 0.55
+  const GAPS = 24.4
+  const END = 30
+  const slot = (k, i) => (i ? REST[k] + (i - 1) * EACH : HERO[k])
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 470 : 424
+    const w = narrow ? 164 : 342
+    const cards = [narrow ? 8 : 14, narrow ? 178 : 366].map((x) => ({ x, y: narrow ? 8 : 12, w, h: H - (narrow ? 16 : 24) }))
+    const L0 = narrow
+      ? { title: 21, brain: [16, 30, 0.6], trays: [[8, 158], [85, 158]], tray: [71, 62], rows: 252, step: 18, axis: [24, 152], foot: 447 }
+      : { title: 28, brain: [18, 46, 0.72], trays: [[196, 46], [196, 114]], tray: [132, 60], rows: 206, step: 17.4, axis: [58, 318], foot: 398 }
+    P = { W, H, cards, L: L0, narrow }
+  }
+  const axisX = (v) => mix(P.L.axis[0] + (P.narrow ? 8 : 12), P.L.axis[1], v / 12)
+
+  function tray(pen, at, n, color, label, gene, grow, view) {
+    const [w, h] = P.L.tray
+    const [x, y] = at
+    shape(pen, 'rgb(246,248,248)', rgba(color, 0.7), 1.3, () => pen.roundRect(x, y, w, h, 5))
+    text(pen, x + 7, y + 16, label, 1, { size: 12, weight: 600, align: 'left', color })
+    const random = seeded(gene * 7 + n)
+    const cols = P.narrow ? 4 : 6
+    const cw = (w - 12) / cols
+    const rh = P.narrow ? 13 : 17
+    for (let i = 0; i < n; i++) {
+      const cx = x + 6 + cw * ((i % cols) + 0.5)
+      const cy = y + (P.narrow ? 27 : 30) + rh * Math.floor(i / cols)
+      strand(pen, cx, cy, cw - (P.narrow ? 4 : 5), 0.5 * (random() - 0.5), INK, { width: 2.1, wave: i * 1.7, alpha: phase(grow, (i / n) * 0.7, (i / n) * 0.7 + 0.3) * 0.85 })
+    }
+  }
+
+  function group(pen, time, view, k) {
+    const c = P.cards[k]
+    const { title, brain: b, trays, tray: size, rows, step, axis, foot } = P.L
+    const { narrow } = P
+    const on = 1
+    card(pen, c.x, c.y, c.w, c.h)
+    pen.save()
+    pen.globalAlpha = on
+    pen.translate(c.x, c.y)
+    text(pen, narrow ? 10 : 18, title, k ? view.L('자폐 진단군', 'Autism group') : view.L('대조군', 'Control group'), 1, { size: narrow ? 14 : 15.5, weight: 600, align: 'left' })
+    if (!k) text(pen, c.w - (narrow ? 10 : 18), title, view.L('모의 데이터', 'Simulated'), 0.65, { size: 11.5, align: 'right' })
+    const tint = phase(time, 0.4, 1.4)
+    brain(pen, ...b, { frontal: 0.55 * tint, temporal: 0.55 * tint, colors: [FRONT, TEMP] })
+    // 떼어 낸 자리
+    const spots = [[58, 44], [96, 112]]
+    const take = phase(time, HERO[k] - 0.9, HERO[k] - 0.2)
+    // 지금 세는 유전자
+    let gene = 0
+    for (let i = 0; i < 10; i++) if (time >= slot(k, i)) gene = i
+    const past = time > slot(k, 9) + EACH + 0.6
+    if (past) gene = 0
+    const since = past ? 9 : time - slot(k, gene)
+    const grow = gene === 0 && !past ? phase(since, 0, 1.6) : phase(since, 0, 0.2)
+    const names = [view.L('전두엽', 'Frontal lobe'), view.L('측두엽', 'Temporal lobe')]
+    const small = [view.L('전두엽', 'Frontal'), view.L('측두엽', 'Temporal')]
+    ;[FRONT, TEMP].forEach((color, side) => {
+      const sx = b[0] + spots[side][0] * b[2]
+      const sy = b[1] + spots[side][1] * b[2]
+      const [tx, ty] = trays[side]
+      if (take > 0) {
+        pen.globalAlpha = on * take
+        shape(pen, rgba(color, 0.14), null, 0, () => {
+          if (narrow) { pen.moveTo(sx, sy); pen.lineTo(tx, ty); pen.lineTo(tx + size[0], ty) }
+          else { pen.moveTo(sx, sy); pen.lineTo(tx, ty); pen.lineTo(tx, ty + size[1]) }
+          pen.closePath()
+        })
+        shape(pen, '#fff', rgba(color), 2, () => pen.roundRect(sx - 5, sy - 5, 10, 10, 2))
+        tray(pen, trays[side], DATA[k][gene][side], color, narrow ? small[side] : names[side], gene + 1, grow, view)
+        pen.globalAlpha = on
+      }
+    })
+    const now = phase(time, HERO[k] - 0.3, HERO[k] + 0.2)
+    const geneName = view.L(`유전자 ${gene + 1}의 RNA`, `RNA of gene ${gene + 1}`)
+    if (narrow) text(pen, 82, trays[0][1] + size[1] + 15, geneName, now, { size: 12, weight: 600 })
+    else text(pen, trays[0][0] + size[0] / 2, trays[1][1] + size[1] + 17, geneName, now, { size: 12.5, weight: 600 })
+
+    // 유전자마다 한 줄. 점의 자리는 RNA의 수다.
+    const gaps = phase(time, GAPS, GAPS + 1)
+    for (let i = 0; i < 10; i++) {
+      const y = rows + step * i
+      const t0 = slot(k, i)
+      const base = phase(time, HERO[k] + 1, HERO[k] + 1.6)
+      const active = i === gene && !past && time >= HERO[k]
+      shape(pen, null, rgba(INK, 0.13 * base), 1, () => { pen.moveTo(axis[0], y); pen.lineTo(axis[1] + 6, y) })
+      text(pen, axis[0] - 8, y + 4, narrow ? `${i + 1}` : view.L(`유전자 ${i + 1}`, `Gene ${i + 1}`), base * (active ? 1 : 0.7), { size: 11, align: 'right', weight: active ? 600 : 400 })
+      const slow = i === 0
+      const go = phase(time, t0 + (slow ? 1.7 : 0.05), t0 + (slow ? 2.8 : 0.5))
+      if (go <= 0) continue
+      const [f, t] = DATA[k][i]
+      const xs = [axisX(f), axisX(t)]
+      const link = phase(time, t0 + (slow ? 2.9 : 0.4), t0 + (slow ? 3.6 : 0.65))
+      if (link > 0) {
+        const lead = slow ? lit(time, t0 + 2.9, slot(k, 1) - 0.3, 0.4) : 0
+        const y0 = Math.max(gaps, lead)
+        if (y0 > 0) shape(pen, null, rgba(MARK, y0), narrow ? 9 : 10, () => { pen.lineCap = 'butt'; pen.moveTo(xs[0], y); pen.lineTo(mix(xs[0], xs[1], link), y) })
+        shape(pen, null, rgba(INK, 0.55), 2, () => { pen.moveTo(xs[0], y); pen.lineTo(mix(xs[0], xs[1], link), y) })
+      }
+      ;[FRONT, TEMP].forEach((color, side) => {
+        const [tx, ty] = trays[side]
+        const x = mix(tx + size[0] / 2, xs[side], go)
+        const yy = mix(ty + size[1] - 14, y, go)
+        shape(pen, rgba(color), '#fff', 1.2, () => pen.arc(x, yy, narrow ? 4.6 : 5.4, 0, 7))
+      })
+    }
+    const f = phase(time, HERO[k] + 1, HERO[k] + 1.6)
+    text(pen, axis[0], foot - c.y, view.L('RNA 적음', 'Less RNA'), 0.75 * f, { size: 11, align: 'left' })
+    text(pen, axis[1] + 6, foot - c.y, view.L('많음', 'More'), 0.75 * f, { size: 11, align: 'right' })
+    pen.restore()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 470] : [722, 424]),
+    setup(view) {
+      setup(view)
+      P.font = view.font
+    },
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      group(pen, time, view, 0)
+      group(pen, time, view, 1)
+    },
+    caption(time, { L }) {
+      if (time < HERO[0] - 0.2) return L('전두엽과 측두엽은 맡은 일이 다르고, 많이 읽히는 유전자도 다르다.', 'The frontal and temporal lobes do different work, and they read different genes.')
+      if (time < REST[0]) return L('유전자 1의 RNA를 세면 전두엽에 많고 측두엽에 적다. 두 점 사이의 거리가 두 영역의 차이다.', 'Gene 1 makes more RNA in the frontal lobe than in the temporal lobe. The distance between the two dots is the difference.')
+      if (time < HERO[1] - 1.6) return L('두 영역에서 양이 다른 유전자를 차례로 센다. 측두엽에 더 많은 유전자도 있다.', 'Other genes that differ between the two regions are counted too. Some are higher in the temporal lobe.')
+      if (time < GAPS - 0.2) return L('자폐 진단군의 뇌에서 같은 유전자를 같은 방법으로 센다.', 'The same genes are counted in the same way in brains from the autism group.')
+      return L('자폐 진단군에서는 두 점이 더 가까웠다. 두 영역의 발현이 서로 더 닮아 있었다는 뜻이다(Voineagu et al. 2011). RNA의 수는 모의 데이터다.', 'In the autism group the dots sit closer: the two regions were more alike (Voineagu et al. 2011). The RNA counts are simulated.')
+    },
+    alt: ({ L }) => L('전두엽과 측두엽에서 같은 유전자의 RNA를 세어 두 점으로 나타낸다. 대조군에서는 두 점의 간격이 넓고 자폐 진단군에서는 좁다', 'RNA of the same genes is counted in the frontal and temporal lobes and shown as two dots. The dots are far apart in the control group and closer in the autism group'),
+  })
+})()
+</script>
+</body>
+</html>

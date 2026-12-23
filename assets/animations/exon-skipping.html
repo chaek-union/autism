@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>발현량이 같아도 달라지는 스플라이싱</title>
+</head>
+<body>
+<noscript><img src="exon-skipping.png" alt="두 조직에서 한 유전자의 RNA는 열 개로 같지만 엑손 2가 든 RNA의 수가 다르고, 만들어지는 단백질도 다르다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 29장 대체 스플라이싱과 RBFOX1(Parikshak et al. 2016).
+ *
+ * 막 만들어진 RNA에서 엑손 사이의 인트론이 고리로 빠지고 엑손이 이어진다.
+ * RBFOX1이 엑손 2 뒤쪽 인트론의 GCAUG에 붙으면 엑손 2가 들어가고, 붙지 않으면 엑손 2가 고리와 함께 빠지기 쉽다.
+ * (뒤쪽 인트론에 붙을 때 엑손이 들어가는 관계는 Weyn-Vanhentenryck et al. 2014의 정리를 따른다.)
+ * 고리는 길이가 일정한 원호로 계산한다. 아래 두 조직에서 RNA의 수와 엑손 2가 든 수는 모의 데이터다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const lit = (t, a, b, f = 0.5) => phase(t, a, a + f) * (1 - phase(t, b, b + f))
+
+  let P
+  function text(pen, x, y, str, alpha = 1, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function shape(pen, fill, stroke, width, path) {
+    pen.beginPath()
+    path()
+    if (fill) (pen.fillStyle = fill), pen.fill()
+    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+  }
+  function card(pen, x, y, w, h, r = 6) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    shape(pen, '#fff', null, 0, () => pen.roundRect(x, y, w, h, r))
+    pen.restore()
+  }
+  /** RNA 한 가닥. grow는 자란 정도 */
+  function strand(pen, x, y, len, angle, color, { grow = 1, wave = 0, width = 2.6, alpha = 1 } = {}) {
+    if (grow <= 0 || alpha <= 0) return
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(angle)
+    pen.lineCap = 'round'
+    pen.lineJoin = 'round'
+    shape(pen, null, rgba(color, alpha), width, () => {
+      const n = Math.max(2, Math.ceil(18 * grow))
+      for (let i = 0; i <= n; i++) {
+        const u = ((i / n) * grow - 0.5) * len
+        pen[i ? 'lineTo' : 'moveTo'](u, 2.8 * Math.sin(u * 0.42 + wave))
+      }
+    })
+    pen.restore()
+  }
+  const EXON = [[45, 106, 106], [214, 106, 84], [92, 126, 178]]
+  const FOX = [150, 112, 168]
+  const TOTAL = 10
+  // 엑손 2가 들어간 RNA. 대조군 8개, 자폐 진단군 5개(모의 데이터)
+  const KEEP = [[1, 1, 1, 0, 1, 1, 1, 1, 0, 1], [1, 0, 1, 1, 0, 0, 1, 0, 1, 0]]
+
+  // 시각(초)
+  const MADE = 0.4
+  const BIND = 3
+  const LOOP = [5.4, 10]
+  const PROTEIN = [8.6, 13.2]
+  const TISSUE = 15.6
+  const SPLICE = 19.4
+  const COUNT = 25.4
+  const END = 32
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 562 : 452
+    const lanes = narrow
+      ? [{ x: 8, y: 8, w: 334, h: 142 }, { x: 8, y: 158, w: 334, h: 142 }]
+      : [{ x: 14, y: 12, w: 342, h: 196 }, { x: 366, y: 12, w: 342, h: 196 }]
+    const cards = narrow
+      ? [{ x: 8, y: 308, w: 164, h: 246 }, { x: 178, y: 308, w: 164, h: 246 }]
+      : [{ x: 14, y: 220, w: 342, h: 220 }, { x: 366, y: 220, w: 342, h: 220 }]
+    P = { W, H, lanes, cards, narrow }
+  }
+
+  /**
+   * RNA 한 가닥을 가운데 (x, y)에 그린다. 엑손의 길이는 e, 인트론은 i이다.
+   * u는 고리가 빠진 정도(0~1), keep은 엑손 2를 남기는지, fox는 RBFOX1이 붙은 정도다.
+   */
+  function rna(pen, x, y, e, i, keep, u, { fox = 0, drop = 0, h = 16, names = false, letters = 0, alpha = 1 } = {}) {
+    if (alpha <= 0) return
+    const parts = keep ? [i, i] : [2 * i + e]
+    const theta = Math.max(1e-3, 2 * Math.PI * Math.min(u, 0.999))
+    const chord = parts.map((L) => (L * Math.sin(theta / 2)) / (theta / 2))
+    const solid = keep ? [0, 1, 2] : [0, 2]
+    const total = solid.length * e + chord.reduce((a, b) => a + b, 0)
+    let cx = x - total / 2
+    const at = []
+    const spots = [] // 고리의 시작점
+    solid.forEach((k, n) => {
+      at.push([k, cx])
+      cx += e
+      if (n < parts.length) (spots.push(cx), (cx += chord[n]))
+    })
+    pen.save()
+    pen.globalAlpha *= alpha
+    const gone = phase(u, 0.98, 1) * drop
+    /** 원호 위의 점. s는 0~1 */
+    const arc = (n, s) => {
+      const R = parts[n] / theta
+      const f = theta * (s - 0.5)
+      return [spots[n] + chord[n] / 2 + R * Math.sin(f), y - R * (Math.cos(f) - Math.cos(theta / 2)) - 14 * gone]
+    }
+    const path = (n, a, b) => {
+      for (let k = 0; k <= 40; k++) pen[k ? 'lineTo' : 'moveTo'](...arc(n, mix(a, b, k / 40)))
+    }
+    pen.save()
+    pen.globalAlpha *= 1 - gone
+    parts.forEach((L, n) => {
+      shape(pen, null, 'rgb(150,164,166)', Math.max(1.6, h * 0.16), () => path(n, 0, 1))
+      if (!keep) {
+        pen.lineCap = 'butt'
+        shape(pen, null, rgba(EXON[1]), h, () => path(n, i / L, (i + e) / L))
+        if (names) {
+          const m = arc(n, 0.5)
+          text(pen, m[0], m[1] + 5, '2', 1, { size: 14, weight: 600, color: [255, 255, 255] })
+        }
+      }
+    })
+    // GCAUG 자리와 RBFOX1
+    const last = parts.length - 1
+    const site = keep ? 0.5 : (1.5 * i + e) / parts[0]
+    const p = arc(last, site)
+    if (letters > 0) {
+      const a = letters * (1 - phase(u, 0.05, 0.25))
+      shape(pen, rgba(MARK, 0.9 * a), null, 0, () => pen.roundRect(p[0] - 25, p[1] - 9, 50, 18, 3))
+      text(pen, p[0], p[1] + 4.6, 'GCAUG', a, { size: 13, weight: 600 })
+    }
+    if (fox > 0) blob(pen, p[0], p[1] - h * mix(4, 0.62, fox), h * 0.62, Math.min(1, fox * 3), names)
+    pen.restore()
+    for (const [k, ex] of at) {
+      shape(pen, rgba(EXON[k]), null, 0, () => pen.roundRect(ex, y - h / 2, e, h, u > 0.98 ? 0 : 2))
+      if (names) text(pen, ex + e / 2, y + 5, `${k + 1}`, 1, { size: 14, weight: 600, color: [255, 255, 255] })
+    }
+    pen.restore()
+  }
+  function blob(pen, x, y, r, alpha, name) {
+    shape(pen, rgba(FOX, alpha), rgba([255, 255, 255], alpha), 1, () => pen.ellipse(x, y, r * 1.35, r, 0, 0, 7))
+    if (name) text(pen, x, y - r - 5, 'RBFOX1', alpha, { size: 12, weight: 600, color: FOX })
+  }
+  /** 엑손마다 한 덩이를 이루는 단백질 */
+  function protein(pen, x, y, s, keep, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    const lobes = keep ? [[0, -15, 5, 13, 11], [1, 1, -7, 13, 12], [2, 16, 5, 12, 11]] : [[0, -8, 2, 13, 11], [2, 9, 3, 12, 11]]
+    for (const [, lx, ly, a, b] of lobes) shape(pen, null, '#fff', 4, () => pen.ellipse(lx, ly, a, b, 0.3, 0, 7))
+    for (const [k, lx, ly, a, b] of lobes) shape(pen, rgba(EXON[k]), rgba(INK, 0.25), 1, () => pen.ellipse(lx, ly, a, b, 0.3, 0, 7))
+    pen.restore()
+  }
+
+  function lane(pen, time, view, k) {
+    const { narrow } = P
+    // 처음에는 화면 가운데에 있다가 두 조직이 나올 때 위로 올라간다.
+    const mid = (P.H - (P.lanes[1].y + P.lanes[1].h + P.lanes[0].y)) / 2
+    const c = { ...P.lanes[k], y: P.lanes[k].y + mid * (1 - phase(time, TISSUE - 1.6, TISSUE - 0.4)) }
+    card(pen, c.x, c.y, c.w, c.h)
+    const title = k ? view.L('RBFOX1이 붙지 않은 RNA', 'RNA without RBFOX1') : view.L('RBFOX1이 붙은 RNA', 'RNA with RBFOX1')
+    const known = phase(time, BIND, BIND + 0.6)
+    text(pen, c.x + 16, c.y + (narrow ? 22 : 27), view.L('막 만들어진 RNA', 'Newly made RNA'), 1 - known, { size: narrow ? 13 : 14.5, weight: 600, align: 'left' })
+    text(pen, c.x + 16, c.y + (narrow ? 22 : 27), title, known, { size: narrow ? 13 : 14.5, weight: 600, align: 'left' })
+    const y = c.y + (narrow ? 112 : 142)
+    const keep = !k
+    const gap = narrow ? 58 : 66
+    const foot = y + (narrow ? 24 : 28)
+    const u = phase(time, LOOP[k], LOOP[k] + 2.2)
+    const drop = phase(time, LOOP[k] + 2.2, LOOP[k] + 3)
+    const side = phase(time, PROTEIN[k] - 0.4, PROTEIN[k] + 0.4)
+    const x = mix(c.x + c.w / 2, c.x + 16 + (keep ? 72 : 48) + (narrow ? 0 : 8), side)
+    const grow = phase(time, MADE, MADE + 1.4)
+    pen.save()
+    pen.beginPath(); pen.rect(c.x, c.y + 28, c.w * mix(0, 1, grow), c.h - 28); pen.clip()
+    rna(pen, x, y, 48, gap, keep, u, { h: 22, names: true, letters: phase(time, 1.9, 2.4), fox: keep ? phase(time, BIND, BIND + 1.2) : 0, drop })
+    pen.restore()
+    // 엑손과 인트론의 이름
+    const word = lit(time, 1.2, BIND + 1.4, 0.4)
+    text(pen, x - 48 - gap, foot, view.L('엑손 1', 'Exon 1'), word, { size: 12 })
+    text(pen, x, foot, view.L('엑손 2', 'Exon 2'), word, { size: 12 })
+    text(pen, x + 48 + gap, foot, view.L('엑손 3', 'Exon 3'), word, { size: 12 })
+    // 고리가 빠지기 전의 모습을 작게 남긴다.
+    const past = phase(time, PROTEIN[k], PROTEIN[k] + 0.8)
+    if (past > 0) {
+      const [e, i] = narrow ? [28, 38] : [34, 48]
+      const by = c.y + (narrow ? 60 : 76)
+      const mx = c.x + 16 + (3 * e + 2 * i) / 2 + (narrow ? 0 : 8)
+      rna(pen, mx, by, e, i, true, 0, { h: 12, fox: keep ? 1 : 0, alpha: past })
+      if (keep) text(pen, mx + (e + i) / 2, by - 21, 'RBFOX1', past, { size: 11, weight: 600, color: FOX })
+    }
+    const px = c.x + c.w - (narrow ? 56 : 66)
+    const pa = phase(time, PROTEIN[k], PROTEIN[k] + 0.8)
+    protein(pen, px, y - (narrow ? 17 : 12), 1.45 * mix(0.6, 1, pa), keep, pa)
+    text(pen, px, foot, view.L('단백질', 'Protein'), pa, { size: 12, weight: 600 })
+    text(pen, x, foot, view.L(keep ? '엑손 2가 들어갔다' : '엑손 2가 빠졌다', keep ? 'Exon 2 is kept' : 'Exon 2 is left out'), side, { size: 12, weight: 600 })
+  }
+
+  function tissue(pen, time, view, k) {
+    const c = P.cards[k]
+    const { narrow } = P
+    const on = phase(time, TISSUE - 0.8, TISSUE)
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha = on
+    card(pen, c.x, c.y, c.w, c.h)
+    text(pen, c.x + (narrow ? 10 : 16), c.y + (narrow ? 20 : 26), k ? view.L('자폐 진단군', 'Autism group') : view.L('대조군', 'Control group'), 1, { size: narrow ? 13 : 14.5, weight: 600, align: 'left' })
+    if (!k && !narrow) text(pen, c.x + c.w - 16, c.y + 26, view.L('모의 데이터', 'Simulated'), 0.65, { size: 11.5, align: 'right' })
+    const cols = narrow ? 1 : 2
+    const rows = TOTAL / cols
+    const cw = (c.w - (narrow ? 16 : 32)) / cols
+    const top = c.y + (narrow ? 45 : 58)
+    const rh = narrow ? 14.8 : 23
+    KEEP[k].forEach((keep, n) => {
+      const col = Math.floor(n / rows)
+      const x = c.x + (narrow ? 8 : 16) + cw * (col + 0.5)
+      const y = top + rh * (n % rows)
+      const born = TISSUE + 0.18 * n
+      const cut = SPLICE + 0.42 * n
+      const u = phase(time, cut, cut + 1)
+      const size = narrow ? { e: 22, i: 24, h: 7.5 } : { e: 25, i: 29, h: 9.5 }
+      const done = phase(time, cut + 1, cut + 1.4)
+      const left = x - cw / 2 + (narrow ? 8 : 4)
+      const w = (keep ? 3 : 2) * size.e
+      const px = mix(x, left + w / 2, done)
+      rna(pen, px, y, size.e, size.i, keep, u, { h: size.h, fox: keep ? phase(time, born + 0.5, born + 1.2) : 0, drop: done, alpha: phase(time, born, born + 0.4) })
+      protein(pen, x + cw / 2 - (narrow ? 26 : 34), y, narrow ? 0.33 : 0.46, keep, phase(time, cut + 1.3, cut + 1.8))
+    })
+    // 세어 본 결과
+    const a = phase(time, COUNT, COUNT + 0.6)
+    const b = phase(time, COUNT + 1.4, COUNT + 2)
+    const kept = KEEP[k].filter(Boolean).length
+    const size = narrow ? 12.5 : 14
+    const all = view.L(`RNA ${TOTAL}개`, `${TOTAL} RNAs`)
+    const some = narrow ? view.L(`엑손 2가 든 것 ${kept}개`, `${kept} with exon 2`) : view.L(`엑손 2가 든 RNA ${kept}개`, `${kept} with exon 2`)
+    const foot = c.y + c.h - (narrow ? 12 : 17)
+    const put = (x, y, str, alpha, hot) => {
+      pen.font = `600 ${size}px ${P.font}`
+      const w = pen.measureText(str).width
+      if (hot) shape(pen, rgba(MARK, 0.9 * alpha), null, 0, () => pen.roundRect(x - 5, y - size - 1, w + 10, size + 7, 4))
+      text(pen, x, y, str, alpha, { size, weight: 600, align: 'left' })
+    }
+    if (narrow) {
+      put(c.x + 14, foot - 23, all, a, false)
+      put(c.x + 14, foot, some, b, true)
+    } else {
+      put(c.x + 21, foot, all, a, false)
+      put(c.x + 124, foot, some, b, true)
+    }
+    pen.restore()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 562] : [722, 452]),
+    setup(view) {
+      setup(view)
+      P.font = view.font
+    },
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      for (const k of [0, 1]) lane(pen, time, view, k)
+      for (const k of [0, 1]) tissue(pen, time, view, k)
+    },
+    caption(time, { L }) {
+      if (time < BIND - 0.2) return L('막 만들어진 RNA에는 단백질 정보가 담긴 엑손 사이에 빼내야 할 부분이 끼어 있다.', 'In newly made RNA, stretches that must be removed lie between the exons that code for protein.')
+      if (time < LOOP[1] - 0.6) return L('RBFOX1 단백질이 엑손 2 뒤의 GCAUG에 붙으면, 사이의 부분만 고리로 빠지고 엑손 세 개가 모두 이어진다.', 'When the RBFOX1 protein binds GCAUG just after exon 2, only the stretches in between loop out and all three exons are joined.')
+      if (time < TISSUE - 0.5) return L('RBFOX1이 붙지 않으면 엑손 2까지 고리와 함께 빠지기 쉽다. 같은 유전자에서 다른 단백질이 만들어진다.', 'Without RBFOX1, exon 2 is often looped out as well. The same gene then yields a different protein.')
+      if (time < COUNT - 0.2) return L('두 조직에서 이 유전자의 RNA는 똑같이 열 개다. RBFOX1이 적은 쪽에서는 엑손 2가 빠진 RNA가 더 많이 나온다.', 'Both tissues hold ten RNAs of this gene. Where RBFOX1 is scarcer, more of them lose exon 2.')
+      return L('유전자의 발현량이 같아도 만들어지는 단백질은 달라질 수 있다. 자폐 진단군의 피질에서는 RBFOX1의 발현이 줄어 있었다(Parikshak et al. 2016). RNA의 수는 모의 데이터다.', 'A gene can be equally active and still yield different proteins. RBFOX1 was lower in the cortex of the autism group (Parikshak et al. 2016). The RNA counts are simulated.')
+    },
+    alt: ({ L }) => L('RBFOX1이 붙은 RNA에서는 엑손 세 개가 이어지고, 붙지 않은 RNA에서는 엑손 2가 빠진다. 두 조직에서 RNA의 수는 같지만 엑손 2가 든 수가 다르다', 'With RBFOX1 bound, three exons are joined; without it, exon 2 is left out. Two tissues hold the same number of RNAs but differ in how many keep exon 2'),
+  })
+})()
+</script>
+</body>
+</html>
