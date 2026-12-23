@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>형제자매의 점수로 원인이 이어져 있는지 알아보는 과정</title>
+</head>
+<body>
+<noscript><img src="siblings-tell-the-cause.png" alt="경도 지적장애가 있는 사람의 형제자매는 점수가 전체 인구보다 낮은 쪽으로 옮겨 가고, 중도 지적장애가 있는 사람의 형제자매는 전체 인구와 같다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 21장. 불연속 가설을 형제자매의 지능검사 점수로 확인한 방법(Reichenberg et al. 2016).
+ *
+ * 지적장애가 있는 사람의 형제자매 100명이 지능검사를 받고, 저마다 받은 등급(1~9)의 자리에 선다. 경도 지적장애가 있는
+ * 사람의 형제자매는 평균 3등급으로 전체 인구(평균 5등급)보다 낮은 쪽에 모인다. 중도 지적장애가 있는 사람의 형제자매는
+ * 전체 인구와 같은 분포다. 앞의 것은 형제자매와 나누어 가진 원인을, 뒤의 것은 나누지 않은 원인을 가리킨다.
+ *
+ * 평균 3, 5, 5는 논문의 값이다. 등급마다 선 사람의 수는 이 평균에 맞춘 모의 데이터다. 논문은 신생변이를 후보로 들었고
+ * 확인된 원인으로 적지 않았으므로 화면에도 후보라고 적는다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const GRAY = [142, 160, 162]
+  const PURPLE = [150, 112, 168]
+  const PURPLED = [116, 78, 136]
+  const ORANGED = [176, 84, 48]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  const POP = [4, 7, 12, 17, 20, 17, 12, 7, 4]
+  const random = seeded(16)
+  const shuffled = (counts) => counts.flatMap((n, g) => Array(n).fill(g + 1)).map((g) => [random(), g]).sort((a, b) => a[0] - b[0]).map((e) => e[1])
+  // 시각(초)
+  const END = 33
+  const CAUSE = [24.6, 28.2]
+  const panels = [
+    { counts: [21, 22, 23, 16, 10, 5, 2, 1, 0], mean: 3, first: [3, 2, 4], start: 0.4, slow: 1.7, end: 11.4 },
+    { counts: [4, 6, 13, 17, 20, 18, 11, 7, 4], mean: 5, first: [5, 7], start: 13, slow: 1.4, end: 22 },
+  ]
+  for (const p of panels) {
+    const list = shuffled(p.counts)
+    p.first.forEach((g, i) => {
+      const j = list.indexOf(g, i)
+      ;[list[i], list[j]] = [list[j], list[i]]
+    })
+    const seen = {}
+    const m = p.first.length
+    p.people = list.map((g, i) => {
+      const row = (seen[g] = (seen[g] ?? -1) + 1)
+      const t = i < m ? p.start + 1.5 + i * p.slow : p.start + 1.5 + m * p.slow + (p.end - 1.4 - p.start - 1.5 - m * p.slow) * Math.pow((i - m) / (99 - m), 0.75)
+      return { g, k: row, t }
+    })
+  }
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 684, at: [[14, 14], [14, 358]], w: 322, base: 282, row: 10.4, fig: 9.8, dx: 10, fam: { y: 100, h: 46 } }
+      : { W: 722, H: 446, at: [[22, 18], [376, 18]], w: 324, base: 362, row: 15.4, fig: 14.4, dx: 10.6, fam: { y: 124, h: 62 } }
+    P.narrow = narrow
+    P.font = font
+    P.col = P.w / 9
+  }
+  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
+    if (a <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.textBaseline = 'middle'
+    pen.fillStyle = rgba(color, a)
+    pen.fillText(s, x, y)
+  }
+  function person(pen, x, y, h, color, a = 1) {
+    if (a <= 0) return
+    pen.fillStyle = rgba(color, a)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.855, h * 0.145, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - h * 0.19, y - h * 0.68, h * 0.38, h * 0.68, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
+    pen.fill()
+  }
+  /** 지능검사 답안지와 등급 */
+  function sheet(pen, x, y, g, done, a, L) {
+    if (a <= 0) return
+    const [w, h] = P.narrow ? [38, 46] : [46, 58]
+    pen.save()
+    pen.globalAlpha = a
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = 8
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.fillRect(x, y - h, w, h)
+    pen.shadowColor = 'transparent'
+    pen.fillStyle = rgba(INK, 0.28)
+    const lines = P.narrow ? 3 : 4
+    for (let i = 0; i < lines; i++) {
+      if (done * lines > i) pen.fillRect(x + 6, y - h + 7 + i * 6, (w - 12) * Math.min(1, done * lines - i) * [1, 0.8, 0.95, 0.6][i], 2)
+    }
+    pen.restore()
+    text(pen, L(`${g}등급`, `score ${g}`), x + w / 2, y - 11, { size: L(13, 11), weight: 700, color: TEAL, a: a * clamp(done * 3 - 2), align: 'center' })
+  }
+  /** 두 벌의 염색체. ticks는 함께 물려받은 작은 변이, one은 새로 생긴 변이의 자리 */
+  function chromosomes(pen, x, y, ticks, one, a) {
+    if (a <= 0) return
+    const h = P.fam.h
+    const rod = P.narrow ? 9 : 11
+    pen.save()
+    pen.globalAlpha = a
+    for (const c of [0, 1]) {
+      const left = x + c * (rod + 4)
+      pen.beginPath()
+      pen.roundRect(left, y - h, rod, h, rod / 2)
+      pen.fillStyle = '#fff'
+      pen.fill()
+      pen.strokeStyle = rgba(INK, 0.4)
+      pen.lineWidth = 0.9
+      pen.stroke()
+      pen.fillStyle = rgba(TEAL)
+      for (const [k, u] of ticks) if (k === c) pen.fillRect(left, y - h + u * h - 1.3, rod, 2.6)
+      if (one && c === 0) {
+        pen.fillStyle = rgba(ORANGED)
+        pen.fillRect(left - 2, y - h * 0.62, rod + 4, 6.5)
+      }
+    }
+    pen.restore()
+  }
+  const SHARED = [[0, 0.14], [0, 0.36], [0, 0.58], [0, 0.85], [1, 0.22], [1, 0.47], [1, 0.72]]
+
+  function panel(pen, i, time, view) {
+    const { L, narrow } = view
+    const p = panels[i]
+    const [x, y] = P.at[i]
+    // 아직 차례가 아닌 쪽은 흐리게 보인다
+    const on = mix(0.38, 1, phase(time, p.start, p.start + 0.6)) * phase(time, 0, 0.5)
+    const base = y + P.base
+    const fy = y + P.fam.y
+    const h = P.fam.h
+    const cx = (g) => x + (g - 0.5) * P.col
+    const cause = phase(time, CAUSE[i], CAUSE[i] + 0.8)
+
+    text(pen, i ? L('중도 지적장애가 있는 사람의 형제자매', 'Siblings of people with severe ID') : L('경도 지적장애가 있는 사람의 형제자매', 'Siblings of people with mild ID'), x, y + 8, { size: narrow ? 13 : 13.5, weight: 600, a: on })
+
+    /* 한 가족: 본인과 형제자매 */
+    const px = x + (narrow ? 22 : 24)
+    const sx = x + (narrow ? 186 : 190)
+    pen.strokeStyle = rgba(INK, 0.45 * on)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.moveTo(px, fy - h - 4)
+    pen.lineTo(px, fy - h - 11)
+    pen.lineTo(sx, fy - h - 11)
+    pen.lineTo(sx, fy - h - 4)
+    pen.stroke()
+    person(pen, px, fy, h, PURPLE, on)
+    text(pen, L('본인', 'person'), px, fy + 12, { size: 11.5, weight: 600, color: PURPLED, a: on, align: 'center' })
+    text(pen, L('형제자매', 'sibling'), sx, fy + 12, { size: 11.5, weight: 600, a: on, align: 'center' })
+
+    /* 전체 인구의 분포 */
+    const edge = () => {
+      pen.beginPath()
+      pen.moveTo(x, base)
+      POP.forEach((n, g) => {
+        const top = base - 2 - (n / 3) * P.row
+        pen.lineTo(x + g * P.col, top)
+        pen.lineTo(x + (g + 1) * P.col, top)
+      })
+      pen.lineTo(x + P.w, base)
+    }
+    edge()
+    pen.fillStyle = rgba(INK, 0.1 * on)
+    pen.fill()
+    pen.fillStyle = rgba(INK, 0.6 * on)
+    pen.fillRect(x, base, P.w, 1.2)
+    for (let g = 1; g <= 9; g++) text(pen, String(g), cx(g), base + 13, { size: 12, a: on, align: 'center' })
+    text(pen, L('← 점수가 낮음', '← lower score'), x, base + 30, { size: 11.5, a: on * 0.8 })
+    text(pen, L('점수가 높음 →', 'higher score →'), x + P.w, base + 30, { size: 11.5, a: on * 0.8, align: 'right' })
+    // 전체 인구의 이름표
+    const sh = base - 2 - (POP[6] / 3) * P.row
+    text(pen, L('전체 인구', 'everyone'), x + P.w, sh - 8, { size: 11.5, a: on * 0.8, align: 'right' })
+
+    /* 형제자매가 점수의 자리에 선다 */
+    let now = 0
+    while (now + 1 < p.people.length && p.people[now].t + 0.25 < time) now++
+    const cur = p.people[now]
+    const finished = time > p.people[99].t + 0.3
+    const spot = (q) => ({ x: cx(q.g) + ((q.k % 3) - 1) * P.dx, y: base - 1.5 - Math.floor(q.k / 3) * P.row })
+    p.people.forEach((q) => {
+      if (time < q.t) return
+      const u = phase(time, q.t, q.t + 0.75)
+      const to = spot(q)
+      // 처음 몇 명은 크게, 나머지는 작게 나와 겹치지 않게 한다
+      const slow = p.people.indexOf(q) < p.first.length
+      person(pen, mix(sx, to.x, u), mix(slow ? fy : fy + 32, to.y, u), slow ? mix(h, P.fig, Math.sqrt(u)) : P.fig * mix(1.5, 1, u), GRAY, slow ? 1 : clamp(u * 6))
+    })
+    // 다음 형제자매가 자리에 있다
+    const wait = finished ? phase(time, p.people[99].t + 0.4, p.people[99].t + 1) : 1
+    person(pen, sx, fy, h, GRAY, on * wait)
+    const prev = now ? p.people[now - 1].t + 0.25 : p.start + 0.4
+    const done = now < p.first.length ? clamp((time - prev) / Math.max(0.2, cur.t - prev - 0.3)) : 1
+    sheet(pen, sx + (narrow ? 18 : 24), fy, cur.g, done, on * (finished ? 1 - phase(time, p.people[99].t + 0.3, p.people[99].t + 0.8) : 1), L)
+    text(pen, L('모의 데이터', 'simulated'), x + P.w, y + 8, { size: 11, a: on * 0.75, align: 'right' })
+
+    /* 평균 */
+    const m = phase(time, p.end, p.end + 0.7)
+    if (m > 0) {
+      const top = base - 2 - (23 / 3) * P.row - (narrow ? 8 : 10)
+      const line = (g, c, dash, a) => {
+        pen.strokeStyle = rgba(c, a)
+        pen.lineWidth = 2
+        pen.setLineDash(dash)
+        pen.beginPath()
+        pen.moveTo(cx(g), base)
+        pen.lineTo(cx(g), mix(base, top, m))
+        pen.stroke()
+        pen.setLineDash([])
+      }
+      if (i === 0) {
+        line(5, INK, [4, 3], 0.8)
+        line(3, TEAL, [], 1)
+        text(pen, L('전체 평균 5', 'everyone: 5'), cx(5) - 4, top - 8, { size: 12, weight: 600, a: m })
+        text(pen, L('형제자매 평균 3', 'siblings: 3'), cx(3) + 12, top - 8, { size: 12, weight: 600, color: TEAL, a: m, align: 'right' })
+        const s = phase(time, p.end + 0.6, p.end + 1.3)
+        if (s > 0) {
+          const [u, v, ay] = [cx(5) - 4, mix(cx(5) - 4, cx(3) + 4, s), top + 7]
+          pen.strokeStyle = rgba(TEAL)
+          pen.fillStyle = rgba(TEAL)
+          pen.lineWidth = 2
+          pen.beginPath()
+          pen.moveTo(u, ay)
+          pen.lineTo(v + 5, ay)
+          pen.stroke()
+          pen.beginPath()
+          pen.moveTo(v, ay)
+          pen.lineTo(v + 8, ay - 4.5)
+          pen.lineTo(v + 8, ay + 4.5)
+          pen.fill()
+        }
+      } else {
+        line(5, TEAL, [], 1)
+        text(pen, L('형제자매 평균 5 = 전체 평균 5', 'siblings: 5 = everyone: 5'), cx(5), top - 8, { size: 12, weight: 600, color: TEAL, a: m, align: 'center' })
+      }
+    }
+
+    /* 원인을 나누어 가졌는가 */
+    if (cause > 0) {
+      const off = narrow ? 14 : 18
+      chromosomes(pen, px + off, fy, i ? [] : SHARED, i === 1, cause)
+      chromosomes(pen, sx + off, fy, i ? [] : SHARED.filter((_, k) => k !== 2 && k !== 5), false, cause)
+      const lx = px + off + (narrow ? 32 : 36)
+      const ty = fy - h * 0.5
+      const lines = i ? [L('본인에게만', 'a new variant'), L('생긴 변이', 'in one only'), L('(후보)', '(a candidate)')] : [L('함께 물려받은', 'small variants'), L('작은 변이들', 'inherited by both')]
+      lines.forEach((s, k) => text(pen, s, lx, ty + (k - (lines.length - 1) / 2) * 16, { size: narrow || view.lang === 'en' ? 11.5 : 12.5, weight: 600, color: i ? ORANGED : TEAL, a: cause }))
+    }
+  }
+
+  function paint(pen, time, view) {
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    const split = phase(time, 0, 0.5)
+    pen.fillStyle = rgba(INK, 0.18 * split)
+    if (P.narrow) pen.fillRect(14, 342, 322, 1)
+    else pen.fillRect(P.W / 2, 22, 1, P.H - 44)
+    panel(pen, 0, time, view)
+    panel(pen, 1, time, view)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 684] : [722, 446]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 7) return L('지적장애가 가벼운(경도) 사람의 형제자매가 지능검사를 받고, 저마다 받은 등급의 자리에 선다.', 'Siblings of people with mild intellectual disability (ID) take an intelligence test and stand at the score they get.')
+      if (time < panels[0].end) return L('회색 바탕은 전체 인구의 점수다. 형제자매 100명이 늘어설수록 두 모양이 어긋난다.', 'The gray shape is the whole population. As 100 siblings take their places, the two shapes no longer match.')
+      if (time < panels[1].start - 0.2) return L('경도 지적장애가 있는 사람의 형제자매는 점수도 전체 인구보다 낮은 쪽에 모인다.', 'Siblings of people with mild ID also score lower than the population as a whole.')
+      if (time < panels[1].end) return L('이번에는 도움이 더 많이 필요한(중도) 사람의 형제자매 100명을 같은 방법으로 본다.', 'Now the same for siblings of people with severe ID, who need more support.')
+      if (time < CAUSE[0]) return L('중도 지적장애가 있는 사람의 형제자매는 점수의 분포가 전체 인구와 같다.', 'Siblings of people with severe ID score the same as the whole population.')
+      if (time < CAUSE[1]) return L('경도에서는 형제자매도 나누어 가진 원인이 작용했다는 뜻이다. 전체 인구의 점수 차이를 만드는 원인과 이어져 있다.', 'For mild ID, this points to causes that siblings share, the same ones that shape scores across the population.')
+      return L('중도에서는 형제자매와 나누지 않은 원인이 따로 있다는 뜻이다. 새로 생긴 변이가 후보로 꼽힌다.', 'For severe ID, it points to separate causes that siblings do not share. New variants are one candidate.')
+    },
+    alt: ({ L }) => L('경도 지적장애가 있는 사람의 형제자매 100명은 지능검사 점수가 전체 인구보다 낮은 쪽에 모이고, 중도 지적장애가 있는 사람의 형제자매 100명은 전체 인구와 같은 모양으로 서는 애니메이션', 'Animation in which 100 siblings of people with mild intellectual disability gather toward lower scores than the population, while 100 siblings of people with severe intellectual disability match the population'),
+  })
+})()
+</script>
+</body>
+</html>

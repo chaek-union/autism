@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이어진 유전적 부담이 둘로 나뉘는 진단이 되는 과정</title>
+</head>
+<body>
+<noscript><img src="burden-and-diagnosis.png" alt="유전적 부담의 순서로 선 200명과 역치, 그리고 진단으로 나눈 두 집단" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 21장. 역치 모형. 유전적 부담은 이어져 있고 진단은 둘로 나뉜다.
+ *
+ * 한 사람의 염색체에서 자폐와 관련된 변이를 읽을 때마다 그 사람이 오른쪽으로 한 걸음 간다. 멈춘 자리가 부담의 합이다.
+ * 200명이 저마다의 자리에 서면 종 모양이 되고, 역치를 그으면 그 오른쪽의 7명만 진단을 받는다. 같은 200명을 진단으로
+ * 나누면 두 묶음이 된다. 마지막에 A, B, C를 견준다. A와 B는 부담이 거의 같은데 진단이 다르고, B와 C는 진단이 같은데
+ * 부담이 다르다.
+ *
+ * 모의 데이터: 200명의 부담은 표준정규분포의 분위수 (i + 0.5) / 200이다. 역치는 1.8이고 그 위는 200명 중 7명(3.5%)이다.
+ */
+(() => {
+  const { mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const GRAY = [142, 160, 162]
+  const DX = [92, 126, 178] // 진단을 받은 사람
+  const DXT = [62, 94, 148]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  const N = 200
+  const CUT = 1.8
+  /** 표준정규분포의 분위수 (Acklam) */
+  function quantile(p) {
+    const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239]
+    const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572]
+    const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783]
+    const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416]
+    if (p > 0.5) return -quantile(1 - p)
+    if (p < 0.02425) {
+      const q = Math.sqrt(-2 * Math.log(p))
+      return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    }
+    const q = p - 0.5
+    const r = q * q
+    return ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
+  }
+
+  // 시각(초)
+  const WALK = [1, 5.9] // 첫 사람이 변이를 하나씩 읽는 때
+  const WALK2 = [7.3, 10.2] // 두 번째 사람
+  const CROWD = [11, 15.6] // 나머지가 자리에 서는 때
+  const LINE = 16.4 // 역치를 긋는 때
+  const SPLIT = 20 // 진단으로 나누는 때
+  const FLY = 0.42 // 읽은 변이가 걸음이 되어 내려오는 시간
+  const NEAR = 24.4 // A와 B
+  const FAR = 27.6 // B와 C
+  const END = 31
+
+  const random = seeded(21)
+  const people = Array.from({ length: N }, (_, i) => ({ i, z: quantile((i + 0.5) / N) }))
+  people.forEach((p) => (p.dx = p.z > CUT))
+  const over = people.filter((p) => p.dx)
+  const A = people[N - over.length - 1]
+  const B = over[0]
+  const C = over[over.length - 1]
+  const first = people[78]
+  // 자리에 서는 차례
+  const order = people.filter((p) => p !== first && p !== A).map((p) => [random(), p]).sort((a, b) => a[0] - b[0]).map((e) => e[1])
+  order.forEach((p, k) => (p.t = CROWD[0] + (CROWD[1] - CROWD[0] - 0.7) * Math.pow(k / order.length, 0.7)))
+  first.t = A.t = -1
+
+  // 염색체. 길이는 GRCh38의 실제 비율이다. 변이의 자리는 예시다.
+  const MB = [248, 242, 198, 190, 182, 171, 159, 145, 138, 134, 135, 133, 114, 107, 102, 90, 83, 80, 59, 64, 47, 51]
+  const START = -3.2
+  const STEP = 0.125
+  function variants(p) {
+    const n = Math.round((p.z - START) / STEP)
+    const total = MB.reduce((a, b) => a + b)
+    return Array.from({ length: n }, (_, k) => {
+      let at = ((k + 0.2 + 0.6 * random()) / n) * total
+      let c = 0
+      while (at > MB[c]) at -= MB[c++]
+      return { c, at: Math.max(5, Math.min(MB[c] - 5, at)), copy: random() < 0.5 ? 0 : 1 }
+    })
+  }
+  first.v = variants(first)
+  A.v = variants(A)
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 560, lo: -3.3, hi: 3.3, bin: 0.3, ax: { x: 14, w: 322, y: 356 }, fig: 9.6, gap: 0.3, k: { x: 14, y: 44, step: 14.7, rod: 5.6, s: 0.56 }, big: 58, down: 124,
+          lens: { x: 184, y: 14, w: 152, h: 88, lo: 1.66, hi: 2.92, fig: 20 },
+          card: { y: 414, h: 132, l: [14, 236], r: [258, 78] }, cell: [8.8, 12], cols: 25, rcols: 4, small: 9.6 }
+      : { W: 722, H: 494, lo: -3.2, hi: 3.2, bin: 0.2, ax: { x: 22, w: 678, y: 316 }, fig: 13, gap: 0.6, k: { x: 22, y: 50, step: 31, rod: 11.5, s: 0.72 }, big: 74, down: 104,
+          lens: { x: 482, y: 28, w: 218, h: 108, lo: 1.66, hi: 2.92, fig: 28 },
+          card: { y: 372, h: 106, l: [22, 536], r: [574, 126] }, cell: [10.6, 16.5], cols: 49, rcols: 7, small: 13 }
+    P.narrow = narrow
+    P.font = font
+    // 쌓는 자리. A, B, C와 첫 사람은 맨 아래에 선다
+    const rows = {}
+    for (const p of [A, B, C, first, ...people.filter((q) => ![A, B, C, first].includes(q))]) {
+      const b = Math.floor((p.z - P.lo) / P.bin + 1e-9)
+      p.row = rows[b] = (rows[b] ?? -1) + 1
+      p.x = P.ax.x + ((b + 0.5) * P.bin * P.ax.w) / (P.hi - P.lo)
+      p.y = P.ax.y - 2 - p.row * (P.fig + P.gap)
+    }
+    // 진단으로 나눈 자리
+    const { card, cell, cols, rcols } = P
+    people.forEach((p) => {
+      const [x, w] = p.dx ? card.r : card.l
+      const n = p.dx ? rcols : cols
+      const k = p.dx ? over.indexOf(p) : N - over.length - 1 - p.i
+      const all = p.dx ? over.length : N - over.length
+      const step = p.dx ? Math.min(16, (w - 12) / n) : cell[0]
+      const left = x + (w - step * n) / 2
+      const col = p.dx ? k % n : n - 1 - (k % n)
+      p.gx = left + (col + 0.5) * step
+      p.gy = card.y + 28 + cell[1] + Math.floor(k / n) * cell[1] + (p.dx ? 14 + 12 * Math.floor(k / n) : 2)
+    })
+  }
+
+  const zx = (z) => P.ax.x + (P.ax.w * (z - P.lo)) / (P.hi - P.lo)
+  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
+    if (a <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.textBaseline = 'middle'
+    pen.fillStyle = rgba(color, a)
+    pen.fillText(s, x, y)
+  }
+  function card(pen, x, y, w, h, a) {
+    if (a <= 0) return
+    pen.save()
+    pen.globalAlpha = a
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 14
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 3)
+    pen.fill()
+    pen.restore()
+  }
+  /** 발이 (x, y)에 닿는 사람 */
+  function person(pen, x, y, h, color, a = 1) {
+    if (a <= 0) return
+    pen.fillStyle = rgba(color, a)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.855, h * 0.145, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - h * 0.19, y - h * 0.68, h * 0.38, h * 0.68, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
+    pen.fill()
+  }
+  const blend = (c, d, t) => c.map((v, i) => mix(v, d[i], t))
+
+  function karyotype(pen, p, read, a) {
+    if (a <= 0) return
+    const { x, y, step, rod, s } = P.k
+    const t = P.narrow ? 1.5 : 2.2
+    pen.save()
+    pen.globalAlpha = a
+    MB.forEach((mb, c) => {
+      for (const copy of [0, 1]) {
+        const left = x + c * step + copy * (rod + 1.4)
+        pen.beginPath()
+        pen.roundRect(left, y, rod, mb * s, rod / 2)
+        pen.fillStyle = '#fff'
+        pen.fill()
+        pen.strokeStyle = rgba(INK, 0.35)
+        pen.lineWidth = 0.7
+        pen.stroke()
+      }
+    })
+    p.v.forEach((v, k) => {
+      const left = x + v.c * step + v.copy * (rod + 1.4)
+      const at = y + v.at * s
+      const now = read > k && read < k + 1
+      if (now) {
+        pen.fillStyle = rgba(MARK)
+        pen.fillRect(left - 3.5, at - t - 3, rod + 7, 2 * t + 6)
+      }
+      pen.fillStyle = rgba(TEAL, read > k ? 1 : 0.35)
+      pen.fillRect(left - 0.6, at - t, rod + 1.2, 2 * t)
+    })
+    pen.restore()
+  }
+
+  const foot = (p, k) => mix(zx(Math.max(P.lo, START)) + 14, p.x, k / p.v.length)
+  /** 읽은 변이가 축의 다음 걸음으로 내려온다 */
+  function falling(pen, p, [s, e], time, down) {
+    const { x, y, step, rod, s: scale } = P.k
+    p.v.forEach((v, k) => {
+      const t = s + ((k + 0.6) * (e - s)) / p.v.length
+      const u = (time - t) / FLY
+      if (u <= 0 || u >= 1) return
+      const w = mix(rod + 1.2, 3, u)
+      const h = mix(4, 6, u)
+      pen.fillStyle = rgba(TEAL, 0.9)
+      pen.fillRect(mix(x + v.c * step + v.copy * (rod + 1.4) + rod / 2, foot(p, k + 1), u) - w / 2, mix(y + v.at * scale, P.ax.y + down + 3, u * u) - h / 2, w, h)
+    })
+  }
+
+  /** 읽은 변이의 수만큼 오른쪽으로 간 자리 */
+  function walker(pen, p, read, a, settle) {
+    if (a <= 0) return
+    const n = p.v.length
+    const whole = Math.min(n, Math.floor(read))
+    const part = whole < n ? phase(read % 1, 0.15, 0.75) : 0
+    const from = zx(Math.max(P.lo, START)) + 14
+    const x = mix(mix(from, p.x, (whole + part) / n), p.x, settle)
+    const h = mix(P.big, P.fig, settle)
+    person(pen, x, mix(P.ax.y - 2, p.y, settle) - (settle ? 0 : 3 * Math.sin(Math.PI * part)), h, blend(TEAL, GRAY, settle), a)
+    if (settle < 1) {
+      // 지나온 걸음
+      pen.fillStyle = rgba(TEAL, 0.75 * a * (1 - settle))
+      for (let k = 0; k <= whole; k++) pen.fillRect(mix(from, p.x, k / n) - 0.75, P.ax.y + 3, 1.5, 6)
+    }
+  }
+
+  function paint(pen, time, view) {
+    const { L, narrow } = view
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    const { ax } = P
+    const down = P.down * (1 - phase(time, SPLIT - 1, SPLIT))
+
+    /* 부담의 축 */
+    const on = phase(time, 0, 0.6)
+    pen.save()
+    pen.translate(0, down)
+    pen.fillStyle = rgba(INK, 0.6 * on)
+    pen.fillRect(ax.x, ax.y, ax.w, 1.2)
+    text(pen, L('← 유전적 부담이 적음', '← less genetic liability'), ax.x, ax.y + 28, { size: narrow ? 11.5 : 12.5, a: on * 0.85 })
+    text(pen, L('유전적 부담이 많음 →', 'more genetic liability →'), ax.x + ax.w, ax.y + 28, { size: narrow ? 11.5 : 12.5, a: on * 0.85, align: 'right' })
+    pen.restore()
+
+    /* 한 사람의 염색체와 걸음 */
+    const swap = phase(time, 6.6, 7.2)
+    const k1 = on * (1 - phase(time, 6.4, 6.8))
+    const k2 = phase(time, 6.9, 7.3) * (1 - phase(time, 10.8, 11.4))
+    const readAt = (p, [s, e], t) => p.v.length * Math.max(0, Math.min(1, (t - s) / (e - s)))
+    const read1 = readAt(first, WALK, time)
+    const read2 = readAt(A, WALK2, time)
+    text(pen, L('한 사람의 염색체와 유전변이', 'One person’s chromosomes and variants'), P.k.x, P.k.y - 18, { size: 13, weight: 600, a: k1 })
+    text(pen, L('다른 사람의 염색체와 유전변이', 'Another person’s chromosomes and variants'), P.k.x, P.k.y - 18, { size: 13, weight: 600, a: k2 })
+    karyotype(pen, first, read1, k1)
+    karyotype(pen, A, read2, k2)
+    falling(pen, first, WALK, time, down)
+    falling(pen, A, WALK2, time, down)
+
+    /* 200명 */
+    const cut = phase(time, LINE, LINE + 0.9)
+    const tint = phase(time, LINE + 1, LINE + 1.8)
+    const crowd = phase(time, CROWD[0], CROWD[0] + 0.6)
+    text(pen, L('부담의 순서로 선 200명', narrow ? '200 people by liability' : '200 people in order of liability'), narrow ? 14 : 22, 22, { size: 13, weight: 600, a: crowd })
+    text(pen, L('사람 하나가 한 명, 모의 데이터', narrow ? 'simulated data' : 'one figure is one person, simulated data'), narrow ? 14 : 22, 40, { size: 11, a: crowd * 0.8 })
+    pen.save()
+    pen.translate(0, down)
+    for (const p of people) {
+      if (p.t > time) continue
+      const color = p.dx ? blend(GRAY, DX, tint) : GRAY
+      if (p === first || p === A) continue
+      const u = phase(time, p.t, p.t + 0.6)
+      person(pen, p.x, mix(56 - down, p.y, u * u), P.fig, color, Math.min(1, u * 3))
+    }
+    walker(pen, first, readAt(first, WALK, time - FLY), on, phase(time, 6.5, 7.3))
+    walker(pen, A, readAt(A, WALK2, time - FLY), phase(time, 6.9, 7.3), phase(time, 10.8, 11.6))
+
+    /* 역치 */
+    if (cut > 0) {
+      const x = zx(CUT)
+      const top = narrow ? 196 : 192
+      pen.strokeStyle = rgba(INK, 0.95)
+      pen.lineWidth = 2
+      pen.beginPath()
+      pen.moveTo(x, ax.y + 4)
+      pen.lineTo(x, mix(ax.y + 4, top, cut))
+      pen.stroke()
+      text(pen, L('역치', 'threshold'), x + 6, top + 6, { size: 13.5, weight: 700, a: cut })
+    }
+    pen.restore()
+
+    /* 진단으로 나눈 두 묶음 */
+    const drop = phase(time, SPLIT - 0.4, SPLIT + 0.3)
+    if (drop > 0) {
+      const { l, r, y, h } = P.card
+      card(pen, l[0], y, l[1], h, drop)
+      card(pen, r[0], y, r[1], h, drop)
+      text(pen, L('진단을 받지 않은 사람 193명', '193 people without a diagnosis'), l[0] + 10, y + 16, { size: 12.5, weight: 600, a: drop })
+      text(pen, narrow ? L('진단 7명', '7 diagnosed') : L('자폐 진단 7명', '7 diagnosed'), r[0] + (narrow ? 8 : 10), y + 16, { size: narrow ? L(12.5, 11) : 12.5, weight: 600, color: DXT, a: drop })
+      for (const p of people) {
+        const s = SPLIT + (p.dx ? 1.6 : 0) + 1.1 * ((p.i % 50) / 50) * (p.dx ? 0.4 : 1)
+        const u = phase(time, s, s + 0.9)
+        if (u <= 0) continue
+        person(pen, mix(p.x, p.gx, u), mix(p.y, p.gy, u), mix(P.fig, P.small, u), p.dx ? DX : GRAY, Math.min(1, u * 4))
+      }
+    }
+
+    /* A, B, C를 크게 본다 */
+    const see = phase(time, NEAR - 0.4, NEAR + 0.3)
+    if (see > 0) {
+      const q = P.lens
+      const lx = (z) => q.x + (q.w * (z - q.lo)) / (q.hi - q.lo)
+      const base = q.y + q.h - 38
+      card(pen, q.x, q.y, q.w, q.h, see)
+      pen.fillStyle = rgba(INK, 0.5 * see)
+      pen.fillRect(q.x + 6, base, q.w - 12, 1)
+      pen.fillStyle = rgba(INK, 0.95 * see)
+      pen.fillRect(lx(CUT) - 0.8, q.y + 6, 1.6, base - q.y - 2)
+      const far = phase(time, FAR - 0.2, FAR + 0.6)
+      const h = q.fig
+      const spots = [[A, 'A', GRAY, -4], [B, 'B', DX, 4], [C, 'C', DX, 0]]
+      for (const [p, name, color, dx] of spots) {
+        const a = see * (p === C ? mix(0.35, 1, far) : 1)
+        person(pen, lx(p.z), base - 1, h, color, a)
+        text(pen, name, lx(p.z) + dx, base - h - 8, { size: 13, weight: 700, color: p.dx ? DXT : INK, a, align: 'center' })
+        // 두 그림에서 같은 사람을 표시한다
+        for (const [x, y, f, ty] of [[p.x, p.y, P.fig, ax.y + 12], [p.gx, p.gy, P.small, p.gy - P.small - 9]]) {
+          text(pen, name, x, ty, { size: 12, weight: 700, color: p.dx ? DXT : INK, a, align: 'center' })
+          pen.strokeStyle = rgba(INK, a)
+          pen.lineWidth = 1.3
+          pen.beginPath()
+          pen.roundRect(x - f * 0.4, y - f - 1.8, f * 0.8, f + 3.4, 2.5)
+          pen.stroke()
+        }
+      }
+      // 부담의 차이
+      const bar = (a, b, y, c, t) => {
+        if (t <= 0) return
+        const [u, v] = [lx(a), mix(lx(a), lx(b), t)]
+        pen.strokeStyle = rgba(c, 1)
+        pen.lineWidth = 3
+        pen.beginPath()
+        pen.moveTo(u, y)
+        pen.lineTo(v, y)
+        pen.stroke()
+      }
+      bar(A.z, B.z, base + 9, [214, 150, 20], phase(time, NEAR + 0.4, NEAR + 0.9))
+      bar(B.z, C.z, base + 9, DX, phase(time, FAR, FAR + 0.9))
+      text(pen, L('부담의 차이', 'difference in liability'), q.x + q.w - 8, base + 25, { size: 11.5, a: see * 0.9, align: 'right' })
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 560] : [722, 494]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 6.6) return L('자폐와 관련된 유전변이를 하나 읽을 때마다 사람이 오른쪽으로 한 걸음 간다. 멈춘 자리가 유전적 부담의 합이다.', 'With each autism-related variant we read, the person takes one step to the right. Where they stop is their total genetic liability.')
+      if (time < CROWD[0]) return L('변이를 더 많이 가진 사람은 더 오른쪽에 선다. 이런 변이가 하나도 없는 사람은 없다.', 'A person with more of these variants stops further right. Nobody has none of them.')
+      if (time < LINE) return L('200명이 저마다의 자리에 서면 가운데가 높은 종 모양이 된다. 부담은 끊긴 곳 없이 이어진다.', 'When 200 people take their places, they form a bell shape. Liability runs on without a break.')
+      if (time < SPLIT) return L('역치 모형은 부담이 어느 선을 넘으면 자폐가 나타난다고 본다. 이 선이 역치다.', 'The threshold model says that autism appears once liability passes a certain line, the threshold.')
+      if (time < NEAR) return L('같은 200명을 진단으로 나누면 두 묶음이 된다. 부담이 얼마였는지는 더 이상 보이지 않는다.', 'Sort the same 200 people by diagnosis and only two groups remain. How much liability each had is no longer visible.')
+      if (time < FAR) return L('A와 B는 부담이 거의 같은데, 역치를 사이에 두고 진단이 갈린다.', 'A and B carry almost the same liability, yet the threshold falls between them.')
+      return L('B와 C는 진단이 같은데 부담은 크게 다르다. 진단은 둘로 나뉘지만 그 밑의 부담은 이어져 있다.', 'B and C share a diagnosis but differ widely in liability. Diagnosis comes in two kinds; the liability beneath it is continuous.')
+    },
+    alt: ({ L }) => L('유전변이를 읽을 때마다 사람이 한 걸음씩 옮겨 200명이 종 모양으로 서고, 역치를 그어 진단으로 나누면 부담이 거의 같은 두 사람도 다른 묶음에 들어가는 애니메이션', 'Animation in which each variant moves a person one step, 200 people form a bell shape, and a threshold sorts them into two groups, separating two people with almost equal liability'),
+  })
+})()
+</script>
+</body>
+</html>

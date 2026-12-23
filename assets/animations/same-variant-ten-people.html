@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같은 신생변이를 지닌 사람들의 차이</title>
+</head>
+<body>
+<noscript><img src="same-variant-ten-people.png" alt="같은 신생변이를 지닌 열 사람의 컵. 효과가 작은 변이가 많은 네 사람의 컵만 넘친다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 21장. 같은 신생변이를 지녀도 자폐가 나타나는 사람과 나타나지 않는 사람이 있는 까닭(불완전 침투도).
+ *
+ * 본문의 컵과 물의 비유를 그대로 쓴다. A와 B의 염색체에는 같은 자리에 같은 신생변이가 있고, 거기서 큰 물이 나와 두 컵이
+ * 같은 높이까지 찬다. 이어 효과가 작은 변이 하나에서 물방울이 하나씩 떨어진다. A는 6방울, B는 16방울이다. B의 컵은
+ * 넘치고 A의 컵은 넘치지 않는다. 그다음 같은 신생변이를 지닌 열 사람을 같은 방법으로 본다.
+ *
+ * 모의 데이터: 신생변이 0.72, 작은 변이 하나 0.02, 컵의 테두리 1. 작은 변이가 15개 이상이면 넘친다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [58, 142, 128]
+  const TEALD = [34, 104, 94]
+  const ORANGE = [226, 140, 92]
+  const ORANGED = [176, 84, 48]
+  const MARK = [255, 205, 72]
+  const GRAY = [142, 160, 162]
+  const DX = [92, 126, 178]
+  const DXT = [62, 94, 148]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  const BIG = 0.72
+  const DROP = 0.02
+  const COUNTS = [4, 6, 7, 9, 11, 13, 15, 16, 18, 21]
+  const PAIR = [1, 7] // A와 B의 자리
+  const SPOT = 0.42 // 신생변이의 자리(염색체 길이의 비율)
+
+  // 시각(초)
+  const POUR = [3, 6] // 신생변이의 큰 물
+  const DRIP = [8, 16] // B의 물방울 16개
+  const MOVE = [18.4, 19.8] // 두 컵이 제자리로 간다
+  const POUR2 = [20.6, 22]
+  const DRIP2 = [22.8, 27]
+  const END = 31
+  const FALL = 0.38
+
+  const random = seeded(8)
+  const people = COUNTS.map((n) => {
+    // 효과가 작은 변이의 자리. 신생변이와 겹치지 않게 고르게 흩는다
+    const at = Array.from({ length: n }, (_, k) => {
+      const u = 0.05 + (0.9 * (k + 0.25 + 0.5 * random())) / n
+      return Math.abs(u - SPOT) < 0.05 ? SPOT + (u < SPOT ? -0.06 : 0.06) : u
+    })
+    const order = at.map((u) => [random(), u]).sort((a, b) => a[0] - b[0]).map((e) => e[1])
+    return { n, at: order }
+  })
+  people.forEach((p, i) => {
+    const k = PAIR.indexOf(i)
+    p.big = k >= 0
+    p.pour = p.big ? POUR : POUR2
+    const dt = p.big ? (DRIP[1] - DRIP[0]) / 16 : (DRIP2[1] - DRIP2[0] - 0.3) / 21
+    p.t = p.at.map((_, j) => (p.big ? DRIP[0] : DRIP2[0]) + j * dt)
+    p.over = BIG + p.n * DROP > 1
+  })
+
+  let P
+  function setup({ narrow, font }) {
+    // cup: 위 너비 w, 높이 h. 염색체는 컵 위에 눕혀 놓는다
+    P = narrow
+      ? { W: 350, H: 540, big: { w: 122, h: 176, y: 350, x: [90, 260] }, small: { w: 45, h: 98 }, slot: (i) => [41 + 67 * (i % 5), i < 5 ? 222 : 446], man: [50, 32] }
+      : { W: 722, H: 448, big: { w: 170, h: 216, y: 374, x: [196, 526] }, small: { w: 50, h: 170 }, slot: (i) => [46 + 70 * i, 322], man: [62, 44] }
+    P.narrow = narrow
+    P.font = font
+  }
+  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
+    if (a <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.textBaseline = 'middle'
+    pen.fillStyle = rgba(color, a)
+    pen.fillText(s, x, y)
+  }
+  function person(pen, x, y, h, color, a = 1) {
+    if (a <= 0) return
+    pen.fillStyle = rgba(color, a)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.855, h * 0.145, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - h * 0.19, y - h * 0.68, h * 0.38, h * 0.68, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
+    pen.fill()
+  }
+  const blend = (c, d, t) => c.map((v, i) => mix(v, d[i], t))
+
+  /** 컵의 배치. x는 가운데, y는 바닥 */
+  function place(i, time) {
+    const k = PAIR.indexOf(i)
+    const [sx, sy] = P.slot(i)
+    if (k < 0) return { x: sx, y: sy, w: P.small.w, h: P.small.h, m: 1 }
+    const m = phase(time, ...MOVE)
+    return { x: mix(P.big.x[k], sx, m), y: mix(P.big.y, sy, m), w: mix(P.big.w, P.small.w, m), h: mix(P.big.h, P.small.h, m), m }
+  }
+  /** 높이 u(0~1)에서 컵 안쪽의 반너비 */
+  const half = (c, u) => c.w * 0.5 * mix(0.8, 0.97, u)
+  const floor = (c) => c.y - c.h * 0.05
+  const levelY = (c, u) => mix(floor(c), c.y - c.h, u)
+  const tilt = (c) => c.w * 0.055 // 테두리 타원의 세로 반지름
+
+  function water(pen, c, from, to, color, edge, a) {
+    if (to - from < 0.001) return
+    const [y0, y1] = [levelY(c, from), levelY(c, to)]
+    const [r0, r1] = [half(c, from), half(c, to)]
+    const e = tilt(c)
+    pen.fillStyle = rgba(color, a)
+    pen.beginPath()
+    pen.moveTo(c.x - r1, y1)
+    pen.lineTo(c.x - r0, y0)
+    pen.ellipse(c.x, y0, r0, e, 0, Math.PI, 0, true)
+    pen.lineTo(c.x + r1, y1)
+    pen.ellipse(c.x, y1, r1, e, 0, 0, Math.PI, false)
+    pen.fill()
+    pen.fillStyle = rgba(edge, a)
+    pen.beginPath()
+    pen.ellipse(c.x, y1, r1, e, 0, 0, 7)
+    pen.fill()
+  }
+
+  function cup(pen, c, orange, teal, spill, a) {
+    pen.save()
+    pen.globalAlpha = a
+    const top = c.y - c.h
+    const e = tilt(c)
+    const [rb, rt] = [c.w * 0.4 + 1.5, c.w * 0.485 + 1.5]
+    // 뒤쪽 유리
+    pen.fillStyle = 'rgba(255,255,255,0.55)'
+    pen.beginPath()
+    pen.moveTo(c.x - rt, top)
+    pen.lineTo(c.x - rb, c.y)
+    pen.ellipse(c.x, c.y, rb, e, 0, Math.PI, 0, true)
+    pen.lineTo(c.x + rt, top)
+    pen.ellipse(c.x, top, rt, e, 0, 0, Math.PI, true)
+    pen.fill()
+    const level = orange + teal
+    water(pen, c, 0, Math.min(1, orange), ORANGE, blend(ORANGE, [255, 255, 255], 0.22), 0.92)
+    if (teal > 0) water(pen, c, orange, Math.min(1, level), TEAL, blend(TEAL, [255, 255, 255], 0.25), 0.9)
+    // 넘친 물: 테두리 위로 볼록해졌다가 컵 바깥으로 흘러 바닥에 고인다
+    if (spill > 0) {
+      const g = clamp(spill * 1.6)
+      const light = blend(TEAL, [255, 255, 255], 0.3)
+      // 바닥에 고인 물
+      pen.fillStyle = rgba(light)
+      pen.globalAlpha = a * clamp((spill - 0.35) * 2.5)
+      pen.beginPath()
+      pen.ellipse(c.x, c.y + e * 0.75, rb * mix(0.9, 1.2, spill), e * mix(0.8, 1.35, spill), 0, 0, 7)
+      pen.fill()
+      pen.globalAlpha = a
+      // 양옆을 타고 내리는 얇은 물
+      for (const side of [-1, 1]) {
+        const u = clamp(g * 1.05)
+        const x1 = c.x + side * mix(rt, rb, u)
+        const y1 = mix(top, c.y + e * 0.5, u)
+        const [d0, d1] = [c.w * 0.05, c.w * 0.022]
+        pen.beginPath()
+        pen.moveTo(c.x + side * (rt - 1), top - e * 0.2)
+        pen.quadraticCurveTo(c.x + side * (rt + d0 * 1.2), top + e * 0.1, c.x + side * (rt + d0 * 0.6) - side * (rt - rb) * 0.12 * u, top + c.h * 0.12 * u)
+        pen.lineTo(x1 + side * d1, y1)
+        pen.lineTo(x1, y1)
+        pen.closePath()
+        pen.fill()
+      }
+      // 앞면을 타고 내리는 물줄기
+      for (const [at, len, w] of [[-0.55, 0.42, 0.028], [0.18, 0.22, 0.024], [0.62, 0.56, 0.03]]) {
+        const u = clamp(g * 1.2 - 0.2) * len
+        const y0 = top + e * Math.sqrt(1 - at * at)
+        const x0 = c.x + at * rt
+        const x1 = c.x + at * mix(rt, rb, u)
+        const y1 = mix(y0, c.y, u)
+        const wd = c.w * w
+        pen.beginPath()
+        pen.moveTo(x0 - wd * 1.6, y0 - 1)
+        pen.quadraticCurveTo(x0 - wd * 0.4, y0 + wd, x1 - wd * 0.5, y1 - wd)
+        pen.arc(x1, y1, wd * 0.85, Math.PI, 0, true)
+        pen.quadraticCurveTo(x0 + wd * 0.4, y0 + wd, x0 + wd * 1.6, y0 - 1)
+        pen.fill()
+      }
+      pen.fillStyle = rgba(light)
+      pen.beginPath()
+      pen.ellipse(c.x, top, rt + 1, e * 1.15, 0, 0, 7)
+      pen.fill()
+      pen.beginPath()
+      pen.ellipse(c.x, top, rt * 0.96, e + c.w * 0.05 * g, 0, Math.PI, 0)
+      pen.fill()
+    }
+    // 앞쪽 유리와 테두리
+    pen.strokeStyle = 'rgba(38,56,58,0.55)'
+    pen.lineWidth = c.w > 80 ? 1.6 : 1.1
+    pen.lineCap = 'butt'
+    pen.beginPath()
+    pen.moveTo(c.x - rt, top)
+    pen.lineTo(c.x - rb, c.y)
+    pen.ellipse(c.x, c.y, rb, e, 0, Math.PI, 0, true)
+    pen.lineTo(c.x + rt, top)
+    pen.stroke()
+    if (!spill) {
+      pen.beginPath()
+      pen.ellipse(c.x, top, rt, e, 0, 0, 7)
+      pen.stroke()
+    }
+    pen.fillStyle = 'rgba(255,255,255,0.4)'
+    pen.beginPath()
+    pen.moveTo(c.x - rt * 0.8, top + c.h * 0.12)
+    pen.lineTo(c.x - rt * 0.66, top + c.h * 0.12)
+    pen.lineTo(c.x - rb * 0.68, c.y - c.h * 0.1)
+    pen.lineTo(c.x - rb * 0.78, c.y - c.h * 0.1)
+    pen.fill()
+    pen.restore()
+  }
+
+  /** 컵 위에 가로로 놓인 염색체 */
+  const rodOf = (c) => {
+    const big = c.w > 80
+    const h = big ? mix(10, 20, clamp((c.w - 60) / 100)) : 9
+    return { x: c.x - c.w * 0.5, w: c.w, y: c.y - c.h - (P.narrow ? mix(66, 42, c.m) : mix(78, 62, c.m)), h }
+  }
+  function chromosome(pen, c, p, time, a) {
+    const r = rodOf(c)
+    pen.save()
+    pen.globalAlpha = a
+    pen.beginPath()
+    pen.roundRect(r.x, r.y, r.w, r.h, r.h / 2)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.strokeStyle = rgba(INK, 0.4)
+    pen.lineWidth = 0.9
+    pen.stroke()
+    const thin = c.w > 80 ? 2.6 : 1.5
+    p.at.forEach((u, k) => {
+      const x = r.x + u * r.w
+      if (time > p.t[k] - 0.12 && time < p.t[k] + 0.3 && c.w > 80) {
+        pen.fillStyle = rgba(MARK)
+        pen.fillRect(x - 5, r.y - 4, 10, r.h + 8)
+      }
+      pen.fillStyle = rgba(TEALD)
+      pen.fillRect(x - thin / 2, r.y + 0.5, thin, r.h - 1)
+    })
+    const bw = r.w * 0.075
+    const x = r.x + SPOT * r.w
+    const lit = phase(time, p.pour[0] - 0.8, p.pour[0] - 0.3) * (1 - phase(time, p.pour[1], p.pour[1] + 0.4))
+    if (lit > 0) {
+      pen.fillStyle = rgba(MARK, lit)
+      pen.fillRect(x - bw / 2 - 4, r.y - 5, bw + 8, r.h + 10)
+    }
+    pen.fillStyle = rgba(ORANGED)
+    pen.fillRect(x - bw / 2, r.y - 1.5, bw, r.h + 3)
+    pen.restore()
+    return r
+  }
+
+  function paint(pen, time, view) {
+    const { L, narrow } = view
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    const on = phase(time, 0, 0.6)
+    const wide = phase(time, MOVE[1] - 0.6, MOVE[1] + 0.2)
+    const two = 1 - phase(time, MOVE[0] - 0.4, MOVE[0] + 0.1)
+
+    /* 제목과 색의 뜻 */
+    text(pen, L('같은 신생변이를 지닌 두 사람', 'Two people with the same de novo variant'), narrow ? 14 : 22, 24, { size: 13.5, weight: 600, a: on * two })
+    text(pen, L('같은 신생변이를 지닌 열 사람', 'Ten people with the same de novo variant'), narrow ? 14 : 22, 24, { size: 13.5, weight: 600, a: wide })
+    const key = (x, y, c, s, a) => {
+      if (a <= 0) return
+      pen.fillStyle = rgba(c, a)
+      pen.fillRect(x, y - 6, 5, 12)
+      text(pen, s, x + 11, y, { size: 12, a })
+    }
+    const ky = 46
+    key(narrow ? 14 : 22, ky, ORANGED, L('신생변이', 'de novo variant'), on)
+    key(narrow ? 86 : view.lang === 'en' ? 150 : 104, ky, TEALD, L('효과가 작은 변이 하나', 'one variant of small effect'), on * phase(time, 6.4, 7) * (narrow && view.lang === 'en' ? 0 : 1))
+    if (narrow && view.lang === 'en') key(130, ky, TEALD, 'one small-effect variant', on * phase(time, 6.4, 7))
+    text(pen, L('모의 데이터', 'Simulated data'), P.W - (narrow ? 14 : 22), narrow ? 24 : 24, { size: 11, a: on * 0.8 * (narrow && view.lang === 'en' ? 0 : 1), align: 'right' })
+    if (narrow && view.lang === 'en') text(pen, 'Simulated data', 14, 66, { size: 11, a: on * 0.8 * two })
+
+    const rimText = L('컵의 테두리 = 역치', 'rim of the cup = threshold')
+    if (narrow) text(pen, rimText, 14, 67, { size: 12, a: wide })
+    else text(pen, rimText, view.lang === 'en' ? 410 : 262, ky, { size: 12, a: wide })
+
+    /* 같은 높이의 선 */
+    const lines = (y0, x0, x1, a, label) => {
+      if (a <= 0) return
+      pen.strokeStyle = rgba(ORANGED, 0.9 * a)
+      pen.setLineDash([5, 4])
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      pen.moveTo(x0, y0)
+      pen.lineTo(x1, y0)
+      pen.stroke()
+      pen.setLineDash([])
+      if (label) text(pen, label, (x0 + x1) / 2, y0 - 11, { size: 12, weight: 600, color: ORANGED, a, align: 'center' })
+    }
+
+    people.forEach((p, i) => {
+      const c = place(i, time)
+      const a = p.big ? on : wide
+      if (a <= 0) return
+      const flow = phase(time, p.pour[0] + 0.25, p.pour[1])
+      const orange = BIG * flow
+      // 떨어진 물방울
+      let landed = 0
+      for (const t of p.t) landed += clamp((time - t - FALL) / 0.15)
+      const level = orange + landed * DROP
+      const teal = Math.min(landed * DROP, 1 - BIG)
+      const cross = p.over ? p.t[14] + FALL : Infinity
+      // 넘친 양은 테두리를 넘은 방울의 수에 비례한다
+      const spill = p.over ? phase(time, cross, cross + (p.big ? 1.8 : 0.9)) * mix(0.8, 1, clamp((level - 1) / 0.14)) : 0
+      const r = rodOf(c)
+
+      /* 신생변이의 큰 물줄기 */
+      const s = phase(time, p.pour[0], p.pour[0] + 0.35)
+      const e = phase(time, p.pour[1] - 0.25, p.pour[1])
+      if (s > 0 && e < 1) {
+        const x = r.x + SPOT * r.w
+        const y0 = r.y + r.h
+        const y1 = levelY(c, orange)
+        pen.fillStyle = rgba(ORANGE, a)
+        const w = c.w * 0.075
+        const [t0, t1] = [mix(y0, y1, e), mix(y0, y1, s)]
+        pen.beginPath()
+        pen.roundRect(x - w / 2, t0, w, Math.max(0, t1 - t0), w / 2)
+        pen.fill()
+      }
+      cup(pen, c, orange, teal, spill, a)
+      chromosome(pen, c, p, time, a)
+
+      /* 작은 변이의 물방울 */
+      p.t.forEach((t, k) => {
+        const u = (time - t) / FALL
+        if (u <= 0 || u >= 1) return
+        const x = mix(r.x + p.at[k] * r.w, c.x + (p.at[k] - 0.5) * c.w * 0.8, u)
+        const y = mix(r.y + r.h + 3, levelY(c, Math.min(1, level)), u * u)
+        const d = c.w > 80 ? c.w * 0.028 : 1.9
+        pen.fillStyle = rgba(TEAL, a)
+        pen.beginPath()
+        pen.moveTo(x, y - d * 2.3)
+        pen.quadraticCurveTo(x + d * 1.2, y - d * 0.3, x + d, y + d * 0.2)
+        pen.arc(x, y + d * 0.1, d, 0, Math.PI)
+        pen.quadraticCurveTo(x - d * 1.2, y - d * 0.3, x, y - d * 2.3)
+        pen.fill()
+      })
+
+      /* 컵의 주인 */
+      const known = p.over ? phase(time, cross + 0.5, cross + 1.2) : 0
+      const color = blend(GRAY, DX, known)
+      const h = mix(P.man[0], P.man[1], c.m)
+      const side = p.big ? (narrow ? c.w * 0.5 + 4 : c.w * 0.5 + 34) : 0
+      const mx = mix(narrow ? c.x : c.x - side, c.x, c.m)
+      const my = mix(narrow ? c.y + 72 : c.y + 2, c.y + (narrow ? 44 : 60), c.m)
+      person(pen, mx, my, h, color, a)
+      if (p.big) {
+        const name = i === PAIR[0] ? 'A' : 'B'
+        const small = c.m
+        text(pen, name, mix(narrow ? c.x - 26 : mx, c.x - (narrow ? 14 : 18), small), mix(narrow ? c.y + 48 : c.y - 74, my - h * 0.4, small), { size: mix(16, 13, small), weight: 700, color: known > 0.5 ? DXT : INK, a, align: 'center' })
+        // 두 사람의 결과
+        const done = phase(time, DRIP[1] + 0.2, DRIP[1] + 0.8) * two
+        text(pen, p.over ? L('자폐가 나타남', 'autism appears') : L('자폐가 나타나지 않음', 'autism does not appear'), c.x, c.y + (narrow ? 90 : 36), { size: narrow ? 12.5 : 14, weight: 600, color: p.over ? DXT : INK, a: done, align: 'center' })
+      }
+    })
+
+    /* 두 컵이 같은 높이까지 찼다 */
+    const same = phase(time, POUR[1], POUR[1] + 0.5) * two
+    if (same > 0) {
+      const [a, b] = PAIR.map((i) => place(i, time))
+      const y = levelY(a, BIG)
+      lines(y, a.x + half(a, BIG) + 6, b.x - half(b, BIG) - 6, same, narrow ? '' : L('같은 높이', 'same level'))
+    }
+    /* 역치: 컵의 테두리 */
+    const rim = phase(time, 0.8, 1.4) * two
+    if (rim > 0 && !narrow) {
+      const b = place(PAIR[1], time)
+      text(pen, L('컵의 테두리', 'the rim is'), b.x + b.w * 0.5 + 12, b.y - b.h - 7, { size: 12.5, weight: 600, a: rim })
+      text(pen, L('= 역치', 'the threshold'), b.x + b.w * 0.5 + 12, b.y - b.h + 10, { size: 12.5, weight: 600, a: rim })
+    } else if (rim > 0) {
+      const [a, b] = PAIR.map((i) => place(i, time))
+      const y = a.y - a.h
+      text(pen, L('역치', 'threshold'), (a.x + b.x) / 2, y - 8, { size: view.lang === 'en' ? 11 : 12.5, weight: 600, a: rim, align: 'center' })
+      pen.fillStyle = rgba(INK, 0.7 * rim)
+      pen.fillRect(a.x + a.w * 0.5 + 3, y - 0.6, b.x - a.x - a.w - 6, 1.2)
+    }
+
+    /* 열 사람 */
+    if (wide > 0) {
+      const rows = narrow ? [0, 5] : [0]
+      const n = narrow ? 5 : 10
+      rows.forEach((f) => {
+        const filled = phase(time, POUR2[1], POUR2[1] + 0.5)
+        for (let i = f; i < f + n - 1; i++) {
+          const [a, b] = [place(i, 1e3), place(i + 1, 1e3)]
+          lines(levelY(a, BIG), a.x + half(a, BIG) + 2, b.x - half(b, BIG) - 2, filled)
+        }
+      })
+      const last = phase(time, DRIP2[1] + 0.6, DRIP2[1] + 1.4)
+      const y = P.H - (narrow ? 26 : 34)
+      const mid = (i, j) => (P.slot(i)[0] + P.slot(j)[0]) / 2
+      if (narrow) {
+        person(pen, 22, y + 9, 18, GRAY, last)
+        text(pen, L('자폐가 나타나지 않음 6명', '6 without autism'), 32, y, { size: 12.5, weight: 600, a: last })
+        person(pen, 212, y + 9, 18, DX, last)
+        text(pen, L('자폐가 나타남 4명', '4 with autism'), 222, y, { size: 12.5, weight: 600, color: DXT, a: last })
+      } else {
+        const bracket = (i, j, c) => {
+          pen.fillStyle = rgba(c, last)
+          pen.fillRect(P.slot(i)[0] - 26, y - 16, P.slot(j)[0] - P.slot(i)[0] + 52, 2)
+        }
+        bracket(0, 5, GRAY)
+        bracket(6, 9, DX)
+        text(pen, L('자폐가 나타나지 않음 6명', '6 without autism'), mid(0, 5), y + 2, { size: 13.5, weight: 600, a: last, align: 'center' })
+        text(pen, L('자폐가 나타남 4명', '4 with autism'), mid(6, 9), y + 2, { size: 13.5, weight: 600, color: DXT, a: last, align: 'center' })
+      }
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 540] : [722, 448]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < POUR[0] - 0.4) return L('A와 B는 염색체의 같은 자리에 같은 신생변이를 지녔다. 컵의 물은 두 사람의 유전적 부담이다.', 'A and B carry the same de novo variant at the same place. The water in each cup is that person’s genetic liability.')
+      if (time < DRIP[0] - 0.6) return L('효과가 큰 신생변이는 컵에 물을 한꺼번에 많이 붓는다. 두 컵은 같은 높이까지 차지만 아직 넘치지 않는다.', 'A de novo variant with a large effect pours in a lot at once. Both cups fill to the same level, but neither spills.')
+      if (time < DRIP[1]) return L('효과가 작은 변이도 하나에 한 방울씩 물을 더한다. 이런 변이의 수는 사람마다 다르다.', 'Variants of small effect add one drop each. How many of them a person has differs from person to person.')
+      if (time < MOVE[0] + 0.6) return L('B의 컵만 테두리를 넘었다. 같은 신생변이를 지녀도 나머지 변이에 따라 자폐가 나타나기도 하고 나타나지 않기도 한다.', 'Only B’s cup spills over. With the same de novo variant, autism may or may not appear depending on the other variants.')
+      if (time < DRIP2[1] + 0.6) return L('같은 신생변이를 지닌 사람을 더 모아 본다. 큰 물의 높이는 모두 같고, 그 위에 쌓이는 물방울의 수가 다르다.', 'Here are more people with the same variant. The big pour reaches the same level in all of them; the drops on top differ.')
+      return L('열 사람 가운데 네 사람에게 자폐가 나타났다. 역치 모형은 신생변이 하나로 결과가 정해지지 않는 까닭을 이렇게 설명한다.', 'Autism appears in four of these ten people. This is how the threshold model explains why one de novo variant alone does not settle the outcome.')
+    },
+    alt: ({ L }) => L('같은 신생변이의 큰 물이 두 컵을 같은 높이까지 채운 뒤 효과가 작은 변이가 한 방울씩 더해져 한 컵만 넘치고, 같은 신생변이를 지닌 열 사람 가운데 네 사람의 컵이 넘치는 애니메이션', 'Animation in which the same de novo variant fills two cups to the same level, small-effect variants add drops until only one spills over, and then four of ten cups spill'),
+  })
+})()
+</script>
+</body>
+</html>
