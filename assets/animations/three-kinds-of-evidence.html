@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TADA가 세 가지 증거를 합치는 과정</title>
+</head>
+<body>
+<noscript><img src="three-kinds-of-evidence.png" alt="신생변이, 전달된 변이, 진단군과 비교군의 증거를 더했을 때 유전자 A만 기준을 넘는 그림" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 8장. TADA가 유전자마다 세 가지 증거를 합치는 과정.
+ *
+ * 짧은 유전자 A와 다섯 배 긴 유전자 B를 견준다. 변이의 수는 모의 데이터다.
+ * 증거의 길이는 아래 score()가 로그 우도비로 계산한다. 실제 TADA는 효과 크기의 사전 분포를 둔 베이즈
+ * 인자를 쓰지만, 유전자의 크기로 기대값을 정하고 증거를 곱해서(로그로는 더해서) 합치는 점은 같다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const PLUM = [150, 112, 168] // 자폐 진단을 받은 사람
+  const GREY = [150, 164, 166]
+  const HUE = [[58, 142, 128], [92, 126, 178]] // 유전자 A, B
+  const NAME = ['A', 'B']
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  /* ---- 모의 데이터와 계산 ---- */
+  const EXPECT = [0.6, 3] // 우연만으로 기대되는 신생변이 수. 유전자의 길이에 비례한다
+  const CHANCE = [0, 3] // 우연히 떨어진 한 번의 예
+  const NEW = [4, 4]
+  const PASS = [[5, 1], [3, 3]] // [전달됨, 전달 안 됨]
+  const GROUP = [[5, 1], [4, 4]] // [진단군, 비교군]. 두 집단의 사람 수는 같다
+  const xlog = (x, p) => (x ? x * Math.log10(x / p) : 0)
+  const score = [0, 1].map((g) => {
+    const half = ([a, b]) => xlog(a, (a + b) / 2) + xlog(b, (a + b) / 2)
+    return [xlog(NEW[g], EXPECT[g]) - (NEW[g] - EXPECT[g]) / Math.LN10, half(PASS[g]), half(GROUP[g])]
+  })
+  const BAR = 2.6 // 기준. 사전 확률이 5%이면 관련 확률이 약 95%가 되는 값이다
+
+  // 시각(초)
+  const RAIN = [1.6, 4.8]
+  const S1 = 6.4
+  const S2 = 14.4
+  const S3 = 21.4
+  const SUM = [S1 + 5.4, S2 + 4.6, S3 + 4]
+  const END = 32
+
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 740 : 494
+    const dna = narrow ? { x: 16, w: 318, y: 56 } : { x: 16, w: 690, y: 58 }
+    const unit = dna.w / 100
+    const genes = [[16, 9], [42, 45]].map(([a, w]) => [dna.x + a * unit, w * unit])
+    const cell = narrow ? [47, 46] : [54, 48]
+    const groups = [0, 1, 2].map((i) =>
+      narrow ? { x: 14, y: 138 + 160 * i, w: 188, h: 138, tx: 216, ty: 138 + 160 * i + 40 } : { x: 16 + 236 * i, y: 132, w: 218, h: 144, tx: 16 + 236 * i, ty: 321 }
+    )
+    const random = seeded(21)
+    // 우연히 떨어지는 변이의 자리. 유전자 밖에도 같은 밀도로 떨어진다.
+    const drops = [3, 10, 31, 37, 91].map((v) => ({ x: dna.x + v * unit, gene: -1 }))
+    ;[0.2, 0.52, 0.83].forEach((v) => drops.push({ x: genes[1][0] + v * genes[1][1], gene: 1 }))
+    const order = [5, 0, 3, 6, 1, 4, 7, 2]
+    drops.forEach((d, i) => (d.at = mix(RAIN[0], RAIN[1], order[i] / 7)))
+
+    // 가족 열두 집의 자리와 그 집에서 나온 변이의 유전자
+    const homes = [...Array(12)].map((_, i) => [cell[0] * ((i % 4) + 0.5), cell[1] * (Math.floor(i / 4) + 1) - 3])
+    const newborn = [1, 0, -1, 1, 0, -1, 1, 0, 0, 1, -1, -1].map((gene, i) => ({ gene, home: homes[i] }))
+    const seen = [0, 0]
+    const spots = [[0.16, 0.4, 0.62, 0.86], [0.1, 0.36, 0.66, 0.92]]
+    newborn.filter((f) => f.gene >= 0).forEach((f, i) => {
+      f.k = seen[f.gene]++
+      f.at = S1 + 1.3 + 0.4 * i
+      f.to = genes[f.gene][0] + spots[f.gene][f.k] * genes[f.gene][1]
+    })
+    const passing = [[0, 1], [1, 1], [0, 1], [1, 0], [1, 1], [0, 0], [0, 1], [1, 0], [0, 1], [1, 1], [1, 0], [0, 1]].map(([gene, go], i) => ({ gene, go, home: homes[i], side: random() < 0.5 ? -1 : 1, at: S2 + 1.7 + 0.18 * i }))
+    // 진단군과 비교군 60명씩
+    const crowd = [0, 1].map((side) => {
+      const who = Array(60).fill(-1)
+      const seat = side ? [[13], [8, 27, 41, 55]] : [[4, 18, 32, 46, 51], [11, 25, 39, 57]]
+      seat.forEach((list, g) => list.forEach((n) => (who[n] = g)))
+      return who
+    })
+    const bars = narrow ? { x: 40, y: 660, w: 294, h: 22, gap: 31 } : { x: 92, y: 396, w: 614, h: 26, gap: 36 }
+    bars.unit = bars.w / 3.4
+    P = { W, H, rest: dna.y, start: narrow ? 260 : 210, dna, genes, groups, cell, drops, newborn, passing, crowd, bars, narrow }
+  }
+
+  /* ---- 그리는 도구 ---- */
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  /** 발끝이 (x, y)에 닿는 사람. 모두 같은 모양이다 */
+  function person(pen, x, y, h, color, alpha = 1) {
+    if (alpha <= 0) return
+    const r = 0.17 * h
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - h + r, r, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 0.23 * h, y - 0.61 * h, 0.46 * h, 0.61 * h, [0.2 * h, 0.2 * h, 0.06 * h, 0.06 * h])
+    pen.fill()
+  }
+  /** 변이 하나. 속이 빈 것은 우연히 생긴 예다 */
+  function variant(pen, x, y, r, color, alpha = 1, { hollow = false, glow = 0 } = {}) {
+    if (alpha <= 0) return
+    if (glow > 0) {
+      pen.fillStyle = rgba(MARK, 0.9 * glow * alpha)
+      pen.beginPath()
+      pen.arc(x, y, r * 2.1, 0, Math.PI * 2)
+      pen.fill()
+    }
+    pen.beginPath()
+    pen.moveTo(x, y - r * 1.25)
+    pen.lineTo(x + r, y)
+    pen.lineTo(x, y + r * 1.25)
+    pen.lineTo(x - r, y)
+    pen.closePath()
+    pen.fillStyle = hollow ? rgba([255, 255, 255], alpha) : rgba(color, alpha)
+    pen.fill()
+    pen.strokeStyle = hollow ? rgba(color, alpha) : rgba([255, 255, 255], alpha)
+    pen.lineWidth = hollow ? 1.5 : 1.1
+    pen.stroke()
+  }
+  const lit = (time, from, to) => phase(time, from, from + 0.25) * (1 - phase(time, to, to + 0.45))
+
+  /** 두 가닥이 감긴 DNA. 유전자가 있는 구간은 그 유전자의 색이다 */
+  function helix(pen, alpha, view) {
+    const { dna, genes, narrow } = P
+    const turn = narrow ? 17 : 23
+    const amp = 8
+    const tint = (x) => genes.findIndex(([a, w]) => x >= a && x <= a + w)
+    pen.save()
+    pen.globalAlpha = alpha
+    genes.forEach(([a, w], g) => {
+      pen.fillStyle = rgba(HUE[g], 0.17)
+      pen.beginPath()
+      pen.roundRect(a, dna.y - 13, w, 26, 5)
+      pen.fill()
+    })
+    const step = narrow ? 4.25 : 4.6
+    for (let x = dna.x + 2; x < dna.x + dna.w; x += step) {
+      const s = Math.sin((Math.PI * 2 * (x - dna.x)) / turn)
+      const g = tint(x)
+      pen.strokeStyle = rgba(g < 0 ? GREY : HUE[g], 0.55)
+      pen.lineWidth = 1.1
+      pen.beginPath()
+      pen.moveTo(x, dna.y - amp * s)
+      pen.lineTo(x, dna.y + amp * s)
+      pen.stroke()
+    }
+    for (const side of [1, -1])
+      for (let x = dna.x; x < dna.x + dna.w; x += 2) {
+        const g = tint(x)
+        pen.strokeStyle = rgba(g < 0 ? GREY : HUE[g], side > 0 ? 1 : 0.75)
+        pen.lineWidth = 2.1
+        pen.beginPath()
+        for (const u of [x, x + 2.3]) pen[u === x ? 'moveTo' : 'lineTo'](u, dna.y - side * amp * Math.sin((Math.PI * 2 * (u - dna.x)) / turn))
+        pen.stroke()
+      }
+    pen.restore()
+    genes.forEach(([a, w], g) => text(pen, a + w / 2, dna.y + 43, view.L(`유전자 ${NAME[g]}`, `Gene ${NAME[g]}`), alpha, { size: 13, weight: 600, align: 'center', color: HUE[g] }))
+  }
+
+  /** 무리마다 두 줄로 센 결과. rows = [[이름, [A, B], 빈 표시인가], ...] */
+  function tally(pen, group, rows, alphaOf) {
+    const { narrow } = P
+    const left = group.tx
+    const room = narrow ? 0 : 62
+    const slot = narrow ? 11.4 : 13
+    const col = (g) => left + room + (narrow ? 5 : 8) + g * (narrow ? 64 : 84)
+    NAME.forEach((name, g) => text(pen, col(g) - 4, group.ty - (narrow ? 14 : 15), name, alphaOf(0, 0, -1), { size: 12, weight: 600, color: HUE[g] }))
+    rows.forEach(([name, counts, hollow], r) => {
+      const y = group.ty + (narrow ? 42 * r + 21 : 21 * r)
+      const shown = alphaOf(r, 0, -1)
+      if (narrow) text(pen, left, y - 13, name, shown, { size: 11.5, color: INK })
+      else text(pen, left, y + 4, name, shown, { size: 11.5 })
+      counts.forEach((n, g) => {
+        for (let k = 0; k < n; k++) variant(pen, col(g) + slot * k, y, 4.6, HUE[g], alphaOf(r, g, k), { hollow })
+        if (!n) text(pen, col(g) - 4, y + 4, '0', shown, { size: 12, weight: 600, color: HUE[g] })
+      })
+    })
+  }
+  function heading(pen, group, str, alpha) {
+    text(pen, group.x, group.y - 9, str, alpha, { size: 13, weight: 600 })
+  }
+
+  /* ---- 세 가지 증거 ---- */
+  function family(pen, group, home, alpha, child = 1) {
+    const s = P.narrow ? 0.94 : 1
+    const [x, y] = [group.x + home[0], group.y + home[1]]
+    person(pen, x - 14 * s, y - 5, 33 * s, GREY, alpha)
+    person(pen, x + 14 * s, y - 5, 33 * s, GREY, alpha)
+    pen.save()
+    pen.globalAlpha = alpha * child
+    pen.strokeStyle = '#e9eeee'
+    pen.lineWidth = 2.4
+    pen.beginPath()
+    pen.roundRect(x - 0.23 * 23 * s, y - 0.61 * 23 * s, 0.46 * 23 * s, 0.61 * 23 * s, 4)
+    pen.stroke()
+    pen.restore()
+    person(pen, x, y, 23 * s, PLUM, alpha * child)
+  }
+
+  function newVariants(pen, time, view) {
+    const group = P.groups[0]
+    const come = phase(time, S1, S1 + 0.9)
+    if (come <= 0) return
+    const { dna } = P
+    heading(pen, group, view.L('자녀에게 새로 생긴 변이', 'New in the child'), come)
+    for (const f of P.newborn) {
+      family(pen, group, f.home, come)
+      if (f.gene < 0) continue
+      const [x, y] = [group.x + f.home[0], group.y + f.home[1] - 6]
+      variant(pen, x, y, 4.4, HUE[f.gene], phase(time, f.at, f.at + 0.25), { glow: lit(time, f.at, f.at + 0.6) })
+    }
+    for (const f of P.newborn) {
+      if (f.gene < 0) continue
+      const [x, y] = [group.x + f.home[0], group.y + f.home[1] - 6]
+      const t = phase(time, f.at + 0.35, f.at + 1.25)
+      if (t > 0) variant(pen, mix(x, f.to, t), mix(y, dna.y - 21, t) - 16 * Math.sin(Math.PI * t), 5.4, HUE[f.gene], 1, { glow: lit(time, f.at + 0.35, f.at + 1.3) })
+    }
+    const at = S1 + 4.7
+    tally(pen, group, [[view.L('실제', 'Seen'), NEW], [view.L('우연', 'By chance'), CHANCE, true]], (r) => phase(time, at + 0.3 * r, at + 0.5 + 0.3 * r))
+  }
+
+  function passed(pen, time, view) {
+    const group = P.groups[1]
+    const come = phase(time, S2, S2 + 0.9)
+    if (come <= 0) return
+    heading(pen, group, view.L('부모에게서 전달된 변이', 'Passed on by a parent'), come)
+    const s = P.narrow ? 0.94 : 1
+    for (const f of P.passing) {
+      family(pen, group, f.home, come)
+      const from = [group.x + f.home[0] + 14 * s * f.side, group.y + f.home[1] - 17]
+      const to = [group.x + f.home[0], group.y + f.home[1] - 6]
+      variant(pen, ...from, 4.2, HUE[f.gene], phase(time, S2 + 0.8, S2 + 1.3))
+      if (!f.go) continue
+      const t = phase(time, f.at, f.at + 0.6)
+      if (t > 0) variant(pen, mix(from[0], to[0], t), mix(from[1], to[1], t), 4.2, HUE[f.gene], 1, { glow: lit(time, f.at, f.at + 0.7) })
+    }
+    const at = S2 + 3.9
+    tally(pen, group, [[view.L('전달됨', 'Passed'), PASS.map((v) => v[0])], [view.L('전달 안 됨', 'Not passed'), PASS.map((v) => v[1])]], (r) => phase(time, at + 0.3 * r, at + 0.5 + 0.3 * r))
+  }
+
+  function compared(pen, time, view) {
+    const group = P.groups[2]
+    const come = phase(time, S3, S3 + 0.9)
+    if (come <= 0) return
+    const { narrow } = P
+    heading(pen, group, view.L('진단군과 비교군의 변이', 'With and without a diagnosis'), come)
+    const wide = narrow ? 88 : 102
+    const step = [wide / 10, narrow ? 19 : 20.5]
+    P.crowd.forEach((who, side) => {
+      const x0 = group.x + side * (group.w - wide)
+      who.forEach((gene, i) => {
+        const x = x0 + step[0] * ((i % 10) + 0.5)
+        const y = group.y + step[1] * (Math.floor(i / 10) + 1) + 2
+        person(pen, x, y, narrow ? 16.5 : 18, side ? GREY : PLUM, come * (gene < 0 ? 0.62 : 1))
+      })
+      who.forEach((gene, i) => {
+        if (gene < 0) return
+        const x = x0 + step[0] * ((i % 10) + 0.5)
+        const y = group.y + step[1] * (Math.floor(i / 10) + 1) + 2
+        const at = S3 + 1.2 + 0.03 * i
+        variant(pen, x, y - 6, 4.4, HUE[gene], phase(time, at, at + 0.25), { glow: lit(time, at, at + 0.7) })
+      })
+      const name = side ? view.L('비교군', 'Comparison') : view.L('자폐 진단군', 'Autism')
+      text(pen, x0 + wide / 2, group.y + step[1] * 6 + 16, name, come, { size: 11.5, weight: 600, align: 'center', color: side ? [98, 114, 116] : [122, 84, 142] })
+    })
+    const at = S3 + 3.3
+    tally(pen, group, [[view.L('진단군', 'Autism'), GROUP.map((v) => v[0])], [view.L('비교군', 'Compared'), GROUP.map((v) => v[1])]], (r) => phase(time, at + 0.3 * r, at + 0.5 + 0.3 * r))
+  }
+
+  /* ---- 증거의 합 ---- */
+  function evidence(pen, time, view) {
+    const { bars, narrow } = P
+    const come = phase(time, SUM[0] - 0.7, SUM[0])
+    if (come <= 0) return
+    const names = narrow
+      ? [view.L('신생변이', 'New'), view.L('전달', 'Passed'), view.L('비교', 'Groups')]
+      : [view.L('새로 생긴 변이', 'New variants'), view.L('전달된 변이', 'Passed on'), view.L('집단 비교', 'Groups')]
+    const limit = bars.x + BAR * bars.unit
+    const bottom = bars.y + bars.gap + bars.h
+    text(pen, narrow ? 14 : 16, bars.y - 14, view.L('증거의 합', 'Total evidence'), come, { size: 13, weight: 600 })
+    let over = 0
+    ;[0, 1].forEach((g) => {
+      const y = bars.y + bars.gap * g
+      text(pen, bars.x - 10, y + bars.h / 2 + 4.5, narrow ? NAME[g] : view.L(`유전자 ${NAME[g]}`, `Gene ${NAME[g]}`), come, { size: 13, weight: 600, align: 'right', color: HUE[g] })
+      pen.fillStyle = `rgba(255,255,255,${0.75 * come})`
+      pen.fillRect(bars.x, y, bars.w, bars.h)
+      let x = bars.x
+      let total = 0
+      score[g].forEach((v, i) => {
+        const grown = phase(time, SUM[i], SUM[i] + 1.3)
+        const w = v * bars.unit * grown
+        total += v * grown
+        if (w <= 0.01) return
+        pen.fillStyle = rgba(HUE[g], [1, 0.86, 0.74][i])
+        pen.fillRect(x, y, w, bars.h)
+        if (i) {
+          pen.fillStyle = '#fff'
+          pen.fillRect(x - 0.75, y, 1.5, bars.h)
+        }
+        const glow = lit(time, SUM[i], SUM[i] + 1.3)
+        if (glow > 0) {
+          pen.fillStyle = rgba(MARK, glow)
+          pen.fillRect(x + w - 1.5, y - 3, 4, bars.h + 6)
+        }
+        // 기준선이 지나는 칸의 이름은 선의 오른쪽에 둔다.
+        const from = x < limit - 1 && x + w > limit ? limit : x
+        if (w > 44) text(pen, (from + x + w) / 2, y + bars.h / 2 + 4, names[i], phase(grown, 0.8, 1), { size: narrow ? 11 : 12, weight: 600, align: 'center', color: [255, 255, 255] })
+        x += w
+      })
+      if (total > BAR) over = phase(time, SUM[2] + 1.2, SUM[2] + 1.9)
+    })
+    pen.strokeStyle = rgba(INK, 0.85 * come)
+    pen.lineWidth = 1.6
+    pen.setLineDash([5, 3.5])
+    pen.beginPath()
+    pen.moveTo(limit, bars.y - 8)
+    pen.lineTo(limit, bottom + 6)
+    pen.stroke()
+    pen.setLineDash([])
+    text(pen, limit, bars.y - 14, view.L('위험 유전자로 보는 기준', 'Risk gene threshold'), come, { size: 12, weight: 600, align: 'center' })
+    if (over > 0) {
+      pen.strokeStyle = rgba(MARK, over)
+      pen.lineWidth = 3
+      pen.strokeRect(bars.x - 2, bars.y - 2, score[0].reduce((a, b) => a + b) * bars.unit + 4, bars.h + 4)
+    }
+    text(pen, P.W - (narrow ? 16 : 16), P.H - 10, view.L('모의 데이터', 'Simulated data'), 0.7 * come, { size: 11, align: 'right' })
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, dna, drops, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    // 처음에는 가운데에 있다가 참여자가 나올 때 위로 올라간다.
+    dna.y = mix(P.start, P.rest, phase(time, RAIN[1] + 0.9, S1 + 0.3))
+    helix(pen, phase(time, 0.1, 0.9), view)
+
+    // 우연히 떨어지는 변이. DNA의 아래쪽에 남는다.
+    const under = dna.y + 21
+    for (const d of drops) {
+      const t = clamp((time - d.at) / 0.9)
+      if (t <= 0) continue
+      const fall = t * t
+      const quiet = d.gene < 0 ? 1 - 0.55 * phase(time, RAIN[1] + 1, S1) : 1
+      variant(pen, d.x, mix(under + 150, under, 1 - (1 - t) * (1 - t)), 5, d.gene < 0 ? GREY : HUE[d.gene], quiet * phase(fall, 0, 0.2), { hollow: true, glow: lit(time, d.at + 0.7, d.at + 1.1) })
+    }
+    // 표시의 뜻
+    const key = phase(time, RAIN[0], RAIN[0] + 0.6)
+    const solid = phase(time, S1 + 1.3, S1 + 1.8)
+    const words = [view.L('우연히 생긴 변이의 예', 'Variants by chance'), view.L('참여자에게서 찾은 변이', 'Variants found in participants')]
+    variant(pen, dna.x + 6, 15, 4.6, INK, key, { hollow: true })
+    text(pen, dna.x + 16, 19, words[0], key, { size: 11.5 })
+    const next = dna.x + (narrow ? 142 : 158)
+    variant(pen, next, 15, 4.8, INK, solid)
+    text(pen, next + 10, 19, words[1], solid, { size: 11.5 })
+
+    compared(pen, time, view)
+    passed(pen, time, view)
+    newVariants(pen, time, view)
+    evidence(pen, time, view)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 740] : [722, 494]),
+    setup(view) {
+      setup(view)
+      P.font = view.font
+    },
+    paint,
+    caption(time, { L }) {
+      if (time < S1) return L('변이는 DNA 어디에나 우연히 생긴다. 그래서 긴 유전자 B에는 우연만으로도 짧은 유전자 A보다 많은 변이가 생긴다.', 'New variants arise by chance anywhere in DNA. A long gene such as B collects more of them than a short gene such as A.')
+      if (time < SUM[0] - 0.4) return L('자폐 진단을 받은 자녀에게서 부모에게 없던 변이를 찾는다. A와 B에서 네 개씩 나왔다.', 'In children diagnosed with autism, look for variants that neither parent has. Genes A and B each have four.')
+      if (time < S2) return L('B의 네 개는 우연히 생길 만한 수와 비슷하다. 짧은 A에서 나온 네 개는 우연으로 보기 어려워 증거가 크게 쌓인다.', 'Four in gene B is close to what chance gives. Four in the short gene A is hard to put down to chance, so its evidence grows.')
+      if (time < S3) return L('부모가 가진 드문 변이는 보통 절반쯤 자녀에게 전달된다. A의 변이는 여섯 번 가운데 다섯 번 전달되었고, B의 변이는 여섯 번 가운데 세 번 전달되었다.', 'A rare variant in a parent is normally passed on about half the time. Variants in A were passed on five times out of six, those in B three out of six.')
+      if (time < SUM[2] + 1.2) return L('자폐 진단을 받은 사람과 받지 않은 사람을 같은 수로 모아 드문 변이를 센다. A의 변이는 진단군에 많고, B의 변이는 두 집단에 똑같이 있다.', 'Count rare variants in equal numbers of people with and without a diagnosis. Variants in A are more common in the autism group; those in B are equal.')
+      return L('유전자 A도 증거 하나로는 기준에 못 미친다. TADA가 세 가지 증거를 합치자 기준을 넘는다.', 'No single kind of evidence takes gene A past the threshold. When TADA combines all three, it passes.')
+    },
+    alt: ({ L }) =>
+      L(
+        '짧은 유전자 A와 긴 유전자 B에서 자녀에게 새로 생긴 변이가 네 개씩 나온다. 긴 B에서는 우연히 생길 만한 수이지만 A에서는 그렇지 않다. 부모에게서 전달된 변이와 진단군과 비교군의 변이를 더 세어 세 증거를 합치면 유전자 A만 위험 유전자로 보는 기준을 넘는다.',
+        'A short gene A and a long gene B each have four new variants in children. That is close to chance for the long gene B but not for A. After adding variants passed on by parents and variants compared between people with and without a diagnosis, only gene A passes the threshold for a risk gene.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

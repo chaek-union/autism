@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 집단의 자료로만 보면 흔한 변이가 드물어 보이는 일</title>
+</head>
+<body>
+<noscript><img src="rare-or-common.png" alt="유럽계 자료에는 없지만 동아시아계 자료에는 여러 번 나오는 변이" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 8장. 견줄 자료가 한 조상 집단에 치우치면 다른 집단에서 흔한 변이가 드문 변이처럼 보인다.
+ *
+ * 한 아이의 서열에서 다른 글자 하나를 다른 사람들의 같은 자리와 견준다. 처음에는 유럽계 자료가
+ * 대부분이고, 나중에 다른 집단의 자료가 같은 수로 모인다. 서열과 사람 수는 모의 데이터다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const GREY = [150, 164, 166]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  /* ---- 모의 데이터 ---- */
+  const COMMON = 'GACTCAGTA' // 여러 사람에게 흔한 서열
+  const SPOT = 4
+  const CHILD = COMMON.slice(0, SPOT) + 'T' + COMMON.slice(SPOT + 1)
+  const N = 14
+  const GROUPS = [
+    { name: ['유럽계', 'European'], same: [], first: N },
+    { name: ['동아시아계', 'East Asian'], same: [2, 5, 6, 9, 12], first: 1 },
+    { name: ['아프리카계', 'African'], same: [], first: 1 },
+    { name: ['라틴아메리카계', 'Latin American'], same: [8], first: 1 },
+  ]
+  const early = GROUPS.reduce((n, g) => n + g.first, 0)
+  const earlySame = GROUPS.reduce((n, g) => n + g.same.filter((i) => i < g.first).length, 0)
+  const all = N * GROUPS.length
+  const allSame = GROUPS.reduce((n, g) => n + g.same.length, 0)
+
+  // 시각(초)
+  const ROWS = 3.2 // 처음 자료가 놓인다
+  const SCAN = [5.6, 9]
+  const TELL = 9.6
+  const FILL = [13, 16.4]
+  const AGAIN = [17, 23]
+  const TELL2 = 23.6
+  const END = 30
+
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 730 : 478
+    const cell = 14
+    const body = 16 + cell * COMMON.length
+    const pitch = narrow ? 14.6 : 18
+    const top = narrow ? 206 : 156
+    const gap = narrow ? 24 : (W - 40 - 4 * body) / 3
+    const x0 = narrow ? (W - 2 * body - gap) / 2 : 20
+    const blocks = GROUPS.map((g, i) => (narrow ? { x: x0 + (i % 2) * (body + gap), y: top + Math.floor(i / 2) * (N * pitch + 60) } : { x: x0 + i * (body + gap), y: top }))
+    P = { W, H, cell, body, pitch, blocks, narrow, big: narrow ? 23 : 26, child: narrow ? [58, 40] : [62, 44] }
+  }
+
+  /* ---- 그리는 도구 ---- */
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, h, color, alpha = 1) {
+    if (alpha <= 0) return
+    const r = 0.17 * h
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - h + r, r, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 0.23 * h, y - 0.61 * h, 0.46 * h, 0.61 * h, [0.2 * h, 0.2 * h, 0.06 * h, 0.06 * h])
+    pen.fill()
+  }
+  const lit = (time, from, to) => phase(time, from, from + 0.2) * (1 - phase(time, to, to + 0.45))
+
+  /** 글자 하나. full이면 염기 색으로 채운다 */
+  function letter(pen, x, y, w, h, base, size, full, alpha) {
+    if (alpha <= 0) return
+    if (full > 0) {
+      pen.fillStyle = rgba(BASE[base], full * alpha)
+      pen.beginPath()
+      pen.roundRect(x + 0.5, y, w - 1, h, 2.5)
+      pen.fill()
+    }
+    const color = BASE[base].map((v) => mix(v, 255, full))
+    text(pen, x + w / 2, y + h / 2 + size * 0.36, base, alpha * mix(0.62, 1, full), { size, weight: 600, align: 'center', color })
+  }
+
+  /** 줄마다 언제 나타나고 언제 읽히는지 */
+  function timing(g, i) {
+    const old = i < GROUPS[g].first
+    const born = old ? ROWS + 0.3 * g + 0.07 * i : mix(FILL[0], FILL[1], ((g - 1) * 0.12 + (i - 1) / N) / 1.24)
+    const read = old ? mix(SCAN[0], SCAN[1], (g ? N + g - 1 : i) / (early - 1)) : mix(AGAIN[0], AGAIN[1], ((g - 1) * N + i) / (3 * N - 1))
+    return { born, read }
+  }
+
+  function block(pen, g, time, view) {
+    const { blocks, cell, body, pitch, narrow } = P
+    const { x, y } = blocks[g]
+    const info = GROUPS[g]
+    const come = phase(time, ROWS, ROWS + 0.4)
+    if (come <= 0) return
+    const h = pitch - 2
+    text(pen, x + body / 2, y - 10, view.L(...info.name), come, { size: 13, weight: 600, align: 'center' })
+    // 자료가 없는 자리는 옅은 빈 줄로 둔다.
+    for (let i = 0; i < N; i++) {
+      const { born, read } = timing(g, i)
+      const row = y + pitch * i
+      const seen = phase(time, born, born + 0.35)
+      pen.fillStyle = `rgba(255,255,255,${come * mix(0.3, 1, seen)})`
+      pen.beginPath()
+      pen.roundRect(x + 14, row, body - 14, h, 2.5)
+      pen.fill()
+      if (seen <= 0) continue
+      const same = info.same.includes(i)
+      const now = lit(time, read, read + 0.18)
+      const known = phase(time, read, read + 0.2)
+      if (now > 0) {
+        pen.fillStyle = rgba(MARK, 0.85 * now)
+        pen.beginPath()
+        pen.roundRect(x - 2, row - 2, body + 4, h + 4, 4)
+        pen.fill()
+      }
+      person(pen, x + 5, row + h, h - 0.5, GREY, seen)
+      for (let k = 0; k < COMMON.length; k++) {
+        const base = k === SPOT && same ? 'T' : COMMON[k]
+        const full = k === SPOT ? (same ? known : 0) : 0
+        letter(pen, x + 15 + cell * k, row, cell, h, base, 11, full, seen * (k === SPOT ? 1 : 0.72))
+      }
+    }
+    // 견주는 자리
+    const frame = phase(time, SCAN[0] - 0.5, SCAN[0])
+    pen.strokeStyle = rgba(INK, 0.6 * frame)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.roundRect(x + 14 + cell * SPOT, y - 3, cell + 2, pitch * N + 4, 4)
+    pen.stroke()
+    // 센 결과
+    const under = y + pitch * N + 18
+    const count = info.same.length
+    const done = g ? timing(g, N - 1).read + 0.3 : SCAN[1] + 0.2
+    const shown = phase(time, done, done + 0.5)
+    const hot = count > 1
+    text(pen, x + body / 2, under, view.L(`${N}명 중 ${count}명`, `${count} of ${N}`), shown, { size: 13, weight: 600, align: 'center', color: hot ? [176, 72, 52] : INK })
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, big, child, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    // 한 아이의 서열
+    const come = phase(time, 0.1, 0.8)
+    const [cx, cy] = child
+    // 처음에는 크게 보이고 견줄 자료가 놓일 때 왼쪽 위로 간다.
+    const near = 1 - phase(time, ROWS - 0.7, ROWS + 0.1)
+    const zoom = mix(1, narrow ? 1.12 : 1.9, near)
+    pen.save()
+    pen.translate(near * (narrow ? -4 : 90), near * (narrow ? 210 : 95))
+    pen.scale(zoom, zoom)
+    text(pen, 20, 24, view.L('한 아이의 DNA 서열', "One child's DNA"), come, { size: 13, weight: 600 })
+    person(pen, 34, cy + 34, 38, TEAL, come)
+    pen.save()
+    pen.globalAlpha = come
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 7
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(cx - 4, cy - 4, big * CHILD.length + 8, 38, 4)
+    pen.fill()
+    pen.restore()
+    const point = phase(time, 1.5, 2)
+    ;[...CHILD].forEach((base, k) => {
+      const x = cx + big * k
+      if (k === SPOT && point > 0) {
+        pen.fillStyle = rgba(MARK, point * (0.55 + 0.45 * lit(time, 1.5, ROWS)))
+        pen.beginPath()
+        pen.roundRect(x - 2.5, cy - 2.5, big + 5, 35, 5)
+        pen.fill()
+      }
+      letter(pen, x, cy, big, 30, base, 17, k === SPOT ? 1 : 0, come)
+    })
+    text(pen, cx + big * (SPOT + 0.5), cy + 52, view.L('다른 글자', 'Different letter'), point, { size: 12, weight: 600, align: 'center', color: [176, 72, 52] })
+    pen.restore()
+
+    // 두 번의 비교
+    const tx = narrow ? 20 : 396
+    const ty = narrow ? 122 : 40
+    const line = (y, at, title, result, color) => {
+      const a = phase(time, at, at + 0.6)
+      if (narrow) {
+        text(pen, tx, y, title, a, { size: 12 })
+        text(pen, W - 20, y, result, a, { size: 13, weight: 600, align: 'right', color })
+      } else {
+        text(pen, tx, y, title, a, { size: 12.5 })
+        text(pen, tx, y + 20, result, a, { size: 15, weight: 600, color })
+      }
+    }
+    line(ty, TELL, view.L('유럽계 자료가 대부분일 때', 'Mostly European data'), view.L(`${early}명 중 ${earlySame}명, 드물어 보인다`, `${earlySame} of ${early}: looks rare`), INK)
+    line(ty + (narrow ? 22 : 48), TELL2, view.L('네 집단의 자료가 함께 있을 때', 'Data from four groups'), narrow ? view.L(`동아시아계에서 흔하다`, `Common in East Asian data`) : view.L(`${all}명 중 ${allSame}명, 동아시아계에서 흔하다`, `${allSame} of ${all}: common in East Asian data`), [176, 72, 52])
+
+    if (narrow) text(pen, 20, 174, view.L('다른 사람들의 서열. 한 줄이 한 사람이다', "Other people's sequences, one person per row"), 0.85 * phase(time, ROWS, ROWS + 0.4), { size: 11.5 })
+    else text(pen, 20, H - 12, view.L('다른 사람들의 서열. 한 줄이 한 사람이다', "Other people's sequences, one person per row"), 0.85 * phase(time, ROWS, ROWS + 0.4), { size: 11.5 })
+    GROUPS.forEach((_, g) => block(pen, g, time, view))
+    text(pen, W - 20, H - (narrow ? 8 : 12), view.L('모의 데이터', 'Simulated data'), 0.7 * phase(time, ROWS, ROWS + 0.5), { size: 11, align: 'right' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 730] : [722, 478]),
+    setup(view) {
+      setup(view)
+      P.font = view.font
+    },
+    paint,
+    caption(time, { L }) {
+      if (time < SCAN[0] - 0.6) return L('한 아이의 DNA에서 글자 하나가 다르다. 드문 변이인지 알려면 다른 사람들의 같은 자리를 보아야 한다.', "One letter differs in a child's DNA. To tell whether it is rare, look at the same position in other people.")
+      if (time < TELL) return L('모인 자료는 대부분 유럽계 사람의 것이다. 한 줄씩 읽으며 아이와 같은 글자가 있는지 찾는다.', 'Most of the data come from people of European ancestry. Read each row and look for the same letter.')
+      if (time < FILL[0]) return L('같은 글자를 가진 사람이 없다. 이 자료만 보면 아이의 변이는 드문 변이처럼 보인다.', 'Nobody has it. From these data alone, the variant looks rare.')
+      if (time < AGAIN[0]) return L('비어 있던 다른 조상 집단의 자료가 모인다.', 'Data from the other ancestry groups fill in.')
+      if (time < TELL2) return L('새로 모인 자료에서도 같은 자리를 읽는다. 같은 글자를 가진 사람이 나온다.', 'Read the same position again. People with the same letter appear.')
+      return L('한 집단에서 흔한 변이를 드문 변이로 잘못 볼 수 있다. 여러 조상 집단의 자료가 있어야 변이가 정말 드문지 알 수 있다.', 'A variant common in one group can be mistaken for a rare one. Data from many ancestry groups show whether it is truly rare.')
+    },
+    alt: ({ L }) =>
+      L(
+        '한 아이의 DNA에서 글자 하나가 다르다. 유럽계가 대부분인 자료에는 같은 글자를 가진 사람이 없어 드문 변이처럼 보인다. 동아시아계, 아프리카계, 라틴아메리카계 자료가 모이자 동아시아계 14명 가운데 5명이 같은 글자를 가지고 있다.',
+        "One letter differs in a child's DNA. In mostly European data nobody else has it, so it looks rare. Once East Asian, African and Latin American data are added, 5 of 14 East Asian people have the same letter."
+      ),
+  })
+})()
+</script>
+</body>
+</html>
