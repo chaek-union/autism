@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시냅스가 생기기 전에 SYNGAP1이 하는 일</title>
+</head>
+<body>
+<noscript><img src="syngap1-dividing-cells.png" alt="SYNGAP1이 두 벌 작동하는 쪽보다 한 벌만 작동하는 쪽에서 방사 글리아는 적고 먼저 만들어진 뉴런은 많다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 37장 SYNGAP1. 시냅스가 생기기 전, 방사 글리아의 분열(Birtele et al. 2023).
+ *
+ * SYNGAP1은 방사 글리아의 발끝(뇌실 쪽 끝)에 TJP1과 함께 있다. SYNGAP1이 절반인 사람 뇌 오가노이드에서는
+ * 뉴런을 만드는 방향의 분열이 늘고, 2개월에 방사 글리아가 적고 뉴런이 많았다. 태아 마우스에서도 같은 방향이었다.
+ * 나란히 갈라지면 방사 글리아 둘, 위아래로 갈라지면 방사 글리아 하나와 뉴런 하나로 단순하게 그린다.
+ * 세포 수와 두 가지 분열의 비율은 이 방향에 맞춘 모의 데이터다. 세포 수는 아래 분열 목록에서 계산한다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const GLIA = [58, 142, 128]
+  const NEURON = [92, 126, 178]
+  const GAP = [150, 112, 168] // SYNGAP1
+  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const dark = (c, k = 0.7) => c.map((v) => v * k)
+  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+
+  // S는 나란히, A는 위아래로 갈라지는 분열
+  const START = 5
+  const PLAN = [['SASAS', 'SAASAASA'], ['AASAA', 'AAASAA']]
+  // 시각(초)
+  const ROUND = [5.6, 13]
+  const EACH = 0.24
+  const SPLIT = 1.3
+  const COUNT = 20.4
+  const END = 27
+
+  /** 세대마다 세포의 부모와 태어난 뉴런을 정리한다 */
+  function lineage(plan) {
+    const gens = [Array.from({ length: START }, () => ({ parent: -1, side: 0 }))]
+    const born = []
+    plan.forEach((types, g) => {
+      const next = []
+      ;[...types].forEach((type, j) => {
+        next.push({ parent: j, side: type === 'S' ? -1 : 0 })
+        if (type === 'S') next.push({ parent: j, side: 1 })
+        else born.push({ gen: g, parent: j })
+      })
+      gens.push(next)
+    })
+    return { plan, gens, born }
+  }
+  const SIDES = PLAN.map(lineage)
+  const divide = (g, j) => ROUND[g] + EACH * j
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 640, w: 334, h: 250, cards: [[8, 28], [8, 310]], base: 214, high: 48, plate: [18, 72], legend: 581 }
+      : { W: 722, H: 440, w: 342, h: 330, cards: [[14, 34], [366, 34]], base: 290, high: 62, plate: [20, 88], legend: 394 }
+    P.narrow = narrow
+    P.font = view.font
+  }
+  function text(pen, x, y, str, alpha = 1, { size = 12.5, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+    return pen.measureText(str).width
+  }
+  const place = (j, n) => 14 + ((P.w - 28) * (j + 0.5)) / n
+
+  function soma(pen, x, y, rx, ry, color) {
+    pen.beginPath()
+    pen.ellipse(x, y, rx, ry, 0, 0, 7)
+    pen.fillStyle = rgba(color)
+    pen.fill()
+    pen.strokeStyle = rgba(dark(color, 0.75))
+    pen.lineWidth = 1
+    pen.stroke()
+    pen.fillStyle = 'rgba(255,255,255,.55)'
+    pen.beginPath()
+    pen.ellipse(x, y, rx * 0.45, ry * 0.45, 0, 0, 7)
+    pen.fill()
+  }
+  /** 뉴런. arms는 돌기가 난 정도 */
+  function neuron(pen, x, y, arms, tint = 1) {
+    const c = blend(GLIA, NEURON, tint)
+    pen.strokeStyle = rgba(c)
+    pen.lineWidth = 1.8
+    pen.lineCap = 'round'
+    if (arms > 0)
+      for (const [a, b, c2, d] of [[0, -6, 0, -18], [0, -11, -6, -18], [0, -11, 6, -18], [-5, 5, -11, 10], [5, 5, 11, 10]]) {
+        pen.beginPath()
+        pen.moveTo(x + a, y + b)
+        pen.lineTo(x + mix(a, c2, arms), y + mix(b, d, arms))
+        pen.stroke()
+      }
+    soma(pen, x, y, mix(8.5, 7, arms), mix(8.5, 8, arms), c)
+  }
+  /** 발끝부터 뇌 표면까지 뻗은 방사 글리아의 가는 몸 */
+  function fiber(pen, x, y, reach) {
+    pen.strokeStyle = rgba(GLIA, 0.6)
+    pen.lineWidth = 1.5
+    pen.beginPath()
+    pen.moveTo(x, y)
+    pen.lineTo(x, mix(y, 23, reach))
+    pen.stroke()
+    pen.strokeStyle = rgba(GLIA, 0.85)
+    pen.lineWidth = 3
+    pen.beginPath()
+    pen.moveTo(x, y)
+    pen.lineTo(x, P.base)
+    pen.stroke()
+  }
+
+  function tissue(pen, time, view, k) {
+    const { L } = view
+    const { gens, born, plan } = SIDES[k]
+    const { base, high, w, h } = P
+    // 뇌 표면 가까이의 뉴런 자리와 뇌실
+    pen.fillStyle = rgba([232, 238, 246])
+    pen.fillRect(0, 0, w, P.plate[1] + 8)
+    pen.fillStyle = rgba([222, 234, 238])
+    pen.fillRect(0, base, w, h)
+
+    let glia = 0
+    let made = 0
+    const feet = []
+    const somas = []
+    for (let g = 0; g < gens.length; g++) {
+      const n = gens[g].length
+      gens[g].forEach((cell, j) => {
+        const birth = g ? divide(g - 1, cell.parent) + SPLIT : -9
+        const end = g < plan.length ? divide(g, j) + SPLIT : 99
+        if (time < birth || time >= end) return
+        glia++
+        const s = time - birth
+        // 가로 자리: 갈라진 뒤 서로 간격을 맞춘다
+        let x = place(j, n)
+        if (g) {
+          const from = place(cell.parent, gens[g - 1].length) + cell.side * 9 * phase(s, 0, 0.7)
+          const t = ROUND[g - 1] + EACH * gens[g - 1].length + 1.7
+          x = mix(from, x, phase(time, t, t + 1.5))
+        }
+        const rest = base - high - 13 * Math.sin(j * 2.4 + g)
+        const low = base - 12
+        const down = g < plan.length ? phase(time, end - SPLIT, end - 0.35) : 0
+        const up = g ? phase(s, 0.9, 2) : 1
+        const e = Math.min(up, 1 - down)
+        const y = mix(low, rest, e)
+        const reach = cell.side === 1 ? phase(s, 1, 2.6) : 1
+        fiber(pen, x, y, reach)
+        feet.push(x)
+        somas.push([x, y, mix(9, 6.4, e), mix(9, 12.5, e)])
+        // 갈라지는 방향
+        const cut = g < plan.length ? phase(time, end - 0.5, end - 0.2) : 0
+        if (cut > 0) somas[somas.length - 1].cut = [plan[g][j], cut]
+      })
+    }
+    // 발끝을 잇는 띠와 그 자리의 SYNGAP1
+    pen.strokeStyle = rgba(dark(GLIA, 0.8))
+    pen.lineWidth = 2.6
+    pen.beginPath()
+    pen.moveTo(0, base)
+    pen.lineTo(w, base)
+    pen.stroke()
+    for (const [x, y, rx, ry] of somas) soma(pen, x, y, rx, ry, GLIA)
+    for (const x of feet)
+      for (const d of k ? [0] : [-3.6, 3.6]) {
+        pen.fillStyle = rgba(GAP)
+        pen.strokeStyle = '#fff'
+        pen.lineWidth = 0.9
+        pen.beginPath()
+        pen.arc(x + d, base, 3.6, 0, 7)
+        pen.fill()
+        pen.stroke()
+      }
+    for (const q of somas)
+      if (q.cut) {
+        const [type, a] = q.cut
+        const [x, y] = q
+        pen.strokeStyle = rgba(MARK, a)
+        pen.lineWidth = 3.4
+        pen.lineCap = 'round'
+        pen.beginPath()
+        if (type === 'S') pen.moveTo(x, y - 13), pen.lineTo(x, y + 11)
+        else pen.moveTo(x - 13, y), pen.lineTo(x + 13, y)
+        pen.stroke()
+      }
+    // 만들어진 뉴런은 방사 글리아를 따라 올라간다. 나중에 만들어진 것이 더 위로 간다
+    for (const { gen, parent } of born) {
+      const s = time - divide(gen, parent) - SPLIT
+      if (s < 0) continue
+      made++
+      const x = place(parent, gens[gen].length)
+      const y0 = base - 12 - 19 * phase(s, 0, 0.7)
+      const y1 = P.plate[1] - (gen ? (P.narrow ? 31 : 38) : 5) + 4 * Math.sin(parent * 1.9)
+      const e = phase(s, 1, 3.6)
+      neuron(pen, x + 12 * Math.sin(Math.PI * e) ** 0.7, mix(y0, y1, e), phase(s, 3, 4), phase(s, 0.2, 0.9))
+    }
+
+    // 이름표와 세포 수
+    const names = phase(time, 0.4, 1)
+    const fs = P.narrow ? 12 : 12.5
+    pen.fillStyle = rgba(GAP, names)
+    pen.beginPath()
+    pen.arc(14, h - (P.narrow ? 17 : 19.5), 3.6, 0, 7)
+    pen.fill()
+    text(pen, 9, 15, L('뇌 표면 쪽', 'Brain surface'), 0.8 * names, { size: 11.5 })
+    text(pen, 22, h - (P.narrow ? 13 : 15), 'SYNGAP1', names, { weight: 600, size: fs, color: dark(GAP, 0.85) })
+    const hot = phase(time, COUNT, COUNT + 0.6)
+    const items = [[L('방사 글리아', 'Radial glia'), glia, GLIA], [L('뉴런', 'Neurons'), made, NEURON]]
+    let x = w - 10
+    for (const [name, n, c] of items.reverse()) {
+      const yy = h - (P.narrow ? 13 : 15)
+      pen.font = `600 16px ${P.font}`
+      const nw = 21
+      if (hot > 0) {
+        pen.fillStyle = rgba(MARK, 0.9 * hot)
+        pen.beginPath()
+        pen.roundRect(x - nw - 3, yy - 15, nw + 6, 20, 4)
+        pen.fill()
+      }
+      text(pen, x - nw / 2, yy, `${n}`, names, { size: 16, weight: 600, align: 'center' })
+      x -= nw + 8
+      x -= text(pen, x, yy, name, names, { size: fs, align: 'right', color: dark(c, 0.75), weight: 600 }) ?? 60
+      x -= 14
+    }
+  }
+
+  function panel(pen, time, view, k) {
+    const [x, y] = P.cards[k]
+    const title = k ? view.L('SYNGAP1 한 벌만 작동', 'One working copy of SYNGAP1') : view.L('SYNGAP1 두 벌이 작동', 'Two working copies of SYNGAP1')
+    text(pen, x + P.w / 2, y - 11, title, 1, { size: 14.5, weight: 600, align: 'center' })
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, P.w, P.h, 8)
+    pen.fill()
+    pen.restore()
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(x, y, P.w, P.h, 8)
+    pen.clip()
+    pen.translate(x, y)
+    tissue(pen, time, view, k)
+    pen.restore()
+  }
+  function legend(pen, time, view) {
+    const { L } = view
+    const a = phase(time, ROUND[0] - 0.4, ROUND[0] + 0.3)
+    if (a <= 0) return
+    pen.save()
+    pen.globalAlpha = a
+    const spots = P.narrow ? [[20, P.legend], [20, P.legend + 36]] : [[90, P.legend + 10], [380, P.legend + 10]]
+    const mark = (x1, y1, x2, y2) => {
+      pen.strokeStyle = rgba([222, 164, 20])
+      pen.lineWidth = 2.6
+      pen.lineCap = 'round'
+      pen.beginPath()
+      pen.moveTo(x1, y1)
+      pen.lineTo(x2, y2)
+      pen.stroke()
+    }
+    const [[ax, ay], [bx, by]] = spots
+    soma(pen, ax, ay, 7.5, 7.5, GLIA)
+    soma(pen, ax + 19, ay, 7.5, 7.5, GLIA)
+    mark(ax + 9.5, ay - 11, ax + 9.5, ay + 11)
+    text(pen, ax + 38, ay + 4.5, L('나란히 갈라지면 방사 글리아 둘', 'Side by side: two radial glia'), 1, { size: 13 })
+    soma(pen, bx + 9, by - 9, 7.5, 7.5, NEURON)
+    soma(pen, bx + 9, by + 9, 7.5, 7.5, GLIA)
+    mark(bx - 3, by, bx + 21, by)
+    text(pen, bx + 38, by + 4.5, L('위아래로 갈라지면 방사 글리아 하나, 뉴런 하나', 'One above the other: one glia, one neuron'), 1, { size: 13 })
+    pen.restore()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 640] : [722, 440]),
+    setup,
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      panel(pen, time, view, 0)
+      panel(pen, time, view, 1)
+      legend(pen, time, view)
+    },
+    caption(time, { L }) {
+      if (time < ROUND[0] - 0.4) return L('시냅스가 생기기 훨씬 전이다. 뉴런을 만드는 방사 글리아의 발끝에 벌써 SYNGAP1 단백질이 있다.', 'This is long before synapses form. SYNGAP1 protein is already at the feet of radial glia, the cells that make neurons.')
+      if (time < ROUND[1] - 1) return L('방사 글리아는 갈라지는 방향에 따라 방사 글리아를 늘리기도 하고 뉴런을 만들기도 한다.', 'Depending on the direction in which it divides, a radial glial cell either adds to the radial glia or makes a neuron.')
+      if (time < COUNT) return L('SYNGAP1이 절반이면 뉴런을 만드는 분열이 더 많다. 뉴런이 더 일찍 만들어지고 방사 글리아는 덜 늘어난다.', 'With half the SYNGAP1, more divisions make neurons. Neurons appear earlier, and the radial glia increase less.')
+      return L('시냅스 유전자로 알려진 SYNGAP1이 뉴런이 만들어지는 시기에도 관여한다(Birtele et al. 2023, 사람 뇌 오가노이드). 세포의 수는 모의 데이터다.', 'SYNGAP1, known as a synapse gene, also affects when neurons are made (Birtele et al. 2023, human brain organoids). Cell counts are simulated.')
+    },
+    alt: ({ L }) => L('SYNGAP1이 두 벌 작동하는 쪽보다 한 벌만 작동하는 쪽에서 방사 글리아는 적고 먼저 만들어진 뉴런은 많다', 'With one working copy of SYNGAP1 there are fewer radial glia and more early neurons than with two copies'),
+  })
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사람 시냅스의 느린 성숙과 SYNGAP1</title>
+</head>
+<body>
+<noscript><img src="syngap1-slow-synapses.png" alt="사람 뉴런의 가지에 난 가시의 수를 4개월부터 7개월까지 견준 그림. SYNGAP1이 한 벌만 작동하는 뉴런이 같은 수에 한 달 먼저 이른다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 37장 SYNGAP1. 사람 시냅스의 느린 성숙(Vermaercke et al. 2024).
+ *
+ * 사람 뉴런을 갓 태어난 마우스의 뇌에 옮겨 심고 4, 5, 6, 7개월에 가지돌기 가시의 밀도를 재었다.
+ * 1 µm당 가시 수의 중앙값(그림 1D): 대조 0.25, 0.33, 0.45, 0.48, 한 벌만 작동(HET) 0.31, 0.40, 0.48, 0.57.
+ * 여기서는 길이 40 µm의 가지를 그리므로 40을 곱해 반올림한다. 두 유전형은 4, 5, 7개월에 유의하게 달랐다.
+ * 달과 달 사이는 곧게 잇는다. 가시가 난 자리와 바뀌는 자리는 모의 데이터다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TWO = [45, 106, 106]
+  const ONE = [150, 112, 168]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const dark = (c, k = 0.7) => c.map((v) => v * k)
+
+  const LENGTH = 40 // µm
+  const DENSITY = [[0.25, 0.33, 0.45, 0.48], [0.31, 0.4, 0.48, 0.57]]
+  const COUNT = DENSITY.map((d) => d.map((v) => Math.round(v * LENGTH)))
+  const GOAL = COUNT[0][3] // 두 벌 쪽이 7개월에 이른 수
+  const COLOR = [TWO, ONE]
+
+  // 시각(초)
+  const MOVE = [0.8, 2.6]
+  const OPEN = [2.4, 3.6]
+  const MONTH = [6.2, 10.4, 14.6, 18.8] // 4, 5, 6, 7개월
+  const SAME = 20.6
+  const END = 28
+  const month = (t) => {
+    for (let i = 0; i < 3; i++) if (t < MONTH[i + 1]) return 4 + i + clamp((t - MONTH[i]) / (MONTH[i + 1] - MONTH[i]))
+    return 7
+  }
+  const at = (list, m) => {
+    const i = Math.min(2, Math.floor(m - 4))
+    return mix(list[i], list[i + 1], m - 4 - i)
+  }
+
+  /** 가시마다 자리와 난 달, 없어진 달. 남는 수는 늘 정해진 값과 같다 */
+  function grow(counts, seed) {
+    const r = seeded(seed)
+    const slots = Array.from({ length: 44 }, (_, i) => ({ u: (Math.floor(i / 2) + 0.5) / 22 + (r() - 0.5) * 0.012, side: i % 2 ? 1 : -1, size: 0.85 + 0.3 * r(), lean: (r() - 0.5) * 0.5 }))
+    const order = slots.map((_, i) => [r(), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i)
+    const live = []
+    const all = []
+    const add = (t) => {
+      const s = { ...slots[order.shift()], born: t, gone: 99 }
+      live.push(s)
+      all.push(s)
+    }
+    for (let i = 0; i < counts[0]; i++) add(3 - i * 0.02)
+    for (let k = 0; k < 3; k++) {
+      const more = counts[k + 1] - counts[k]
+      const events = []
+      for (let i = 0; i < more; i++) events.push([k + 4 + (i + 0.5) / more, 'new'])
+      for (let i = 0; i < 4; i++) events.push([k + 4.1 + 0.24 * i, 'swap'])
+      for (const [t, what] of events.sort((a, b) => a[0] - b[0])) {
+        if (what === 'swap') live.splice(Math.floor(r() * live.length), 1)[0].gone = t
+        add(t)
+      }
+    }
+    return all
+  }
+  const SPINES = COUNT.map((c, k) => grow(c, 11 + 6 * k))
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 566, head: [8, 8, 334, 82], rows: [[8, 98, 334, 128], [8, 234, 334, 128]], branch: [18, 298], mid: 80, chart: [8, 370, 334, 188], plot: [52, 40, 262, 112], s: 0.8 }
+      : { W: 722, H: 520, head: [14, 12, 694, 82], rows: [[14, 104, 694, 116], [14, 230, 694, 116]], branch: [170, 430], mid: 60, chart: [14, 356, 694, 152], plot: [240, 26, 420, 88], s: 1 }
+    P.narrow = narrow
+    P.font = view.font
+  }
+  function text(pen, x, y, str, alpha = 1, { size = 12.5, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+    return pen.measureText(str).width
+  }
+  function card(pen, [x, y, w, h]) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 7)
+    pen.fill()
+    pen.restore()
+  }
+  function neuron(pen, x, y, k, c) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(k, k)
+    pen.strokeStyle = pen.fillStyle = rgba(c)
+    pen.lineCap = 'round'
+    pen.lineWidth = 2.4
+    for (const [a, b, c2, d] of [[0, -8, 0, -26], [0, -16, -9, -25], [0, -16, 9, -25], [-6, 6, -16, 13], [6, 6, 16, 13], [0, 8, 0, 22]]) {
+      pen.beginPath()
+      pen.moveTo(a, b)
+      pen.lineTo(c2, d)
+      pen.stroke()
+    }
+    pen.beginPath()
+    pen.moveTo(0, -12)
+    pen.quadraticCurveTo(4, 2, 10, 8)
+    pen.quadraticCurveTo(0, 11, -10, 8)
+    pen.quadraticCurveTo(-4, 2, 0, -12)
+    pen.fill()
+    pen.restore()
+  }
+  /** 옆에서 본 마우스. 머리 안에 뇌를 비춘다 */
+  function mouse(pen, x, y, s) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.lineCap = pen.lineJoin = 'round'
+    pen.strokeStyle = 'rgb(222,168,160)'
+    pen.lineWidth = 3
+    pen.beginPath()
+    pen.moveTo(-45, -9)
+    pen.bezierCurveTo(-66, 2, -78, -2, -98, -13)
+    pen.stroke()
+    pen.fillStyle = 'rgb(230,184,176)'
+    for (const fx of [24, -30]) {
+      pen.beginPath()
+      pen.ellipse(fx, -1, 8, 2.6, 0, 0, 7)
+      pen.fill()
+    }
+    pen.beginPath()
+    pen.moveTo(70, -15)
+    pen.bezierCurveTo(66, -28, 54, -41, 38, -42)
+    pen.bezierCurveTo(22, -46, 4, -48, -16, -46)
+    pen.bezierCurveTo(-40, -44, -52, -26, -46, -10)
+    pen.bezierCurveTo(-44, -3, -36, -2, -28, -2)
+    pen.lineTo(24, -2)
+    pen.bezierCurveTo(44, -2, 56, -6, 64, -9)
+    pen.bezierCurveTo(69, -10, 72, -12, 70, -15)
+    pen.closePath()
+    pen.fillStyle = 'rgb(250,251,251)'
+    pen.fill()
+    pen.strokeStyle = rgba(INK, 0.6)
+    pen.lineWidth = 1.4
+    pen.stroke()
+    pen.beginPath()
+    pen.ellipse(17, -42, 8, 10, -0.2, 0, 7)
+    pen.fillStyle = 'rgb(240,205,199)'
+    pen.fill()
+    pen.stroke()
+    pen.beginPath()
+    pen.ellipse(41, -29, 14, 9, 0.35, 0, 7)
+    pen.fillStyle = 'rgb(238,214,196)'
+    pen.fill()
+    pen.strokeStyle = 'rgb(190,150,130)'
+    pen.lineWidth = 1
+    pen.stroke()
+    pen.fillStyle = rgba(INK)
+    pen.beginPath()
+    pen.arc(59, -20, 2.1, 0, 7)
+    pen.fill()
+    pen.restore()
+  }
+
+  function header(pen, time, view) {
+    const { L } = view
+    const { head, narrow } = P
+    card(pen, head)
+    const [x, y, , h] = head
+    const cy = y + h / 2
+    const nx = x + (narrow ? 30 : 52)
+    const mx = x + (narrow ? 134 : 236)
+    const s = narrow ? 0.72 : 1
+    mouse(pen, mx, y + h - 14, s)
+    // 사람 뉴런이 마우스의 뇌로 옮겨진다
+    const brain = [mx + 41 * s, y + h - 14 - 29 * s]
+    for (let i = 0; i < 3; i++) {
+      const e = phase(time, MOVE[0] + 0.25 * i, MOVE[1] + 0.25 * i)
+      const from = [nx + (i - 1) * (narrow ? 15 : 24), cy - 8 + (i % 2 ? -4 : 4)]
+      const to = [brain[0] + (i - 1) * 7 * s, brain[1] + (i - 1) * 2]
+      neuron(pen, mix(from[0], to[0], e), mix(from[1], to[1], e) - 9 * Math.sin(Math.PI * e), mix(narrow ? 0.62 : 0.9, 0.3, e), [92, 126, 178])
+    }
+    text(pen, nx, y + h - 10, L('사람 뉴런', 'Human neurons'), 1 - phase(time, MOVE[0] + 0.6, MOVE[1]), { size: 12, align: 'center' })
+    const tx = x + (narrow ? 196 : 350)
+    const a = phase(time, MOVE[1] - 0.6, MOVE[1] + 0.2)
+    const m = month(time)
+    const shown = phase(time, ...OPEN)
+    const size = narrow ? 13 : 15
+    const lines = narrow ? L(['마우스의 뇌에', '옮겨 심은 사람 뉴런'], ['Human neurons in', 'a mouse brain']) : L(['마우스의 뇌에 옮겨 심은 사람 뉴런'], ['Human neurons grown in a mouse brain'])
+    lines.forEach((line, i) => text(pen, tx, y + (narrow ? 24 + 17 * i : 34), line, a, { size, weight: 600 }))
+    text(pen, tx, y + (narrow ? 66 : 62), L(`옮긴 뒤 ${Math.floor(m + 1e-6)}개월`, `Month ${Math.floor(m + 1e-6)}${narrow ? '' : ' after transplant'}`), shown, { size: narrow ? 14.5 : 17, weight: 600, color: TWO })
+  }
+
+  function branch(pen, time, view, k) {
+    const a = phase(time, ...OPEN)
+    if (a <= 0) return
+    const { L } = view
+    const { narrow, s, mid } = P
+    const box = P.rows[k]
+    const [x, y, w] = box
+    pen.save()
+    pen.globalAlpha = a
+    card(pen, box)
+    const c = COLOR[k]
+    const title = k ? L('한 벌만 작동', 'One working copy') : L('두 벌이 작동', 'Two working copies')
+    if (narrow) text(pen, x + 14, y + 22, `SYNGAP1 ${title}`.replace(/(SYNGAP1) (\w+ working cop\w+)/, '$2 of $1'), 1, { size: 13.5, weight: 600, color: dark(c, 0.85) })
+    else {
+      text(pen, x + 16, y + mid - 5, 'SYNGAP1', 1, { size: 14.5, weight: 600, color: dark(c, 0.85) })
+      text(pen, x + 16, y + mid + 15, title, 1, { size: 14.5, weight: 600, color: dark(c, 0.85) })
+    }
+    const m = month(time)
+    const [bx, bw] = P.branch
+    const x0 = x + bx
+    const cy = y + mid
+    const wavy = (u) => cy + 3.5 * Math.sin(u * 5 + k * 2)
+    let n = 0
+    const heads = []
+    // 가시
+    for (const q of SPINES[k]) {
+      const up = clamp((m - q.born) / 0.14)
+      const off = clamp((m - q.gone) / 0.14)
+      const e = up * (1 - off)
+      if (m >= q.born && m < q.gone) n++
+      if (e <= 0) continue
+      const age = clamp((m - q.born) / 1.4)
+      const px = x0 + q.u * bw
+      const py = wavy(q.u) + q.side * 5 * s
+      const len = (13 + 7 * q.size) * s * e
+      const hx = px + q.lean * 10 * e
+      const hy = py + q.side * len
+      heads.push([px, py, hx, hy, mix(2.6, 5.6 * q.size, 0.35 + 0.65 * age) * s * Math.min(1, 0.4 + e * 0.6), e, up < 1 || (m - q.born < 0.3 && q.born > 3.5), off > 0])
+    }
+    for (const [px, py, hx, hy, r, e, fresh] of heads) {
+      if (fresh) {
+        pen.fillStyle = rgba(MARK, 0.75 * e * (1 - phase(time, MONTH[3], MONTH[3] + 0.6)))
+        pen.beginPath()
+        pen.arc(hx, hy, r + 5 * s, 0, 7)
+        pen.fill()
+      }
+      pen.strokeStyle = rgba(c)
+      pen.lineWidth = 2.6 * s
+      pen.lineCap = 'round'
+      pen.beginPath()
+      pen.moveTo(px, py)
+      pen.lineTo(hx, hy)
+      pen.stroke()
+      pen.fillStyle = rgba(c)
+      pen.beginPath()
+      pen.arc(hx, hy, r, 0, 7)
+      pen.fill()
+    }
+    pen.strokeStyle = rgba(c)
+    pen.lineWidth = 11 * s
+    pen.lineCap = 'butt'
+    pen.beginPath()
+    for (let i = 0; i <= 60; i++) pen.lineTo(x0 + (bw * i) / 60, wavy(i / 60))
+    pen.stroke()
+    // 센 수
+    if (narrow) text(pen, x + w - 14, y + 23, L(`가시 ${n}개`, `${n} spines`), 1, { size: 15, weight: 600, align: 'right' })
+    else {
+      text(pen, x + w - 46, cy + 8, `${n}`, 1, { size: 26, weight: 600, align: 'center' })
+      text(pen, x + w - 46, cy + 27, L('가시의 수', 'spines'), 1, { size: 12, align: 'center' })
+    }
+    if (!k) {
+      // 길이 막대: 10 µm
+      const u = bw / LENGTH
+      const yy = narrow ? y + 119 : y + 107
+      pen.strokeStyle = rgba(INK, 0.7)
+      pen.lineWidth = 1.6
+      pen.beginPath()
+      pen.moveTo(x0, yy)
+      pen.lineTo(x0 + 10 * u, yy)
+      pen.stroke()
+      text(pen, x0 + 10 * u + 6, yy + 4, '10 µm', 0.85, { size: 11 })
+    }
+    pen.restore()
+  }
+
+  function chart(pen, time, view) {
+    const a = phase(time, ...OPEN)
+    if (a <= 0) return
+    const { L } = view
+    const { narrow } = P
+    pen.save()
+    pen.globalAlpha = a
+    card(pen, P.chart)
+    const [x, y] = P.chart
+    const [px, py, pw, ph] = P.plot
+    const X = (m) => x + px + ((m - 4) / 3) * pw
+    const Y = (n) => y + py + ph - ((n - 6) / 20) * ph
+    if (narrow) text(pen, x + 14, y + 22, L('가지 40 µm에 난 가시의 수', 'Spines on 40 µm of branch'), 1, { size: 13, weight: 600 })
+    else {
+      const lines = L(['가지 40 µm에', '난 가시의 수'], ['Spines on', '40 µm of branch'])
+      lines.forEach((line, i) => text(pen, x + 16, y + 34 + 19 * i, line, 1, { size: 14, weight: 600 }))
+    }
+    pen.strokeStyle = rgba(INK, 0.14)
+    pen.lineWidth = 1
+    for (const n of [10, 15, 20, 25]) {
+      pen.beginPath()
+      pen.moveTo(x + px, Y(n))
+      pen.lineTo(x + px + pw, Y(n))
+      pen.stroke()
+      text(pen, x + px - 12, Y(n) + 4, `${n}`, 0.8, { size: 11, align: 'right' })
+    }
+    for (let m = 4; m <= 7; m++) text(pen, X(m), y + py + ph + 20, L(`${m}개월`, narrow ? `${m} mo` : `Month ${m}`), 1, { size: 12, align: 'center' })
+    const m = month(time)
+    // 같은 수에 이른 때
+    const same = phase(time, SAME, SAME + 0.7)
+    if (same > 0) {
+      const yy = Y(GOAL)
+      const low = Y(9)
+      for (const m2 of [6, 7]) {
+        pen.fillStyle = rgba(MARK, same)
+        pen.beginPath()
+        pen.arc(X(m2), yy, 11, 0, 7)
+        pen.fill()
+        pen.strokeStyle = rgba(INK, 0.5 * same)
+        pen.lineWidth = 1.2
+        pen.setLineDash([3, 3])
+        pen.beginPath()
+        pen.moveTo(X(m2), yy + 12)
+        pen.lineTo(X(m2), Y(6.4))
+        pen.stroke()
+        pen.setLineDash([])
+      }
+      const go = phase(time, SAME + 0.5, SAME + 1.3)
+      const tip = mix(X(7) - 5, X(6) + 5, go)
+      pen.strokeStyle = pen.fillStyle = rgba(INK, go)
+      pen.lineWidth = 2
+      pen.beginPath()
+      pen.moveTo(X(7) - 5, low)
+      pen.lineTo(tip + 6, low)
+      pen.stroke()
+      pen.beginPath()
+      pen.moveTo(tip, low)
+      pen.lineTo(tip + 9, low - 5)
+      pen.lineTo(tip + 9, low + 5)
+      pen.fill()
+      text(pen, (X(6) + X(7)) / 2, low - 8, L('한 달 먼저', narrow ? '1 mo earlier' : 'One month earlier'), phase(time, SAME + 0.9, SAME + 1.4), { size: narrow ? 12 : 13, weight: 600, align: 'center' })
+    }
+    COUNT.forEach((list, k) => {
+      pen.strokeStyle = rgba(COLOR[k])
+      pen.lineWidth = 2.6
+      pen.lineJoin = 'round'
+      pen.beginPath()
+      pen.moveTo(X(4), Y(list[0]))
+      for (let i = 1; i < 4; i++) if (m >= 4 + i) pen.lineTo(X(4 + i), Y(list[i]))
+      pen.lineTo(X(m), Y(at(list, m)))
+      pen.stroke()
+      for (let i = 0; i < 4; i++) {
+        if (m < 4 + i - 1e-6) continue
+        pen.fillStyle = rgba(COLOR[k])
+        pen.beginPath()
+        pen.arc(X(4 + i), Y(list[i]), 4.6, 0, 7)
+        pen.fill()
+        pen.strokeStyle = '#fff'
+        pen.lineWidth = 1.2
+        pen.stroke()
+      }
+    })
+    const names = phase(time, MONTH[0], MONTH[0] + 0.6)
+    text(pen, X(4) + (narrow ? 14 : 40), Y(narrow ? 17.6 : 18.4), L('한 벌만 작동', 'One working copy'), names, { size: 12, weight: 600, color: dark(ONE, 0.85) })
+    text(pen, X(4) + (narrow ? 50 : 96), Y(8.2), L('두 벌이 작동', 'Two working copies'), names, { size: 12, weight: 600, color: TWO })
+    pen.restore()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 566] : [722, 520]),
+    setup,
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      header(pen, time, view)
+      branch(pen, time, view, 0)
+      branch(pen, time, view, 1)
+      chart(pen, time, view)
+    },
+    caption(time, { L }) {
+      if (time < OPEN[1] + 0.4) return L('사람 뉴런을 마우스의 뇌에 옮겨 심으면 그 안에서도 사람의 속도로 천천히 자란다.', 'Human neurons moved into a mouse brain still grow slowly, at the human pace.')
+      if (time < MONTH[1]) return L('뉴런의 가지에 난 돌기가 가시다. 가시 하나에 대개 시냅스가 하나 놓인다.', 'The small bumps on a branch are spines. Most spines carry one synapse.')
+      if (time < MONTH[2]) return L('가시는 새로 나고 없어지기를 되풀이하며 여러 달에 걸쳐 늘어난다. 이 기간에 시냅스가 경험에 맞추어 조정될 수 있다.', 'Spines come and go and slowly add up over months. During this time, experience can adjust the synapses.')
+      if (time < SAME) return L('SYNGAP1이 한 벌만 작동하는 뉴런에서는 가시가 더 일찍 늘어난다.', 'In neurons with one working copy of SYNGAP1, spines increase earlier.')
+      return L('두 벌이 작동하는 뉴런이 7개월에 이른 수에 한 벌만 작동하는 뉴런은 6개월에 이르렀다. 수는 Vermaercke et al. (2024)의 중앙값이고 가시의 자리는 모의 데이터다.', 'Neurons with one working copy reached by month 6 what the others reached by month 7. Counts follow the medians in Vermaercke et al. (2024); spine positions are simulated.')
+    },
+    alt: ({ L }) => L('사람 뉴런의 가지에 난 가시의 수를 4개월부터 7개월까지 견준 그림. SYNGAP1이 한 벌만 작동하는 뉴런이 같은 수에 한 달 먼저 이른다', 'Spine counts on human neurons from month 4 to month 7. Neurons with one working copy of SYNGAP1 reach the same count one month earlier'),
+  })
+})()
+</script>
+</body>
+</html>

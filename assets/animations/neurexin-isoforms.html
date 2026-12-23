@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 유전자에서 나오는 여러 모양의 뉴렉신</title>
+</head>
+<body>
+<noscript><img src="neurexin-isoforms.png" alt="NRXN1 유전자 하나에서 뉴런마다 다른 조각을 넣고 빼어 서로 다른 뉴렉신을 만들고, 모두 맞은편의 뉴롤리긴과 맞물린 모습" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 37장 NRXN1. 시냅스의 접착과 이소체.
+ *
+ * 앞부분: 두 뉴런의 막이 가까워지고 뉴렉신과 뉴롤리긴이 맞물려 붙든다.
+ * 뒷부분: NRXN1에는 엑손을 넣거나 뺄 수 있는 자리가 여섯 곳 있다. 유전자 위의 순서는 SS1, SS2, SS3, SS6, SS4, SS5다.
+ * 조합은 Cao et al. (2025)의 성인 전전두엽 결과를 따른다.
+ *   흥분성 뉴런: SS1, SS3, SS5는 주로 들어가고 SS6, SS4는 주로 빠진다. SS2는 2, 3층에서 자주 빠지고 6층 대부분에서 들어간다.
+ *   억제성 뉴런: SS2, SS6은 빠지고 SS5는 들어간다. SS1, SS3, SS4는 세포 종류마다 다르다. 아래 두 조합은 그 안의 예시다.
+ * 뉴렉신은 막 가까운 쪽부터 SS5(줄기), LNS6(SS4), SS6, LNS5, LNS4(SS3), LNS3, LNS2(SS2), SS1, LNS1의 순서이고
+ * 뉴롤리긴은 LNS6과 맞물린다. 덩이의 크기와 엑손의 길이는 실제 비율이 아니다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const NRXN = [45, 106, 106]
+  const NLGN = [150, 134, 104]
+  // 유전자 위의 순서대로 여섯 조각
+  const PIECE = [[214, 106, 84], [92, 126, 178], [150, 112, 168], [104, 124, 128], [214, 150, 20], [58, 142, 128]]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const dark = (c, k = 0.7) => c.map((v) => v * k)
+  const ROWS = [
+    { ko: ['흥분성 뉴런', '피질 2, 3층'], en: ['Excitatory neuron', 'cortex layers 2, 3'], use: [1, 0, 1, 0, 0, 1], exc: true },
+    { ko: ['흥분성 뉴런', '피질 6층'], en: ['Excitatory neuron', 'cortex layer 6'], use: [1, 1, 1, 0, 0, 1], exc: true },
+    { ko: ['억제성 뉴런', '한 종류'], en: ['Inhibitory neuron', 'one type'], use: [1, 0, 0, 0, 1, 1], exc: false },
+    { ko: ['억제성 뉴런', '다른 종류'], en: ['Inhibitory neuron', 'another type'], use: [0, 0, 1, 0, 0, 1], exc: false },
+  ]
+
+  // 시각(초)
+  const NEAR = [1.4, 4]
+  const CLASP = 4.2
+  const TURN = [8.6, 9.8] // 접착 장면에서 유전자 장면으로
+  const SITES = 10.4
+  const ROW = [13.4, 17, 20.2, 23]
+  const PICK = 0.22
+  const MAKE = 1.7 // 줄이 시작된 뒤 단백질이 나타나는 시각
+  const END = 30
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 590, gene: [8, 8, 334, 86], bar: [22, 60, 306], rows: [104, 119.5], row: [8, 334, 112], cell: [32, 34], name: [58, 30], rna: [18, 82, 140], syn: [172, 162], k: 1.3 }
+      : { W: 722, H: 520, gene: [14, 12, 694, 92], bar: [150, 66, 540], rows: [116, 100], row: [14, 694, 92], cell: [46, 48], name: [78, 43], rna: [218, 48, 200], syn: [446, 262], k: 1.4 }
+    P.narrow = narrow
+    P.font = view.font
+    // 유전자 막대: 늘 쓰는 엑손 일곱 덩이 사이에 넣고 뺄 수 있는 조각 여섯
+    const solid = [5, 4, 5, 6, 3, 4, 5]
+    const span = P.bar[2]
+    const pw = narrow ? 17 : 27
+    const unit = (span - 6 * pw) / solid.reduce((a, b) => a + b, 0)
+    P.pw = pw
+    P.blocks = solid.map((n) => n * unit)
+  }
+  function text(pen, x, y, str, alpha = 1, { size = 12.5, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+    return pen.measureText(str).width
+  }
+  function card(pen, x, y, w, h) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 7)
+    pen.fill()
+    pen.restore()
+  }
+  function blob(pen, x, y, rx, ry, color, turn = 0) {
+    pen.beginPath()
+    pen.ellipse(x, y, rx, ry, turn, 0, 7)
+    pen.fillStyle = rgba(color)
+    pen.fill()
+    pen.strokeStyle = rgba(dark(color, 0.75))
+    pen.lineWidth = 1
+    pen.stroke()
+  }
+
+  /* 단백질 */
+  /** 위쪽 막(0, 0)에서 내려온 뉴렉신. use는 조각을 넣었는지, grow는 나타난 정도 */
+  function neurexin(pen, use, { sway = 0, on = 1 } = {}) {
+    // 막 가까운 쪽부터: 줄기, L6, L5, L4, L3, L2, L1
+    const at = [[0, 17], [18, 25], [34, 19], [50, 25], [66, 19], [82, 25]].map(([x, y], i) => [x, y + sway * i * 0.5])
+    pen.save()
+    pen.globalAlpha *= on
+    pen.strokeStyle = rgba(dark(NRXN, 0.8))
+    pen.lineWidth = 3
+    pen.lineCap = 'round'
+    pen.beginPath()
+    pen.moveTo(0, -7)
+    pen.lineTo(0, 12)
+    at.forEach(([x, y]) => pen.lineTo(x, y))
+    pen.stroke()
+    // 넣은 조각. 자리마다 정해진 곳에 붙는다
+    const spot = [[74, 14], [66, 28], [34, 28], [9.5, 13], [-10, 20], [0, 3]]
+    at.slice().reverse().forEach(([x, y]) => blob(pen, x, y, 9, 7.6, [104, 158, 154]))
+    use.forEach((u, i) => {
+      if (!u) return
+      blob(pen, spot[i][0], spot[i][1] + sway * 2, i === 5 ? 4 : 5, i === 5 ? 5.4 : 5, PIECE[i])
+    })
+    pen.restore()
+  }
+  /** 아래쪽 막(0, 0)에서 올라온 뉴롤리긴 */
+  function neuroligin(pen, on = 1) {
+    pen.save()
+    pen.globalAlpha *= on
+    pen.strokeStyle = rgba(dark(NLGN, 0.8))
+    pen.lineWidth = 3
+    pen.lineCap = 'round'
+    pen.beginPath()
+    pen.moveTo(0, 7)
+    pen.lineTo(0, -12)
+    pen.stroke()
+    pen.fillStyle = rgba(NLGN)
+    pen.strokeStyle = rgba(dark(NLGN, 0.75))
+    pen.lineWidth = 1
+    pen.beginPath() // 뉴렉신의 첫 덩이를 받치는 오목한 모양
+    pen.moveTo(-15, -23)
+    pen.quadraticCurveTo(-14, -8, 0, -8)
+    pen.quadraticCurveTo(14, -8, 15, -23)
+    pen.quadraticCurveTo(10, -24, 8.6, -19)
+    pen.quadraticCurveTo(0, -12.5, -8.6, -19)
+    pen.quadraticCurveTo(-10, -24, -15, -23)
+    pen.closePath()
+    pen.fill()
+    pen.stroke()
+    pen.restore()
+  }
+
+  /* 앞부분: 두 뉴런이 만나 붙든다 */
+  function meeting(pen, time, view) {
+    const { L } = view
+    const a = 1 - phase(time, TURN[0], TURN[0] + 0.8)
+    if (a <= 0) return
+    const { W, H, narrow } = P
+    const near = phase(time, ...NEAR)
+    const k = narrow ? 1.25 : 1.7
+    const cy = H * 0.5
+    const gap = 39 * k // 맞물렸을 때 두 막의 사이
+    const top = cy - gap / 2 - (narrow ? 62 : 58) * (1 - near)
+    const low = cy + gap / 2 + (narrow ? 62 : 58) * (1 - near)
+    pen.save()
+    pen.globalAlpha = a
+    const half = narrow ? 158 : 292
+    // 위: 신호를 보내는 뉴런의 끝
+    for (const [c, g] of [[[176, 160, 128], 2.2], [[247, 241, 229], 0]]) {
+      pen.fillStyle = rgba(c)
+      pen.beginPath()
+      pen.moveTo(W / 2 - 30 - g, -20)
+      pen.bezierCurveTo(W / 2 - 34 - g, top - 130, W / 2 - half - g, top - 120, W / 2 - half - g, top - 42)
+      pen.quadraticCurveTo(W / 2 - half - g, top + g, W / 2 - half + 44, top + g)
+      pen.lineTo(W / 2 + half - 44, top + g)
+      pen.quadraticCurveTo(W / 2 + half + g, top + g, W / 2 + half + g, top - 42)
+      pen.bezierCurveTo(W / 2 + half + g, top - 120, W / 2 + 34 + g, top - 130, W / 2 + 30 + g, -20)
+      pen.fill()
+    }
+    // 아래: 신호를 받는 뉴런
+    for (const [c, g] of [[[139, 172, 170], 2.2], [[253, 254, 253], 0]]) {
+      pen.fillStyle = rgba(c)
+      pen.beginPath()
+      pen.moveTo(W / 2 - 34 - g, H + 20)
+      pen.bezierCurveTo(W / 2 - 38 - g, low + 130, W / 2 - half - g, low + 120, W / 2 - half - g, low + 42)
+      pen.quadraticCurveTo(W / 2 - half - g, low - g, W / 2 - half + 44, low - g)
+      pen.lineTo(W / 2 + half - 44, low - g)
+      pen.quadraticCurveTo(W / 2 + half + g, low - g, W / 2 + half + g, low + 42)
+      pen.bezierCurveTo(W / 2 + half + g, low + 120, W / 2 + 38 + g, low + 130, W / 2 + 34 + g, H + 20)
+      pen.fill()
+    }
+    const n = narrow ? 2 : 3
+    const pitch = narrow ? 142 : 176
+    for (let i = 0; i < n; i++) {
+      const x = W / 2 + (i - (n - 1) / 2) * pitch - (narrow ? 44 : 64)
+      const e = phase(time, CLASP - 1.4 + 0.3 * i, CLASP + 0.3 * i)
+      const lit = phase(time, CLASP + 0.3 * i, CLASP + 0.3 * i + 0.3) * (1 - phase(time, CLASP + 1.2 + 0.3 * i, CLASP + 2.4 + 0.3 * i))
+      const off = (1 - e) * (narrow ? 8 : 12) * Math.sin(1.3 * time + 2 * i)
+      if (lit > 0) {
+        pen.fillStyle = rgba(MARK, 0.8 * lit)
+        pen.beginPath()
+        pen.arc(x, top + 20 * k, 21 * k, 0, 7)
+        pen.fill()
+      }
+      pen.save()
+      pen.translate(x - off, low)
+      pen.scale(k, k)
+      neuroligin(pen)
+      pen.restore()
+      pen.save()
+      pen.translate(x + off, top)
+      pen.scale(k, k)
+      neurexin(pen, [0, 0, 0, 0, 0, 0], { sway: (1 - e) * 1.6 * Math.sin(1.7 * time + i) })
+      pen.restore()
+    }
+    const s = narrow ? 13.5 : 16
+    text(pen, W / 2, top - (narrow ? 58 : 62), L('신호를 보내는 뉴런', 'Sending neuron'), 1, { size: s - 1, align: 'center' })
+    text(pen, W / 2, top - 22, L('뉴렉신', 'Neurexin'), 1, { size: s, weight: 600, align: 'center', color: NRXN })
+    text(pen, W / 2, low + 34, L('뉴롤리긴', 'Neuroligin'), 1, { size: s, weight: 600, align: 'center', color: dark(NLGN, 0.8) })
+    text(pen, W / 2, low + (narrow ? 70 : 72), L('신호를 받는 뉴런', 'Receiving neuron'), 1, { size: s - 1, align: 'center' })
+    pen.restore()
+  }
+
+  /* 뒷부분 */
+  function gene(pen, time, view) {
+    const { L } = view
+    const on = phase(time, TURN[0] + 0.5, TURN[1])
+    if (on <= 0) return
+    const [x, y, w, h] = P.gene
+    pen.save()
+    pen.globalAlpha = on
+    card(pen, x, y, w, h)
+    const [bx, by, bw] = P.bar
+    if (P.narrow) {
+      text(pen, x + 14, y + 24, L('NRXN1 유전자', 'The NRXN1 gene'), 1, { size: 13.5, weight: 600 })
+    } else {
+      text(pen, x + 16, by - 3, L('NRXN1', 'The NRXN1'), 1, { size: 15, weight: 600 })
+      text(pen, x + 16, by + 16, L('유전자', 'gene'), 1, { size: 15, weight: 600 })
+    }
+    pen.strokeStyle = 'rgb(150,164,166)'
+    pen.lineWidth = 2
+    pen.beginPath()
+    pen.moveTo(bx, by)
+    pen.lineTo(bx + bw, by)
+    pen.stroke()
+    const lift = phase(time, SITES, SITES + 0.8)
+    let cx = bx
+    P.sites = []
+    P.blocks.forEach((b, i) => {
+      pen.fillStyle = rgba([172, 188, 188])
+      pen.beginPath()
+      pen.roundRect(cx + 2, by - 8, b - 4, 16, 2)
+      pen.fill()
+      cx += b
+      if (i < 6) {
+        const up = 5 * lift * (1 + 0.5 * Math.sin(2.4 * time + i) * (1 - phase(time, ROW[0] - 0.6, ROW[0])))
+        pen.fillStyle = rgba(PIECE[i].map((c, j) => mix([172, 188, 188][j], c, lift)))
+        pen.beginPath()
+        pen.roundRect(cx + 2, by - 8 - up, P.pw - 4, 16 + 2 * up, 3)
+        pen.fill()
+        P.sites.push([cx + P.pw / 2, by])
+        cx += P.pw
+      }
+    })
+    const note = L('넣거나 뺄 수 있는 조각 여섯', 'Six pieces that can be kept or left out')
+    if (P.narrow) text(pen, x + w - 14, y + 24, L('넣거나 뺄 수 있는 조각 여섯', 'Six optional pieces'), lift, { size: 12, align: 'right' })
+    else text(pen, bx, y + 24, note, lift, { size: 13 })
+    pen.restore()
+  }
+  function neuron(pen, x, y, exc, k) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(k, k)
+    const c = exc ? [92, 126, 178] : [190, 96, 78]
+    pen.strokeStyle = rgba(c)
+    pen.fillStyle = rgba(c)
+    pen.lineCap = 'round'
+    pen.lineWidth = 2.6
+    const arms = exc
+      ? [[0, -8, 0, -30], [0, -19, -9, -28], [0, -19, 9, -28], [-7, 7, -18, 15], [7, 7, 18, 15], [0, 8, 0, 26]]
+      : [[-6, -6, -17, -17], [6, -6, 17, -17], [-7, 4, -20, 9], [7, 4, 20, 9], [0, 8, 2, 25], [-12, -12, -21, -9], [12, -12, 21, -9]]
+    for (const [a, b, c2, d] of arms) {
+      pen.beginPath()
+      pen.moveTo(a, b)
+      pen.lineTo(c2, d)
+      pen.stroke()
+    }
+    pen.beginPath()
+    if (exc) {
+      pen.moveTo(0, -13)
+      pen.quadraticCurveTo(4, 2, 11, 9)
+      pen.quadraticCurveTo(0, 12, -11, 9)
+      pen.quadraticCurveTo(-4, 2, 0, -13)
+    } else pen.arc(0, 0, 9.5, 0, 7)
+    pen.fill()
+    pen.fillStyle = 'rgba(255,255,255,.85)'
+    pen.beginPath()
+    pen.arc(0, exc ? 3 : 0, 3.6, 0, 7)
+    pen.fill()
+    pen.restore()
+  }
+  function row(pen, time, view, i) {
+    const r = ROWS[i]
+    const u = time - ROW[i]
+    if (u <= 0) return
+    const { narrow } = P
+    const y = P.rows[0] + i * P.rows[1]
+    const [x, w, h] = P.row
+    pen.save()
+    pen.globalAlpha = phase(u, 0, 0.5)
+    card(pen, x, y, w, h)
+    neuron(pen, x + P.cell[0] - (narrow ? 6 : 0), y + P.cell[1] + (r.exc ? 2 : 0), r.exc, narrow ? 0.72 : 1)
+    const [a, b] = view.L(r.ko, r.en)
+    text(pen, x + P.name[0] - (narrow ? 6 : 0), y + P.name[1], a, 1, { size: narrow ? 13 : 14, weight: 600 })
+    text(pen, x + P.name[0] - (narrow ? 6 : 0), y + P.name[1] + 18, b, 1, { size: 12 })
+
+    // RNA: 넣은 조각은 유전자에서 내려오고, 뺀 조각은 빈 틈 없이 이어진다
+    const [rx, ry, rw] = P.rna
+    const bh = narrow ? 11 : 13
+    const solid = P.blocks.map((v) => (v / P.blocks.reduce((p, q) => p + q, 0)) * (rw - 6 * (narrow ? 11 : 15)))
+    const pw = narrow ? 11 : 15
+    let cx = x + rx - (narrow ? 0 : 14)
+    const cy = y + ry
+    solid.forEach((b2, j) => {
+      pen.fillStyle = rgba([172, 188, 188], phase(u, 0.2, 0.7))
+      pen.fillRect(cx, cy - bh / 2, b2 + 0.4, bh)
+      cx += b2
+      if (j < 6 && r.use[j]) {
+        const e = phase(u, 0.4 + PICK * j, 1.2 + PICK * j)
+        const wide = pw * e
+        if (e > 0) {
+          const [sx, sy] = P.sites[j]
+          pen.save()
+          if (narrow) {
+            // 좁은 화면에서는 앞 줄과 이름표를 가리지 않게, 유전자 카드와 자기 RNA 자리에서만 보인다
+            pen.beginPath()
+            pen.rect(0, 0, P.W, P.rows[0] - 6)
+            pen.rect(0, cy - bh - 3, P.W, 2 * bh + 6)
+            pen.clip()
+          }
+          pen.fillStyle = rgba(PIECE[j])
+          pen.beginPath()
+          pen.roundRect(mix(sx - pw / 2, cx, phase(e, 0, 0.4)), mix(sy, cy, e < 0.4 ? e * 0.25 : mix(0.1, 1, (e - 0.4) / 0.6)) - bh / 2 - 3, mix(pw, wide, e), bh + 6, 2)
+          pen.fill()
+          pen.restore()
+        }
+        cx += wide
+      }
+    })
+    if (!narrow) text(pen, x + rx - 14, cy + 29, 'RNA', phase(u, 0.2, 0.7), { size: 11.5 })
+
+    // 시냅스의 틈에서 맞물린 뉴렉신과 뉴롤리긴
+    const [sx, sw] = P.syn
+    const e = phase(u, MAKE, MAKE + 0.9)
+    const gap = 41 * P.k
+    const t = y + h / 2 - gap / 2
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(x + sx - (narrow ? 8 : 14), y, sw + (narrow ? 8 : 0), h, [0, 7, 7, 0])
+    pen.clip()
+    pen.globalAlpha *= phase(u, MAKE - 0.6, MAKE)
+    const left = x + sx - (narrow ? 8 : 14)
+    pen.fillStyle = rgba([247, 241, 229])
+    pen.fillRect(left, y, sw + 20, t - y)
+    pen.fillStyle = rgba([232, 240, 240])
+    pen.fillRect(left, t + gap, sw + 20, h)
+    pen.lineWidth = 2
+    for (const [yy, c] of [[t, [176, 160, 128]], [t + gap, [139, 172, 170]]]) {
+      pen.strokeStyle = rgba(c)
+      pen.beginPath()
+      pen.moveTo(left, yy)
+      pen.lineTo(left + sw + 20, yy)
+      pen.stroke()
+    }
+    const px = x + sx + (narrow ? 20 : 34)
+    pen.save()
+    pen.translate(px, t + gap)
+    pen.scale(P.k, P.k)
+    neuroligin(pen)
+    pen.restore()
+    pen.save()
+    pen.translate(px, mix(t - 30, t, e))
+    pen.scale(P.k, P.k)
+    neurexin(pen, r.use, { on: e, sway: (1 - e) * 2 })
+    pen.restore()
+    if (i === 0) {
+      const tx = x + w - 10
+      const size = narrow ? 12 : 12.5
+      text(pen, tx, t - (narrow ? 9 : 5), view.L('뉴렉신', 'Neurexin'), e, { size, weight: 600, align: 'right', color: NRXN })
+      text(pen, tx, t + gap + (narrow ? 19 : 14), view.L('뉴롤리긴', 'Neuroligin'), e, { size, weight: 600, align: 'right', color: dark(NLGN, 0.75) })
+    }
+    pen.restore()
+    pen.restore()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 590] : [722, 520]),
+    setup,
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      meeting(pen, time, view)
+      gene(pen, time, view)
+      for (let i = 0; i < 4; i++) row(pen, time, view, i)
+    },
+    caption(time, { L }) {
+      if (time < CLASP - 0.4) return L('두 뉴런의 막이 가까워진다. 보내는 쪽에는 뉴렉신이, 받는 쪽에는 뉴롤리긴이 나와 있다.', 'The membranes of two neurons draw close. Neurexin reaches out from the sending side, neuroligin from the receiving side.')
+      if (time < TURN[0] + 0.4) return L('뉴렉신과 뉴롤리긴이 맞물려 두 뉴런 사이의 시냅스를 붙들어 준다.', 'Neurexin and neuroligin clasp each other and hold the synapse between the two neurons together.')
+      if (time < ROW[0] - 0.2) return L('뉴렉신은 한 가지 모양이 아니다. NRXN1 유전자에는 넣거나 뺄 수 있는 조각이 여섯 자리에 있다.', 'Neurexin does not come in a single form. The NRXN1 gene has six places where a piece can be kept or left out.')
+      if (time < ROW[2] - 0.2) return L('뉴런은 RNA를 이을 때 조각을 골라 넣는다. 흥분성 뉴런끼리도 피질의 층에 따라 조합이 다르다.', 'Neurons choose pieces as they join the RNA. Even excitatory neurons differ in their choice from one cortical layer to another.')
+      if (time < ROW[3] + 2.6) return L('억제성 뉴런은 종류에 따라 조합이 더 다양하다. 조합이 다르면 뉴렉신의 모양도 달라진다.', 'Inhibitory neurons vary even more from type to type. A different choice gives a neurexin of a different shape.')
+      return L('Cao et al. (2025) 연구는 이렇게 만들어진 NRXN1 이소체 50가지를 찾았다. 그림은 자주 나타나는 조합이고 억제성 뉴런의 두 줄은 예시다.', 'Cao et al. (2025) found 50 NRXN1 isoforms made this way. The rows show common choices; the two inhibitory rows are examples.')
+    },
+    alt: ({ L }) => L('NRXN1 유전자 하나에서 뉴런마다 다른 조각을 넣고 빼어 서로 다른 뉴렉신을 만들고, 모두 맞은편의 뉴롤리긴과 맞물린 모습', 'From one NRXN1 gene, each kind of neuron keeps different pieces and makes a different neurexin, and each clasps a neuroligin on the other side'),
+  })
+})()
+</script>
+</body>
+</html>

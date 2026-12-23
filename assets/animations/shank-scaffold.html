@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시냅스에서 수용체를 붙드는 SHANK 뼈대</title>
+</head>
+<body>
+<noscript><img src="shank-scaffold.png" alt="SHANK가 충분한 시냅스에서는 수용체 여섯 개가 뼈대에 붙들려 신호가 크고, 부족한 시냅스에서는 세 개만 붙들려 신호가 작다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 37장 SHANK. 시냅스 후 치밀질의 뼈대.
+ *
+ * 수용체는 막 안에서 옆으로 떠다닌다. SHANK가 서로 이어져 그물을 이루면 연결 단백질(PSD-95, SAPAP)을 거쳐
+ * 수용체가 신호가 나오는 자리의 맞은편에 붙들린다. SHANK끼리 이어지지 못하면 수용체가 더 빨리, 더 멀리 움직이고
+ * AMPA 수용체 전류가 줄어든다(Jia et al. 2025, Cell). 마우스에서 Shank3를 비활성화하면 치밀질의 수용체가 줄고
+ * 시냅스 반응이 작아진다(Peça et al. 2011).
+ * 단백질의 모양과 수, 신호의 크기는 이 방향에 맞춘 모의 데이터다. 신호의 크기는 붙들린 수용체의 수에 비례하게 그린다.
+ */
+(() => {
+  const { clamp, mix, phase, flash, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const SHANK = [58, 142, 128]
+  const RECEPTOR = [214, 106, 84]
+  const LINK = [150, 112, 168]
+  const ACTIN = [176, 150, 96]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const dark = (c, k = 0.7) => c.map((v) => v * k)
+
+  // 시각(초)
+  const BUILD = 4.2
+  const FIRST = 11.4 // 첫 신호
+  const SLIDE = [14.6, 16]
+  const BUILD2 = 16.4
+  const BOTH = [22, 25.2]
+  const END = 29
+
+  // 뼈대: 위쪽 마디 여섯, 아래쪽 마디 다섯
+  const TOP = [-75, -45, -15, 15, 45, 75]
+  const LOW = [-60, -30, 0, 30, 60]
+  const BARS = []
+  for (let k = 0; k < 10; k++) BARS.push(k % 2 ? [[LOW[k >> 1], 80], [TOP[(k + 1) / 2], 36]] : [[TOP[k / 2], 36], [LOW[k / 2], 80]])
+  for (let k = 0; k < 4; k++) BARS.push([[LOW[k], 80], [LOW[k + 1], 80]])
+  const FEW = [2, 3, 4, 5, 6, 11, 12] // 부족할 때 이어진 SHANK
+  const HELD = [1, 2, 3]
+  const FREE = [[-134, 15, 0.9, 0], [-82, 15, 1.1, 2], [-28, 14, 1, 4], [28, 14, 1.15, 1], [82, 15, 0.95, 3], [134, 15, 1.05, 5]]
+  const AWAY = { 0: [-134, 14, 0.8, 1], 4: [113, 9, 0.9, 2], 5: [147, 9, 0.75, 4] }
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 622, w: 334, h: 276, y0: 96, cards: [[8, 28], [8, 338]], mid: 155, neck: 252 }
+      : { W: 722, H: 426, w: 342, h: 380, y0: 134, cards: [[14, 34], [366, 34]], mid: 190, neck: 316 }
+    P.narrow = narrow
+    P.font = view.font
+  }
+  function text(pen, x, y, str, alpha = 1, { size = 12.5, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function dot(pen, x, y, r) {
+    pen.beginPath()
+    pen.arc(x, y, r, 0, 7)
+    pen.fill()
+  }
+
+  /** 신호를 받는 쪽 막 위의 자리. s는 가운데에서 잰 거리 */
+  const FLAT = 86
+  function onMembrane(s) {
+    const side = Math.sign(s) || 1
+    const over = Math.abs(s) - FLAT
+    if (over <= 0) return [s, 0, 0]
+    const f = Math.min(1.5, over / 58)
+    return [side * (FLAT + 44 * Math.sin(f)), 66 - 66 * Math.cos(f), side * Math.atan2(66 * Math.sin(f), 44 * Math.cos(f))]
+  }
+  function spine(pen, grow) {
+    const g = grow
+    const bottom = P.h - P.y0 + 30
+    pen.beginPath()
+    pen.moveTo(-FLAT, -g)
+    pen.lineTo(FLAT, -g)
+    pen.bezierCurveTo(FLAT + 24 + g, -g, FLAT + 44 + g, 30, FLAT + 44 + g, 66)
+    pen.bezierCurveTo(FLAT + 44 + g, 128, 24 + g, 124, 22 + g, 176)
+    pen.lineTo(22 + g, P.neck - P.y0)
+    if (!P.narrow) {
+      pen.quadraticCurveTo(24 + g, P.neck - P.y0 + 28 - g, 60, P.neck - P.y0 + 30 - g)
+      pen.lineTo(200, P.neck - P.y0 + 30 - g)
+      pen.lineTo(200, bottom + 60)
+      pen.lineTo(-200, bottom + 60)
+      pen.lineTo(-200, P.neck - P.y0 + 30 - g)
+      pen.lineTo(-60, P.neck - P.y0 + 30 - g)
+      pen.quadraticCurveTo(-24 - g, P.neck - P.y0 + 28 - g, -22 - g, P.neck - P.y0)
+    } else {
+      pen.lineTo(22 + g, bottom)
+      pen.lineTo(-22 - g, bottom)
+    }
+    pen.lineTo(-22 - g, 176)
+    pen.bezierCurveTo(-24 - g, 124, -FLAT - 44 - g, 128, -FLAT - 44 - g, 66)
+    pen.bezierCurveTo(-FLAT - 44 - g, 30, -FLAT - 24 - g, -g, -FLAT, -g)
+    pen.closePath()
+    pen.fill()
+  }
+  function bouton(pen, signals, time) {
+    const top = -P.y0
+    for (const [color, g] of [[[176, 160, 128], 2], [[247, 241, 229], 0]]) {
+      pen.fillStyle = rgba(color)
+      pen.beginPath()
+      pen.roundRect(-80 - g, -100 - g, 160 + 2 * g, 78 + 2 * g, 34)
+      pen.fill()
+      pen.fillRect(-14 - g, top - 10, 28 + 2 * g, P.y0 - 88)
+    }
+    pen.fillStyle = rgba([247, 241, 229])
+    pen.fillRect(-14, top - 10, 28, P.y0 - 80)
+    // 신호 물질이 든 주머니
+    const spots = [[-54, -76], [-30, -84], [30, -82], [54, -72], [-58, -50], [-32, -55], [32, -54], [58, -46], [6, -76]]
+    const vesicle = (x, y, a = 1) => {
+      pen.fillStyle = rgba([236, 222, 190], a)
+      pen.strokeStyle = rgba(ACTIN, a)
+      pen.lineWidth = 1.1
+      pen.beginPath()
+      pen.arc(x, y, 8.4, 0, 7)
+      pen.fill()
+      pen.stroke()
+      pen.fillStyle = rgba([196, 146, 30], a)
+      for (const [dx, dy] of [[-3, -2], [3, -2.4], [0, 3]]) dot(pen, x + dx, y + dy, 1.5)
+    }
+    spots.forEach(([x, y]) => vesicle(x, y))
+    // 막으로 다가와 열리는 주머니
+    const next = signals.find((s) => time < s + 0.5)
+    if (next !== undefined) vesicle(0, mix(-54, -33, phase(time, next - 0.9, next)), (1 - phase(time, next, next + 0.4)) * phase(time, next - 3, next - 2.4))
+  }
+  /** 좁은 틈으로 퍼지는 신호 물질 */
+  const SPRAY = (() => {
+    const r = seeded(5)
+    return Array.from({ length: 26 }, (_, i) => [((i + 0.5) / 26) * 2 - 1, 3 + 14 * r(), 0.7 + 0.3 * r()])
+  })()
+  function spray(pen, u) {
+    if (u < 0 || u > 2.2) return
+    const e = 1 - (1 - clamp(u / 0.8)) ** 2
+    pen.fillStyle = rgba([196, 146, 30], 1 - phase(u, 1.1, 2.1))
+    for (const [x, y, k] of SPRAY) dot(pen, 82 * x * e * k, mix(-22, -22 + y, clamp(u / 0.3)), 1.7)
+  }
+  function receptor(pen, s, lit) {
+    const [x, y, turn] = onMembrane(s)
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(turn)
+    if (lit > 0) {
+      pen.fillStyle = rgba(MARK, 0.85 * lit)
+      pen.beginPath()
+      pen.roundRect(-11, -11, 22, 24, 6)
+      pen.fill()
+    }
+    const open = 1.1 + 1.5 * lit
+    pen.fillStyle = rgba(RECEPTOR)
+    pen.strokeStyle = rgba(dark(RECEPTOR))
+    pen.lineWidth = 0.9
+    for (const k of [-1, 1]) {
+      pen.beginPath()
+      pen.roundRect(k > 0 ? open : -open - 5, -8, 5, 18, 2.4)
+      pen.fill()
+      pen.stroke()
+    }
+    pen.restore()
+  }
+  function bar(pen, x1, y1, x2, y2) {
+    pen.lineCap = 'round'
+    for (const [c, w] of [[dark(SHANK, 0.72), 9], [SHANK, 6.8]]) {
+      pen.strokeStyle = rgba(c)
+      pen.lineWidth = w
+      pen.beginPath()
+      pen.moveTo(x1, y1)
+      pen.lineTo(x2, y2)
+      pen.stroke()
+    }
+    pen.fillStyle = rgba([196, 226, 219])
+    dot(pen, x1, y1, 2)
+    dot(pen, x2, y2, 2)
+  }
+
+  /** 시냅스 하나. few는 SHANK가 부족한 쪽, start는 뼈대가 생기기 시작하는 시각 */
+  function synapse(pen, time, view, { few, start, signals }) {
+    const { L } = view
+    const bars = few ? FEW : BARS.map((_, i) => i)
+    const held = few ? HELD : TOP.map((_, i) => i)
+    const step = few ? 0.42 : 0.3
+    const landed = (n) => start + n * step + 1.5
+    const ready = landed(bars.length - 1)
+    // 받은 신호: 붙들린 수용체의 수에 비례
+    const share = held.length / TOP.length
+    const wave = (u) => (u < 0 ? 0 : (1 - Math.exp(-u / 0.14)) * Math.exp(-u / 0.75) * 1.32)
+    const level = Math.max(0, ...signals.map((s) => wave(time - s - 0.45)))
+
+    pen.fillStyle = rgba([139, 172, 170])
+    spine(pen, 2)
+    pen.fillStyle = rgba([253, 254, 253])
+    spine(pen, 0)
+    if (level > 0) {
+      const g = pen.createRadialGradient(0, 40, 4, 0, 60, 170)
+      g.addColorStop(0, rgba(MARK, 0.75 * level * share))
+      g.addColorStop(1, rgba(MARK, 0.05 * level * share))
+      pen.fillStyle = g
+      spine(pen, 0)
+    }
+    bouton(pen, signals, time)
+    for (const s of signals) spray(pen, time - s - 0.1)
+
+    // 뼈대의 아래쪽은 세포골격에 닿는다
+    const root = phase(time, start - 0.6, start + 0.8)
+    pen.lineCap = 'round'
+    const fade = pen.createLinearGradient(0, P.neck - P.y0, 0, P.neck - P.y0 + 46)
+    fade.addColorStop(0, rgba(ACTIN, 0.75 * root))
+    fade.addColorStop(1, rgba(ACTIN, 0))
+    pen.strokeStyle = fade
+    pen.lineWidth = 2
+    for (const [i, x] of (few ? [-30, 0, 30] : LOW).entries()) {
+      pen.beginPath()
+      pen.moveTo(x, 84)
+      pen.bezierCurveTo(x, 130, (i - (few ? 1 : 2)) * 7, 130, (i - (few ? 1 : 2)) * 7, 190)
+      pen.lineTo((i - (few ? 1 : 2)) * 7, P.neck - P.y0 + 46)
+      pen.stroke()
+    }
+    // 수용체와 뼈대를 잇는 단백질
+    const grab = held.map((i) => {
+      const last = Math.max(...bars.map((b, n) => (b < 10 && (b % 2 ? (b + 1) / 2 : b / 2) === i ? landed(n) : 0)))
+      return [i, phase(time, last, last + 1)]
+    })
+    for (const [i, a] of grab) {
+      if (a <= 0) continue
+      pen.strokeStyle = rgba(LINK, a)
+      pen.lineWidth = 4.6
+      pen.beginPath()
+      pen.moveTo(TOP[i], 32)
+      pen.lineTo(TOP[i], mix(32, 13, a))
+      pen.stroke()
+    }
+    bars.forEach((b, n) => {
+      const e = phase(time, start + n * step, landed(n))
+      if (e <= 0) return
+      const [[x1, y1], [x2, y2]] = BARS[b]
+      const cx = mix(4 * Math.sin(n * 2), (x1 + x2) / 2, phase(e, 0.35, 1))
+      const cy = mix(P.neck - P.y0 + 30, (y1 + y2) / 2, 1 - (1 - e) ** 1.6)
+      const len = Math.hypot(x2 - x1, y2 - y1) / 2 - 1
+      const to = Math.atan2(y2 - y1, x2 - x1)
+      const turn = mix(Math.PI / 2, to, phase(e, 0.35, 1))
+      bar(pen, cx - len * Math.cos(turn), cy - len * Math.sin(turn), cx + len * Math.cos(turn), cy + len * Math.sin(turn))
+    })
+    // 수용체
+    TOP.forEach((x, i) => {
+      const swim = ([c, a, w, p]) => c + a * Math.sin(w * time + p)
+      let s = swim(FREE[i])
+      const g = grab.find(([k]) => k === i)
+      if (g) s = mix(s, x + 0.8 * Math.sin(2.4 * time + i), g[1])
+      else s = mix(s, swim(AWAY[i]), phase(time, start, start + 2.4))
+      const lit = Math.abs(s) < 90 ? Math.max(0, ...signals.map((t0) => flash(time, t0 + 0.4 + Math.abs(s) / 300, 1.9))) : 0
+      receptor(pen, s, lit)
+      // 열린 수용체로 들어오는 이온
+      if (Math.abs(s) < 90)
+        for (const t0 of signals)
+          for (let k = 0; k < 3; k++) {
+            const u = (time - t0 - 0.5 - 0.22 * k) / 0.9
+            if (u <= 0 || u >= 1) continue
+            pen.fillStyle = rgba([214, 150, 20], 1 - u * u)
+            dot(pen, s + 3 * Math.sin(k * 2 + i), 4 + 26 * u, 2.1)
+          }
+    })
+
+    // 이름표
+    const names = phase(time, few ? start : 0.4, few ? start + 0.6 : 1)
+    const left = -P.w / 2 + 12
+    if (!few) {
+      text(pen, left, -P.y0 + 24, L('신호를 보내는', 'Sending'), names)
+      text(pen, left, -P.y0 + 40, L('뉴런', 'neuron'), names)
+      const by = P.narrow ? P.h - P.y0 - 30 : P.neck - P.y0 - 26
+      text(pen, left, by, L('신호를 받는', 'Receiving'), names)
+      text(pen, left, by + 16, L('뉴런', 'neuron'), names)
+      text(pen, P.w / 2 - 12, -12, L('수용체', 'Receptors'), names, { weight: 600, align: 'right', color: dark(RECEPTOR, 0.85) })
+    }
+    text(pen, 0, 107, 'SHANK', phase(time, ready - 0.5, ready + 0.2), { weight: 600, size: 13.5, align: 'center', color: dark(SHANK, 0.75) })
+
+    // 받은 신호의 크기
+    const show = phase(time, signals[0] - 0.8, signals[0])
+    if (show > 0) {
+      const gx = 44
+      const gw = P.w / 2 - 14 - gx
+      const gy = P.narrow ? P.h - P.y0 - 16 : P.neck - P.y0 + 14
+      const gh = P.narrow ? 38 : 50
+      const span = [0.3, 2.9]
+      const s = signals.filter((t0) => time >= t0).pop() ?? signals[0]
+      text(pen, gx + gw, P.narrow ? gy - 27 : gy - gh - 9, L('전해진 신호', 'Signal'), show, { align: 'right' })
+      pen.strokeStyle = rgba(INK, 0.25 * show)
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.moveTo(gx, gy)
+      pen.lineTo(gx + gw, gy)
+      pen.stroke()
+      const to = clamp((time - s - span[0]) / (span[1] - span[0]))
+      pen.beginPath()
+      pen.moveTo(gx, gy)
+      for (let i = 0; i <= 80 * to; i++) pen.lineTo(gx + (gw * i) / 80, gy - gh * share * wave(mix(...span, i / 80) - 0.45))
+      pen.strokeStyle = rgba([196, 132, 10], show)
+      pen.lineWidth = 2.4
+      pen.lineJoin = 'round'
+      pen.stroke()
+    }
+    return ready
+  }
+
+  function panel(pen, time, view, k) {
+    const { L } = view
+    const on = k ? phase(time, SLIDE[0] + 0.7, SLIDE[1]) : 1
+    if (on <= 0) return
+    let [x, y] = P.cards[k]
+    if (!k) {
+      const e = 1 - phase(time, ...SLIDE)
+      if (P.narrow) y += P.mid * e
+      else x += P.mid * e
+    }
+    pen.save()
+    pen.globalAlpha = on
+    const title = k ? L('SHANK가 부족할 때', 'With less SHANK') : L('SHANK가 충분할 때', 'With enough SHANK')
+    text(pen, x + P.w / 2, y - 11, title, k ? 1 : phase(time, SLIDE[1] - 0.6, SLIDE[1]), { size: 14.5, weight: 600, align: 'center' })
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#eef3f3'
+    pen.beginPath()
+    pen.roundRect(x, y, P.w, P.h, 8)
+    pen.fill()
+    pen.restore()
+    pen.beginPath()
+    pen.roundRect(x, y, P.w, P.h, 8)
+    pen.clip()
+    pen.translate(x + P.w / 2, y + P.y0)
+    synapse(pen, time, view, k ? { few: true, start: BUILD2, signals: BOTH } : { few: false, start: BUILD, signals: [FIRST, ...BOTH] })
+    pen.restore()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 622] : [722, 426]),
+    setup,
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      panel(pen, time, view, 0)
+      panel(pen, time, view, 1)
+    },
+    caption(time, { L }) {
+      if (time < BUILD - 0.2) return L('신호를 받는 뉴런의 막에는 수용체가 박혀 있다. 붙드는 것이 없으면 수용체는 막을 따라 떠다닌다.', 'Receptors sit in the membrane of the receiving neuron. With nothing to hold them, they drift along it.')
+      if (time < FIRST - 0.8) return L('SHANK 단백질이 서로 이어져 막 아래에 뼈대를 세운다. 수용체는 연결 단백질을 거쳐 이 뼈대에 붙들린다.', 'SHANK proteins link to one another and build a scaffold under the membrane. Linker proteins tie the receptors to it.')
+      if (time < SLIDE[0]) return L('신호 물질이 나오면 바로 맞은편에 모여 있던 수용체가 받아서 뉴런 안으로 신호를 전한다.', 'When the signaling chemical is released, the receptors gathered right across from it pass the signal into the neuron.')
+      if (time < BOTH[0] - 0.8) return L('SHANK가 부족하면 뼈대가 작아진다. 붙들리지 못한 수용체는 맞은편 자리에서 벗어난다.', 'With less SHANK, the scaffold is smaller. Receptors that are not held drift away from the spot across the gap.')
+      return L('같은 신호가 와도 제자리에 붙들린 수용체가 적으면 전해지는 신호가 작다. 단백질의 수와 신호의 크기는 모의 데이터다.', 'The same release then passes on a smaller signal, because fewer receptors are held in place. Protein counts and signal sizes are simulated.')
+    },
+    alt: ({ L }) => L('SHANK가 충분한 시냅스에서는 수용체 여섯 개가 뼈대에 붙들려 신호가 크고, 부족한 시냅스에서는 세 개만 붙들려 신호가 작다', 'With enough SHANK, six receptors are held by the scaffold and the signal is large; with less, only three are held and the signal is smaller'),
+  })
+})()
+</script>
+</body>
+</html>
