@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>50분의 관찰이 한 주에서 차지하는 자리</title>
+</head>
+<body>
+<noscript><img src="observed-hour.png" alt="한 주의 시간표에서 작은 칸 하나인 ADOS 관찰과 집, 학교, 가게의 모습" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 2장. 진단의 실제, 진단 도구의 한계.
+ *
+ * ADOS 평가실에서 평가자와 아이가 번갈아 말하며 50분을 보낸다. 방이 줄어들어 한 주 시간표의 작은 칸이
+ * 된다. 나머지 칸에서는 집, 학교, 가게의 모습이 나온다. 같은 아이인데 곁에 있는 사람과 들리는 소리가
+ * 다르다. 마지막에는 보호자 면담(ADI-R)이 어린 시절과 평소의 모습을 묻는다.
+ *
+ * 시간표는 비율대로 그린다. 깨어 있는 시간을 하루 14시간(오전 7시~오후 9시)으로 잡으면 한 주는
+ * 98시간이고, 50분은 그 가운데 약 0.9%다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const KID = [214, 106, 84] // 이 아이. 모든 장면에서 같은 색
+  const ADULT = [120, 140, 142]
+  const PARENT = [168, 124, 84]
+  const PLACE = {
+    ados: { hue: TEAL, ko: 'ADOS 평가실', en: 'ADOS room' },
+    home: { hue: [206, 160, 84], ko: '집', en: 'Home' },
+    school: { hue: [92, 126, 178], ko: '학교', en: 'School' },
+    shop: { hue: [150, 112, 168], ko: '가게', en: 'Shop' },
+  }
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  /* ---- 시각(초) ---- */
+  const ROOM = 9.4 // 방이 시간표로 줄어드는 때
+  const SMALL = 11.4
+  const OPEN = { ados: 11.6, home: 13.2, school: 16.4, shop: 19.6 }
+  const ASK = 23.4 // 보호자 면담
+  const AGES = [25.2, 26.6, 28]
+  const END = 32
+
+  /* ---- 한 주. 0은 월요일, 시각은 7시부터 21시까지 ---- */
+  const DAY = [7, 21]
+  const VISIT = { day: 2, from: 10, to: 10 + 50 / 60 }
+  const WEEK = []
+  for (let d = 0; d < 7; d++) {
+    if (d < 5) WEEK.push([d, 7, 9, 'home'], [d, 9, 15, 'school'], ...(d === 1 || d === 4 ? [[d, 15, 16.5, 'shop'], [d, 16.5, 21, 'home']] : [[d, 15, 21, 'home']]))
+    else WEEK.push([d, 7, 11, 'home'], [d, 11, 14, 'shop'], [d, 14, 21, 'home'])
+  }
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 640, big: [10, 150, 330 / 320], grid: { x: 36, y: 40, w: 42, gap: 2.5, hour: 13.4 }, pan: { ados: [10, 266], home: [180, 266], school: [10, 392], shop: [180, 392] }, z: 0.5, talk: [272, 610, 0.95], life: [12, 624, 66] }
+      : { W: 722, H: 480, big: [81, 58, 1.75], grid: { x: 50, y: 36, w: 38, gap: 3, hour: 19 }, pan: { ados: [366, 36], home: [548, 36], school: [366, 176], shop: [548, 176] }, z: 0.5, talk: [560, 449, 1.2], life: [50, 453, 138] }
+    P.narrow = narrow
+    P.font = view.font
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, color = INK, align = 'left' } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function rect(pen, x, y, w, h, r, color) {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+    pen.fill()
+  }
+  function person(pen, x, y, h, color) {
+    pen.fillStyle = rgba(color, 1)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
+    pen.roundRect(x - h * 0.22, y - h * 0.62, h * 0.44, h * 0.62, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
+    pen.fill()
+  }
+  /** 말풍선. 안의 줄이 말하는 동안 길어진다. x, y는 꼬리 끝 */
+  function speech(pen, x, y, side, on, said, z = 1, hot = false) {
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha *= on
+    pen.translate(x, y)
+    pen.scale(z, z)
+    pen.beginPath()
+    pen.roundRect(side < 0 ? -46 : -10, -36, 56, 27, 9)
+    pen.moveTo(-5, -10)
+    pen.lineTo(0, 0)
+    pen.lineTo(6, -10)
+    pen.fillStyle = hot ? rgba(MARK, 1) : '#fff'
+    pen.strokeStyle = rgba(INK, 0.45)
+    pen.lineWidth = 1.5
+    pen.stroke()
+    pen.fill()
+    pen.fillStyle = rgba(INK, 0.55)
+    const left = side < 0 ? -38 : -2
+    pen.fillRect(left, -28.5, 40 * clamp(said * 2), 3)
+    pen.fillRect(left, -20.5, 27 * clamp(said * 2 - 1), 3)
+    pen.restore()
+  }
+  /** 정해진 순서로 되풀이되는 말. [밝기, 말한 정도]를 돌려준다 */
+  const turn = (time, from, long, every) => {
+    const t = (((time - from) % every) + every) % every
+    return [Math.min(clamp(t / 0.2), clamp((long - t) / 0.25)), clamp(t / (long * 0.8))]
+  }
+
+  /* ---- 네 곳의 모습. 모두 320 x 200 단위 ---- */
+  const FLOOR = 172
+  function room(pen, wall, floor) {
+    rect(pen, 0, 0, 320, 200, 6, wall)
+    pen.fillStyle = floor
+    pen.beginPath()
+    pen.roundRect(0, FLOOR - 14, 320, 42, [0, 0, 6, 6])
+    pen.fill()
+  }
+  function clock(pen, x, y, r, minutes) {
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    // 지나간 시간
+    pen.beginPath()
+    pen.moveTo(x, y)
+    pen.arc(x, y, r - 2, -Math.PI / 2, -Math.PI / 2 + (minutes / 60) * Math.PI * 2)
+    pen.closePath()
+    pen.fillStyle = rgba(MARK, 0.95)
+    pen.fill()
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.strokeStyle = rgba(INK, 0.8)
+    pen.lineWidth = 2.4
+    pen.stroke()
+    pen.lineWidth = 1.4
+    pen.beginPath()
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      pen.moveTo(x + Math.cos(a) * (r - 3), y + Math.sin(a) * (r - 3))
+      pen.lineTo(x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6))
+    }
+    pen.stroke()
+    const hand = (a, len, w) => {
+      pen.lineWidth = w
+      pen.beginPath()
+      pen.moveTo(x, y)
+      pen.lineTo(x + Math.sin(a) * len, y - Math.cos(a) * len)
+      pen.stroke()
+    }
+    pen.lineCap = 'round'
+    hand(((10 + minutes / 60) / 12) * Math.PI * 2, r * 0.5, 3)
+    hand((minutes / 60) * Math.PI * 2, r * 0.74, 2)
+    pen.lineCap = 'butt'
+  }
+
+  const DRAW = {
+    ados(pen, time) {
+      room(pen, '#fbfcfb', 'rgb(226,233,232)')
+      const minutes = 50 * clamp((time - 0.8) / 8)
+      clock(pen, 160, 36, 23, minutes)
+      person(pen, 84, FLOOR + 2, 78, KID)
+      person(pen, 238, FLOOR + 6, 106, ADULT)
+      // 책상
+      rect(pen, 112, 118, 96, 7, 2, 'rgb(176,146,104)')
+      rect(pen, 118, 125, 6, 52, 1, 'rgb(150,122,84)')
+      rect(pen, 196, 125, 6, 52, 1, 'rgb(150,122,84)')
+      // 책상 위의 놀잇감. 그림책, 블록, 비눗방울 순서로 바뀐다.
+      const stage = (a, b) => Math.min(phase(time, a, a + 0.4), 1 - phase(time, b - 0.4, b))
+      const book = time > SMALL ? 1 : stage(0.2, 3.4)
+      pen.save()
+      const base = pen.globalAlpha
+      if (book > 0) {
+        pen.globalAlpha = base * book
+        pen.fillStyle = 'rgb(255,250,236)'
+        pen.strokeStyle = rgba(INK, 0.5)
+        pen.lineWidth = 1.4
+        for (const s of [-1, 1]) {
+          pen.beginPath()
+          pen.moveTo(160, 116)
+          pen.lineTo(160 + 27 * s, 112)
+          pen.lineTo(160 + 27 * s, 92)
+          pen.lineTo(160, 96)
+          pen.closePath()
+          pen.fill()
+          pen.stroke()
+        }
+        pen.fillStyle = rgba([92, 126, 178], 0.9)
+        pen.fillRect(140, 97, 13, 10)
+        pen.fillStyle = rgba([58, 142, 128], 0.9)
+        pen.beginPath()
+        pen.arc(174, 103, 5.5, 0, Math.PI * 2)
+        pen.fill()
+      }
+      const blocks = time > SMALL ? 0 : stage(3.3, 6.3)
+      if (blocks > 0) {
+        pen.globalAlpha = base * blocks
+        const hue = [[92, 126, 178], [206, 160, 84], [58, 142, 128], [150, 112, 168]]
+        const to = [[139, 105], [153, 105], [146, 92], [146, 79]]
+        to.forEach(([x, y], i) => {
+          const u = phase(time, 3.7 + i * 0.5, 4.2 + i * 0.5)
+          rect(pen, mix(180, x, u), mix(105, y, u) - 60 * u * (1 - u), 12.5, 12.5, 1.5, rgba(hue[i], 1))
+        })
+      }
+      const bubbles = time > SMALL ? 0 : stage(6.2, 9.6)
+      if (bubbles > 0) {
+        pen.globalAlpha = base * bubbles
+        for (let i = 0; i < 9; i++) {
+          const life = time - 6.5 - i * 0.27
+          if (life < 0 || life > 2.4) continue
+          const x = 208 - life * (34 + (i % 3) * 9)
+          const y = 98 - life * (12 + (i % 4) * 5) + 3 * Math.sin(life * 4 + i)
+          pen.strokeStyle = rgba([92, 150, 186], clamp(life * 4) * clamp((2.4 - life) * 4))
+          pen.fillStyle = 'rgba(190,222,238,0.35)'
+          pen.lineWidth = 1.6
+          pen.beginPath()
+          pen.arc(x, y, 5 + (i % 3) * 2, 0, Math.PI * 2)
+          pen.fill()
+          pen.stroke()
+        }
+      }
+      pen.restore()
+      // 한 번에 한 사람씩 번갈아 말한다.
+      const [a1, s1] = turn(time, 0.7, 1.15, 2.6)
+      const [a2, s2] = turn(time, 2, 1.15, 2.6)
+      const live = time > 0.7 ? 1 : 0
+      speech(pen, 236, 66, 1, a1 * live, s1)
+      speech(pen, 82, 92, -1, a2 * (time > 2 ? 1 : 0), s2)
+    },
+
+    home(pen, time) {
+      room(pen, 'rgb(253,247,234)', 'rgb(236,222,196)')
+      // 창문
+      rect(pen, 34, 26, 58, 48, 3, 'rgb(190,214,226)')
+      pen.strokeStyle = '#fff'
+      pen.lineWidth = 4
+      pen.strokeRect(34, 26, 58, 48)
+      pen.beginPath()
+      pen.moveTo(63, 26)
+      pen.lineTo(63, 74)
+      pen.stroke()
+      // 소파와 보호자
+      person(pen, 246, FLOOR - 2, 98, PARENT)
+      rect(pen, 196, 128, 104, 38, 9, 'rgb(158,184,180)')
+      rect(pen, 188, 116, 16, 54, 7, 'rgb(136,164,160)')
+      rect(pen, 292, 116, 16, 54, 7, 'rgb(136,164,160)')
+      // 깔개와 기찻길
+      pen.fillStyle = 'rgb(206,220,206)'
+      pen.beginPath()
+      pen.ellipse(104, 178, 88, 14, 0, 0, Math.PI * 2)
+      pen.fill()
+      person(pen, 78, FLOOR + 4, 74, KID)
+      pen.strokeStyle = rgba(INK, 0.45)
+      pen.lineWidth = 2
+      pen.beginPath()
+      pen.ellipse(118, 180, 58, 9, 0, 0, Math.PI * 2)
+      pen.stroke()
+      for (let i = 0; i < 3; i++) {
+        const a = time * 1.1 - i * 0.34
+        rect(pen, 118 + 58 * Math.cos(a) - 8, 180 + 9 * Math.sin(a) - 11, 16, 11, 2.5, rgba([[92, 126, 178], [58, 142, 128], [206, 160, 84]][i], 1))
+      }
+      const [a1, s1] = turn(time, 0.4, 1.7, 3.4)
+      const [a2, s2] = turn(time, 2.3, 0.9, 3.4)
+      speech(pen, 80, 92, 1, a1, s1)
+      speech(pen, 246, 68, -1, a2, s2)
+    },
+
+    school(pen, time) {
+      room(pen, 'rgb(238,243,250)', 'rgb(214,222,232)')
+      rect(pen, 92, 20, 136, 52, 3, 'rgb(74,112,98)')
+      pen.fillStyle = 'rgba(255,255,255,0.75)'
+      for (const [x, y, w] of [[104, 32, 62], [104, 43, 84], [104, 54, 46]]) pen.fillRect(x, y, w, 2.6)
+      // 쉬는 시간. 아이들이 오가며 한꺼번에 말한다.
+      const mates = [[34, 172, 0.7, 18], [116, 166, 1, 24], [210, 168, 0.8, 26], [262, 176, 1.2, 20], [296, 168, 0.9, 14]]
+      const spots = mates.map(([x, y, f, w], i) => [x + w * Math.sin(time * f * 1.3 + i * 1.7), y - Math.abs(Math.sin(time * f * 5)) * 3])
+      spots.forEach(([x, y], i) => person(pen, x, y, 72 + (i % 2) * 5, [[122, 146, 176], [150, 168, 160], [172, 156, 176], [134, 154, 168], [168, 162, 144]][i]))
+      person(pen, 160, FLOOR + 10, 76, KID)
+      spots.forEach(([x, y], i) => {
+        const [a, s] = turn(time, i * 0.42, 1.7, 2.1)
+        speech(pen, x, y - 72, i % 2 ? 1 : -1, a, s, 0.8)
+      })
+    },
+
+    shop(pen, time) {
+      room(pen, 'rgb(247,242,250)', 'rgb(226,218,232)')
+      // 진열대
+      const hues = [[206, 160, 84], [92, 126, 178], [58, 142, 128], [214, 150, 130], [150, 112, 168]]
+      for (let r = 0; r < 3; r++) {
+        for (let i = 0; i < 17; i++) rect(pen, 14 + i * 17.4, 42 + r * 34 + (i % 3) * 3, 12.5, 23 - (i % 3) * 3, 2, rgba(hues[(i * 3 + r * 2) % 5], 0.62))
+        pen.fillStyle = 'rgb(180,170,188)'
+        pen.fillRect(10, 65 + r * 34, 300, 4)
+      }
+      // 천장 스피커의 안내 방송
+      rect(pen, 146, 4, 28, 14, 3, rgba(INK, 0.75))
+      for (let i = 0; i < 3; i++) {
+        const u = (((time * 0.9 + i / 3) % 1) + 1) % 1
+        pen.strokeStyle = rgba(INK, 0.5 * (1 - u))
+        pen.lineWidth = 2.4
+        pen.beginPath()
+        pen.arc(160, 16, 10 + 46 * u, 0.2 * Math.PI, 0.8 * Math.PI)
+        pen.stroke()
+      }
+      // 수레를 밀고 지나가는 사람들
+      const cart = (x, dir) => {
+        person(pen, x, FLOOR + 2, 98, [150, 160, 166])
+        pen.strokeStyle = rgba(INK, 0.7)
+        pen.lineWidth = 2.4
+        pen.strokeRect(x + dir * 24 - (dir < 0 ? 34 : 0), FLOOR - 44, 34, 24)
+        pen.beginPath()
+        for (const k of [7, 27]) pen.arc(x + dir * 24 - (dir < 0 ? 34 : 0) + k, FLOOR - 12, 4, 0, Math.PI * 2)
+        pen.stroke()
+      }
+      const loop = (v, n) => ((v % n) + n) % n
+      pen.save()
+      pen.beginPath()
+      pen.rect(0, 0, 320, 200)
+      pen.clip()
+      cart(loop(time * 42 + 60, 460) - 70, 1)
+      cart(390 - loop(time * 34 + 250, 460), -1)
+      pen.restore()
+      person(pen, 186, FLOOR + 12, 106, PARENT)
+      person(pen, 148, FLOOR + 14, 76, KID)
+    },
+  }
+
+  /** 한 곳의 모습을 그린다 */
+  function scene(pen, kind, x, y, z, alpha, time, ring) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.translate(x, y)
+    pen.scale(z, z)
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = 14 * z
+    pen.shadowOffsetY = 4 * z
+    rect(pen, 0, 0, 320, 200, 6, '#fff')
+    pen.restore()
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(0, 0, 320, 200, 6)
+    pen.clip()
+    DRAW[kind](pen, time)
+    pen.restore()
+    pen.strokeStyle = rgba(PLACE[kind].hue, 1)
+    pen.lineWidth = ring / z
+    pen.beginPath()
+    pen.roundRect(0, 0, 320, 200, 6)
+    pen.stroke()
+    pen.restore()
+  }
+
+  const cell = (d, from, to) => {
+    const g = P.grid
+    return [g.x + d * (g.w + g.gap), g.y + (from - DAY[0]) * g.hour, g.w, (to - from) * g.hour]
+  }
+
+  function week(pen, time, view) {
+    const { L } = view
+    const { narrow, grid: g } = P
+    const on = phase(time, ROOM + 0.5, ROOM + 1.5)
+    if (on <= 0) return
+    const small = narrow ? 11.5 : 12.5
+    const days = L('월화수목금토일', 'MTWTFSS')
+    for (let d = 0; d < 7; d++) text(pen, g.x + d * (g.w + g.gap) + g.w / 2, g.y - 7, days[d], on, { size: small, align: 'center' })
+    for (const h of [7, 12, 17, 21]) {
+      const label = L(`${h}시`, `${h}:00`)
+      text(pen, g.x - 6, g.y + (h - DAY[0]) * g.hour + (h === 7 ? 9 : h === 21 ? 0 : 4), label, on, { size: 11, weight: 400, align: 'right' })
+    }
+    for (const [d, from, to, kind] of WEEK) {
+      const [x, y, w, h] = cell(d, from, to)
+      const lit = phase(time, OPEN[kind], OPEN[kind] + 0.6)
+      rect(pen, x, y, w, h - 1.5, 2.5, `rgba(255,255,255,${on})`)
+      rect(pen, x, y, w, h - 1.5, 2.5, rgba(PLACE[kind].hue, 0.62 * lit * on))
+      // 면담은 평소의 모습도 묻는다.
+      const ask = phase(time, AGES[2] + 0.5, AGES[2] + 1.1) * (1 - phase(time, END - 1.6, END - 0.9))
+      if (ask > 0) {
+        pen.strokeStyle = rgba(MARK, ask)
+        pen.lineWidth = 2.5
+        pen.beginPath()
+        pen.roundRect(x + 1, y + 1, w - 2, h - 3.5, 2.5)
+        pen.stroke()
+      }
+    }
+  }
+
+  function paint(pen, time, view) {
+    const { L } = view
+    const { W, H, narrow, grid: g } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    week(pen, time, view)
+
+    // 평가실이 줄어들어 수요일 오전의 칸이 된다.
+    const go = phase(time, ROOM, SMALL)
+    const [vx, vy, vw, vh] = cell(VISIT.day, VISIT.from, VISIT.to)
+    if (go < 1) {
+      const [bx, by, bz] = P.big
+      const w = mix(320 * bz, vw, go)
+      const h = mix(200 * bz, vh, go)
+      pen.save()
+      pen.translate(mix(bx, vx, go), mix(by, vy, go))
+      pen.save()
+      pen.scale(w / 320, h / 200)
+      scene(pen, 'ados', 0, 0, 1, phase(time, 0, 0.4), time, 0.01)
+      pen.restore()
+      rect(pen, 0, 0, w, h, 2, rgba(TEAL, phase(time, ROOM + 0.9, SMALL)))
+      pen.restore()
+      const name = phase(time, 0.4, 1) * (1 - phase(time, ROOM, ROOM + 0.4))
+      const top = by - (narrow ? 14 : 12)
+      text(pen, bx, top, L('ADOS 평가실', 'ADOS room'), name, { size: narrow ? 15 : 16, weight: 700 })
+      const minutes = Math.round(50 * clamp((time - 0.8) / 8))
+      text(pen, bx + 320 * bz, top, L(`${minutes}분째`, `${minutes} min`), name, { size: narrow ? 15 : 16, weight: 700, align: 'right' })
+      const under = by + 200 * bz + (narrow ? 21 : 24)
+      text(pen, bx + 84 * bz, under, L('아이', 'Child'), name, { size: 14, align: 'center', color: [176, 74, 54] })
+      text(pen, bx + 238 * bz, under, L('평가자', 'Examiner'), name, { size: 14, align: 'center' })
+    } else {
+      rect(pen, vx - 1, vy - 1, vw + 2, vh + 1, 2.5, '#fff')
+      rect(pen, vx, vy, vw, vh - 1, 2, rgba(TEAL, 1))
+      const named = phase(time, SMALL, SMALL + 0.4)
+      if (narrow) text(pen, vx + vw + 5, vy + vh / 2 + 4, L('50분', '50 min'), named, { size: 11.5 })
+      else text(pen, vx + vw / 2, vy + vh / 2 + 4, L('50분', '50 min'), named, { size: 11, align: 'center', color: [255, 255, 255] })
+    }
+    const base = g.y + 14 * g.hour
+    text(pen, g.x, base + (narrow ? 15 : 19), L('한 주에 깨어 있는 98시간', '98 waking hours in a week'), phase(time, SMALL, SMALL + 0.6), { size: narrow ? 12 : 13 })
+
+    // 네 곳의 모습
+    for (const kind of ['ados', 'home', 'school', 'shop']) {
+      const come = phase(time, OPEN[kind], OPEN[kind] + 0.8)
+      if (come <= 0) continue
+      const [px, py] = P.pan[kind]
+      const pz = P.z * mix(0.7, 1, come)
+      const off = (P.z - pz) / 2
+      scene(pen, kind, px + 320 * off, py + 200 * off, pz, come, time, narrow ? 1.8 : 2.2)
+      text(pen, px, py + 200 * P.z + (narrow ? 15 : 18), L(PLACE[kind].ko, PLACE[kind].en) + (kind === 'ados' ? L(', 50분', ', 50 min') : ''), come, { size: narrow ? 12 : 13, color: PLACE[kind].hue.map((v) => v * 0.72) })
+    }
+
+    // 보호자 면담과 어린 시절
+    const ask = phase(time, ASK, ASK + 0.8)
+    if (ask > 0) {
+      const [tx, ty, tz] = P.talk
+      const [lx, ly, step] = P.life
+      pen.save()
+      pen.globalAlpha = ask
+      const near = narrow ? 30 : 40
+      person(pen, tx + near, ty, 58 * tz, ADULT)
+      person(pen, tx - near, ty, 58 * tz, PARENT)
+      const at = AGES.findIndex((t, i) => time < (AGES[i + 1] ?? END + 1))
+      const from = AGES[Math.max(0, at)]
+      const q = Math.min(clamp((time - from + 0.9) / 0.2), clamp((from - time + 0.1) / 0.2))
+      const a = Math.min(clamp((time - from - 0.1) / 0.2), at === 2 ? 1 : clamp((from + 0.55 - time) / 0.1))
+      if (time > ASK + 0.8) speech(pen, tx + near, ty - 58 * tz - 1, 1, time < from ? q : 0, 1, 0.8 * tz)
+      if (time > AGES[0]) speech(pen, tx - near, ty - 58 * tz - 1, -1, a, clamp((time - from) / 0.5), 0.8 * tz, time < END - 1.2)
+      pen.restore()
+      const size = narrow ? 11.5 : 13
+      text(pen, tx + near, ty + (narrow ? 15 : 17), L('면담자', 'Interviewer'), ask, { size, align: 'center' })
+      text(pen, tx - near, ty + (narrow ? 15 : 17), L('보호자', 'Parent'), ask, { size, align: 'center' })
+      // 아이가 자라 온 시간
+      const kids = [[L('첫돌', 'Age 1'), 30], [L('세 돌', 'Age 3'), 40], [L('지금', 'Now'), 54]]
+      pen.fillStyle = rgba(INK, 0.35 * ask)
+      pen.fillRect(lx, ly - 14, step * 2 + (narrow ? 44 : 60), 1.4)
+      kids.forEach(([name, h], i) => {
+        const x = lx + (narrow ? 18 : 26) + i * step
+        const hot = phase(time, AGES[i], AGES[i] + 0.4) * (1 - phase(time, (AGES[i + 1] ?? END - 1) - 0.1, (AGES[i + 1] ?? END - 1) + 0.3))
+        const k = narrow ? 0.92 : 1.15
+        if (hot > 0) {
+          pen.fillStyle = rgba(MARK, 0.9 * hot)
+          pen.beginPath()
+          pen.roundRect(x - h * k * 0.26 - 8, ly - 21 - h * k, h * k * 0.52 + 16, h * k + 7, [10, 10, 0, 0])
+          pen.fill()
+        }
+        pen.globalAlpha = ask
+        person(pen, x, ly - 14, h * k, KID)
+        pen.globalAlpha = 1
+        text(pen, x, ly + (narrow ? -1 : 2), name, ask, { size, align: 'center' })
+      })
+      text(pen, lx, ly - 14 - (narrow ? 60 : 74), L('보호자 면담(ADI-R)', 'Parent interview (ADI-R)'), ask, { size: narrow ? 12.5 : 14, weight: 700 })
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 640] : [722, 480]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < ROOM) return L('ADOS는 약 40~60분 동안 평가자가 아이와 함께하며 행동을 살피는 도구다. 정해진 활동을 차례로 하고 한 사람씩 번갈아 말한다.', 'In the ADOS, an examiner spends about 40 to 60 minutes with a child and observes behavior. The activities are planned and they take turns.')
+      if (time < OPEN.home) return L('관찰한 50분을 한 주의 시간표에 놓으면 작은 칸 하나가 된다. 하루에 14시간 깨어 있다면 한 주는 98시간이다.', 'On a weekly timetable, the 50 observed minutes fill one small slot. With 14 waking hours a day, a week has 98 hours.')
+      if (time < OPEN.school) return L('나머지 시간은 다른 곳에서 지나간다. 집에서는 익숙한 사람 곁에서 익숙한 놀이를 한다.', 'The rest of the week happens elsewhere. At home there are familiar people and familiar play.')
+      if (time < ASK) return L('학교와 가게에서는 여러 사람이 움직이고 여러 소리가 한꺼번에 들린다. 평가실보다 이런 곳에서 더 큰 어려움을 겪는 아이도 있다.', 'At school and in shops, many people move and many sounds arrive at once. Some children find these places harder than the examination room.')
+      return L('그래서 보호자에게 어린 시절의 발달과 평소의 모습을 함께 묻는다. 이 면담(ADI-R)이 짧은 관찰을 보완한다.', 'So the parents are also asked about early development and everyday life. This interview (ADI-R) complements the short observation.')
+    },
+    alt: ({ L }) =>
+      L(
+        '평가실에서 아이와 평가자가 번갈아 말하며 50분을 보낸다. 이 50분은 한 주에 깨어 있는 98시간의 시간표에서 작은 칸 하나다. 집, 학교, 가게에서 같은 아이가 지내는 모습이 나오고, 마지막에 보호자가 아이의 어린 시절과 평소 모습을 면담자에게 이야기한다.',
+        'A child and an examiner take turns for 50 minutes. Those 50 minutes are one small slot in a timetable of 98 waking hours. The same child is then seen at home, at school and in a shop, and finally a parent tells an interviewer about the early years and everyday life.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>진단 기준이 넓어지며 두 집단의 평균이 가까워지는 과정</title>
+</head>
+<body>
+<noscript><img src="study-gap.png" alt="네 연구에서 두 집단의 평균 차이가 차례로 줄어든 모습" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 2장. 효과 크기의 감소가 말해주는 것.
+ *
+ * 사람들이 마음 이론 시험을 풀고 자기 점수의 자리에 선다. 자폐 진단이 있는 사람 40명과 없는 사람
+ * 40명의 평균을 재면 차이가 나온다. 5년마다 새 연구가 사람을 모으고, 넓어진 기준으로 진단받은 사람이
+ * 점점 많이 들어온다. 시험과 점수는 그대로인데 평균의 차이가 줄어든다.
+ *
+ * 점수는 모의 데이터다. 넓은 기준으로 들어온 사람의 비율은 0, 25, 50, 80%이고 2000년의 효과 크기는
+ * 0.85다. 이때 2015년의 효과 크기는 0.17로 80% 줄고(본문), 해마다 0.045씩 준다(Rødgaard et al. 2019의
+ * 표에 있는 마음 이론의 기울기). 막대는 그려진 사람들의 점수에서 계산한다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const BLUE = [82, 116, 170]
+  const PALE = [172, 196, 228]
+  const GRAY = [138, 154, 156]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  /* ---- 점수 ---- */
+  const N = 40
+  const START = 0.85
+  const YEARS = [2000, 2005, 2010, 2015]
+  const OLD = [40, 30, 20, 8] // 연구마다 예전 기준으로도 진단받던 사람의 수
+
+  /** 표준 정규 분포에서 고르게 뽑은 n개. 평균 0, 표준편차 1 */
+  function normal(n) {
+    const cdf = (x) => {
+      let s = 0
+      for (let u = -5; u < x; u += 0.005) s += Math.exp((-u * u) / 2) * 0.005
+      return s / Math.sqrt(2 * Math.PI)
+    }
+    const half = Array.from({ length: n / 2 }, (_, i) => {
+      let [a, b] = [-4, 0]
+      for (let k = 0; k < 22; k++) cdf((a + b) / 2) < (i + 0.5) / n ? (a = (a + b) / 2) : (b = (a + b) / 2)
+      return a
+    })
+    const all = [...half, ...half.map((v) => -v).reverse()]
+    const sd = Math.sqrt(all.reduce((s, v) => s + v * v, 0) / n)
+    return all.map((v) => v / sd)
+  }
+  const random = seeded(8)
+  /** 가운데에서 같은 거리에 있는 두 명씩 짝지어 순서를 섞는다. 몇 짝을 빼도 평균이 그대로다 */
+  const pairs = (n) => {
+    const order = Array.from({ length: n / 2 }, (_, i) => i)
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[order[i], order[j]] = [order[j], order[i]]
+    }
+    return order.flatMap((i) => [i, n - 1 - i])
+  }
+  const people = []
+  const base = normal(N)
+  base.forEach((v) => people.push({ group: 'compare', score: v, on: [1, 1, 1, 1] }))
+  const quit = pairs(N)
+  quit.forEach((id, i) => people.push({ group: 'autism', score: base[id] - START, on: OLD.map((n) => (i < n ? 1 : 0)) }))
+  const fresh = normal(N - OLD[3])
+  pairs(fresh.length).forEach((id, i) => people.push({ group: 'autism', wide: true, score: fresh[id] - 0.006, on: OLD.map((n) => (i < N - n ? 1 : 0)) }))
+  people.forEach((p) => (p.wait = random()))
+
+  const mean = (l) => l.reduce((s, v) => s + v, 0) / l.length
+  const spread = (l) => Math.sqrt(mean(l.map((v) => (v - mean(l)) ** 2)))
+  const scores = (group, k) => people.filter((p) => p.group === group && p.on[k]).map((p) => p.score)
+  const RESULT = YEARS.map((_, k) => {
+    const [a, c] = [scores('autism', k), scores('compare', k)]
+    return { a: mean(a), c: mean(c), d: (mean(c) - mean(a)) / Math.sqrt((spread(a) ** 2 + spread(c) ** 2) / 2) }
+  })
+
+  /* ---- 시각(초) ---- */
+  const CARD = [8, 9.2] // 시험지가 구석으로 물러나는 때
+  const COME = 9 // 사람들이 들어오는 때
+  const GAP = 13.6 // 첫 평균을 재는 때
+  const NEXT = [0, 17.6, 21.2, 24.8] // 다음 연구가 사람을 모으는 때
+  const NOTE = [15.2, 19.8, 23.4, 27] // 막대를 옮겨 적는 때
+  const END = 31
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 476, sd: 50, x0: 216, bin: 13, h: 15.5, step: 16.5, a: 168, c: 316, left: 12, right: 338, title: [12, 26], card: [12, 356, 0.46], big: [15, 118, 1], list: [186, 370] }
+      : { W: 722, H: 436, sd: 78, x0: 332, bin: 19, h: 20.5, step: 21.5, a: 206, c: 396, left: 18, right: 524, title: [20, 34], card: [548, 18, 0.49], big: [105, 58, 1.6], list: [548, 186] }
+    P.narrow = narrow
+    P.font = view.font
+    // 연구마다 같은 자리에 온 사람을 위로 쌓는다.
+    YEARS.forEach((_, k) => {
+      const used = {}
+      for (const p of people) {
+        if (!p.at) p.at = []
+        const col = Math.round((p.score * P.sd) / P.bin)
+        const key = p.group + col
+        if (!p.on[k]) { p.at[k] = null; continue }
+        used[key] = (used[key] || 0) + 1
+        p.at[k] = { x: P.x0 + col * P.bin, y: (p.group === 'autism' ? P.a : P.c) - 3 - (used[key] - 1) * P.step }
+      }
+    })
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, color = INK, align = 'left', halo = false } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    if (halo) {
+      pen.lineWidth = 4
+      pen.lineJoin = 'round'
+      pen.strokeStyle = `rgba(233,238,238,${0.95 * alpha})`
+      pen.strokeText(str, x, y)
+    }
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function shape(pen, x, y, h) {
+    pen.beginPath()
+    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
+    pen.roundRect(x - h * 0.22, y - h * 0.62, h * 0.44, h * 0.62, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
+  }
+  function person(pen, x, y, h, color, alpha, edge) {
+    if (alpha <= 0) return
+    shape(pen, x, y, h)
+    pen.fillStyle = rgba(color, alpha)
+    pen.fill()
+    if (edge) {
+      pen.strokeStyle = rgba(edge, alpha)
+      pen.lineWidth = Math.max(0.9, h * 0.05)
+      pen.stroke()
+    }
+  }
+
+  /* ---- 시험지: 자리를 비운 사이 공이 옮겨진다. 320 x 200 단위 ---- */
+  function basket(pen, x, y) {
+    pen.fillStyle = 'rgb(206,164,104)'
+    pen.beginPath()
+    pen.moveTo(x - 27, y - 28)
+    pen.lineTo(x + 27, y - 28)
+    pen.lineTo(x + 20, y)
+    pen.lineTo(x - 20, y)
+    pen.closePath()
+    pen.fill()
+    pen.strokeStyle = 'rgba(120,84,40,0.6)'
+    pen.lineWidth = 1.4
+    pen.beginPath()
+    for (const k of [9, 18]) {
+      pen.moveTo(x - 27 + k * 0.25, y - 28 + k)
+      pen.lineTo(x + 27 - k * 0.25, y - 28 + k)
+    }
+    for (const k of [-12, 0, 12]) {
+      pen.moveTo(x + k * 1.2, y - 28)
+      pen.lineTo(x + k, y)
+    }
+    pen.stroke()
+  }
+  function box(pen, x, y) {
+    pen.fillStyle = 'rgb(150,176,176)'
+    pen.fillRect(x - 25, y - 28, 50, 28)
+    pen.fillStyle = 'rgb(122,152,152)'
+    pen.fillRect(x - 28, y - 32, 56, 7)
+  }
+  function testCard(pen, time, view, words) {
+    const t = Math.min(time, 7.9)
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = 16
+    pen.shadowOffsetY = 4
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(0, 0, 320, 200, 5)
+    pen.fill()
+    pen.restore()
+    pen.save()
+    pen.beginPath()
+    pen.rect(6, 6, 308, 188)
+    pen.clip()
+    const floor = 166
+    pen.fillStyle = 'rgb(240,236,226)'
+    pen.fillRect(6, floor, 308, 34)
+    const [bx, cx] = [72, 248]
+    // 공을 바구니에 넣고, 나가고, 돌아온다.
+    const out = phase(t, 2.2, 3.1)
+    const back = phase(t, 5, 5.9)
+    const main = mix(mix(120, -40, out), 160, back)
+    // 다른 사람이 들어와 공을 상자로 옮긴다.
+    const other = t < 4.1 ? mix(380, mix(160, 160, 0), phase(t, 2.9, 3.5)) : mix(160, 380, phase(t, 4.5, 5.1))
+    person(pen, other, floor + 8, 92, [178, 190, 190], 1)
+    // 공
+    const put = phase(t, 1, 1.7)
+    const move = phase(t, 3.6, 4.4)
+    const arc = (u, a, b, top) => [mix(a[0], b[0], u), mix(a[1], b[1], u) - top * 4 * u * (1 - u)]
+    const spot = [bx, floor - 14]
+    const [ox, oy] = move > 0 ? arc(move, spot, [cx, floor - 14], 62) : arc(put, [108, floor - 50], spot, 26)
+    const hidden = (put >= 1 && move <= 0) || move >= 1
+    if (!hidden) {
+      pen.fillStyle = rgba([214, 106, 84], 1)
+      pen.beginPath()
+      pen.arc(ox, oy, 10, 0, Math.PI * 2)
+      pen.fill()
+    }
+    basket(pen, bx, floor + 6)
+    box(pen, cx, floor + 6)
+    person(pen, main, floor + 14, 98, TEAL, 1)
+    // 공이 지금 있는 곳
+    for (const [x, a] of [[bx, put >= 1 && move <= 0 ? 1 : 0], [cx, move >= 1 ? 1 : 0]]) {
+      if (a <= 0) continue
+      pen.fillStyle = rgba([214, 106, 84], 0.9 * a)
+      pen.beginPath()
+      pen.arc(x, floor - 7, 7, 0, Math.PI * 2)
+      pen.fill()
+    }
+    text(pen, bx, 190, view.L('바구니', 'basket'), words, { size: 14, align: 'center' })
+    text(pen, cx, 190, view.L('상자', 'box'), words, { size: 14, align: 'center' })
+    const ask = phase(t, 6, 6.5) * words
+    if (ask > 0) {
+      pen.fillStyle = rgba(MARK, ask)
+      pen.beginPath()
+      pen.roundRect(52, 14, 216, 30, 15)
+      pen.fill()
+      text(pen, 160, 34.5, view.L('어디를 먼저 찾아볼까?', 'Where will they look first?'), ask, { size: 15, align: 'center' })
+    }
+    pen.restore()
+  }
+
+  /** 지금 몇 번째 연구이고 다음 연구로 얼마나 넘어갔는가 */
+  function study(time) {
+    let k = 0
+    while (k < 3 && time >= NEXT[k + 1]) k++
+    return { k, e: k ? phase(time, NEXT[k], NEXT[k] + 1.9) : 1 }
+  }
+
+  function crowd(pen, time) {
+    const { k, e } = study(time)
+    const run = time - (k ? NEXT[k] : COME)
+    for (const p of people) {
+      const now = p.at[k]
+      const was = k ? p.at[k - 1] : null
+      const late = p.wait * (k ? 0.7 : 2.6)
+      const u = phase(run, late, late + 1.2)
+      const color = p.group === 'compare' ? GRAY : p.wide ? PALE : BLUE
+      const edge = p.wide ? BLUE : null
+      if (now && was) person(pen, mix(was.x, now.x, e), mix(was.y, now.y, e), P.h, color, 1, edge)
+      else if (now) {
+        // 왼쪽에서 걸어 들어와 자기 점수의 자리에 선다.
+        if (u <= 0) continue
+        const ground = p.group === 'autism' ? P.a : P.c
+        const x = mix(-20, now.x, clamp(u * 1.25))
+        const hop = clamp(u * 5 - 4)
+        person(pen, x, mix(ground - 3 - Math.abs(Math.sin(u * 16)) * 2, now.y, hop), P.h, color, 1, edge)
+      } else if (was) person(pen, was.x, was.y - 26 * u, P.h, color, 1 - u, edge)
+    }
+  }
+
+  function paint(pen, time, view) {
+    const { L } = view
+    const { W, H, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const { k, e } = study(time)
+    const on = phase(time, CARD[0], CARD[1])
+
+    // 두 줄과 점수 축
+    pen.globalAlpha = on
+    pen.fillStyle = rgba(INK, 0.3)
+    pen.fillRect(P.left, P.a, P.right - P.left, 1.2)
+    pen.fillRect(P.left, P.c, P.right - P.left, 1.2)
+    pen.globalAlpha = 1
+    const say = narrow ? 12 : 13
+    const foot = P.c + (narrow ? 19 : 22)
+    text(pen, P.left, foot, L('점수가 낮다', 'Lower score'), on, { size: narrow ? 11.5 : 12.5, weight: 400 })
+    text(pen, P.right, foot, L('점수가 높다', 'Higher score'), on, { size: narrow ? 11.5 : 12.5, weight: 400, align: 'right' })
+    text(pen, (P.left + P.right) / 2, foot, L('시험 점수 (모의 데이터)', 'Test score (simulated)'), on, { size: say, align: 'center' })
+
+    const top = P.a - P.step * 5 - (narrow ? 22 : 18)
+    // 연구의 해
+    if (on > 0) {
+      const turn = k ? phase(time, NEXT[k] - 0.1, NEXT[k] + 0.4) : 1
+      const title = (y) => L(`${y}년의 연구`, `A study in ${y}`)
+      if (turn < 1) text(pen, P.title[0], P.title[1] - 10 * turn, title(YEARS[k - 1]), on * (1 - turn), { size: narrow ? 16 : 18, weight: 700 })
+      text(pen, P.title[0], P.title[1] + 10 * (1 - turn), title(YEARS[k]), on * turn, { size: narrow ? 16 : 18, weight: 700 })
+    }
+    crowd(pen, time)
+    text(pen, P.left + 2, top + 2, L('자폐 진단이 있는 사람', 'People with an autism diagnosis'), on, { size: say, color: [58, 88, 138], halo: true })
+    text(pen, P.left + 2, P.c - P.step * 5 + (narrow ? 0 : 4), L('자폐 진단이 없는 사람', 'People without a diagnosis'), on, { size: say, color: [92, 108, 110], halo: true })
+    // 새로 들어온 사람의 표시
+    const wide = phase(time, NEXT[1], NEXT[1] + 0.8)
+    if (wide > 0) {
+      const y = top + (narrow ? 19 : 22)
+      person(pen, P.left + 8, y + 3, P.h * 0.86, PALE, wide, BLUE)
+      text(pen, P.left + 19, y, L('넓어진 기준으로 진단받은 사람', narrow ? 'under wider criteria' : 'diagnosed under wider criteria'), wide, { size: narrow ? 11.5 : 12.5, weight: 400, color: [58, 88, 138], halo: true })
+    }
+
+    // 두 평균과 그 사이
+    const seen = phase(time, GAP, GAP + 0.8)
+    if (seen > 0) {
+      const from = RESULT[Math.max(0, k - 1)]
+      const xa = P.x0 + P.sd * mix(k ? from.a : RESULT[0].a, RESULT[k].a, e)
+      const xc = P.x0 + P.sd * RESULT[k].c
+      const y = P.a + (narrow ? 11 : 14)
+      const th = narrow ? 14 : 17
+      pen.strokeStyle = rgba([58, 88, 138], seen)
+      pen.lineWidth = 2.4
+      pen.beginPath()
+      pen.moveTo(xa, y + th + 4)
+      pen.lineTo(xa, mix(y + th + 4, P.a - P.step * 4.6, seen))
+      pen.stroke()
+      pen.strokeStyle = rgba([92, 108, 110], seen)
+      pen.beginPath()
+      pen.moveTo(xc, y - 4)
+      pen.lineTo(xc, mix(y - 4, P.c, seen))
+      pen.stroke()
+      const grow = phase(time, GAP + 0.7, GAP + 1.4)
+      pen.fillStyle = rgba(MARK, 1)
+      pen.fillRect(xa + 1.2, y, Math.max(0, xc - xa - 2.4) * grow, th)
+      text(pen, xc + 10, y + th - 3.5, L('평균의 차이', narrow ? 'Average gap' : 'Gap between averages'), grow, { size: say, halo: true })
+      // 잰 길이를 그대로 목록에 옮겨 적는다.
+      YEARS.forEach((year, i) => {
+        const go = phase(time, NOTE[i], NOTE[i] + 0.9)
+        if (go <= 0) return
+        const len = RESULT[i].d * P.sd
+        const [lx, ly] = P.list
+        const tx = lx + (narrow ? 46 : 56)
+        const ty = ly + (narrow ? 22 : 34) + i * (narrow ? 20 : 34)
+        const sx = P.x0 + P.sd * RESULT[i].a
+        const done = phase(time, NOTE[i] + 0.9, NOTE[i] + 1.5)
+        pen.fillStyle = rgba(MARK.map((v, q) => mix(v, TEAL[q], done)), 1)
+        pen.fillRect(mix(sx, tx, go), mix(y, ty, go), len, narrow ? 12 : th)
+        text(pen, lx, ty + (narrow ? 10.5 : 13.5), String(year), go, { size: narrow ? 12.5 : 14 })
+      })
+      const list = phase(time, NOTE[0] - 0.3, NOTE[0] + 0.5)
+      text(pen, P.list[0], P.list[1] + (narrow ? 4 : 10), L('연구마다 잰 차이', 'Gap in each study'), list, { size: narrow ? 13 : 14.5, weight: 700 })
+    }
+
+    // 시험지. 처음에는 크게 보이고, 뒤에는 구석에 남는다.
+    const [x, y, z] = P.big.map((v, i) => mix(v, P.card[i], on))
+    pen.save()
+    pen.globalAlpha = phase(time, 0, 0.4)
+    pen.translate(x, y)
+    pen.scale(z, z)
+    testCard(pen, time, view, 1 - phase(time, CARD[0], CARD[0] + 0.6))
+    pen.restore()
+    text(pen, P.card[0] + 160 * P.card[2], P.card[1] + 200 * P.card[2] + (narrow ? 17 : 20), L('마음 이론 시험', 'Theory of mind test'), phase(time, CARD[1] - 0.3, CARD[1] + 0.3), { size: say, align: 'center' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 476] : [722, 436]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 5) return L('다른 사람의 생각을 짐작하는 시험이다. 한 사람이 공을 바구니에 넣고 나간 사이에 다른 사람이 공을 상자로 옮긴다.', 'This test asks what another person is thinking. One person puts a ball in the basket and leaves. Someone else then moves it to the box.')
+      if (time < 8.6) return L('돌아온 사람은 공이 옮겨진 것을 모른다. 그 사람이 어디를 먼저 찾아볼지 맞히면 점수를 얻는다.', 'The person who returns does not know the ball was moved. A correct guess about where they will look first scores a point.')
+      if (time < GAP) return L('연구에 참여한 사람이 저마다 자기 점수의 자리에 선다. 두 집단의 점수는 넓게 겹친다.', 'Everyone in the study stands at their own score. The scores of the two groups overlap widely.')
+      if (time < NEXT[1]) return L('두 집단의 평균을 재어 그 차이를 적는다. 이 차이를 점수가 퍼진 정도와 견준 값이 효과 크기다.', 'The two averages are measured and the gap is written down. The gap relative to the spread of scores is the effect size.')
+      if (time < NEXT[2]) return L('진단 기준이 넓어지면 예전에는 진단받지 않았을 사람도 다음 연구에 들어온다.', 'When the criteria widen, the next study also includes people who would not have been diagnosed before.')
+      if (time < 27.6) return L('시험은 그대로인데 연구에 모인 사람이 달라진다. 자폐 진단이 있는 집단의 평균이 옆으로 옮겨 가고 차이가 줄어든다.', 'The test stays the same, but the people in the study change. The average of the diagnosed group shifts and the gap shrinks.')
+      return L('줄어든 것은 집단 평균의 차이다. 한 사람 한 사람이 겪는 어려움이 줄었다는 뜻은 아니다.', 'What shrank is the gap between group averages. It does not mean that any one person has fewer difficulties.')
+    },
+    alt: ({ L }) =>
+      L(
+        '자폐 진단이 있는 사람과 없는 사람이 시험 점수의 자리에 서고, 두 집단의 평균 차이를 잰다. 2000년, 2005년, 2010년, 2015년의 연구로 갈수록 넓어진 기준으로 진단받은 사람이 많아지고 평균의 차이가 줄어든다.',
+        'People with and without an autism diagnosis stand at their test scores and the gap between the two averages is measured. From the study in 2000 to those in 2005, 2010 and 2015, more people diagnosed under wider criteria take part and the gap shrinks.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
