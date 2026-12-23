@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>반복 구간에 묻힌 조각</title>
+</head>
+<body>
+<noscript><img src="buried-read.png" alt="CAG가 20번 이어진 구간은 조각 하나에 다 들어가고, 100번 이어진 구간에서는 조각이 반복 안에 묻힌다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 16장. 약 150글자 조각으로 반복 횟수를 세는 일.
+ *
+ * CAG가 20번 이어진 DNA(60글자)에서 나온 조각은 반복의 앞뒤 글자까지 담으므로 횟수를 셀 수 있다.
+ * 100번 이어진 DNA(300글자)에서는 시작만 걸친 조각, 끝만 걸친 조각, 반복 안에 묻힌 조각이 나오고
+ * 시작과 끝을 함께 담은 조각은 없다. 묻힌 조각의 글자를 펼치면 CAG만 50번이다. DNA와 조각은 같은
+ * 축척이고, 펼친 글자는 그 조각의 실제 자리에서 읽는다. 마지막의 어림값도 묻힌 조각의 수로 계산한다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const REP = [150, 112, 168]
+  const OTHER = [142, 160, 162]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+
+  const READ = 150 // 조각 하나의 글자 수
+  const SIDE = 90 // 반복의 앞뒤로 그리는 글자 수
+  const LINE = 30 // 펼친 종이 한 줄의 글자 수
+
+  // 시각(초)
+  const CUT_A = 3.2
+  const OPEN_A = 6.4
+  const COUNT_A = [7.8, 10.6]
+  const SHOW_B = 12.6
+  const CUT_B = 15.4
+  const OPEN_B = 20
+  const COUNT_B = [21.4, 24.8]
+  const GUESS = 28
+  const END = 32
+
+  /** 반복이 아닌 글자. CAG가 우연히 나오지 않게 고른다. */
+  const random = seeded(16)
+  const other = () => {
+    let s = ''
+    while (s.length < SIDE) {
+      const next = 'ACGT'[Math.floor(4 * random())]
+      if ((s + next).endsWith('CAG') || (s + next).endsWith(next + next + next)) continue
+      s += next
+    }
+    return s
+  }
+  const make = (times, starts, hero) => {
+    const length = 3 * times
+    const letters = other() + 'CAG'.repeat(times) + other()
+    const reads = starts.map((start, i) => {
+      const from = start < SIDE
+      const to = start + READ > SIDE + length
+      return { start, i, kind: from && to ? 'both' : from ? 'start' : to ? 'end' : 'buried' }
+    })
+    return { times, length, total: letters.length, letters, reads, hero: reads.find((r) => r.start === hero) }
+  }
+  const A = make(20, [3, 21, 33, 66, 81, 45], 45)
+  const B = make(100, [3, 21, 33, 48, 66, 78, 96, 111, 123, 141, 156, 171, 183, 201, 216, 231, 246, 264, 276, 291, 306, 321], 231)
+  // 조각이 고르게 나온다고 보고, 묻힌 조각의 수로 반복의 길이를 어림한다.
+  const buried = B.reads.filter((r) => r.kind === 'buried')
+  const perLetter = B.reads.length / (B.total - READ + 1)
+  const guess = Math.round((READ + buried.length / perLetter) / 3 / 10) * 10
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 548 : 466
+    const k = narrow ? 0.5 : 1
+    const x0 = narrow ? 10 : 27
+    const right = W - x0
+    const cell = narrow ? 10.6 : 12
+    const row = narrow ? 15 : 17
+    const pad = narrow ? 6 : 8
+    const paper = { w: LINE * cell + 2 * pad, h: (READ / LINE) * row + 2 * pad - 1 }
+    P = {
+      W, H, k, x0, right, cell, row, pad, paper, narrow, font: view.font,
+      a: narrow ? { label: 20, bar: 34, reads: 53, x: x0, sheet: [(W - paper.w) / 2, 116] } : { label: 24, bar: 41, reads: 63, x: x0, sheet: [right - paper.w, 26] },
+      b: narrow ? { label: 254, bar: 268, names: 294, reads: 306, x: x0, sheet: [(W - paper.w) / 2, 401] } : { label: 189, bar: 206, names: 239, reads: 252, x: x0, sheet: [(W - paper.w) / 2, 348] },
+    }
+    // 묻힌 조각은 서로 구별되지 않으므로 한자리에 포갠다.
+    const middle = x0 + (SIDE + READ) * k + (right - x0 - (2 * (SIDE + READ) + READ) * k) / 2
+    P.b.at = { start: () => 0, buried: (r) => middle - (x0 + r.start * k), end: () => right - (x0 + B.total * k) }
+    P.b.middle = middle
+    const rows = { start: 0, buried: 0, end: 0, both: 0 }
+    for (const r of B.reads) r.row = rows[r.kind]++
+    for (const r of A.reads) r.row = rows.both++
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return 0
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+    return pen.measureText(str).width
+  }
+
+  /** 글자 from부터 to까지를 띠로 그린다. 줄무늬 하나가 CAG 하나다. */
+  function ribbon(pen, dna, from, to, x, y, h, alpha) {
+    const { k } = P
+    const a = SIDE
+    const b = SIDE + dna.length
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.beginPath()
+    pen.roundRect(x, y - h / 2, (to - from) * k, h, h > 9 ? 2.5 : 1.5)
+    pen.clip()
+    pen.fillStyle = rgba(OTHER, 1)
+    pen.fillRect(x, y - h / 2, (to - from) * k, h)
+    for (let i = 0; i < dna.times; i++) {
+      const p = a + 3 * i
+      if (p + 3 <= from || p >= to) continue
+      pen.fillStyle = rgba(i % 2 ? blend(REP, [255, 255, 255], 0.42) : REP, 1)
+      pen.fillRect(x + (p - from) * k, y - h / 2, 3 * k + 0.02, h)
+    }
+    pen.restore()
+    return [x + (a - from) * k, x + (b - from) * k]
+  }
+
+  function readBox(dna, lane, r, time, cut) {
+    const { k, x0 } = P
+    const e = phase(time, cut + 0.045 * r.start * (dna === A ? 0.2 : 0.06), cut + 1.3 + 0.045 * r.start * (dna === A ? 0.2 : 0.06))
+    const slide = dna === B ? P.b.at[r.kind](r) * phase(time, cut + 1.5, cut + 2.9) : 0
+    return { x: x0 + r.start * k + slide, y: mix(lane.bar, lane.reads + 8 * r.row + 3, e), w: READ * k, e }
+  }
+
+  function unfold(lane, box, time, open) {
+    const e = phase(time, open, open + 1)
+    const [sx, sy] = lane.sheet
+    return { e, x: mix(box.x, sx, e), y: mix(box.y - 3, sy, e), w: mix(box.w, P.paper.w, e), h: mix(6, P.paper.h, e) }
+  }
+  /** 조각에서 종이로 이어지는 확대 표시. 다른 조각과 글자를 덮지 않게 먼저 그린다. */
+  function beam(pen, lane, box, time, open) {
+    const { e, x, y, w, h } = unfold(lane, box, time, open)
+    if (e <= 0) return
+    const sy = lane.sheet[1]
+    const below = sy > box.y
+    pen.fillStyle = rgba(MARK, 0.3 * e)
+    pen.beginPath()
+    if (below) {
+      pen.moveTo(box.x, box.y + 4)
+      pen.lineTo(box.x + box.w, box.y + 4)
+      pen.lineTo(x + w, y)
+      pen.lineTo(x, y)
+    } else {
+      pen.moveTo(box.x + box.w, box.y - 4)
+      pen.lineTo(x, y)
+      pen.lineTo(x, y + h)
+      pen.lineTo(box.x + box.w, box.y + 4)
+    }
+    pen.fill()
+  }
+
+  /** 조각 하나에 적힌 150글자를 펼친 종이 */
+  function sheet(pen, dna, lane, box, time, open, count) {
+    const { e, x, y, w, h } = unfold(lane, box, time, open)
+    if (e <= 0) return
+    const { cell, row, pad } = P
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 14
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 3)
+    pen.fill()
+    pen.restore()
+    const show = phase(time, open + 0.95, open + 1.35)
+    if (show <= 0) return
+    const from = dna.hero.start
+    const units = Math.floor((Math.min(from + READ, SIDE + dna.length) - Math.max(from, SIDE)) / 3)
+    const done = units * clamp((time - count[0]) / (count[1] - count[0]))
+    pen.save()
+    pen.globalAlpha = show
+    pen.textAlign = 'center'
+    pen.font = `700 11px ui-monospace, Menlo, Consolas, monospace`
+    for (let i = 0; i < READ; i++) {
+      const p = from + i
+      const letter = dna.letters[p]
+      const unit = Math.floor((p - Math.max(from, SIDE)) / 3)
+      const inside = p >= SIDE && p < SIDE + dna.length
+      const lit = inside && done >= unit + 1 ? 1 : 0
+      const cx = x + pad + (i % LINE) * cell
+      const cy = y + pad + Math.floor(i / LINE) * row
+      const now = inside && done < units && unit === Math.floor(done) && time > count[0]
+      if (now) {
+        pen.fillStyle = rgba(MARK, 1)
+        pen.fillRect(cx - 1.5, cy - 2.5, cell + 3, row + 2)
+      }
+      const edge = inside && (p - SIDE) % 3 === 2 ? 1.6 : 0.4
+      if (!now) {
+        pen.fillStyle = rgba(BASE[letter], mix(0.17, 1, lit))
+        pen.fillRect(cx + 0.2, cy, cell - edge, row - 2.5)
+      }
+      pen.fillStyle = now ? rgba(INK, 1) : rgba(blend(BASE[letter].map((v) => v * 0.72), [255, 255, 255], lit), 1)
+      pen.fillText(letter, cx + cell / 2 - 0.3, cy + (row - 2.5) / 2 + 4)
+    }
+    pen.restore()
+    return { done: Math.floor(done + 1e-6) }
+  }
+
+  function lane(pen, dna, lane, time, born, cut, open, count, view) {
+    const { L } = view
+    const { k, x0, narrow } = P
+    const alpha = phase(time, born, born + 0.7)
+    if (alpha <= 0) return
+    text(pen, x0, lane.label, L(`CAG가 ${dna.times}번(${dna.length}글자) 이어진 DNA`, `DNA with ${dna.times} CAG repeats (${dna.length} letters)`), alpha, { size: narrow ? 12.5 : 13.5 })
+    ribbon(pen, dna, 0, dna.total * phase(time, born, born + 1.2), x0, lane.bar, 14, alpha)
+    const lit = phase(time, open - 0.7, open - 0.2)
+    for (const r of dna.reads) {
+      if (time < cut) break
+      const b = readBox(dna, lane, r, time, cut)
+      if (r === dna.hero && lit > 0) {
+        pen.fillStyle = rgba(MARK, lit)
+        pen.beginPath()
+        pen.roundRect(b.x - 3, b.y - 5.5, b.w + 6, 11, 3)
+        pen.fill()
+      }
+      ribbon(pen, dna, r.start, r.start + READ, b.x, b.y, 5.6, Math.min(1, 4 * b.e))
+    }
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, k, x0, narrow, a, b } = P
+    const { L } = view
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const small = { size: narrow ? 11.5 : 12 }
+    const strong = { size: narrow ? 13 : 14.5, weight: 700 }
+
+    // 둘째 DNA가 나오기 전에는 첫째 DNA를 화면 가운데에 둔다.
+    pen.save()
+    pen.translate(0, (narrow ? 130 : 128) * (1 - phase(time, SHOW_B - 1, SHOW_B + 0.2)))
+    beam(pen, a, readBox(A, a, A.hero, time, CUT_A), time, OPEN_A)
+    lane(pen, A, a, time, 0, CUT_A, OPEN_A, COUNT_A, view)
+    // 조각의 길이를 재는 자. 맨 아래 조각에 맞춘다.
+    const last = A.reads[A.reads.length - 1]
+    const ruler = phase(time, CUT_A + 1.6, CUT_A + 2.2)
+    if (ruler > 0) {
+      const x = x0 + last.start * k
+      const y = a.reads + 8 * last.row + 12
+      pen.strokeStyle = rgba(INK, 0.6 * ruler)
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.moveTo(x + 0.5, y - 3)
+      pen.lineTo(x + 0.5, y + 3)
+      pen.moveTo(x, y)
+      pen.lineTo(x + READ * k, y)
+      pen.moveTo(x + READ * k - 0.5, y - 3)
+      pen.lineTo(x + READ * k - 0.5, y + 3)
+      pen.stroke()
+      if (narrow) text(pen, x + READ * k + 8, y + 4, L('읽은 조각 하나, 약 150글자', 'one read, about 150 letters'), ruler, small)
+      else text(pen, x + (READ * k) / 2, y + 16, L('읽은 조각 하나, 약 150글자', 'one read, about 150 letters'), ruler, { ...small, align: 'center' })
+    }
+    const seen = sheet(pen, A, a, readBox(A, a, A.hero, time, CUT_A), time, OPEN_A, COUNT_A)
+    if (seen && time > COUNT_A[0]) {
+      const ok = phase(time, COUNT_A[1], COUNT_A[1] + 0.5)
+      const [sx, sy] = a.sheet
+      const tail = L('시작과 끝이 모두 보인다', 'both ends are in view')
+      const y = narrow ? sy + P.paper.h + 17 : sy + P.paper.h + 21
+      const w = text(pen, sx + 1, y, L(`CAG ${seen.done}번`, `CAG × ${seen.done}`), 1, { ...strong, color: DEEP })
+      text(pen, sx + 1 + w + 10, y, tail, ok, small)
+    }
+    pen.restore()
+
+    beam(pen, b, readBox(B, b, B.hero, time, CUT_B), time, OPEN_B)
+    lane(pen, B, b, time, SHOW_B, CUT_B, OPEN_B, COUNT_B, view)
+    const named = phase(time, CUT_B + 2.8, CUT_B + 3.5)
+    text(pen, x0, b.names, L('시작만 걸친 조각', narrow ? 'start only' : 'reads with only the start'), named, small)
+    text(pen, b.middle + (READ * k) / 2, b.names, L(narrow ? '묻힌 조각' : '반복에 묻힌 조각', narrow ? 'buried' : 'buried reads'), named, { ...small, align: 'center', color: REP.map((v) => v * 0.75) })
+    text(pen, P.right, b.names, L('끝만 걸친 조각', narrow ? 'end only' : 'reads with only the end'), named, { ...small, align: 'right' })
+    const lost = sheet(pen, B, b, readBox(B, b, B.hero, time, CUT_B), time, OPEN_B, COUNT_B)
+    if (lost && time > COUNT_B[0]) {
+      const no = phase(time, COUNT_B[1], COUNT_B[1] + 0.6)
+      const more = phase(time, GUESS, GUESS + 0.7)
+      const [sx, sy] = b.sheet
+      const color = REP.map((v) => v * 0.75)
+      if (narrow) {
+        const y = sy + P.paper.h + 18
+        const w = text(pen, sx + 1, y, L(`CAG ${lost.done}번 + ?`, `CAG × ${lost.done} + ?`), 1, { ...strong, color })
+        text(pen, sx + 1 + w + 10, y, L('시작도 끝도 안 보인다', 'neither end is in view'), no, small)
+        text(pen, sx + 1, y + 20, L(`묻힌 조각 ${buried.length}개로 어림하면 약 ${guess}번`, `From ${buried.length} buried reads: about ${guess} times`), more, { size: 12.5, weight: 700, color: DEEP })
+      } else {
+        const x = sx - 14
+        text(pen, x, sy + 34, L(`CAG ${lost.done}번 + ?`, `CAG × ${lost.done} + ?`), 1, { ...strong, align: 'right', color })
+        text(pen, x, sy + 54, L('시작도 끝도 안 보인다', 'neither end is in view'), no, { ...small, align: 'right' })
+        const x2 = sx + P.paper.w + 14
+        text(pen, x2, sy + 34, L(`묻힌 조각 ${buried.length}개로`, `From ${buried.length} buried reads:`), more, small)
+        text(pen, x2, sy + 55, L(`어림하면 약 ${guess}번`, `about ${guess} times`), more, { ...strong, color: DEEP })
+      }
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 548] : [722, 466]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < CUT_A) return L('CAG라는 세 글자가 20번 이어진 구간이다. 줄무늬 하나가 CAG 하나다.', 'Here the three letters CAG repeat 20 times in a row. Each stripe is one CAG.')
+      if (time < OPEN_A - 0.6) return L('시퀀싱 장비는 이 DNA를 약 150글자 길이의 조각으로 읽는다. DNA와 조각은 같은 축척이다.', 'A sequencing machine reads this DNA as fragments of about 150 letters. The DNA and the reads are drawn to the same scale.')
+      if (time < SHOW_B) return L('조각 하나에 적힌 글자를 펼친다. 반복의 앞뒤에 있는 다른 글자까지 들어 있어서 CAG가 20번이라고 셀 수 있다.', 'Open one read and look at its letters. The different letters on both sides are included, so the CAGs can be counted: 20.')
+      if (time < CUT_B) return L('이번에는 CAG가 100번 이어진다. 반복 구간의 길이는 300글자로, 조각 하나의 두 배다.', 'This time CAG repeats 100 times. The repeat is 300 letters long, twice the length of one read.')
+      if (time < OPEN_B - 0.6) return L('조각은 시작만 걸친 것, 끝만 걸친 것, 반복 안에 묻힌 것으로 나뉜다. 시작과 끝을 함께 담은 조각은 하나도 없다.', 'Some reads catch only the start, some only the end, and some are buried inside the repeat. No read holds both ends.')
+      if (time < GUESS) return L('묻힌 조각을 펼치면 처음부터 끝까지 CAG뿐이다. 50번까지 세어도 반복이 어디에서 시작하고 끝나는지 알 수 없다.', 'A buried read is CAG from its first letter to its last. Even after counting 50, there is no telling where the repeat starts or ends.')
+      return L('반복이 길수록 묻힌 조각이 많아진다. ExpansionHunter Denovo 같은 도구는 이런 조각을 모아 반복 횟수를 어림한다. (모의 서열)', 'The longer the repeat, the more reads are buried in it. Tools such as ExpansionHunter Denovo use these reads to estimate the repeat number. (Simulated sequence)')
+    },
+    alt: ({ L }) =>
+      L(
+        'CAG가 20번 이어진 DNA에서 나온 약 150글자 조각에는 반복의 시작과 끝이 모두 들어 있어 20번이라고 셀 수 있다. CAG가 100번 이어진 DNA에서는 조각이 반복 안에 묻혀 CAG만 50번 보이고, 묻힌 조각의 수로 전체 횟수를 어림한다.',
+        'A read of about 150 letters from DNA with 20 CAG repeats holds both ends of the repeat, so the repeats can be counted. In DNA with 100 repeats, reads are buried and show only 50 CAGs, and the total is estimated from the number of buried reads.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
