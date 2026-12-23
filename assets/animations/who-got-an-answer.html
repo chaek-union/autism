@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>425명 가운데 판정이 나온 아이와 판정이 보류된 아이를 세어 민감도의 뜻을 푸는 과정</title>
+</head>
+<body>
+<noscript><img src="who-got-an-answer.png" alt="아이 425명이 양성 78명, 음성 57명, 판정 보류 290명으로 나뉘고, 민감도 98.4%는 판정이 나온 아이들 안에서 계산된다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 43장 'Megerian et al. (2022)의 민감도 98.4%'.
+ *
+ * 연구를 마친 아이 425명을 모두 한 명씩 그린다. 기기의 결과에 따라 양성, 음성, 판정 보류의 세 자리로 나뉘고,
+ * 전문가가 따로 평가한 자폐 진단을 색으로 겹친다. 민감도와 음성 예측도는 판정이 나온 왼쪽 두 자리에서만 센다.
+ * 인원은 논문의 표 3이다: 양성 63+15, 음성 1+42+14, 보류 58+206+26. 본문의 32%, 68%, 98.4%, 98.3%, 91%와 맞는다.
+ * 보류된 아이는 놓친 아이가 아니므로 색이나 크기를 달리하지 않고 추가 평가로 이어지는 아이로 적는다.
+ */
+(() => {
+  const { mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const GREY = [160, 172, 171]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  const GROUPS = [
+    { n: 78, asd: 63 }, // 양성
+    { n: 57, asd: 1 }, // 음성
+    { n: 290, asd: 58, other: 206 }, // 판정 보류
+  ]
+  const ALL = GROUPS.reduce((s, g) => s + g.n, 0)
+  const FOUND = GROUPS[0].asd
+  const ASD = GROUPS[0].asd + GROUPS[1].asd // 판정이 나온 자폐 진단 아이
+  const CLEAR = GROUPS[1].n - GROUPS[1].asd
+  const SHARE = Math.round((100 * (GROUPS[2].asd + GROUPS[2].other)) / GROUPS[2].n)
+
+  // 시각(초)
+  const MOVE = 3.8 // 세 자리로 나뉘는 때
+  const NAMED = [6.4, 7.7, 9]
+  const EXAM = 11.4
+  const OTHER = 14.2
+  const SENS = 18.2
+  const NPV = 22.8
+  const HELD = 27
+  const END = 34
+
+  const KIDS = []
+  {
+    const rand = seeded(43)
+    const seats = Array.from({ length: ALL }, (_, i) => i)
+    for (let i = ALL - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1))
+      ;[seats[i], seats[j]] = [seats[j], seats[i]]
+    }
+    let k = 0
+    GROUPS.forEach((g, group) => {
+      for (let i = 0; i < g.n; i++) KIDS.push({ group, i, asd: i < g.asd, seat: seats[k++], late: rand() })
+    })
+  }
+
+  let P
+
+  function setup({ narrow }) {
+    P = narrow
+      ? {
+          W: 350, H: 640, narrow, h: 15, first: { x: 16, y: 54, cols: 20, cw: 16.75, ch: 27 },
+          rooms: [
+            { x: 6, y: 6, w: 338, h: 116, cols: 20, cw: 16.4, ch: 20, top: 46 },
+            { x: 6, y: 128, w: 338, h: 96, cols: 20, cw: 16.4, ch: 20, top: 46 },
+            { x: 6, y: 282, w: 338, h: 352, cols: 20, cw: 16.4, ch: 19, top: 70 },
+          ],
+          sums: [{ x: 14, y: 246 }, { x: 14, y: 267 }],
+        }
+      : {
+          W: 722, H: 500, narrow, h: 19, first: { x: 26, y: 72, cols: 25, cw: 27.9, ch: 25.8 },
+          rooms: [
+            { x: 10, y: 10, w: 280, h: 200, cols: 13, cw: 20.4, ch: 24.5, top: 56 },
+            { x: 10, y: 220, w: 280, h: 180, cols: 13, cw: 20.4, ch: 24.5, top: 56 },
+            { x: 302, y: 10, w: 410, h: 480, cols: 19, cw: 20.6, ch: 24.8, top: 82 },
+          ],
+          sums: [{ x: 20, y: 434 }, { x: 20, y: 470 }],
+        }
+    for (const kid of KIDS) {
+      const { first } = P
+      const r = P.rooms[kid.group]
+      kid.a = { x: first.x + (kid.seat % first.cols) * first.cw, y: first.y + Math.floor(kid.seat / first.cols) * first.ch }
+      const pad = (r.w - (r.cols - 1) * r.cw) / 2
+      kid.b = { x: r.x + pad + (kid.i % r.cols) * r.cw, y: r.y + r.top + Math.floor(kid.i / r.cols) * r.ch }
+    }
+  }
+
+  function words(pen, text, x, y, { size = 13, color = INK, weight = 600, align = 'left', alpha = 1 } = {}) {
+    if (alpha <= 0) return 0
+    pen.globalAlpha = alpha
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color)
+    pen.fillText(text, x, y)
+    pen.globalAlpha = 1
+    return pen.measureText(text).width
+  }
+
+  function person(pen, x, y, h, color, alpha = 1) {
+    const s = h / 20
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - 15.6 * s, 4.2 * s, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 6 * s, y - 10.2 * s, 12 * s, 10.2 * s, [5 * s, 5 * s, 1 * s, 1 * s])
+    pen.fill()
+  }
+
+  function paint(pen, time, view) {
+    const { L } = view
+    const { W, H, h, rooms, sums, narrow } = P
+    P.font = view.font
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    const exam = phase(time, EXAM, EXAM + 1)
+    const sens = phase(time, SENS, SENS + 0.6) * (1 - phase(time, NPV - 0.5, NPV))
+    const npv = phase(time, NPV, NPV + 0.6) * (1 - phase(time, HELD - 0.5, HELD))
+    const held = phase(time, HELD, HELD + 0.6) * (1 - phase(time, END - 1.6, END - 0.8))
+
+    // 세 자리
+    const open = GROUPS.map(() => phase(time, MOVE - 0.2, MOVE + 0.8))
+    const named = NAMED.map((t) => phase(time, t, t + 0.4))
+    rooms.forEach((r, g) => {
+      if (open[g] <= 0) return
+      pen.save()
+      pen.globalAlpha = open[g]
+      pen.shadowColor = 'rgba(28,52,56,0.15)'
+      pen.shadowBlur = 9
+      pen.shadowOffsetY = 2
+      pen.fillStyle = '#fff'
+      pen.beginPath()
+      pen.roundRect(r.x, r.y, r.w, r.h, 5)
+      pen.fill()
+      pen.restore()
+    })
+
+    const wait = 1 - phase(time, MOVE - 0.7, MOVE - 0.1)
+    words(pen, L(`발달이 걱정되어 평가를 받은 아이 ${ALL}명`, `${ALL} children evaluated for developmental concerns`), narrow ? 10 : 20, narrow ? 24 : 32, { size: narrow ? (view.lang === 'en' ? 13 : 14) : 16, alpha: wait })
+
+    // 지금 세는 아이들 뒤에 노란 바탕을 깐다
+    for (const kid of KIDS) {
+      const inSens = kid.group < 2 && kid.asd
+      const inNpv = kid.group === 1
+      const on = Math.max(inSens ? sens : 0, inNpv ? npv : 0)
+      if (on > 0) {
+        pen.fillStyle = rgba(MARK, on)
+        const { cw, ch } = rooms[kid.group]
+        pen.fillRect(kid.b.x - cw / 2, kid.b.y - h - 2.5, cw + 0.4, ch + 0.4)
+      }
+    }
+    if (held > 0) {
+      const r = rooms[2]
+      pen.strokeStyle = rgba(MARK, held)
+      pen.lineWidth = 4
+      pen.beginPath()
+      pen.roundRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4, 4)
+      pen.stroke()
+    }
+
+    const show = (i) => phase(time, 0.1 + i * 0.05, 0.6 + i * 0.05)
+    for (const kid of KIDS) {
+      const go = MOVE + kid.late * 0.9
+      const t = phase(time, go, go + 1.4)
+      const x = mix(kid.a.x, kid.b.x, t)
+      const y = mix(kid.a.y, kid.b.y, t) - Math.sin(Math.PI * t) * 8
+      const tone = kid.asd ? phase(time, EXAM + 0.3 + kid.late * 1.2, EXAM + 0.8 + kid.late * 1.2) : 0
+      const color = tone > 0 ? GREY.map((v, c) => mix(v, TEAL[c], tone)) : GREY
+      // 셈에 들지 않는 아이는 세는 동안만 옅어진다. 보류된 아이도 셈 밖의 다른 아이와 같게 다룬다.
+      const dim = Math.max(kid.group < 2 && kid.asd ? 0 : sens, kid.group === 1 ? 0 : npv)
+      pen.globalAlpha = show(Math.floor(kid.seat / P.first.cols)) * (1 - 0.6 * dim)
+      person(pen, x, y, h, color)
+    }
+    pen.globalAlpha = 1
+
+    // 이름표
+    const names = [L('양성', 'Positive'), L('음성', 'Negative'), L('판정 보류', 'No result')]
+    const notes = [
+      L(`${GROUPS[0].asd}명 자폐 진단`, `${GROUPS[0].asd} diagnosed autistic`),
+      L(`${GROUPS[1].asd}명 자폐 진단`, `${GROUPS[1].asd} diagnosed autistic`),
+      L(`${GROUPS[2].asd}명 자폐 진단`, `${GROUPS[2].asd} diagnosed autistic`),
+    ]
+    rooms.forEach((r, g) => {
+      const at = named[g]
+      const size = narrow ? 14 : 16
+      const x = r.x + 10
+      const y = r.y + (narrow ? 20 : 25)
+      pen.font = `600 ${size}px ${P.font}`
+      const w = pen.measureText(names[g]).width
+      words(pen, names[g], x, y, { size, alpha: at })
+      words(pen, L(`${GROUPS[g].n}명`, `${GROUPS[g].n}`) + (g === 2 ? L(` (${Math.round((100 * GROUPS[2].n) / ALL)}%)`, ` (${Math.round((100 * GROUPS[2].n) / ALL)}%)`) : ''), x + w + 8, y, { size: size - 1, weight: 400, alpha: at })
+      words(pen, notes[g], r.x + r.w - 10, y, { size: narrow ? 12 : 13.5, color: TEAL, align: 'right', alpha: exam })
+    })
+    const r = rooms[2]
+    words(pen, L('추가 전문 평가가 필요하다는 신호', 'A signal that specialist evaluation is needed'), r.x + 10, r.y + (narrow ? 40 : 48), { size: narrow ? 12.5 : 14, weight: 400, alpha: phase(time, HELD, HELD + 0.5) })
+
+    // 두 비율: 왼쪽 두 자리에서만 센 값
+    const size = narrow ? 13.5 : view.lang === 'en' ? 14 : 16
+    const line = (s, label, a, b, share, at, lit) => {
+      const t = phase(time, at, at + 0.5)
+      if (t <= 0) return
+      if (lit > 0) {
+        pen.fillStyle = rgba(MARK, 0.85 * lit)
+        pen.fillRect(s.x - 6, s.y - size - 1, narrow ? 330 : 274, size + 9)
+      }
+      const w = words(pen, label, s.x, s.y, { size, alpha: t })
+      words(pen, L(`${b}명 중 ${a}명, ${share}`, `${a} of ${b}, ${share}`), s.x + w + 8, s.y, { size, color: TEAL, alpha: t })
+    }
+    line(sums[0], L('민감도', 'Sensitivity'), FOUND, ASD, `${((100 * FOUND) / ASD).toFixed(1)}%`, SENS + 1.2, sens)
+    line(sums[1], L('음성 예측도', narrow ? 'Negative predictive value' : 'Neg. predictive value'), CLEAR, GROUPS[1].n, L('약 98%', 'about 98%'), NPV + 0.8, npv)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 640] : [722, 500]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < MOVE - 0.3) return L(`연구를 끝까지 마친 18~72개월 아이 ${ALL}명이다. 한 명도 빼지 않고 그렸다.`, `These are the ${ALL} children aged 18 to 72 months who completed the study, all of them drawn.`)
+      if (time < EXAM) return L(`기기는 135명(약 32%)에게 양성이나 음성 판정을 내렸고, 290명(약 68%)은 판정을 보류했다.`, `The device gave 135 children (about 32%) a positive or negative result and held back for the other 290 (about 68%).`)
+      if (time < OTHER) return L('전문가들도 모든 아이를 따로 평가했다. 청록색은 전문가에게 자폐 진단을 받은 아이다.', 'Specialists evaluated every child separately. Teal marks the children they diagnosed as autistic.')
+      if (time < SENS) return L(`양성 ${GROUPS[0].n}명 가운데 ${GROUPS[0].n - FOUND}명은 자폐가 아니라 다른 발달 조건이 있었다. 양성도 아직 진단이 아니다.`, `Of the ${GROUPS[0].n} children with a positive result, ${GROUPS[0].n - FOUND} had a different developmental condition, not autism. A positive result is not yet a diagnosis.`)
+      if (time < NPV) return L(`판정이 나온 아이 가운데 자폐 진단을 받은 아이는 ${ASD}명이고, 기기도 그중 ${FOUND}명을 양성으로 보았다. 이 비율이 민감도다.`, `Among children with a result, ${ASD} were diagnosed as autistic, and the device had marked ${FOUND} of them positive. This share is the sensitivity.`)
+      if (time < HELD) return L(`음성 판정을 받은 ${GROUPS[1].n}명 가운데 ${CLEAR}명은 자폐가 아니었다. 이 비율이 음성 예측도다.`, `Of the ${GROUPS[1].n} children with a negative result, ${CLEAR} were not autistic. This share is the negative predictive value.`)
+      if (time < END - 1.6) return L(`보류된 ${GROUPS[2].n}명은 두 비율에 들어가지 않는다. 이 가운데 ${SHARE}%에게 자폐나 다른 신경발달 조건이 있어 추가 평가가 필요했다.`, `The ${GROUPS[2].n} children without a result are in neither share. Of them, ${SHARE}% had autism or another neurodevelopmental condition and needed further evaluation.`)
+      return L('98.4%는 아이 전체의 값이 아니라 판정이 나온 아이들 안에서 센 값이다. 판정이 보류된 아이는 전문 평가로 이어진다.', 'The 98.4% describes only the children who got a result, not all of them. Children without a result go on to specialist evaluation.')
+    },
+    alt: ({ L }) => L('아이 425명이 양성 78명, 음성 57명, 판정 보류 290명으로 나뉜다. 자폐 진단은 각각 63명, 1명, 58명이다. 민감도는 64명 중 63명, 음성 예측도는 57명 중 56명이다.', 'Of 425 children, 78 are positive, 57 negative and 290 have no result. Autism diagnoses number 63, 1 and 58. Sensitivity is 63 of 64 and negative predictive value is 56 of 57.'),
+  })
+})()
+</script>
+</body>
+</html>

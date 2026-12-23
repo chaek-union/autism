@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>영상의 장면마다 어른과 아이가 보는 곳을 읽어 함께 본 비율을 재는 과정</title>
+</head>
+<body>
+<noscript><img src="gaze-by-frame.png" alt="어른과 아이가 노는 영상, 장면마다 두 사람이 본 곳, 같은 물건을 함께 본 장면의 비율" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 43장 'AI 영상 분석이 포착하는 것'.
+ *
+ * 어른과 아이가 거실에서 노는 짧은 영상을 스물네 장면으로 나누어 읽는다. 장면마다 두 사람의 눈이 향한 곳을
+ * 적고, 같은 물건을 함께 본 장면(공동 주의)을 센다. 비율은 두 줄의 기록에서 계산한다.
+ * 아이의 진단은 말하지 않는다. 장면의 수와 시선은 설명을 위한 예다. 노란색은 지금 읽는 장면이다.
+ */
+(() => {
+  const { mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const ADULT = [92, 126, 178]
+  const CHILD = [214, 106, 84]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  // 장면마다 보는 곳: f 상대의 얼굴, p 비행기, b 블록
+  const SEEN = {
+    adult: [...'fffppppppppfffbbbbbbbfff'],
+    child: [...'bbbbbbppppppffbbbbbbpppp'],
+  }
+  const N = SEEN.adult.length
+  const SAME = SEEN.adult.map((a, i) => a !== 'f' && a === SEEN.child[i])
+  const TOTAL = SAME.filter(Boolean).length
+
+  const START = 3.2
+  const STEP = 0.86
+  const READ = START + N * STEP
+  const COUNT = READ + 0.6
+  const END = 31
+
+  let P
+
+  function setup({ narrow }) {
+    P = narrow
+      ? { W: 350, H: 424, narrow, film: { x: 8, y: 8, w: 334, h: 196 }, k: 0.72, x0: 8, cw: 334 / N, ch: 22, rows: [236, 282, 334], sum: 404 }
+      : { W: 722, H: 480, narrow, film: { x: 134, y: 12, w: 576, h: 278 }, k: 1.06, x0: 134, cw: 576 / N, ch: 30, rows: [304, 342, 392], sum: 458 }
+    const { film, k } = P
+    P.floor = film.y + film.h * 0.9
+    P.heads = {
+      adult: { x: film.x + film.w * 0.19, y: P.floor - 122 * k },
+      child: { x: film.x + film.w * 0.8, y: P.floor - 84 * k },
+    }
+    P.toy = {
+      p: { x: film.x + film.w * 0.53, y: film.y + film.h * 0.21 },
+      b: { x: film.x + film.w * 0.5, y: P.floor - 14 * k },
+    }
+  }
+
+  const spot = (who, what) => (what === 'f' ? P.heads[who === 'adult' ? 'child' : 'adult'] : P.toy[what])
+
+  /** 그 시각에 눈이 향한 점. 장면이 바뀔 때 고개가 돌아간다. */
+  function looking(who, time) {
+    const seen = SEEN[who]
+    const at = (time - START) / STEP
+    const i = Math.max(0, Math.min(N - 1, Math.floor(at)))
+    const to = spot(who, seen[i])
+    const from = spot(who, seen[Math.max(0, i - 1)])
+    const t = at < 0 ? 1 : phase(at - i, 0, 0.42)
+    return { x: mix(from.x, to.x, t), y: mix(from.y, to.y, t), what: t > 0.5 ? seen[i] : seen[Math.max(0, i - 1)], turn: seen[i] !== seen[Math.max(0, i - 1)] ? t : 1, from: seen[Math.max(0, i - 1)] }
+  }
+
+  function words(pen, text, x, y, { size = 13, color = INK, weight = 600, align = 'left', alpha = 1 } = {}) {
+    if (alpha <= 0) return
+    pen.globalAlpha = alpha
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color)
+    text.split('\n').forEach((t, i) => pen.fillText(t, x, y + i * size * 1.3))
+    pen.globalAlpha = 1
+  }
+
+  function plane(pen, x, y, s, color) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.rotate(-0.12)
+    pen.fillStyle = rgba(color)
+    pen.beginPath()
+    pen.moveTo(-20, -9)
+    pen.lineTo(-14, -9)
+    pen.lineTo(-9, -3)
+    pen.lineTo(12, -3)
+    pen.quadraticCurveTo(21, -1, 21, 1.5)
+    pen.quadraticCurveTo(20, 4, 12, 4)
+    pen.lineTo(-14, 4)
+    pen.quadraticCurveTo(-18, 3, -20, -9)
+    pen.fill()
+    pen.beginPath()
+    pen.moveTo(6, 0)
+    pen.lineTo(-7, 12)
+    pen.lineTo(-12, 12)
+    pen.lineTo(-5, 0)
+    pen.fill()
+    pen.beginPath()
+    pen.moveTo(5, -3)
+    pen.lineTo(-3, -10)
+    pen.lineTo(-7, -10)
+    pen.lineTo(-4, -3)
+    pen.fill()
+    pen.restore()
+  }
+  function blocks(pen, x, y, s, color) {
+    pen.fillStyle = rgba(color)
+    for (const [dx, dy] of [[-13, 1], [1, 1], [-6, -13]]) {
+      pen.beginPath()
+      pen.roundRect(x + dx * s, y + dy * s, 12 * s, 12 * s, 1.5 * s)
+      pen.fill()
+    }
+  }
+  function face(pen, x, y, s, color) {
+    pen.fillStyle = rgba(color)
+    pen.beginPath()
+    pen.arc(x, y - 5 * s, 7 * s, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 10 * s, y + 4 * s, 20 * s, 9 * s, [7 * s, 7 * s, 0, 0])
+    pen.fill()
+  }
+  const icon = (pen, what, x, y, s, color) => (what === 'p' ? plane(pen, x, y, s * 0.66, color) : what === 'b' ? blocks(pen, x, y, s * 0.9, color) : face(pen, x, y, s, color))
+
+  /** 바닥에 앉은 사람. 고개와 눈이 look을 향하고, point가 있으면 팔로 가리킨다. */
+  function sitter(pen, who, look, point) {
+    const { floor, k } = P
+    const head = P.heads[who]
+    const color = who === 'adult' ? ADULT : CHILD
+    const s = (who === 'adult' ? 1.3 : 0.92) * k
+    const side = who === 'adult' ? 1 : -1
+    const dark = rgba(color.map((v) => v * 0.8))
+    pen.fillStyle = 'rgba(28,52,56,0.12)'
+    pen.beginPath()
+    pen.ellipse(head.x + side * 8 * s, floor + 1, 44 * s, 6 * s, 0, 0, Math.PI * 2)
+    pen.fill()
+    // 접은 다리
+    pen.fillStyle = dark
+    pen.beginPath()
+    pen.roundRect(head.x - 26 * s + side * 9 * s, floor - 17 * s, 52 * s, 17 * s, 8 * s)
+    pen.fill()
+    // 몸통
+    pen.fillStyle = rgba(color)
+    pen.beginPath()
+    pen.roundRect(head.x - 18 * s, head.y + 19 * s, 36 * s, floor - 9 * s - head.y - 19 * s, [14 * s, 14 * s, 6 * s, 6 * s])
+    pen.fill()
+    // 팔
+    const shoulder = { x: head.x + side * 7 * s, y: head.y + 32 * s }
+    const rest = { x: head.x + side * 25 * s, y: floor - 20 * s }
+    const a = point ? Math.atan2(point.y - shoulder.y, point.x - shoulder.x) : 0
+    const hand = point ? { x: mix(rest.x, shoulder.x + Math.cos(a) * 38 * s, point.t), y: mix(rest.y, shoulder.y + Math.sin(a) * 38 * s, point.t) } : rest
+    pen.strokeStyle = dark
+    pen.lineWidth = 9 * s
+    pen.lineCap = 'round'
+    pen.beginPath()
+    pen.moveTo(shoulder.x, shoulder.y)
+    pen.lineTo(hand.x, hand.y)
+    pen.stroke()
+    pen.fillStyle = '#f0d9c2'
+    pen.beginPath()
+    pen.arc(hand.x, hand.y, 5 * s, 0, Math.PI * 2)
+    pen.fill()
+    // 머리: 보는 쪽으로 코와 눈이 돌아간다
+    const dir = Math.atan2(look.y - head.y, look.x - head.x)
+    pen.save()
+    pen.translate(head.x, head.y)
+    pen.scale(side, 1)
+    const local = side > 0 ? dir : Math.PI - dir
+    pen.rotate(Math.max(-0.75, Math.min(0.75, Math.atan2(Math.sin(local), Math.cos(local)))) * 0.85)
+    pen.fillStyle = '#f0d9c2'
+    pen.beginPath()
+    pen.arc(0, 0, 17 * s, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.ellipse(17 * s, 2.5 * s, 3.6 * s, 3 * s, 0, 0, Math.PI * 2)
+    pen.fill()
+    pen.fillStyle = '#5a4a42'
+    pen.beginPath()
+    pen.arc(0, 0, 17.6 * s, Math.PI * 0.62, Math.PI * 1.72)
+    pen.quadraticCurveTo(0, -8 * s, -6 * s, 15 * s)
+    pen.fill()
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.ellipse(9.4 * s, -1.5 * s, 4.2 * s, 3.3 * s, 0, 0, Math.PI * 2)
+    pen.fill()
+    pen.fillStyle = rgba(INK)
+    pen.beginPath()
+    pen.arc(11.3 * s, -1.5 * s, 2.2 * s, 0, Math.PI * 2)
+    pen.fill()
+    pen.restore()
+    pen.lineCap = 'butt'
+  }
+
+  function film(pen, time, L) {
+    const { film: f, floor, k, toy, heads, narrow } = P
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.25)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#2b3536'
+    pen.beginPath()
+    pen.roundRect(f.x, f.y, f.w, f.h, 8)
+    pen.fill()
+    pen.restore()
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(f.x + 4, f.y + 4, f.w - 8, f.h - 8, 5)
+    pen.clip()
+    pen.fillStyle = '#fdf7ea'
+    pen.fillRect(f.x, f.y, f.w, f.h)
+    const rug = f.y + f.h * 0.72
+    pen.fillStyle = '#eadcc4'
+    pen.fillRect(f.x, rug, f.w, f.h)
+    pen.fillStyle = '#d5e3dd'
+    pen.beginPath()
+    pen.ellipse(f.x + f.w / 2, floor, f.w * 0.42, 17 * k, 0, 0, Math.PI * 2)
+    pen.fill()
+    // 선반과 비행기
+    pen.fillStyle = '#c4a57e'
+    pen.fillRect(toy.p.x - 52 * k, toy.p.y + 15 * k, 104 * k, 6 * k)
+    pen.fillRect(toy.p.x - 40 * k, toy.p.y + 21 * k, 4 * k, 10 * k)
+    pen.fillRect(toy.p.x + 36 * k, toy.p.y + 21 * k, 4 * k, 10 * k)
+    plane(pen, toy.p.x, toy.p.y + 2 * k, 1.35 * k, [58, 142, 128])
+    // 블록
+    blocks(pen, toy.b.x, toy.b.y, 1.15 * k, [214, 150, 20])
+
+    const eyes = { adult: looking('adult', time), child: looking('child', time) }
+    const g = eyes.adult
+    const lift = g.what === 'f' ? (g.from === 'f' ? 0 : 1 - g.turn) : g.from === 'f' ? g.turn : 1
+    const aim = g.what === 'f' && g.from !== 'f' ? spot('adult', g.from) : g
+    sitter(pen, 'adult', g, lift > 0 ? { x: aim.x, y: aim.y, t: lift } : null)
+    sitter(pen, 'child', eyes.child, null)
+
+    // 읽는 동안 두 사람의 시선을 선으로 잇는다
+    const on = phase(time, START - 1.1, START - 0.4)
+    for (const who of ['adult', 'child']) {
+      const color = who === 'adult' ? ADULT : CHILD
+      const h = heads[who]
+      const e = eyes[who]
+      const d = Math.hypot(e.x - h.x, e.y - h.y)
+      const r = (who === 'adult' ? 27 : 20) * k
+      const slope = Math.atan2(e.y - h.y, e.x - h.x)
+      const shy = e.what === 'f' ? 30 * k : 1 / Math.hypot(Math.cos(slope) / (32 * k), Math.sin(slope) / (13 * k))
+      const off = who === 'adult' ? -4 * k : 4 * k // 마주 볼 때 두 선이 겹치지 않게
+      pen.strokeStyle = rgba(color, 0.95 * on)
+      pen.lineWidth = narrow ? 1.8 : 2.4
+      pen.setLineDash([6, 4])
+      pen.beginPath()
+      pen.moveTo(h.x + ((e.x - h.x) / d) * r, h.y + ((e.y - h.y) / d) * r + off)
+      pen.lineTo(e.x - ((e.x - h.x) / d) * shy, e.y - ((e.y - h.y) / d) * shy + off)
+      pen.stroke()
+      pen.setLineDash([])
+      // 프로그램이 찾은 얼굴의 자리
+      const b = (who === 'adult' ? 31 : 23) * k
+      pen.strokeStyle = rgba(TEAL, on)
+      pen.lineWidth = 1.6
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        pen.beginPath()
+        pen.moveTo(h.x + sx * b, h.y + sy * (b - 7 * k))
+        pen.lineTo(h.x + sx * b, h.y + sy * b)
+        pen.lineTo(h.x + sx * (b - 7 * k), h.y + sy * b)
+        pen.stroke()
+      }
+    }
+    // 같은 물건을 함께 보는 순간
+    const i = Math.floor((time - START) / STEP)
+    if (i >= 0 && i < N && SAME[i]) {
+      const t = phase((time - START) / STEP - i, 0.4, 0.6)
+      const o = toy[SEEN.adult[i]]
+      pen.strokeStyle = rgba(MARK, t)
+      pen.lineWidth = 4 * k + 1
+      pen.beginPath()
+      pen.ellipse(o.x, o.y, 34 * k, 24 * k, 0, 0, Math.PI * 2)
+      pen.stroke()
+    }
+    pen.restore()
+    const n = Math.max(1, Math.min(N, i + 1))
+    if (!narrow) {
+      words(pen, L('집에서 찍은\n짧은 영상', 'A short\nhome video'), 14, 34, { size: 14 })
+      words(pen, L(`${n}번째 장면`, `Frame ${n}`), 14, 84, { size: 13, weight: 400, alpha: on })
+    } else {
+      pen.fillStyle = `rgba(255,255,255,${0.85 * on})`
+      pen.beginPath()
+      pen.roundRect(f.x + 10, f.y + 10, L(66, 58), 19, 3)
+      pen.fill()
+      words(pen, L(`${n}번째 장면`, `Frame ${n}`), f.x + 15, f.y + 24, { size: 11.5, alpha: on })
+    }
+  }
+
+  function strips(pen, time, L) {
+    const { x0, cw, ch, rows, narrow } = P
+    const names = [L('어른이 본 곳', narrow ? 'Where the adult looked' : 'The adult\nlooked at'), L('아이가 본 곳', narrow ? 'Where the child looked' : 'The child\nlooked at'), L(narrow ? '같은 물건을 함께 본 장면' : '같은 물건을\n함께 본 장면', narrow ? 'Both looked at the same toy' : 'Both looked at\nthe same toy')]
+    rows.forEach((y, r) => {
+      const color = [ADULT, CHILD, TEAL][r]
+      const lines = names[r].split('\n').length
+      if (narrow) words(pen, names[r], x0, y - 5, { size: 12, color })
+      else words(pen, names[r], 14, y + ch / 2 + 5 - (lines - 1) * 8, { size: 12.5, color })
+      for (let i = 0; i < N; i++) {
+        const x = x0 + i * cw
+        const done = START + (i + 0.55) * STEP + (r === 2 ? 0.12 : 0)
+        const t = phase(time, done, done + 0.15)
+        const now = time >= START + i * STEP && time < START + (i + 1) * STEP
+        pen.fillStyle = now ? rgba(MARK) : r === 2 && SAME[i] && t > 0 ? rgba(TEAL, 0.9 * t) : '#fff'
+        pen.fillRect(x + 0.7, y, cw - 1.4, ch)
+        if (r === 2) {
+          if (SAME[i] && t > 0) icon(pen, SEEN.adult[i], x + cw / 2, y + ch / 2, (narrow ? 0.44 : 0.72) * t, now ? TEAL : [255, 255, 255])
+        } else if (t > 0) icon(pen, SEEN[r ? 'child' : 'adult'][i], x + cw / 2, y + ch / 2, (narrow ? 0.44 : 0.72) * mix(1.5, 1, t), color)
+      }
+    })
+    const size = narrow ? 14 : 17
+    words(pen, L(`${N}장면 가운데 ${TOTAL}장면, ${Math.round((100 * TOTAL) / N)}%`, `${TOTAL} of ${N} frames, ${Math.round((100 * TOTAL) / N)}%`), x0, P.sum, { size, color: TEAL, alpha: phase(time, COUNT, COUNT + 0.5) })
+  }
+
+  function paint(pen, time, view) {
+    P.font = view.font
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    film(pen, time, view.L)
+    strips(pen, time, view.L)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 424] : [722, 480]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < START) return L('어른과 아이가 노는 영상을 장면으로 나누고, 장면마다 두 사람의 눈이 향한 곳을 찾는다.', 'A video of an adult and a child playing is split into frames, and each frame is checked for where the two are looking.')
+      if (time < START + 6 * STEP) return L('어른이 선반의 비행기를 가리켜도 아이는 아직 블록을 본다. 두 사람이 본 곳을 장면마다 적는다.', 'The adult points to the plane on the shelf while the child is still looking at the blocks. Each frame records both.')
+      if (time < START + 14 * STEP) return L('아이도 비행기를 보면 같은 물건을 함께 본 장면이 된다. 이것을 공동 주의라고 한다.', 'When the child looks at the plane too, the frame counts as looking together. This is called joint attention.')
+      if (time < COUNT) return L('짧은 순간의 눈길도 빠뜨리지 않고 같은 방식으로 센다.', 'Even brief glances are counted, always in the same way.')
+      return L('함께 본 장면의 비율은 여러 행동 신호 가운데 하나다. 이 숫자 하나로 자폐를 판정하지 않는다. 장면의 수와 시선은 설명을 위한 예다.', 'The share of frames spent looking together is one of many behavioral signals. No single number identifies autism. The frames shown here are an example.')
+    },
+    alt: ({ L }) => L(`어른과 아이가 노는 영상을 ${N}장면으로 나누어 두 사람이 본 곳을 적는다. 같은 물건을 함께 본 장면은 ${TOTAL}장면이다.`, `A video of an adult and a child playing is split into ${N} frames, noting where each is looking. They look at the same toy in ${TOTAL} frames.`),
+  })
+})()
+</script>
+</body>
+</html>
