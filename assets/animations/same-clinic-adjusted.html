@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같은 병원에서 대기 환경이 달라질 때</title>
+</head>
+<body>
+<noscript><img src="same-clinic-adjusted.png" alt="밝고 시끄러운 대기실에서 진료 전에 나온 사람과, 조명과 소리를 줄인 같은 병원에서 진료실까지 온 같은 사람" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 46장. 신체 건강의 격차, 의료 접근의 장벽.
+ *
+ * 병원의 단면을 위아래로 두 번 그린다. 왼쪽부터 바깥, 대기실, 진료실이다. 위에서는 자폐 성인 한 사람이
+ * 밝은 조명, 텔레비전, 전화벨, 말소리가 겹치는 대기실에서 50분을 기다리다가 진료 전에 나온다.
+ * 아래에서는 같은 병원이 조명을 낮추고 소리를 끄고 필요한 것을 적은 쪽지를 미리 받는다. 같은 사람이
+ * 바깥에서 기다리다가 문자를 받고 들어가 진료를 받는다.
+ *
+ * 조정의 항목(조명, 소음, 사람이 적은 곳, 미리 보내는 정보)은 Brice et al. 2021의 조사 항목에서 골랐다.
+ * 기다린 시간과 진료 시간은 설명을 위한 예다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const SELF = [214, 106, 84] // 이 사람. 위와 아래에서 같은 색
+  const STAFF = [92, 126, 178]
+  const OTHERS = [[150, 164, 166], [168, 160, 150], [140, 156, 170]]
+  const WOOD = [176, 146, 104]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, t) => a.map((v, i) => Math.round(mix(v, b[i], t)))
+
+  /* ---- 시각(초) ---- */
+  const ENTER = 1.2
+  const SEATED = 4
+  const NOISE = [4.4, 5.6, 6.8] // 텔레비전, 전화벨, 말소리
+  const RISE = 11.4
+  const GONE = 14
+  const LOWER = 14.4 // 아래 병원
+  const DIM = 16.4
+  const MUTE_TV = 17.4
+  const MUTE_PHONE = 18.2
+  const NOTE = [19, 20.4]
+  const TEXTED = 21.4
+  const WALK = [22.8, 26]
+  const END = 33
+
+  let P
+  function setup(view) {
+    P = view.narrow
+      ? { W: 350, H: 532, x: 8, w: 334, h: 194, tops: [30, 296], out: 66, wait: 226, man: 60, lamps: [0.27, 0.73], tv: [0.2, 30, 40, 25], clock: [0.55, 34, 15], seats: [0.12, 0.33, 0.54], desk: 0.86, bench: 34, chair: 0.24, doc: 0.8, table: 0.52, small: 11.5, title: 14 }
+      : { W: 722, H: 484, x: 16, w: 690, h: 178, tops: [34, 276], out: 146, wait: 500, man: 72, lamps: [0.18, 0.5, 0.82], tv: [0.17, 34, 58, 34], clock: [0.45, 38, 17], seats: [0.1, 0.27, 0.44, 0.61], desk: 0.88, bench: 74, chair: 0.24, doc: 0.8, table: 0.52, small: 13, title: 15 }
+    P.narrow = view.narrow
+    P.font = view.font
+    P.floor = P.h - 26
+    P.ww = P.wait - P.out
+    P.ew = P.w - P.wait
+    P.mine = P.narrow ? 1 : 2 // 이 사람이 앉는 의자
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, color = INK, align = 'left' } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    str.split('\n').forEach((line, i) => pen.fillText(line, x, y + i * size * 1.2))
+  }
+  function rect(pen, x, y, w, h, r, color) {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+    pen.fill()
+  }
+  /** 사람. sit이 1이면 의자에 앉는다. 발끝이 y */
+  function person(pen, x, y, h, color, sit = 0) {
+    const drop = h * 0.13 * sit
+    const leg = h * mix(0.26, 0.24, sit)
+    pen.fillStyle = rgba(blend(color, INK, 0.28))
+    for (const s of [-1, 1]) {
+      pen.beginPath()
+      pen.roundRect(x + s * h * 0.1 - h * 0.065, y - leg - 2, h * 0.13, leg + 2, h * 0.04)
+      pen.fill()
+    }
+    pen.fillStyle = rgba(color)
+    pen.beginPath()
+    pen.roundRect(x - h * 0.19, y - h * 0.68 + drop, h * 0.38, h * 0.46, [h * 0.17, h * 0.17, h * 0.05, h * 0.05])
+    pen.fill()
+    pen.beginPath()
+    pen.arc(x, y - h * 0.84 + drop, h * 0.145, 0, Math.PI * 2)
+    pen.fill()
+  }
+  function seat(pen, x, y, h) {
+    rect(pen, x - h * 0.23, y - h * 0.52, h * 0.46, h * 0.3, 3, 'rgb(186,200,200)')
+    rect(pen, x - h * 0.25, y - h * 0.24, h * 0.5, h * 0.06, 2, 'rgb(150,168,168)')
+    pen.fillStyle = 'rgb(130,148,148)'
+    pen.fillRect(x - h * 0.22, y - h * 0.18, 2.5, h * 0.18)
+    pen.fillRect(x + h * 0.22 - 2.5, y - h * 0.18, 2.5, h * 0.18)
+  }
+  function bubble(pen, x, y, side, on, said, z = 1) {
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha *= on
+    pen.translate(x, y)
+    pen.scale(z, z)
+    pen.beginPath()
+    pen.roundRect(side < 0 ? -34 : -10, -31, 44, 23, 8)
+    pen.moveTo(-5, -9)
+    pen.lineTo(0, 0)
+    pen.lineTo(6, -9)
+    pen.strokeStyle = rgba(INK, 0.45)
+    pen.lineWidth = 1.5
+    pen.stroke()
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.fillStyle = rgba(INK, 0.55)
+    const left = side < 0 ? -27 : -3
+    pen.fillRect(left, -25, 30 * clamp(said * 2), 2.8)
+    pen.fillRect(left, -18, 20 * clamp(said * 2 - 1), 2.8)
+    pen.restore()
+  }
+  const turn = (time, from, long, every) => {
+    if (time < from) return [0, 0]
+    const t = (time - from) % every
+    return [Math.min(clamp(t / 0.2), clamp((long - t) / 0.25)), clamp(t / (long * 0.8))]
+  }
+  /** 소리가 퍼지는 고리 */
+  function sound(pen, x, y, time, on, reach, color) {
+    if (on <= 0) return
+    for (let i = 0; i < 3; i++) {
+      const u = (time * 0.7 + i / 3) % 1
+      pen.strokeStyle = rgba(color, 0.62 * (1 - u) * on)
+      pen.lineWidth = 2.2
+      pen.beginPath()
+      pen.arc(x, y, 12 + reach * u, 0, Math.PI * 2)
+      pen.stroke()
+    }
+  }
+  /** 10시 now분을 가리키는 시계. from분부터 to분까지 노랗게 칠한다 */
+  function clock(pen, x, y, r, now, from, to) {
+    const minutes = now
+    const hour = 10
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.beginPath()
+    pen.moveTo(x, y)
+    pen.arc(x, y, r - 2, (from / 30 - 0.5) * Math.PI, (to / 30 - 0.5) * Math.PI)
+    pen.closePath()
+    pen.fillStyle = rgba(MARK)
+    pen.fill()
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.strokeStyle = rgba(INK, 0.8)
+    pen.lineWidth = 2
+    pen.stroke()
+    pen.lineCap = 'round'
+    for (const [a, len, w] of [[((hour + minutes / 60) / 12) * Math.PI * 2, r * 0.5, 2.4], [(minutes / 60) * Math.PI * 2, r * 0.74, 1.7]]) {
+      pen.lineWidth = w
+      pen.beginPath()
+      pen.moveTo(x, y)
+      pen.lineTo(x + Math.sin(a) * len, y - Math.cos(a) * len)
+      pen.stroke()
+    }
+    pen.lineCap = 'butt'
+  }
+
+  /** 병원의 단면 하나. s에 조명과 소리의 크기, 이 사람의 자리가 들어 있다 */
+  function clinic(pen, s, time, view) {
+    const { w, h, out, wait, ww, ew, floor, man, narrow } = P
+    const at = (f) => out + ww * f
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(0, 0, w, h, 6)
+    pen.clip()
+    // 바깥
+    pen.fillStyle = 'rgb(216,230,236)'
+    pen.fillRect(0, 0, out, h)
+    pen.fillStyle = 'rgb(190,208,184)'
+    pen.fillRect(0, floor - 8, out, h)
+    const tx = narrow ? 14 : 24
+    rect(pen, tx - 3, floor - 60, 6, 56, 2, 'rgb(150,126,96)')
+    pen.fillStyle = 'rgb(138,176,146)'
+    pen.beginPath()
+    pen.arc(tx, floor - (narrow ? 72 : 78), narrow ? 17 : 23, 0, Math.PI * 2)
+    pen.arc(tx + 9, floor - 60, narrow ? 12 : 16, 0, Math.PI * 2)
+    pen.fill()
+    // 긴 의자
+    rect(pen, P.bench - man * 0.42, floor - man * 0.24, man * 0.84, 5, 2, rgba(WOOD))
+    for (const k of [-0.34, 0.3]) rect(pen, P.bench + man * k, floor - man * 0.24, 4, man * 0.24, 1, rgba(WOOD))
+
+    // 대기실과 진료실의 벽. 조명에 따라 밝기가 달라진다
+    pen.fillStyle = rgba(blend([228, 233, 226], [255, 254, 246], s.light))
+    pen.fillRect(out, 0, ww, h)
+    pen.fillStyle = rgba(blend([206, 214, 208], [236, 234, 220], s.light))
+    pen.fillRect(out, floor - 8, ww, h)
+    pen.fillStyle = 'rgb(240,244,246)'
+    pen.fillRect(wait, 0, ew, h)
+    pen.fillStyle = 'rgb(216,224,228)'
+    pen.fillRect(wait, floor - 8, ew, h)
+
+    // 천장 조명
+    for (const f of P.lamps) {
+      const x = at(f)
+      const half = narrow ? 24 : 34
+      const flick = s.light * (0.86 + 0.14 * Math.sin(time * 23 + f * 40))
+      if (flick > 0.02) {
+        const g = pen.createLinearGradient(0, 5, 0, floor)
+        g.addColorStop(0, `rgba(255,236,150,${0.85 * flick})`)
+        g.addColorStop(1, 'rgba(255,244,190,0)')
+        pen.fillStyle = g
+        pen.beginPath()
+        pen.moveTo(x - half, 6)
+        pen.lineTo(x + half, 6)
+        pen.lineTo(x + half * 1.9, floor)
+        pen.lineTo(x - half * 1.9, floor)
+        pen.fill()
+      }
+      rect(pen, x - half, 0, half * 2, 7, 2, rgba(blend([176, 186, 184], [255, 246, 196], s.light)))
+      pen.strokeStyle = rgba(INK, 0.4)
+      pen.lineWidth = 1
+      pen.strokeRect(x - half, -1, half * 2, 8)
+    }
+
+    // 텔레비전
+    const [tf, ty, tw, th] = P.tv
+    const vx = at(tf)
+    rect(pen, vx - tw / 2 - 3, ty - 3, tw + 6, th + 6, 3, rgba(INK, 0.9))
+    rect(pen, vx - tw / 2, ty, tw, th, 1, 'rgb(74,90,92)')
+    if (s.tv > 0) {
+      pen.save()
+      pen.globalAlpha *= s.tv
+      const cut = Math.floor(time * 1.4)
+      const hues = [[92, 126, 178], [214, 150, 84], [58, 142, 128], [150, 112, 168]]
+      rect(pen, vx - tw / 2, ty, tw, th, 1, rgba(hues[cut % 4]))
+      rect(pen, vx - tw / 2 + 5, ty + th * 0.62, tw * 0.6, 4, 1, 'rgba(255,255,255,0.9)')
+      pen.fillStyle = 'rgba(255,255,255,0.85)'
+      pen.beginPath()
+      pen.arc(vx + tw * (cut % 2 ? 0.2 : -0.15), ty + th * 0.36, th * 0.2, 0, Math.PI * 2)
+      pen.fill()
+      pen.restore()
+    }
+    clock(pen, at(P.clock[0]), P.clock[1], P.clock[2], s.waited + s.seen, 0, s.waited)
+
+    // 접수대와 전화
+    const dx = at(P.desk)
+    const dw = narrow ? 34 : 60
+    person(pen, dx + (narrow ? 2 : 8), floor - 2, man, STAFF)
+    rect(pen, dx - dw / 2, floor - man * 0.46, dw, man * 0.46 + 3, 2, rgba(WOOD))
+    rect(pen, dx - dw / 2 - 3, floor - man * 0.5, dw + 6, 5, 2, 'rgb(150,122,84)')
+    const px = dx - dw * 0.28
+    const py = floor - man * 0.5
+    pen.save()
+    pen.translate(px, py - 5)
+    pen.rotate(s.phone * 0.16 * Math.sin(time * 38))
+    rect(pen, -7, -3, 14, 8, 2, rgba(INK, 0.85))
+    rect(pen, -9, -8, 18, 5, 2.5, rgba(INK))
+    pen.restore()
+
+    // 의자와 기다리는 사람들
+    P.seats.forEach((f, i) => seat(pen, at(f), floor, man))
+    const mates = P.seats.map((f, i) => [f, i]).filter(([, i]) => i !== P.mine)
+    mates.forEach(([f], i) => person(pen, at(f), floor + 1, man, OTHERS[i], 1))
+
+    // 소리
+    pen.save()
+    pen.beginPath()
+    pen.rect(out, 0, ww, h)
+    pen.clip()
+    const reach = narrow ? 62 : 104
+    sound(pen, vx, ty + th / 2, time, s.tv * s.tvLoud, reach, [92, 126, 178])
+    sound(pen, px, py - 4, time + 0.3, s.phone, reach, [176, 92, 60])
+    mates.forEach(([f], i) => {
+      const [a, said] = turn(time, NOISE[2] + i * 0.7, 1.7, 2.1)
+      bubble(pen, at(f), floor - man * 0.88, i < 2 ? 1 : -1, a * s.talk, said, narrow ? 0.72 : 0.9)
+    })
+    pen.restore()
+
+    // 진료실
+    const ex = (f) => wait + ew * f
+    const cx = ex(P.chair)
+    seat(pen, cx, floor, man)
+    if (s.empty > 0) {
+      pen.strokeStyle = rgba(SELF, s.empty)
+      pen.lineWidth = 1.6
+      pen.setLineDash([4, 3])
+      pen.beginPath()
+      pen.arc(cx, floor - man * 0.71, man * 0.145, 0, Math.PI * 2)
+      pen.stroke()
+      pen.beginPath()
+      pen.roundRect(cx - man * 0.19, floor - man * 0.55, man * 0.38, man * 0.46, [man * 0.17, man * 0.17, 3, 3])
+      pen.stroke()
+      pen.setLineDash([])
+    }
+    clock(pen, ex(narrow ? 0.5 : 0.52), P.clock[1], P.clock[2], s.waited + s.seen, s.waited, s.waited + s.seen)
+    person(pen, ex(P.doc), floor, man, TEAL)
+    const mx = ex(P.table)
+    const mw = narrow ? 27 : 46
+    rect(pen, mx - mw / 2, floor - man * 0.4, mw, 5, 2, rgba(WOOD))
+    for (const k of [-1, 1]) rect(pen, mx + k * (mw / 2 - 4) - 1.5, floor - man * 0.4, 3, man * 0.4 + 2, 1, 'rgb(150,122,84)')
+
+    // 벽과 문. 사람이 드나드는 자리는 비어 있다
+    const gap = man * 1.12
+    pen.fillStyle = 'rgb(120,140,142)'
+    for (const x of [out, wait]) {
+      pen.fillRect(x - 2.5, 0, 5, floor - gap)
+      pen.fillRect(x - 5, floor - gap, 10, 3)
+    }
+
+    // 이 사람
+    if (s.me) {
+      const { x, sit, walk } = s.me
+      const y = floor + 2 - (walk ? Math.abs(Math.sin(time * 7)) * 2.4 : 0)
+      person(pen, x, y, man, SELF, sit)
+      if (s.texted > 0) {
+        const label = view.L('곧 차례', 'You’re next')
+        pen.save()
+        pen.globalAlpha *= s.texted
+        pen.font = `600 11px ${P.font}`
+        const bw = pen.measureText(label).width + 12
+        const bx = Math.max(3, Math.min(x - bw / 2, out - bw - 4))
+        const by = floor - man * 0.94 - 24
+        pen.beginPath()
+        pen.roundRect(bx, by, bw, 20, 6)
+        pen.moveTo(x - 5, by + 19)
+        pen.lineTo(x, by + 26)
+        pen.lineTo(x + 5, by + 19)
+        pen.fillStyle = rgba(MARK)
+        pen.fill()
+        text(pen, bx + bw / 2, by + 14, label, 1, { size: 11, align: 'center' })
+        pen.restore()
+      }
+      if (s.consult > 0) {
+        const [a1, s1] = s.last ? [1, 1] : turn(time, WALK[1] + 0.4, 1.5, 3)
+        const [a2, s2] = s.last ? [0, 0] : turn(time, WALK[1] + 1.9, 1.5, 3)
+        bubble(pen, cx, floor - man * 0.86, 1, a1 * s.consult, s1, narrow ? 0.72 : 0.9)
+        bubble(pen, ex(P.doc), floor - man, -1, a2 * s.consult, s2, narrow ? 0.72 : 0.9)
+      }
+    }
+    // 미리 보낸 쪽지
+    if (s.note > 0) {
+      const u = s.note
+      const nx = mix(P.bench + man * 0.3, mx, u)
+      const ny = mix(floor - man * 0.45, floor - man * 0.4 - 9, u) - (narrow ? 70 : 74) * 4 * u * (1 - u)
+      const k = narrow ? 0.85 : 1
+      pen.save()
+      pen.translate(nx, ny)
+      pen.scale(k, k)
+      pen.shadowColor = 'rgba(28,52,56,0.35)'
+      pen.shadowBlur = 4
+      rect(pen, -8, -10, 16, 20, 1.5, u < 1 ? rgba(MARK) : '#fff')
+      pen.shadowBlur = 0
+      pen.shadowColor = 'transparent'
+      pen.fillStyle = rgba(INK, 0.65)
+      for (let i = 0; i < 4; i++) pen.fillRect(-5, -6 + i * 4, i === 3 ? 6 : 10, 1.6)
+      pen.restore()
+    }
+    pen.restore()
+    pen.strokeStyle = rgba(INK, 0.35)
+    pen.lineWidth = 1.5
+    pen.beginPath()
+    pen.roundRect(0, 0, w, h, 6)
+    pen.stroke()
+  }
+
+  /** 다 그린 그림 위에 바탕색을 덮어 흐리게 한다. 겹친 물건이 비쳐 보이지 않는다 */
+  function veil(pen, a) {
+    if (a <= 0) return
+    pen.fillStyle = `rgba(233,238,238,${a})`
+    pen.fillRect(-4, -26, P.w + 8, P.h + 62)
+  }
+
+  function upper(time) {
+    const t = Math.min(time, GONE - 0.5)
+    const seatX = P.out + P.ww * P.seats[P.mine]
+    const come = phase(t, ENTER, SEATED - 0.4)
+    const go = phase(t, RISE + 0.4, GONE - 0.6)
+    const away = P.narrow ? 40 : 118
+    return [
+      {
+        light: 1,
+        tv: 1,
+        tvLoud: phase(t, NOISE[0], NOISE[0] + 0.5),
+        phone: phase(t, NOISE[1], NOISE[1] + 0.4),
+        talk: 1,
+        waited: 50 * clamp((t - SEATED) / (RISE - SEATED)),
+        seen: 0,
+        empty: phase(time, GONE - 0.8, GONE - 0.1),
+        me: { x: go > 0 ? mix(seatX, away, go) : mix(-20, seatX, come), sit: phase(t, SEATED - 0.4, SEATED) * (1 - phase(t, RISE, RISE + 0.4)), walk: (come > 0 && come < 1) || (go > 0 && go < 1) },
+      },
+      t,
+    ]
+  }
+  function lower(time) {
+    const chairX = P.wait + P.ew * P.chair
+    const come = phase(time, LOWER, LOWER + 1.4)
+    const go = phase(time, WALK[0], WALK[1] - 0.4)
+    const quiet = phase(time, MUTE_PHONE, MUTE_PHONE + 0.6)
+    return {
+      light: 1 - phase(time, DIM, DIM + 0.9),
+      tv: 1 - phase(time, MUTE_TV, MUTE_TV + 0.3),
+      tvLoud: 1,
+      phone: 1 - quiet,
+      talk: 1 - quiet,
+      waited: 20 * clamp((time - LOWER - 1.6) / (WALK[0] - LOWER - 1.6)),
+      seen: 30 * clamp((time - WALK[1]) / (END - 0.8 - WALK[1])),
+      empty: 0,
+      note: phase(time, NOTE[0], NOTE[1]),
+      texted: phase(time, TEXTED, TEXTED + 0.3) * (1 - phase(time, WALK[0] - 0.2, WALK[0] + 0.2)),
+      consult: phase(time, WALK[1] + 0.2, WALK[1] + 0.5),
+      last: time > END - 1.3,
+      me: { x: go > 0 ? mix(P.bench, chairX, go) : mix(-20, P.bench, come), sit: phase(time, LOWER + 1.4, LOWER + 1.8) * (1 - phase(time, WALK[0] - 0.4, WALK[0])) + phase(time, WALK[1] - 0.4, WALK[1]), walk: (come > 0 && come < 1) || (go > 0 && go < 1) },
+    }
+  }
+
+  function paint(pen, time, view) {
+    const { L } = view
+    const { W, H, x, tops, h, small, narrow, title } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const mid = [P.out / 2, P.out + P.ww / 2, P.wait + P.ew / 2]
+
+    // 위. 평소의 대기실
+    const [s, t] = upper(time)
+    const rest = phase(time, GONE, LOWER + 0.6) * (1 - phase(time, END - 3, END - 2))
+    pen.save()
+    pen.translate(x, tops[0])
+    clinic(pen, s, t, view)
+    text(pen, 0, -10, L('평소의 병원', 'The clinic as usual'), 1, { size: title, weight: 700 })
+    const y = h + small + 6
+    text(pen, mid[1], y, L(narrow ? '밝은 조명과\n겹치는 소리' : '밝은 조명과 겹치는 소리', narrow ? 'Bright light,\nmany sounds' : 'Bright light and many sounds at once'), phase(time, NOISE[1], NOISE[1] + 0.6), { size: small, align: 'center' })
+    text(pen, mid[0], y, L(narrow ? '진료 전에\n나옴' : '진료 전에 나옴', narrow ? 'Leaves\nunseen' : 'Leaves unseen'), phase(time, GONE - 0.9, GONE - 0.3), { size: small, align: 'center', color: [176, 74, 54] })
+    text(pen, mid[2], y, L('빈 의자', 'Empty chair'), phase(time, GONE - 0.9, GONE - 0.3), { size: small, align: 'center' })
+    veil(pen, 0.5 * rest)
+    pen.restore()
+    // 이 사람의 이름표
+    const name = L(narrow ? '자폐 성인(같은 사람)' : '자폐 성인, 두 그림에서 같은 사람', narrow ? 'The same autistic adult' : 'An autistic adult, the same person in both')
+    pen.font = `600 ${small}px ${P.font}`
+    const nx = x + P.w - pen.measureText(name).width
+    person(pen, nx - 11, tops[0] - 5, narrow ? 19 : 22, SELF)
+    text(pen, nx, tops[0] - 10, name, 1, { size: small })
+
+    // 아래. 같은 병원의 조정
+    const on = phase(time, LOWER - 0.4, LOWER + 0.6)
+    pen.save()
+    pen.translate(x, tops[1])
+    clinic(pen, lower(time), Math.max(time, LOWER), view)
+    text(pen, 0, -10, L('환경을 조정한 같은 병원', 'The same clinic, adjusted'), on, { size: title, weight: 700 })
+    text(pen, mid[1], y, L(narrow ? '낮춘 조명과\n꺼 둔 소리' : '낮춘 조명과 꺼 둔 소리', narrow ? 'Dimmed light,\nsounds off' : 'Dimmed light, sounds switched off'), phase(time, MUTE_PHONE, MUTE_PHONE + 0.6), { size: small, align: 'center' })
+    text(pen, mid[0], y, L(narrow ? '밖에서\n기다림' : '밖에서 기다림', narrow ? 'Waits\noutside' : 'Waits outside'), phase(time, LOWER + 1.6, LOWER + 2.2), { size: small, align: 'center' })
+    const met = phase(time, WALK[1], WALK[1] + 0.6)
+    text(pen, mid[2], y, L(narrow ? '미리 보낸\n쪽지' : '미리 보낸 쪽지', narrow ? 'Note sent\nahead' : 'Note sent ahead'), phase(time, NOTE[1], NOTE[1] + 0.5) * (1 - met), { size: small, align: 'center' })
+    text(pen, mid[2], y, L('진료를 받음', 'Seen by a doctor'), met, { size: small, align: 'center', color: [176, 74, 54] })
+    veil(pen, 0.72 * (1 - on))
+    pen.restore()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 532] : [722, 484]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < NOISE[0]) return L('자폐가 있는 성인 한 사람이 10시 예약에 맞추어 병원에 온다.', 'An autistic adult arrives at a clinic for a 10 o’clock appointment.')
+      if (time < RISE) return L('대기실에서는 밝은 조명과 텔레비전, 전화벨, 말소리가 한꺼번에 닿는다. 언제 부를지 모르는 채 50분이 지난다.', 'In the waiting room, bright light, a TV, a ringing phone and voices all arrive at once. Fifty minutes pass with no word on when the turn will come.')
+      if (time < LOWER) return L('더 머물기 어려워 진료를 받기 전에 병원을 나선다. 진료실의 의자는 비어 있다.', 'Staying becomes too hard, and the person leaves before being seen. The chair in the doctor’s room stays empty.')
+      if (time < TEXTED - 0.4) return L('같은 병원이 조명을 낮추고 텔레비전과 벨 소리를 끈다. 필요한 것을 적은 쪽지도 미리 받아 의사에게 전한다.', 'The same clinic dims the lights and switches off the TV and the ringer. A note about what the person needs reaches the doctor in advance.')
+      if (time < WALK[1]) return L('같은 사람이 바깥에서 기다리다가 차례를 알리는 문자를 받고 들어간다.', 'The same person waits outside and goes in when a text says it is their turn.')
+      return L('이번에는 진료실까지 와서 의사와 이야기한다. 두 그림에서 달라진 것은 병원의 환경과 절차다. 그림 속 시간은 설명을 위한 예다.', 'This time the person reaches the doctor and they talk. What differs between the two pictures is the clinic’s environment and procedure. The times shown are examples.')
+    },
+    alt: ({ L }) =>
+      L(
+        '병원의 단면이 위아래로 두 개 있다. 위에서는 자폐 성인이 밝고 시끄러운 대기실에서 50분을 기다리다가 진료 전에 나온다. 아래에서는 같은 병원이 조명을 낮추고 소리를 끄고 쪽지를 미리 받는다. 같은 사람이 바깥에서 기다리다가 문자를 받고 들어가 진료를 받는다.',
+        'Two cross-sections of one clinic. In the upper one, an autistic adult waits 50 minutes in a bright, noisy room and leaves before being seen. In the lower one, the clinic dims the lights, switches off sounds and receives a note in advance. The same person waits outside, gets a text, goes in and is seen.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
