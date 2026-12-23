@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>변이마다 두 질환의 효과를 견주어 유전적 상관이 되는 과정</title>
+</head>
+<body>
+<noscript><img src="effects-side-by-side.png" alt="변이 400개의 효과를 조현병과 양극성 장애, 조현병과 알츠하이머병 사이에서 견준 두 그림" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 23장. 유전적 상관이 무엇을 재는가.
+ *
+ * 염색체의 한 자리에서 변이를 골라, 이 변이가 조현병과 양극성 장애의 진단 가능성을 각각 높이는지 낮추는지 읽는다.
+ * 두 효과가 점 하나의 가로와 세로 자리를 정한다. 변이 400개를 모으면 비스듬한 띠가 되고, 띠의 또렷한 정도가 유전적
+ * 상관이다. 상관이 0.70이어도 넷 중 하나는 방향이 반대다. 같은 변이를 알츠하이머병과 견주면 점이 사방으로 흩어진다.
+ *
+ * 모의 데이터: 조현병의 효과 x와 따로 뽑은 값 e로 y = 0.7x + sqrt(1 - 0.49)e를 계산한다. 이 씨앗에서 400개의 상관은
+ *   x와 y가 0.699, x와 e가 -0.002이고 방향이 같은 변이는 75%와 50%다. 이론값은 1/2 + asin(0.7)/pi = 74.7%다.
+ * 본문의 값: 조현병과 양극성 장애의 유전적 상관 약 0.70. 알츠하이머병은 정신 질환과의 상관이 거의 없었다(Brainstorm 2018).
+ *   염색체 길이는 GRCh38. 변이의 자리와 글자 서열은 예시다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const SAME = [45, 122, 118]
+  const APART = [150, 112, 168]
+  const PLAIN = [104, 126, 130]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, u) => a.map((v, i) => Math.round(mix(v, b[i], u)))
+
+  // 시각(초)
+  const SLOW = [1.2, 2.3] // 첫 변이를 읽는 때와 변이 하나에 쓰는 시간
+  const FAST = [10.4, 14.6] // 나머지 변이를 모으는 때
+  const BAND = 15 // 상관의 값이 나오는 때
+  const COUNT = 18 // 방향을 세는 때
+  const SLIDE = 23 // 그림이 옆으로 옮겨 가는 때
+  const SECOND = 24.2 // 알츠하이머병과 견주는 때
+  const END = 33
+
+  /* ---- 변이 400개의 모의 효과 ---- */
+  const N = 400
+  const R = 0.7
+  const S = Math.sqrt(1 - R * R)
+  const random = seeded(30793)
+  const normal = () => {
+    let v
+    do v = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
+    while (Math.abs(v) > 2.9)
+    return v
+  }
+  // 천천히 읽는 네 변이: 둘 다 높임, 둘 다 낮춤, 방향이 반대, 한쪽만 높임
+  const dots = [[1.6, 1.5], [-1.3, -1.0], [1.05, -0.7], [0.08, 1.3]].map(([x, y]) => ({ x, y, e: (y - R * x) / S }))
+  while (dots.length < N) {
+    const x = normal()
+    const e = normal()
+    dots.push({ x, e, y: R * x + S * e })
+  }
+  const same = (key) => dots.filter((d) => d.x * d[key] > 0).length
+  const SHARE = { y: Math.round((100 * same('y')) / N), e: Math.round((100 * same('e')) / N) }
+  // 방향을 셀 때 옮겨 갈 변이 100개. 전체와 같은 비율로 고른다
+  const picked = [...dots.filter((d) => d.x * d.y > 0).slice(0, SHARE.y), ...dots.filter((d) => d.x * d.y <= 0).slice(0, 100 - SHARE.y)]
+  const spare = seeded(7)
+  dots.forEach((d, i) => {
+    d.t = i < 4 ? SLOW[0] + SLOW[1] * i + 1.25 : FAST[0] + (FAST[1] - FAST[0] - 0.4) * Math.pow((i - 4) / (N - 5), 0.75)
+    d.u = i < 4 ? [0.09, 0.47, 0.74, 0.3][i] : spare()
+    d.seq = Array.from({ length: 13 }, () => 'ACGT'[Math.floor(spare() * 4)])
+  })
+
+  const MB = [248, 242, 198, 190, 182, 171, 159, 145, 138, 134, 135, 133, 114, 107, 102, 90, 83, 80, 59, 64, 47, 51]
+  const total = MB.reduce((a, b) => a + b)
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 640, card: { x: 14, y: 20, w: 322 }, live: { x: 48, y: 318, s: 270 }, grid: { x: 24, y: 40, c: 20 }, a: { x: 36, y: 44, s: 226 }, b: { x: 36, y: 362, s: 226 } }
+      : { W: 722, H: 460, card: { x: 22, y: 36, w: 306 }, live: { x: 396, y: 52, s: 306 }, grid: { x: 22, y: 86, c: 23 }, a: { x: 44, y: 52, s: 290 }, b: { x: 412, y: 52, s: 290 } }
+    P.narrow = narrow
+    P.font = font
+  }
+
+  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
+    if (a <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.textBaseline = 'middle'
+    pen.fillStyle = rgba(color, a)
+    pen.fillText(s, x, y)
+  }
+  function sheet(pen, x, y, w, h, a) {
+    pen.save()
+    pen.globalAlpha = a
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 14
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 3)
+    pen.fill()
+    pen.restore()
+  }
+
+  /** 지금 읽는 변이의 번호와, 읽기 시작한 뒤 지난 시간 */
+  function reading(time) {
+    if (time < FAST[0]) {
+      const i = Math.max(0, Math.min(3, Math.floor((time - SLOW[0]) / SLOW[1])))
+      return [i, time - SLOW[0] - SLOW[1] * i]
+    }
+    let i = 4
+    while (i + 1 < N && dots[i + 1].t <= time) i++
+    return [i, 9]
+  }
+
+  /* ---- 한 변이를 읽는 자리 ---- */
+  function reader(pen, time, a, L) {
+    if (a <= 0) return
+    const { x, y, w } = P.card
+    const { narrow } = P
+    const [i, since] = reading(time)
+    const d = dots[i]
+    const lit = time > SLOW[0]
+    pen.save()
+    pen.globalAlpha = a
+
+    text(pen, L('염색체 1번부터 22번', 'Chromosomes 1 to 22'), x, y, { size: 12.5, weight: 600 })
+    let left = x
+    const gy = y + 16
+    MB.forEach((mb, c) => {
+      const cw = (w * mb) / total
+      pen.fillStyle = rgba(c % 2 ? [168, 184, 186] : [128, 148, 152])
+      pen.beginPath()
+      pen.roundRect(left + 0.6, gy, cw - 1.2, 11, 4)
+      pen.fill()
+      left += cw
+    })
+    const at = x + w * d.u
+    const cy = gy + (narrow ? 32 : 46)
+    const ch = narrow ? 44 : 54
+    if (lit) {
+      pen.fillStyle = rgba(MARK, 0.38)
+      pen.beginPath()
+      pen.moveTo(at - 1.5, gy + 11)
+      pen.lineTo(at + 1.5, gy + 11)
+      pen.lineTo(x + w, cy)
+      pen.lineTo(x, cy)
+      pen.fill()
+      pen.fillStyle = rgba(MARK)
+      pen.fillRect(at - 2.5, gy - 4, 5, 19)
+    }
+    sheet(pen, x, cy, w, ch, 1)
+    const cell = w / 13.6
+    const x0 = x + 0.3 * cell
+    if (lit) {
+      pen.fillStyle = rgba(MARK, 0.9)
+      pen.fillRect(x0 + 6 * cell - 1, cy + 7, cell + 2, ch - 14)
+    }
+    d.seq.forEach((b, k) => text(pen, b, x0 + (k + 0.5) * cell, cy + ch / 2 + 1, { size: k === 6 ? 24 : 15, weight: k === 6 ? 700 : 400, color: BASE[b], a: k === 6 ? 1 : 0.5, align: 'center' }))
+
+    // 두 질환의 효과
+    const top = cy + ch + (narrow ? 30 : 46)
+    text(pen, L('이 변이가 진단 가능성을', 'This variant makes a diagnosis'), x + w / 2, top - (narrow ? 5 : 8), { size: 12, align: 'center' })
+    const step = narrow ? 50 : 72
+    ;[['x', L('조현병', 'Schizophrenia')], ['y', L('양극성 장애', 'Bipolar disorder')]].forEach(([key, name], k) => {
+      const ry = top + (narrow ? 24 : 34) + step * k
+      const mid = x + w / 2
+      text(pen, name, mid, ry, { size: 13.5, weight: 700, align: 'center' })
+      text(pen, L('낮춘다', 'less likely'), x, ry, { size: 12, a: 0.8 })
+      text(pen, L('높인다', 'more likely'), x + w, ry, { size: 12, a: 0.8, align: 'right' })
+      pen.fillStyle = '#fff'
+      pen.fillRect(x, ry + 12, w, 15)
+      const u = lit ? phase(since, 0.3 + 0.35 * k, 0.75 + 0.35 * k) : 0
+      const len = (d[key] / 3) * (w / 2) * u
+      pen.fillStyle = rgba(TEAL)
+      pen.fillRect(Math.min(mid, mid + len), ry + 12, Math.abs(len), 15)
+      pen.fillStyle = rgba(INK, 0.8)
+      pen.fillRect(mid - 0.75, ry + 9, 1.5, 21)
+    })
+    pen.restore()
+  }
+
+  /* ---- 가로는 조현병, 세로는 다른 질환 ---- */
+  const X = (q, v) => q.x + q.s / 2 + (v / 3.05) * (q.s / 2)
+  const Y = (q, v) => q.y + q.s / 2 - (v / 3.05) * (q.s / 2)
+  function frame(pen, q, name, a, L) {
+    if (a <= 0) return
+    const { x, y, s } = q
+    sheet(pen, x, y, s, s, a)
+    pen.fillStyle = rgba(INK, 0.4 * a)
+    pen.fillRect(x + 6, y + s / 2 - 0.5, s - 12, 1)
+    pen.fillRect(x + s / 2 - 0.5, y + 6, 1, s - 12)
+    text(pen, L('조현병', 'Schizophrenia'), x + s / 2, y + s + 13, { size: 12.5, weight: 700, a, align: 'center' })
+    text(pen, L('낮춘다', 'less likely'), x, y + s + 13, { size: 11, a: 0.8 * a })
+    text(pen, L('높인다', 'more likely'), x + s, y + s + 13, { size: 11, a: 0.8 * a, align: 'right' })
+    pen.save()
+    pen.translate(x - 12, y + s)
+    pen.rotate(-Math.PI / 2)
+    text(pen, name, s / 2, 0, { size: 12.5, weight: 700, a, align: 'center' })
+    text(pen, L('낮춘다', 'less likely'), 0, 0, { size: 11, a: 0.8 * a })
+    text(pen, L('높인다', 'more likely'), s, 0, { size: 11, a: 0.8 * a, align: 'right' })
+    pen.restore()
+  }
+  /** 네 구석의 이름표. 점 위에 흰 테두리를 두르고 쓴다. */
+  function corners(pen, { x, y, s }, a, L) {
+    if (a <= 0) return
+    const put = (word, tx, ty, color, align) => {
+      pen.font = `600 11.5px ${P.font}`
+      pen.textAlign = align
+      pen.textBaseline = 'middle'
+      pen.lineJoin = 'round'
+      pen.lineWidth = 9
+      pen.strokeStyle = `rgba(255,255,255,${a})`
+      pen.strokeText(word, tx, ty)
+      text(pen, word, tx, ty, { size: 11.5, weight: 600, color, a, align })
+    }
+    put(L('둘 다 높인다', 'raises both'), x + s - 9, y + 13, SAME, 'right')
+    put(L('둘 다 낮춘다', 'lowers both'), x + 9, y + s - 12, SAME, 'left')
+    put(L('방향이 반대', 'opposite'), x + 9, y + 13, APART, 'left')
+    put(L('방향이 반대', 'opposite'), x + s - 9, y + s - 12, APART, 'right')
+  }
+  function dot(pen, x, y, r, color, a) {
+    pen.fillStyle = rgba(color, a)
+    pen.beginPath()
+    pen.arc(x, y, r, 0, 7)
+    pen.fill()
+  }
+  /** 상관의 값과, 변이 100개로 친 방향의 비율 */
+  function verdict(pen, q, value, note, share, a, grow, L) {
+    const { narrow } = P
+    const n = Math.round(share * grow)
+    const m = Math.round((100 - share) * grow)
+    if (narrow) {
+      const x = q.x + q.s + 9
+      text(pen, L('유전적', 'genetic'), x, q.y + 12, { size: 11.5, a })
+      text(pen, L('상관', 'correlation'), x, q.y + 27, { size: 11.5, a })
+      text(pen, value, x, q.y + 50, { size: 16, weight: 700, color: TEAL, a })
+      if (grow <= 0) return
+      const g = a * clamp(grow * 3)
+      const h = q.s - 78
+      const y = q.y + 78
+      pen.fillStyle = rgba(SAME, g)
+      pen.fillRect(x, y, 11, (h * n) / 100)
+      pen.fillStyle = rgba(APART, g)
+      pen.fillRect(x, y + h - (h * m) / 100, 11, (h * m) / 100)
+      text(pen, L('같은', 'same'), x + 17, y + 8, { size: 11.5, weight: 600, color: SAME, a: g })
+      text(pen, L('방향', 'way'), x + 17, y + 22, { size: 11.5, weight: 600, color: SAME, a: g })
+      text(pen, String(n), x + 17, y + 41, { size: 17, weight: 700, color: SAME, a: g })
+      text(pen, L('반대', 'oppo-'), x + 17, y + h - 41, { size: 11.5, weight: 600, color: APART, a: g })
+      text(pen, L('방향', 'site'), x + 17, y + h - 27, { size: 11.5, weight: 600, color: APART, a: g })
+      text(pen, String(m), x + 17, y + h - 8, { size: 17, weight: 700, color: APART, a: g })
+      return
+    }
+    text(pen, L('유전적 상관', 'Genetic correlation'), q.x, q.y - 22, { size: 13.5, weight: 600, a })
+    text(pen, value, q.x + q.s, q.y - 23, { size: note ? 17 : 23, weight: 700, color: TEAL, a, align: 'right' })
+    if (grow <= 0) return
+    const g = a * clamp(grow * 3)
+    const y = q.y + q.s + 36
+    pen.fillStyle = rgba(SAME, g)
+    pen.fillRect(q.x, y, (q.s * n) / 100, 15)
+    pen.fillStyle = rgba(APART, g)
+    pen.fillRect(q.x + q.s - (q.s * m) / 100, y, (q.s * m) / 100, 15)
+    text(pen, L('같은 방향 ', 'same way ') + n, q.x, y + 28, { size: 14, weight: 700, color: SAME, a: g })
+    text(pen, L('반대 방향 ', 'opposite ') + m, q.x + q.s, y + 28, { size: 14, weight: 700, color: APART, a: g, align: 'right' })
+    text(pen, L('100개 중', 'per 100'), q.x + q.s / 2, y + 28, { size: 11.5, a: 0.8 * g, align: 'center' })
+  }
+
+  function paint(pen, time, view) {
+    const { L, narrow } = view
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+
+    const enter = phase(time, 0, 0.6)
+    reader(pen, time, enter * (1 - phase(time, COUNT - 0.7, COUNT - 0.1)), L)
+
+    const go = phase(time, SLIDE, SLIDE + 1)
+    const q = { x: mix(P.live.x, P.a.x, go), y: mix(P.live.y, P.a.y, go), s: mix(P.live.s, P.a.s, go) }
+    const tint = phase(time, COUNT, COUNT + 0.8)
+    frame(pen, q, L('양극성 장애', 'Bipolar disorder'), enter, L)
+
+    /* 둘째 그림 */
+    const open = phase(time, SECOND, SECOND + 0.7)
+    frame(pen, P.b, L('알츠하이머병', 'Alzheimer’s disease'), open, L)
+
+    const size = narrow ? 2.1 : 2.4
+    const [i, since] = reading(time)
+    dots.forEach((d, k) => {
+      if (time < d.t) return
+      const x = X(q, d.x)
+      const y = Y(q, d.y)
+      const born = k < 4 ? 1 - phase(time, d.t + 0.7, d.t + 1.4) : 1 - phase(time, d.t, d.t + 0.35)
+      const calm = clamp((time - FAST[0]) / 1.5)
+      const r = k < 4 ? mix(5, size, calm) : size
+      if (born > 0) dot(pen, x, y, r + (k < 4 ? 5 : 2.5) * born, MARK, 0.95 * born)
+      dot(pen, x, y, r, blend(PLAIN, d.x * d.y > 0 ? SAME : APART, Math.max(tint, k < 4 ? 1 - calm : 0)), 0.85)
+    })
+    corners(pen, q, enter * (1 - (narrow ? go : 0)), L)
+    // 가로 자리와 세로 자리가 만나는 곳에 점이 찍힌다
+    if (i < 4 && time > SLOW[0] && time < FAST[0]) {
+      const d = dots[i]
+      const fade = 1 - phase(since, 1.75, 2.15)
+      const gx = phase(since, 0.3, 0.75)
+      const gy = phase(since, 0.65, 1.15)
+      pen.fillStyle = rgba(TEAL, 0.8 * fade)
+      const mx = X(q, 0)
+      const my = Y(q, 0)
+      const ex = mix(mx, X(q, d.x), gx)
+      const ey = mix(my, Y(q, d.y), gy)
+      pen.fillRect(Math.min(mx, ex), my - 2, Math.abs(ex - mx), 4)
+      pen.fillRect(ex - 2, Math.min(my, ey), 4, Math.abs(ey - my))
+    }
+
+    /* 띠와 상관의 값 */
+    const band = phase(time, BAND, BAND + 1)
+    if (band > 0) {
+      pen.save()
+      pen.beginPath()
+      pen.rect(q.x, q.y, q.s, q.s)
+      pen.clip()
+      pen.strokeStyle = rgba(MARK, 0.95 * band * (1 - 0.35 * go))
+      pen.lineWidth = 2.6
+      pen.beginPath()
+      // 상관이 0.7인 자료를 감싸는 타원(2 표준편차)
+      for (let t = 0; t <= 6.3 * band; t += 0.05) pen.lineTo(X(q, 2.25 * Math.cos(t)), Y(q, 2.25 * (R * Math.cos(t) + S * Math.sin(t))))
+      pen.stroke()
+      pen.restore()
+    }
+    verdict(pen, q, L('약 0.70', narrow ? '~0.70' : 'about 0.70'), narrow, SHARE.y, band * (narrow ? go : 1), phase(time, SLIDE + 0.3, SLIDE + 1.1), L)
+    if (narrow && go < 1) text(pen, L('유전적 상관 약 0.70', 'Genetic correlation: about 0.70'), P.W / 2, 290, { size: 19, weight: 700, color: TEAL, a: band * (1 - go), align: 'center' })
+
+    /* 변이 100개를 옮겨 방향을 센다 */
+    const tally = phase(time, COUNT, COUNT + 0.5) * (1 - go)
+    if (tally > 0) {
+      const { x, y, c } = P.grid
+      let same = 0
+      let apart = 0
+      if (!narrow) text(pen, L('변이 100개의 방향', 'Directions of 100 variants'), x, y - 22, { size: 13.5, weight: 600, a: tally })
+      picked.forEach((d, k) => {
+        const start = COUNT + 0.6 + 2 * (k / 100)
+        const u = phase(time, start, start + 0.7)
+        if (u <= 0) return
+        const side = d.x * d.y > 0
+        if (u > 0.9) side ? same++ : apart++
+        dot(pen, mix(X(q, d.x), x + (k % 10 + 0.5) * c, u), mix(Y(q, d.y), y + (Math.floor(k / 10) + 0.5) * c, u), mix(size, c * 0.36, u), side ? SAME : APART, tally)
+      })
+      const tx = x + 10 * c + (narrow ? 12 : 14)
+      const first = tally * phase(time, COUNT + 1.9, COUNT + 2.3)
+      text(pen, L('같은 방향', 'same way'), tx, y + c * 2.8, { size: 12.5, weight: 600, color: SAME, a: first })
+      text(pen, String(same), tx, y + c * 2.8 + 24, { size: 26, weight: 700, color: SAME, a: first })
+      const late = tally * phase(time, COUNT + 2.6, COUNT + 3)
+      text(pen, L('반대 방향', 'opposite'), tx, y + c * 8, { size: 12.5, weight: 600, color: APART, a: late })
+      text(pen, String(apart), tx, y + c * 8 + 24, { size: 26, weight: 700, color: APART, a: late })
+    }
+
+    /* 같은 변이를 알츠하이머병과 견준다 */
+    if (time > SECOND + 0.6) {
+      dots.forEach((d, k) => {
+        const start = SECOND + 0.7 + 1.6 * (k / N)
+        const u = phase(time, start, start + 0.8)
+        if (u <= 0) return
+        const x = mix(X(q, d.x), X(P.b, d.x), u)
+        const y = mix(Y(q, d.y), Y(P.b, d.e), u)
+        dot(pen, x, y, size, d.x * d.e > 0 ? SAME : APART, 0.85 * clamp(u * 4))
+      })
+      corners(pen, P.b, narrow ? 0 : open, L)
+      const say = phase(time, SECOND + 3, SECOND + 3.6)
+      if (say > 0) {
+        pen.strokeStyle = rgba(MARK, 0.62 * say)
+        pen.lineWidth = 2.6
+        pen.beginPath()
+        for (let t = 0; t <= 6.3 * say; t += 0.05) pen.lineTo(X(P.b, 2.25 * Math.cos(t)), Y(P.b, 2.25 * Math.sin(t)))
+        pen.stroke()
+      }
+      verdict(pen, P.b, L('0에 가깝다', 'near 0'), true, SHARE.e, say, phase(time, SECOND + 3.2, SECOND + 4.6), L)
+    }
+
+    const sim = phase(time, FAST[0], FAST[0] + 0.6)
+    const got = dots.filter((d) => time >= d.t).length
+    if (narrow) {
+      text(pen, L('점 하나가 변이 하나', 'one dot = one variant'), 14, 14, { size: 11, a: 0.75 * go })
+      text(pen, L('모의 데이터', 'Simulated data'), 336, go > 0 ? 14 : 620, { size: 11, a: 0.75 * (go > 0 ? go : sim * (1 - phase(time, SLIDE - 0.4, SLIDE))), align: 'right' })
+      text(pen, L('변이 ', 'Variants: ') + got + L('개', ''), P.live.x, 620, { size: 13, weight: 700, a: sim * (1 - phase(time, SLIDE - 0.4, SLIDE)) })
+    } else {
+      text(pen, L('변이 ', 'Variants: ') + got + L('개', ''), P.live.x, 392, { size: 13.5, weight: 700, a: sim * (1 - go) })
+      text(pen, L('점 하나가 변이 하나, 모의 데이터', 'one dot = one variant, simulated data'), P.live.x + P.live.s, 392, { size: 11, a: 0.75 * sim * (1 - go), align: 'right' })
+      text(pen, L('점 하나가 변이 하나, 모의 데이터', 'one dot = one variant, simulated data'), P.W / 2, 442, { size: 11, a: 0.75 * go, align: 'center' })
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 640] : [722, 460]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SLOW[0] + SLOW[1]) return L('염색체의 한 자리에서 변이를 고른다. 이 변이가 두 질환의 진단 가능성을 각각 아주 조금 높이는지 낮추는지 본다.', 'Pick one variant on a chromosome. We ask whether it makes each of two diagnoses very slightly more or less likely.')
+      if (time < FAST[0]) return L('두 효과가 점 하나의 자리를 정한다. 두 질환을 같은 방향으로 움직이는 변이도 있고, 반대 방향으로 움직이는 변이도 있다.', 'The two effects set the place of one dot. Some variants push both conditions the same way, others push them in opposite ways.')
+      if (time < BAND) return L('변이를 많이 모으면 점들이 비스듬한 띠를 이룬다. 한쪽을 높이는 변이가 다른 쪽도 높이는 일이 많다는 뜻이다.', 'With many variants the dots form a slanted band. A variant that raises one often raises the other too.')
+      if (time < COUNT) return L('이 띠가 또렷한 정도를 숫자로 나타낸 것이 유전적 상관이다. 조현병과 양극성 장애 사이는 약 0.70이다.', 'Genetic correlation is a number for how clear this band is. Between schizophrenia and bipolar disorder it is about 0.70.')
+      if (time < SECOND) return L('0.70이어도 변이 100개 중 25개쯤은 방향이 반대다. 겹치는 부분이 크지만 겹치지 않는 부분도 있다.', 'Even at 0.70, about 25 of 100 variants point in opposite ways. Much is shared, and some is not.')
+      if (time < SECOND + 4.6) return L('같은 변이들을 알츠하이머병과 견주면 점이 사방으로 흩어진다. 같은 방향과 반대 방향이 반씩이다.', 'Compare the same variants with Alzheimer’s disease and the dots scatter everywhere. Same and opposite come out half and half.')
+      return L('유전적 상관은 변이들의 방향이 얼마나 함께 가는지를 잰 값이다. 높아도 두 질환은 서로 다르며, 한 사람의 진단을 알려 주는 값도 아니다.', 'Genetic correlation measures how far variants move together. Even when it is high the two conditions are different, and it does not tell any one person’s diagnosis.')
+    },
+    alt: ({ L }) => L('변이마다 조현병과 양극성 장애에 주는 효과를 점 하나로 찍어 400개를 모으면 유전적 상관 0.70의 비스듬한 띠가 되고, 알츠하이머병과 견주면 사방으로 흩어지는 애니메이션', 'Animation plotting each variant by its effects on schizophrenia and bipolar disorder until 400 dots form a slanted band with genetic correlation 0.70, then scattering when compared with Alzheimer’s disease'),
+  })
+})()
+</script>
+</body>
+</html>
