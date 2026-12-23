@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같은 자극에 기능 상실과 기능 획득이 반대로 반응하는 모습</title>
+</head>
+<body>
+<noscript><img src="loss-and-gain.png" alt="같은 자극 10번에 SCN2A 변이가 없는 뉴런은 다섯 번, 기능 상실 변이가 있는 뉴런은 세 번, 기능 획득 변이가 있는 뉴런은 열 번 신호를 낸다. 나트륨 채널 차단제를 쓰면 각각 한 번과 일곱 번이 된다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 39장. 기능 상실과 기능 획득.
+ *
+ * sodium-channel-cycle과 같은 뉴런 모형(Traub와 Miles의 식)에 크기가 다른 자극 열 번을 똑같이 넣고 계산한다.
+ * 변이는 두 복사본 가운데 하나에 있으므로 채널의 절반만 바꾼다(Ben-Shalom et al. 2017의 모형과 같은 방식).
+ *   기능 상실: 절반의 채널이 나트륨을 통과시키지 않는다. 논문이 측정한 자폐 연관 변이 12개 중 9개가 그랬다.
+ *   기능 획득: 절반의 채널이 6밀리볼트 낮은 전압에서 열린다.
+ *   차단제: 채널의 절반을 막는다. 실제 약의 용량이나 세기가 아니다.
+ * 신호의 횟수는 이 모형에서 나온 모의 결과이고 사람에게서 잰 값이 아니다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const USUAL = [204, 92, 70]
+  const VARIANT = [44, 128, 114]
+  const MARK = [255, 205, 72]
+  const DRUG = [104, 82, 150]
+  const rgba = ([r, g, b], a) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const tint = (c, k) => c.map((v) => mix(v, 255, k))
+  const shade = (c, k) => c.map((v) => v * k)
+
+  /* ---- 뉴런 모형 ---- */
+
+  const SIZES = [11, 6, 12.6, 8, 14.5, 5.6, 10.8, 6.3, 12.4, 9]
+  const GAP = 22 // 자극의 간격(밀리초)
+  const LEAD = 6
+  const TOTAL = LEAD + GAP * SIZES.length - 2
+  function run(pops) {
+    const VT = -67
+    const f = (x, k) => (Math.abs(x / k) < 1e-6 ? k : x / (1 - Math.exp(-x / k)))
+    const m = (v) => [0.32 * f(v - VT - 13, 4), 0.28 * f(-(v - VT - 40), 5)]
+    const h = (v) => [0.128 * Math.exp(-(v - VT - 17) / 18), 4 / (1 + Math.exp(-(v - VT - 40) / 5))]
+    const n = (v) => [0.032 * f(v - VT - 15, 5), 0.5 * Math.exp(-(v - VT - 10) / 40)]
+    const rest = ([a, b]) => a / (a + b)
+    const dt = 0.01
+    let V = -70
+    let hv = rest(h(V))
+    let nv = rest(n(V))
+    const c = pops.map(([g, shift]) => ({ g, shift, m: rest(m(V + shift)) }))
+    const trace = []
+    const spikes = []
+    let up = false
+    for (let i = 0; i * dt <= TOTAL; i++) {
+      const t = i * dt
+      if (i % 12 === 0) trace.push([t, V])
+      let input = 0
+      SIZES.forEach((size, k) => {
+        const u = t - LEAD - k * GAP
+        if (u > 0 && u < 16) input += size * (u / 0.8) * Math.exp(1 - u / 0.8)
+      })
+      let sodium = 0
+      for (const q of c) sodium += q.g * q.m ** 3 * hv * (V - 48)
+      const dV = input - sodium - 6 * nv ** 4 * (V + 90) - 0.4 * (V + 70)
+      for (const q of c) {
+        const [a, b] = m(V + q.shift)
+        q.m += dt * (a * (1 - q.m) - b * q.m)
+      }
+      const [a, b] = h(V)
+      hv += dt * (a * (1 - hv) - b * hv)
+      const [p, r] = n(V)
+      nv += dt * (p * (1 - nv) - r * nv)
+      V += dt * dV
+      if (V > -10 && !up) {
+        up = true
+        spikes.push(t)
+        trace.push([t, V])
+      }
+      if (V < -40) up = false
+    }
+    return { trace, spikes }
+  }
+  const FULL = 45
+  const BLOCK = 0.5
+  const ROWS = [
+    { key: 'usual', pops: [[FULL, 0]], from: 3.6 },
+    { key: 'loss', pops: [[FULL / 2, 0]], from: 9, drug: 21.4 },
+    { key: 'gain', pops: [[FULL / 2, 0], [FULL / 2, 6]], from: 14.4, drug: 26.8 },
+  ]
+  const SPAN = 4.6 // 자극 열 번을 보여 주는 시간(초)
+  const TAKE = 19.6 // 약이 들어오는 때
+  const END = 34.5
+  for (const r of ROWS) {
+    r.before = run(r.pops)
+    if (r.drug) r.after = run(r.pops.map(([g, s]) => [g * BLOCK, s]))
+  }
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? {
+          W: 350, H: 644, narrow, font, cols: [[10, 160], [180, 160]], top: 22, first: 88, step: 186,
+          patch: { x: 10, w: 330, y: 50 }, box: { y: 80, h: 92 }, head: 14,
+        }
+      : {
+          W: 722, H: 512, narrow, font, cols: [[222, 236], [472, 236]], top: 22, first: 92, step: 139,
+          patch: { x: 14, w: 194, y: 84 }, box: { y: 0, h: 128 }, head: 16,
+        }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /* ---- 채널 ---- */
+
+  function channel(pen, x, y, scale, color, gate) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(scale, scale)
+    if (gate > 0) {
+      pen.fillStyle = rgba(MARK, 0.85 * gate)
+      pen.beginPath()
+      pen.roundRect(-13, -40, 26, 80, 10)
+      pen.fill()
+    }
+    for (const s of [-1, 1]) {
+      const low = mix(0.6, 10, gate)
+      pen.beginPath()
+      pen.moveTo(s * 13, -37)
+      pen.quadraticCurveTo(s * 7.5, -20, s * 8, -4)
+      pen.quadraticCurveTo(s * 9, 14, s * low, 27)
+      pen.quadraticCurveTo(s * (low + 1), 35, s * (low + 9), 36)
+      pen.lineTo(s * 24, 34)
+      pen.quadraticCurveTo(s * 28, 33, s * 28, 27)
+      pen.lineTo(s * 28, -29)
+      pen.quadraticCurveTo(s * 28, -36, s * 21, -37)
+      pen.closePath()
+      pen.fillStyle = rgba(tint(color, 0.42), 1)
+      pen.fill()
+      pen.strokeStyle = rgba(shade(color, 0.82), 1)
+      pen.lineWidth = 1.2 / scale
+      pen.lineJoin = 'round'
+      pen.stroke()
+    }
+    pen.restore()
+  }
+  /** 약의 분자. 채널의 구멍에 들어간다. */
+  function drug(pen, x, y, alpha) {
+    if (alpha <= 0) return
+    pen.fillStyle = rgba(DRUG, alpha)
+    pen.strokeStyle = rgba(shade(DRUG, 0.7), alpha)
+    pen.lineWidth = 1
+    pen.beginPath()
+    for (let i = 0; i < 6; i++) pen.lineTo(x + 5.6 * Math.cos((i * Math.PI) / 3 + Math.PI / 6), y + 5.6 * Math.sin((i * Math.PI) / 3 + Math.PI / 6))
+    pen.closePath()
+    pen.fill()
+    pen.stroke()
+  }
+
+  const N = 8
+  const BLOCKED = [1, 2, 5, 6]
+  const channelX = (i) => P.patch.x + (P.patch.w * (i + 0.5)) / N
+  /** 자극 열 번 가운데 지금 몇 밀리초인지 */
+  const clock = (time, from) => (TOTAL * (time - from)) / SPAN
+  function patch(pen, time, row, y0) {
+    const { x, w, y } = P.patch
+    const cy = y0 + y
+    const scale = 0.36
+    pen.strokeStyle = 'rgb(150,168,166)'
+    for (const s of [-1, 1]) {
+      pen.lineWidth = 2.6
+      pen.beginPath()
+      pen.moveTo(x, cy + s * 9)
+      pen.lineTo(x + w, cy + s * 9)
+      pen.stroke()
+    }
+    const active = row.drug && time > TAKE ? { from: row.drug, spikes: row.after.spikes } : { from: row.from, spikes: row.before.spikes }
+    const seconds = active.spikes.map((t) => active.from + (SPAN * t) / TOTAL)
+    const gate = Math.max(0, ...seconds.map((s) => (time < s - 0.05 || time > s + 0.4 ? 0 : phase(time, s - 0.05, s + 0.02) * (1 - phase(time, s + 0.17, s + 0.36)))))
+    for (let i = 0; i < N; i++) {
+      const cx = channelX(i)
+      const variant = row.key !== 'usual' && i % 2 === 1
+      const works = !(row.key === 'loss' && variant)
+      const plugged = row.drug && BLOCKED.includes(i)
+      const seat = plugged ? phase(time, TAKE + 0.25 + 0.12 * i, TAKE + 1.25 + 0.12 * i) : 0
+      const open = works && seat < 1 ? gate : 0
+      channel(pen, cx, cy, scale, variant ? VARIANT : USUAL, open)
+      // 채널 바깥에 있던 나트륨이 열린 채널로 들어온다.
+      for (const side of [-1, 1]) {
+        const px = cx + side * 5.5
+        const py = cy - 21 - (side > 0 ? 3 : 0)
+        const dot = (a, b, alpha) => {
+          pen.fillStyle = rgba(USUAL, alpha)
+          pen.beginPath()
+          pen.arc(a, b, 2.5, 0, Math.PI * 2)
+          pen.fill()
+        }
+        const hit = open > 0 ? seconds.find((s) => time > s - 0.05 && time < s + 0.4) : undefined
+        if (hit === undefined) dot(px, py, 1)
+        else {
+          const k = clamp((time - hit - (side > 0 ? 0.09 : 0)) / 0.24)
+          if (k < 1) dot(mix(px, cx, Math.min(1, k * 3)), mix(py, cy + 24, k), 1)
+          else dot(px, py, phase(time, hit + 0.3, hit + 0.4))
+        }
+      }
+      if (seat > 0) drug(pen, cx, mix(cy - 34, cy - 3, seat), clamp(seat * 4))
+    }
+  }
+
+  /* ---- 전압 기록 ---- */
+
+  function record(pen, result, from, time, x, y, w, h, L) {
+    pen.save()
+    pen.shadowColor = 'rgba(40,60,62,0.18)'
+    pen.shadowBlur = 8
+    pen.shadowOffsetY = 1.5
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 4)
+    pen.fill()
+    pen.restore()
+    if (!result) return
+    const ms = clock(time, from)
+    if (ms <= 0) return
+    const pad = 8
+    const X = (t) => x + pad + ((w - 2 * pad) * t) / TOTAL
+    const Y = (v) => y + 10 + ((h - 42) * (46 - v)) / 122
+    pen.strokeStyle = rgba(INK, 1)
+    pen.lineWidth = P.narrow ? 1.5 : 1.8
+    pen.lineJoin = 'round'
+    pen.beginPath()
+    let last = [0, -70]
+    for (const p of result.trace) {
+      if (p[0] > ms) break
+      pen.lineTo(X(p[0]), Y(p[1]))
+      last = p
+    }
+    pen.stroke()
+    if (ms < TOTAL + 6) {
+      pen.fillStyle = rgba(MARK, 1)
+      pen.strokeStyle = rgba(INK, 1)
+      pen.lineWidth = 1.3
+      pen.beginPath()
+      pen.arc(X(last[0]), Y(last[1]), 3.6, 0, Math.PI * 2)
+      pen.fill()
+      pen.stroke()
+    }
+    const count = result.spikes.filter((t) => t <= ms).length
+    text(pen, x + w - pad, y + h - 9, L(`신호 ${count}번`, `${count} ${count === 1 ? 'signal' : 'signals'}`), 1, { size: 14.5, align: 'right' })
+  }
+
+  /** 세 뉴런에 똑같이 들어오는 자극. 화살표의 길이가 자극의 크기다. */
+  function inputs(pen, time, col, from, alpha) {
+    if (alpha <= 0) return
+    const [x, w] = P.cols[col]
+    const base = P.top + 48
+    const ms = from === null ? -1 : clock(time, from)
+    SIZES.forEach((size, i) => {
+      const t = LEAD + i * GAP
+      const cx = x + 8 + ((w - 16) * t) / TOTAL
+      const len = size * 2.15
+      const lit = ms >= t && ms < t + GAP * 0.8
+      pen.save()
+      pen.globalAlpha = alpha
+      if (lit) {
+        pen.fillStyle = rgba(MARK, 1)
+        pen.beginPath()
+        pen.roundRect(cx - 5, base - len - 2, 10, len + 5, 4)
+        pen.fill()
+      }
+      pen.strokeStyle = rgba(INK, 0.85)
+      pen.lineWidth = 1.7
+      pen.lineCap = 'round'
+      pen.beginPath()
+      pen.moveTo(cx, base - len)
+      pen.lineTo(cx, base)
+      pen.moveTo(cx - 3, base - 3.4)
+      pen.lineTo(cx, base)
+      pen.lineTo(cx + 3, base - 3.4)
+      pen.stroke()
+      pen.restore()
+    })
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, narrow, cols, first, step, box } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const second = phase(time, TAKE - 0.6, TAKE)
+    const running = (key) => ROWS.find((r) => r[key] && time >= r[key] && time < r[key] + SPAN)?.[key] ?? null
+    text(pen, cols[0][0], P.head, narrow ? L('자극 10번, 약 없음', '10 inputs, no drug') : L('똑같이 들어오는 자극 10번', 'The same 10 inputs'), 1, { size: narrow ? 12 : 13 })
+    text(pen, cols[1][0], P.head, narrow ? L('나트륨 채널 차단제', 'Sodium channel blocker') : L('나트륨 채널 차단제를 쓴 뒤, 같은 자극', 'Same inputs with a sodium channel blocker'), second, { size: narrow ? 12 : 13, color: shade(DRUG, 0.9) })
+    inputs(pen, time, 0, running('from'), 1)
+    inputs(pen, time, 1, running('drug'), second)
+
+    const names = {
+      usual: [L('SCN2A 변이 없음', 'No SCN2A variant'), ''],
+      loss: [L('기능 상실 변이', 'Loss-of-function variant'), L('절반의 채널이 열리지 않는다', 'Half of the channels do not open')],
+      gain: [L('기능 획득 변이', 'Gain-of-function variant'), L('절반의 채널이 너무 쉽게 열린다', 'Half open too easily')],
+    }
+    ROWS.forEach((row, n) => {
+      const y = first + n * step
+      const [title, sub] = names[row.key]
+      if (narrow) {
+        text(pen, 10, y + 12, title, 1, { size: 13.5 })
+        pen.font = `600 13.5px ${P.font}`
+        text(pen, 10 + pen.measureText(title).width + 8, y + 12, sub, 1, { size: 11.5, weight: 400, color: shade(VARIANT, 0.8) })
+      } else {
+        text(pen, 14, y + 16, title, 1, { size: 14.5 })
+        text(pen, 14, y + 35, sub, 1, { size: 12, weight: 400, color: shade(VARIANT, 0.8) })
+        if (n === 0) text(pen, 14, y + 35, L('막에 놓인 나트륨 채널', 'Sodium channels in the membrane'), 1, { size: 12, weight: 400, color: shade(USUAL, 0.85) })
+      }
+      patch(pen, time, row, y)
+      record(pen, row.before, row.from, time, cols[0][0], y + box.y, cols[0][1], box.h, L)
+      if (row.drug) {
+        pen.save()
+        pen.globalAlpha = second
+        if (second > 0) record(pen, row.after, row.drug, time, cols[1][0], y + box.y, cols[1][1], box.h, L)
+        pen.restore()
+      } else if (second > 0) {
+        // 약이 하는 일
+        const [cx, w] = cols[1]
+        const cy = y + box.y + box.h * 0.46
+        const bx = cx + (narrow ? 24 : 40)
+        channel(pen, bx, cy, 0.72, USUAL, 0)
+        pen.save()
+        pen.translate(bx, cy - 7)
+        pen.scale(2, 2)
+        drug(pen, 0, 0, second)
+        pen.restore()
+        const lines = narrow ? L('약이 채널의|구멍을 막는다', 'The drug plugs|the channel').split('|') : L('약이 채널의 구멍을|막는다', 'The drug plugs the pore|of the channel').split('|')
+        lines.forEach((s, i) => text(pen, bx + (narrow ? 30 : 36), cy + 18 * i - 2, s, second, { size: narrow ? 12 : 13 }))
+      }
+    })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 644] : [722, 512]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      const [usual, loss, gain] = ROWS.map((r) => r.before.spikes.length)
+      const [lossAfter, gainAfter] = ROWS.slice(1).map((r) => r.after.spikes.length)
+      if (time < 3.4) return L('세 뉴런에 크고 작은 자극이 똑같이 10번 들어온다. 유전변이는 두 복사본 중 하나에 있어서 채널의 절반만 달라진다.', 'Three neurons receive the same 10 inputs, some strong and some weak. The variant is in one of two gene copies, so half of the channels differ.')
+      if (time < 8.8) return L(`SCN2A 변이가 없는 뉴런은 충분히 큰 자극에만 신호를 낸다. 10번 가운데 ${usual}번이다.`, `The neuron without an SCN2A variant fires only after a strong enough input: ${usual} times out of 10.`)
+      if (time < 14.2) return L(`기능 상실 변이가 있으면 들어오는 나트륨이 줄어 신호가 ${loss}번으로 준다. 자폐와 연관된 변이에서 측정된 방향이다.`, `With a loss-of-function variant less sodium enters, and the signals drop to ${loss}. This is the direction measured for variants associated with autism.`)
+      if (time < TAKE - 0.4) return L(`기능 획득 변이가 있으면 채널이 쉽게 열려 약한 자극에도 신호를 낸다. 10번 가운데 ${gain}번이다. 영아기 발작과 연관된 변이에서 보이는 방향이다.`, `With a gain-of-function variant the channels open easily, and even weak inputs trigger a signal, ${gain} out of 10. This is the direction seen in variants associated with infantile seizures.`)
+      if (time < 21.2) return L('이제 두 뉴런에 같은 약을 쓴다. 나트륨 채널 차단제는 채널의 구멍을 막는다.', 'Now both neurons get the same drug. A sodium channel blocker plugs the pore of the channel.')
+      if (time < 26.6) return L(`기능 상실 쪽에서는 이미 적던 신호가 ${loss}번에서 ${lossAfter}번으로 더 준다.`, `On the loss-of-function side, signals that were already few drop further, from ${loss} to ${lossAfter}.`)
+      if (time < 31.8) return L(`기능 획득 쪽에서는 지나치게 많던 신호가 ${gain}번에서 ${gainAfter}번으로 줄어 변이가 없는 뉴런의 ${usual}번에 가까워진다.`, `On the gain-of-function side, the excess signals fall from ${gain} to ${gainAfter}, closer to the ${usual} of the neuron without a variant.`)
+      return L('같은 유전자, 같은 약인데 결과가 갈린다. 그래서 변이가 기능을 어느 방향으로 바꾸는지를 먼저 확인한다. 횟수는 모형으로 계산한 모의 결과다.', 'The gene and the drug are the same, but the outcomes part. This is why the direction of the variant is checked first. The counts are simulated with a model.')
+    },
+    alt: ({ L }) => {
+      const [usual, loss, gain] = ROWS.map((r) => r.before.spikes.length)
+      const [lossAfter, gainAfter] = ROWS.slice(1).map((r) => r.after.spikes.length)
+      return L(
+        `세 뉴런의 막에 놓인 나트륨 채널과 전압 기록. 같은 자극 10번에 SCN2A 변이가 없는 뉴런은 ${usual}번, 기능 상실 변이가 있는 뉴런은 ${loss}번, 기능 획득 변이가 있는 뉴런은 ${gain}번 신호를 낸다. 나트륨 채널 차단제를 쓰면 기능 상실은 ${lossAfter}번, 기능 획득은 ${gainAfter}번이 된다. 모의 결과다.`,
+        `Sodium channels in the membranes of three neurons and their voltage records. After the same 10 inputs, the neuron without an SCN2A variant fires ${usual} times, the one with a loss-of-function variant ${loss} times and the one with a gain-of-function variant ${gain} times. With a sodium channel blocker these become ${lossAfter} and ${gainAfter}. Simulated result.`
+      )
+    },
+  })
+})()
+</script>
+</body>
+</html>

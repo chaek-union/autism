@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>발달하면서 NaV1.2의 자리를 NaV1.6이 이어받는 과정</title>
+</head>
+<body>
+<noscript><img src="channel-handover.png" alt="태아기와 출생 초기에는 축삭 초절에 NaV1.2가 있고, 시간이 지나면 NaV1.6이 그 자리를 이어받는다. 기능 상실 변이가 있는 뉴런은 이른 시기에 신호를 덜 낸다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 39장. 발달하면서 신호를 시작하는 채널이 바뀌는 과정.
+ *
+ * 태아기와 출생 초기에는 축삭 초절(신호가 시작되는 자리)에 NaV1.2가 있고, 시간이 지나면 NaV1.6이 그 자리를 이어받는다.
+ * 그 뒤 NaV1.2는 주로 수상돌기 쪽에 있다. 기능 상실 변이는 두 복사본 중 하나에 있으므로 NaV1.2의 절반만 열리지 않는다.
+ *
+ * 신호의 횟수는 loss-and-gain과 같은 뉴런 모형에 같은 자극 네 번을 넣어 계산한 모의 결과다.
+ * 나중 시기의 모형에는 NaV1.2보다 낮은 전압에서 열리는 NaV1.6을 더했다(Ben-Shalom et al. 2017의 성숙한 뉴런 모형과 같은 방식).
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const EARLY = [204, 92, 70] // NaV1.2
+  const LATE = [80, 114, 170] // NaV1.6
+  const VARIANT = [44, 128, 114] // 열리지 않는 NaV1.2
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const tint = (c, k) => c.map((v) => mix(v, 255, k))
+  const shade = (c, k) => c.map((v) => v * k)
+
+  /* ---- 뉴런 모형 ---- */
+
+  const SIZES = [11, 12.6, 10.8, 14.5]
+  const GAP = 22
+  /** 자극마다 활동 전위가 생기는지 계산한다. pops는 [채널의 양, 열리는 전압을 낮추는 정도] */
+  function fires(pops) {
+    const VT = -67
+    const f = (x, k) => (Math.abs(x / k) < 1e-6 ? k : x / (1 - Math.exp(-x / k)))
+    const m = (v) => [0.32 * f(v - VT - 13, 4), 0.28 * f(-(v - VT - 40), 5)]
+    const h = (v) => [0.128 * Math.exp(-(v - VT - 17) / 18), 4 / (1 + Math.exp(-(v - VT - 40) / 5))]
+    const n = (v) => [0.032 * f(v - VT - 15, 5), 0.5 * Math.exp(-(v - VT - 10) / 40)]
+    const rest = ([a, b]) => a / (a + b)
+    const dt = 0.01
+    let V = -70
+    let hv = rest(h(V))
+    let nv = rest(n(V))
+    const c = pops.map(([g, shift]) => ({ g, shift, m: rest(m(V + shift)) }))
+    const out = SIZES.map(() => false)
+    for (let i = 0; i * dt < GAP * SIZES.length; i++) {
+      const t = i * dt
+      let input = 0
+      SIZES.forEach((size, k) => {
+        const u = t - 2 - k * GAP
+        if (u > 0 && u < 16) input += size * (u / 0.8) * Math.exp(1 - u / 0.8)
+      })
+      let sodium = 0
+      for (const q of c) sodium += q.g * q.m ** 3 * hv * (V - 48)
+      const dV = input - sodium - 6 * nv ** 4 * (V + 90) - 0.4 * (V + 70)
+      for (const q of c) {
+        const [a, b] = m(V + q.shift)
+        q.m += dt * (a * (1 - q.m) - b * q.m)
+      }
+      const [a, b] = h(V)
+      hv += dt * (a * (1 - hv) - b * hv)
+      const [p, r] = n(V)
+      nv += dt * (p * (1 - nv) - r * nv)
+      V += dt * dV
+      if (V > -10) out[Math.floor(t / GAP)] = true
+    }
+    return out
+  }
+  const FULL = 45
+  const CELLS = [
+    { stage: 0, loss: false, fired: fires([[FULL, 0]]) },
+    { stage: 0, loss: true, fired: fires([[FULL / 2, 0]]) },
+    { stage: 1, loss: false, fired: fires([[FULL / 2, 0], [FULL, 6]]) },
+    { stage: 1, loss: true, fired: fires([[FULL / 4, 0], [FULL, 6]]) },
+  ]
+
+  // 시각(초)
+  const FIRST = 5.2 // 이른 시기의 자극 네 번
+  const EVERY = 1.9
+  const COPY = 14 // 시간이 지난 뉴런이 나온다
+  const SWAP = 16 // 채널이 바뀐다
+  const SECOND = 23
+  const END = 33.5
+  const start = (stage, k) => (stage ? SECOND : FIRST) + k * EVERY
+
+  /* ---- 뉴런의 모양. 칸 안의 좌표 ---- */
+
+  const CY = 84
+  const SOMA = [100, CY]
+  const TUBE = 15
+  const DENDRITES = [
+    [[88, 70], [62, 58], [44, 46], [14, 38]],
+    [[78, 84], [56, 86], [36, 88], [8, 84]],
+    [[88, 98], [62, 110], [46, 122], [16, 130]],
+  ]
+  const SLOTS = [150, 174, 198, 222, 246]
+  const AIS = SLOTS.flatMap((x, i) => [
+    { x, y: CY - TUBE, flip: false, variant: i % 2 === 1 },
+    { x, y: CY + TUBE, flip: true, variant: i % 2 === 0 },
+  ])
+  const bez = (p, t) => {
+    const u = 1 - t
+    return [0, 1].map((k) => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k])
+  }
+  const dendR = (t) => mix(10, 5, t)
+  const TREE = DENDRITES.flatMap((d, j) =>
+    [0.3, 0.68].map((t, i) => {
+      const [x, y] = bez(d, t)
+      const [a, b] = [bez(d, t - 0.02), bez(d, t + 0.02)]
+      const side = j === 2 ? 1 : -1
+      let angle = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI
+      if (side > 0) angle += Math.PI
+      const r = dendR(t)
+      return { x: x + r * Math.sin(angle), y: y - r * Math.cos(angle), angle, variant: i === 1 ? j !== 1 : j === 1 }
+    })
+  )
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 668, narrow, font, at: [[4, 26], [4, 170], [4, 346], [4, 490]], heads: [[10, 18], [10, 338]], legend: [10, 652] }
+      : { W: 722, H: 380, narrow, font, at: [[8, 34], [8, 190], [370, 34], [370, 190]], heads: [[16, 20], [378, 20]], legend: [16, 362] }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'left', color = INK, halo = false } = {}) {
+    if (alpha <= 0) return 0
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    if (halo) {
+      pen.strokeStyle = rgba([233, 238, 238], alpha)
+      pen.lineWidth = 4
+      pen.lineJoin = 'round'
+      pen.strokeText(str, x, y)
+    }
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+    return pen.measureText(str).width
+  }
+
+  function channel(pen, x, y, color, { angle = 0, scale = 0.31, gate = 0, alpha = 1 } = {}) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.rotate(angle)
+    pen.scale(scale, scale)
+    if (gate > 0) {
+      pen.fillStyle = rgba(MARK, gate)
+      pen.beginPath()
+      pen.roundRect(-13, -42, 26, 84, 10)
+      pen.fill()
+    }
+    for (const s of [-1, 1]) {
+      const low = mix(0.6, 10, gate)
+      pen.beginPath()
+      pen.moveTo(s * 13, -37)
+      pen.quadraticCurveTo(s * 7.5, -20, s * 8, -4)
+      pen.quadraticCurveTo(s * 9, 14, s * low, 27)
+      pen.quadraticCurveTo(s * (low + 1), 35, s * (low + 9), 36)
+      pen.lineTo(s * 24, 34)
+      pen.quadraticCurveTo(s * 28, 33, s * 28, 27)
+      pen.lineTo(s * 28, -29)
+      pen.quadraticCurveTo(s * 28, -36, s * 21, -37)
+      pen.closePath()
+      pen.fillStyle = rgba(tint(color, 0.34), 1)
+      pen.fill()
+      pen.strokeStyle = rgba(shade(color, 0.8), 1)
+      pen.lineWidth = 1.1 / scale
+      pen.lineJoin = 'round'
+      pen.stroke()
+    }
+    pen.restore()
+  }
+
+  function shape(pen, grow, color) {
+    pen.fillStyle = color
+    const disc = (x, y, r) => {
+      pen.beginPath()
+      pen.arc(x, y, r, 0, Math.PI * 2)
+      pen.fill()
+    }
+    for (const d of DENDRITES) for (let i = 0; i <= 40; i++) disc(...bez(d, i / 40), dendR(i / 40) + grow)
+    pen.beginPath()
+    pen.ellipse(SOMA[0], SOMA[1], 34 + grow, 31 + grow, 0, 0, Math.PI * 2)
+    pen.fill()
+    // 축삭 초절과 축삭
+    pen.beginPath()
+    pen.moveTo(112, CY - 24 - grow)
+    pen.quadraticCurveTo(126, CY - TUBE - grow, 142, CY - TUBE - grow)
+    pen.lineTo(256, CY - TUBE - grow)
+    pen.quadraticCurveTo(276, CY - TUBE - grow, 290, CY - 7 - grow)
+    pen.lineTo(346, CY - 7 - grow)
+    pen.lineTo(346, CY + 7 + grow)
+    pen.lineTo(290, CY + 7 + grow)
+    pen.quadraticCurveTo(276, CY + TUBE + grow, 256, CY + TUBE + grow)
+    pen.lineTo(142, CY + TUBE + grow)
+    pen.quadraticCurveTo(126, CY + TUBE + grow, 112, CY + 24 + grow)
+    pen.closePath()
+    pen.fill()
+  }
+
+  function cell(pen, time, c, L) {
+    const n = CELLS.indexOf(c)
+    const [ox, oy] = P.at[n]
+    // 시간이 지난 뉴런은 이른 시기와 같은 모습으로 나타난 뒤 채널이 바뀐다.
+    const alpha = c.stage ? phase(time, COPY, COPY + 1.2) : 1
+    if (alpha <= 0) return
+    pen.save()
+    pen.translate(ox, oy)
+    pen.save()
+    pen.beginPath()
+    pen.rect(0, 0, 346, 150)
+    pen.clip()
+    shape(pen, 1.6, 'rgb(142,160,160)')
+    shape(pen, 0, '#fff')
+
+    // 자극과 신호
+    let gate = 0
+    SIZES.forEach((size, k) => {
+      const s = start(c.stage, k)
+      const u = time - s
+      if (u < -0.35 || u > 1.6) return
+      const show = phase(u, -0.35, -0.1) * (1 - phase(u, 0.9, 1.3))
+      const len = size * 1.9
+      const [tx, ty] = [31, 31]
+      pen.strokeStyle = rgba(INK, 0.9 * show)
+      pen.lineWidth = 2
+      pen.lineCap = 'round'
+      pen.beginPath()
+      pen.moveTo(tx, ty - len)
+      pen.lineTo(tx, ty)
+      pen.moveTo(tx - 4, ty - 4.5)
+      pen.lineTo(tx, ty)
+      pen.lineTo(tx + 4, ty - 4.5)
+      pen.stroke()
+      // 자극이 수상돌기를 따라 세포체로 간다.
+      const inward = clamp(u / 0.45)
+      if (inward > 0 && u < 0.85) {
+        const fade = 1 - phase(u, 0.5, 0.85)
+        const tail = 1 - phase(u, 0.36, 0.5)
+        for (let i = 0; i < 14; i++) {
+          const t = 0.85 * (1 - inward) + i * 0.012
+          const [x, y] = bez(DENDRITES[0], Math.min(1, t))
+          pen.fillStyle = rgba(MARK, 0.35 * tail)
+          pen.beginPath()
+          pen.arc(x, y, dendR(t) - 1, 0, Math.PI * 2)
+          pen.fill()
+        }
+        pen.fillStyle = rgba(MARK, 0.6 * fade * phase(u, 0.3, 0.5))
+        pen.beginPath()
+        pen.ellipse(SOMA[0], SOMA[1], 32, 29, 0, 0, Math.PI * 2)
+        pen.fill()
+      }
+      if (!c.fired[k]) return
+      gate = Math.max(gate, phase(u, 0.48, 0.58) * (1 - phase(u, 0.8, 1)))
+      const run = (u - 0.55) / 0.6
+      if (run > 0) {
+        const head = mix(140, 400, run)
+        for (let i = 0; i < 24; i++) {
+          const x = head - i * 3
+          if (x < 134 || x > 346) continue
+          const r = x < 256 ? TUBE - 1 : mix(TUBE - 1, 6, clamp((x - 256) / 34))
+          pen.fillStyle = rgba(MARK, 0.6 * (1 - i / 24))
+          pen.fillRect(x - 3, CY - r, 3.2, 2 * r)
+        }
+      }
+    })
+
+    // 축삭 초절의 채널
+    const swap = (i) => (c.stage ? phase(time, SWAP + 0.28 * i, SWAP + 1.5 + 0.28 * i) : 0)
+    AIS.forEach((slot, i) => {
+      const k = swap(i)
+      const variant = c.loss && slot.variant
+      const angle = slot.flip ? Math.PI : 0
+      const open = variant ? 0 : gate
+      channel(pen, slot.x, slot.y, variant ? VARIANT : EARLY, { angle, gate: k ? 0 : open, alpha: 1 - phase(k, 0.45, 0.95) })
+      if (k > 0) {
+        // 세포체에서 만들어진 NaV1.6이 안쪽을 지나 자리를 잡는다.
+        const slide = phase(k, 0, 0.7)
+        const rise = phase(k, 0.6, 1)
+        channel(pen, mix(SOMA[0] + 14, slot.x, slide), mix(CY, slot.y, rise), LATE, { angle, gate: k >= 1 ? gate : 0, alpha: phase(k, 0, 0.1) })
+      }
+    })
+    // 수상돌기에 자리를 잡는 NaV1.2
+    if (c.stage) {
+      TREE.forEach((slot, i) => {
+        const k = phase(time, SWAP + 1.4 + 0.4 * i, SWAP + 2.9 + 0.4 * i)
+        if (k <= 0) return
+        const variant = c.loss && slot.variant
+        channel(pen, mix(SOMA[0], slot.x, k), mix(SOMA[1], slot.y, k), variant ? VARIANT : EARLY, { angle: slot.angle * k, scale: 0.27, alpha: phase(k, 0, 0.15) })
+      })
+    }
+    pen.restore()
+
+    text(pen, 134, 38, c.loss ? L('기능 상실 변이가 있는 뉴런', 'With a loss-of-function variant') : L('SCN2A 변이가 없는 뉴런', 'No SCN2A variant'), 1, { size: 12.5 })
+    const seen = SIZES.filter((_, k) => time > start(c.stage, k) + 0.95).length
+    const count = SIZES.filter((_, k) => c.fired[k] && time > start(c.stage, k) + 0.95).length
+    if (seen) text(pen, 336, 130, L(`자극 ${seen}번에 신호 ${count}번`, `${seen} ${seen === 1 ? 'input' : 'inputs'}, ${count} ${count === 1 ? 'signal' : 'signals'}`), 1, { size: 13.5, align: 'right' })
+    if (alpha < 1) {
+      // 겹쳐 그린 부분이 비치지 않게 바탕색을 덮어 서서히 드러낸다.
+      pen.fillStyle = `rgba(233,238,238,${1 - alpha})`
+      pen.fillRect(-1, 0, 348, 150)
+    }
+    pen.restore()
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, narrow, heads, legend, at } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const later = phase(time, COPY - 0.4, COPY + 0.4)
+    text(pen, ...heads[0], L('태아기와 출생 초기', 'Before and soon after birth'), 1, { size: 14.5 })
+    text(pen, ...heads[1], L('시간이 지난 뒤', 'Later'), later, { size: 14.5 })
+    pen.strokeStyle = rgba(INK, 0.16)
+    pen.lineWidth = 1
+    pen.beginPath()
+    if (narrow) {
+      pen.moveTo(10, 320)
+      pen.lineTo(W - 10, 320)
+    } else {
+      pen.moveTo(361, 12)
+      pen.lineTo(361, 340)
+    }
+    pen.stroke()
+    for (const c of CELLS) cell(pen, time, c, L)
+
+    // 뉴런의 부분 이름
+    const name = phase(time, 0.6, 1.2) * (1 - phase(time, 4.4, 5))
+    const [ox, oy] = at[0]
+    text(pen, ox + 198, oy + CY + 42, L('축삭 초절: 신호가 시작되는 자리', 'Start of the axon: signals begin here'), name, { size: 12, align: 'center', halo: true })
+    text(pen, ox + 8, oy + 20, L('수상돌기', 'Dendrites'), name, { size: 12, halo: true })
+    text(pen, ox + 308, oy + CY - 16, L('축삭', 'Axon'), name, { size: 12, align: 'center', halo: true })
+
+    // 채널의 이름
+    let [x, y] = legend
+    const item = (color, str, alpha) => {
+      channel(pen, x + 8, y - 4, color, { scale: 0.27, alpha })
+      x += 22 + text(pen, x + 21, y, str, Math.max(alpha, 0.001), { size: 12, weight: 600, color: shade(color, 0.8) }) + 14
+    }
+    item(EARLY, 'NaV1.2', 1)
+    item(VARIANT, narrow ? L('열리지 않는 NaV1.2', 'NaV1.2, not opening') : L('변이가 있어 열리지 않는 NaV1.2', 'NaV1.2 with the variant, does not open'), 1)
+    item(LATE, 'NaV1.6', phase(time, SWAP, SWAP + 0.6))
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 668] : [722, 380]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      const [a, b, c, d] = CELLS.map((v) => v.fired.filter(Boolean).length)
+      if (time < 5) return L('태아기와 출생 초기의 뉴런이다. 신호가 시작되는 자리에 NaV1.2가 놓여 있다.', 'Neurons before and soon after birth. NaV1.2 sits where signals begin.')
+      if (time < 13.6) return L(`이 시기에는 신호가 NaV1.2에 달려 있다. 채널의 절반이 열리지 않으면 같은 자극 4번에 신호가 ${a}번에서 ${b}번으로 준다.`, `At this stage signals depend on NaV1.2. When half of the channels do not open, four inputs give ${b} signals instead of ${a}.`)
+      if (time < SECOND - 0.4) return L('시간이 지나면 다른 유전자(SCN8A)가 만드는 NaV1.6이 이 자리를 이어받는다. NaV1.2는 주로 수상돌기 쪽에 놓인다.', 'Later NaV1.6, made from another gene (SCN8A), takes over this place. NaV1.2 is then found mainly in the dendrites.')
+      if (time < 30.4) return L(`이제 신호는 NaV1.6이 시작한다. 기능 상실 변이가 있어도 자극 ${SIZES.length}번에 신호 ${d}번으로 차이가 줄어든다.`, `Now NaV1.6 starts the signals. Even with the variant, four inputs give ${d} signals, so the difference shrinks.`)
+      return L('그래서 기능 상실 변이의 영향은 회로가 만들어지는 이른 시기에 가장 크다. 수상돌기의 NaV1.2는 여전히 절반이 열리지 않는다. 횟수는 모의 결과다.', 'So the effect of a loss-of-function variant is largest early, while circuits are forming. In the dendrites half of NaV1.2 still does not open. The counts are simulated.')
+    },
+    alt: ({ L }) => {
+      const [a, b, c, d] = CELLS.map((v) => v.fired.filter(Boolean).length)
+      return L(
+        `뉴런 네 개의 그림. 태아기와 출생 초기에는 축삭 초절에 NaV1.2가 있고, 기능 상실 변이가 있으면 자극 4번에 신호가 ${a}번에서 ${b}번으로 준다. 시간이 지난 뒤에는 축삭 초절에 NaV1.6이 있고 NaV1.2는 수상돌기에 있으며, 두 뉴런의 신호는 ${c}번과 ${d}번이다. 모의 결과다.`,
+        `Four neurons. Before and soon after birth NaV1.2 sits at the start of the axon, and with a loss-of-function variant four inputs give ${b} signals instead of ${a}. Later NaV1.6 sits at the start of the axon and NaV1.2 is in the dendrites, and the two neurons give ${c} and ${d} signals. Simulated result.`
+      )
+    },
+  })
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나트륨 채널이 열리고 막히며 활동 전위가 생기는 과정</title>
+</head>
+<body>
+<noscript><img src="sodium-channel-cycle.png" alt="세포막의 나트륨 채널과 칼륨 채널, 그 아래에 활동 전위의 전압 그래프. 채널이 닫힘, 열림, 불활성화를 거쳐 다시 닫힌다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 39장. 나트륨 채널이 열려 활동 전위가 생기는 과정.
+ *
+ * 전압은 그린 것이 아니라 호지킨-헉슬리 방식의 뉴런 모형(Traub와 Miles의 식)으로 계산한다.
+ *   휴지 전위 약 -70 mV, 나트륨 채널이 한꺼번에 열리는 문턱은 약 -55 mV, 꼭대기는 약 +40 mV이다.
+ *   m은 채널의 문이 열린 정도, h는 안쪽 마개가 빠져 있는 정도, n은 칼륨 채널이 열린 정도다.
+ * 채널의 문, 마개, 전압 감지기의 위치와 이온이 지나는 시각은 모두 이 값에서 나온다.
+ * 첫 자극은 문턱에 못 미치고 두 번째 자극은 문턱을 넘는다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const NA = [204, 92, 70]
+  const K = [80, 114, 170]
+  const MARK = [255, 205, 72]
+  const VIOLET = [130, 92, 150]
+  const rgba = ([r, g, b], a) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const tint = (c, k) => c.map((v) => mix(v, 255, k))
+  const shade = (c, k) => c.map((v) => v * k)
+
+  /* ---- 뉴런 모형 ---- */
+
+  const TOTAL = 15 // 그래프의 길이(밀리초)
+  const FIRST = 0.9
+  const SECOND = 7.2
+  const S = (() => {
+    const VT = -67
+    const f = (x, k) => (Math.abs(x / k) < 1e-6 ? k : x / (1 - Math.exp(-x / k)))
+    const rate = (V) => ({
+      m: [0.32 * f(V - VT - 13, 4), 0.28 * f(-(V - VT - 40), 5)],
+      h: [0.128 * Math.exp(-(V - VT - 17) / 18), 4 / (1 + Math.exp(-(V - VT - 40) / 5))],
+      n: [0.032 * f(V - VT - 15, 5), 0.5 * Math.exp(-(V - VT - 10) / 40)],
+    })
+    const input = (t, at, size) => (t < at ? 0 : size * ((t - at) / 0.8) * Math.exp(1 - (t - at) / 0.8))
+    const dt = 0.005
+    let V = -70
+    const x = {}
+    const r0 = rate(V)
+    for (const k in r0) x[k] = r0[k][0] / (r0[k][0] + r0[k][1])
+    const rows = []
+    for (let i = 0; i * dt <= TOTAL + 0.01; i++) {
+      const t = i * dt
+      const iNa = 45 * x.m ** 3 * x.h * (V - 48)
+      const iK = 6 * x.n ** 4 * (V + 90)
+      rows.push({ t, V, m: x.m, h: x.h, n: x.n, iNa: -iNa, iK })
+      const r = rate(V)
+      for (const k in r) x[k] += dt * (r[k][0] * (1 - x[k]) - r[k][1] * x[k])
+      V += dt * (input(t, FIRST, 6) + input(t, SECOND, 12) - iNa - iK - 0.4 * (V + 70))
+    }
+    return { rows, dt }
+  })()
+  const at = (ms) => S.rows[Math.max(0, Math.min(S.rows.length - 1, Math.round(ms / S.dt)))]
+  const when = (test, from = 0) => S.rows.find((r) => r.t >= from && test(r)).t
+  const PEAK = S.rows.reduce((a, b) => (b.V > a.V ? b : a))
+  const T = {
+    threshold: when((r) => r.V >= -55),
+    open: when((r) => r.m ** 3 > 0.5),
+    shut: when((r) => r.h < 0.2, PEAK.t),
+    low: when((r) => r.V < -68, PEAK.t),
+  }
+  /** 전류를 같은 양씩 나누어 이온 하나가 지나는 시각을 정한다. 나트륨은 마개가 막기 전까지만 센다. */
+  function crossings(key, count, from) {
+    const rows = S.rows.filter((r) => r.t > from && r.t < TOTAL && (key === 'iK' || r.h > 0.38))
+    const total = rows.reduce((s, r) => s + Math.max(0, r[key]), 0)
+    const out = []
+    let sum = 0
+    for (const r of rows) {
+      sum += Math.max(0, r[key])
+      while (out.length < count && sum >= (total * (out.length + 0.5)) / count) out.push(r.t)
+    }
+    return out
+  }
+
+  /* ---- 장면의 시각과 모형의 시각 ---- */
+
+  const END = 33
+  const PACE = [
+    [0, 0], [3.4, FIRST], [8, SECOND], [10.6, T.threshold], [12.6, T.open - 0.12], [18, PEAK.t + 0.12],
+    [21.2, T.shut + 0.15], [26, T.low + 0.15], [31, TOTAL], [END, TOTAL],
+  ]
+  function toMs(time) {
+    for (let i = 1; i < PACE.length; i++) {
+      const [a, x] = PACE[i - 1]
+      const [b, y] = PACE[i]
+      if (time <= b) return mix(x, y, (time - a) / (b - a))
+    }
+    return TOTAL
+  }
+  function toScene(ms) {
+    for (let i = 1; i < PACE.length; i++) {
+      const [a, x] = PACE[i - 1]
+      const [b, y] = PACE[i]
+      if (ms <= y && y > x) return mix(a, b, (ms - x) / (y - x))
+    }
+    return END
+  }
+
+  let P
+  function setup({ narrow, font }) {
+    const W = narrow ? 350 : 722
+    const H = narrow ? 562 : 536
+    const top = 92 // 막의 바깥쪽 면
+    P = {
+      W, H, narrow, font, top, bottom: top + 50, floor: narrow ? 256 : 252,
+      na: narrow ? 128 : 236, k: narrow ? 268 : 486,
+      sheet: narrow ? [10, 268, 330, 282] : [22, 266, 678, 256],
+      plot: narrow ? [52, 292, 276, 128] : [96, 288, 578, 112],
+      icons: narrow ? 474 : 450,
+    }
+    const random = seeded(39)
+    // 이온이 머무는 자리. 채널의 앞은 비워 둔다.
+    const spots = (n, y0, y1, gap) => {
+      const out = []
+      for (let tries = 0; out.length < n && tries < 9000; tries++) {
+        const p = [16 + random() * (W - 32), y0 + random() * (y1 - y0)]
+        if (Math.abs(p[0] - P.na) < 30 || Math.abs(p[0] - P.k) < 26) continue
+        if (y0 > top && p[1] < P.bottom + 52 && Math.abs(p[0] - P.na - 14) < 38) continue
+        if (y0 > top && p[1] > P.floor - 38 && (p[0] < 128 || p[0] > W - 90)) continue
+        if (out.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > gap)) out.push(p)
+      }
+      return out
+    }
+    // 활동 전위 한 번에 드나드는 이온은 전체의 아주 적은 일부다. 끝난 뒤에도 나트륨은 밖에, 칼륨은 안에 많다.
+    const nNa = narrow ? 3 : 5
+    const nK = narrow ? 2 : 4
+    const gap = narrow ? 24 : 27
+    const out = spots(narrow ? 12 : 26, 30, top - 24, gap)
+    const inn = spots(narrow ? 17 : 34, P.bottom + 30, P.floor - 14, gap)
+    const near = (list, x) => list.sort((a, b) => Math.abs(a[0] - x) - Math.abs(b[0] - x))
+    const take = (list, x, n) => near(list, x).splice(0, n)
+    // 채널을 지나는 이온: 나트륨은 바깥에서 안으로, 칼륨은 안에서 바깥으로 간다.
+    const naFrom = take(out, P.na, nNa)
+    const naTo = take(inn, P.na, nNa)
+    const kFrom = take(inn, P.k, nK)
+    const naTimes = crossings('iNa', nNa, SECOND)
+    const kTimes = crossings('iK', nK, SECOND)
+    P.moving = [
+      ...naFrom.map((from, i) => ({ kind: 'Na', from, to: naTo[i], x: P.na, s: toScene(naTimes[i]) })),
+      // 칼륨이 나간 자리는 먼저 비운 나트륨의 자리다.
+      ...kFrom.map((from, i) => ({ kind: 'K', from, to: naFrom[nNa - 1 - i], x: P.k, s: toScene(kTimes[i]) })),
+    ]
+    P.rest = [...out.map((p, i) => ({ p, kind: i === 3 ? 'K' : 'Na' })), ...inn.map((p, i) => ({ p, kind: i === 4 ? 'Na' : 'K' }))]
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'left', color = INK, halo = null } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    if (halo) {
+      pen.strokeStyle = rgba(halo, alpha)
+      pen.lineWidth = 4
+      pen.lineJoin = 'round'
+      pen.strokeText(str, x, y)
+    }
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /* ---- 세포막과 채널 ---- */
+
+  function membrane(pen) {
+    const { W, top, bottom, na, k } = P
+    pen.lineCap = 'round'
+    for (let x = 4; x < W + 6; x += 10) {
+      if (Math.abs(x - na) < 40 || Math.abs(x - k) < 31) continue
+      for (const [y, d] of [[top, 1], [bottom, -1]]) {
+        pen.strokeStyle = 'rgb(176,190,188)'
+        pen.lineWidth = 1.5
+        for (const s of [-2, 2]) {
+          pen.beginPath()
+          pen.moveTo(x + s, y + d * 4)
+          pen.quadraticCurveTo(x + s * 1.8, y + d * 13, x + s, y + d * 22)
+          pen.stroke()
+        }
+        pen.fillStyle = 'rgb(140,160,158)'
+        pen.beginPath()
+        pen.arc(x, y, 4.4, 0, Math.PI * 2)
+        pen.fill()
+      }
+    }
+  }
+
+  /**
+   * 채널의 단면. 가운데가 이온이 지나는 구멍이고 아래쪽이 문이다.
+   * gate 0 닫힘, 1 열림 / plug 0 마개가 빠짐, 1 구멍을 막음 / sensor 전압 감지기가 올라간 정도
+   */
+  function channel(pen, x, y, scale, color, { gate, plug = null, sensor = null, glow = 0 }) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(scale, scale)
+    if (glow > 0) {
+      pen.fillStyle = rgba(MARK, 0.6 * glow)
+      pen.beginPath()
+      pen.roundRect(-12, -40, 24, 80, 10)
+      pen.fill()
+    }
+    const wide = sensor === null ? 26 : 36
+    for (const s of [-1, 1]) {
+      const low = mix(0.6, 9.5, gate)
+      pen.beginPath()
+      pen.moveTo(s * 13, -37)
+      pen.quadraticCurveTo(s * 7.5, -20, s * 8, -4)
+      pen.quadraticCurveTo(s * 9, 14, s * low, 27)
+      pen.quadraticCurveTo(s * (low + 1), 35, s * (low + 9), 36)
+      pen.lineTo(s * (wide - 5), 34)
+      pen.quadraticCurveTo(s * wide, 33, s * wide, 27)
+      pen.lineTo(s * wide, -29)
+      pen.quadraticCurveTo(s * wide, -36, s * (wide - 7), -37)
+      pen.closePath()
+      pen.fillStyle = rgba(tint(color, 0.5), 1)
+      pen.fill()
+      pen.strokeStyle = rgba(shade(color, 0.82), 1)
+      pen.lineWidth = 1.6
+      pen.lineJoin = 'round'
+      pen.stroke()
+      if (sensor !== null) {
+        // 전압 감지기: 양전하를 띤 막대가 막전위에 따라 오르내린다.
+        const lift = mix(9, -9, sensor)
+        pen.fillStyle = rgba(shade(color, 0.92), 1)
+        pen.beginPath()
+        pen.roundRect(s * 24 - 5, lift - 17, 10, 34, 4.5)
+        pen.fill()
+        pen.strokeStyle = '#fff'
+        pen.lineWidth = 1.5
+        for (const dy of [-10, 0, 10]) {
+          pen.beginPath()
+          pen.moveTo(s * 24 - 2.8, lift + dy)
+          pen.lineTo(s * 24 + 2.8, lift + dy)
+          pen.moveTo(s * 24, lift + dy - 2.8)
+          pen.lineTo(s * 24, lift + dy + 2.8)
+          pen.stroke()
+        }
+      }
+    }
+    if (plug !== null) {
+      // 안쪽의 마개
+      const bx = mix(25, 0, plug)
+      const by = mix(53, 27, plug)
+      pen.strokeStyle = rgba(VIOLET, 1)
+      pen.lineWidth = 2.6
+      pen.lineCap = 'round'
+      pen.beginPath()
+      pen.moveTo(27, 34)
+      pen.bezierCurveTo(mix(40, 34, plug), mix(44, 50, plug), mix(38, 14, plug), mix(60, 52, plug), bx, by)
+      pen.stroke()
+      pen.fillStyle = rgba(VIOLET, 1)
+      pen.beginPath()
+      pen.arc(bx, by, 8.2, 0, Math.PI * 2)
+      pen.fill()
+      pen.strokeStyle = rgba(shade(VIOLET, 0.75), 1)
+      pen.lineWidth = 1.2
+      pen.stroke()
+    }
+    pen.restore()
+  }
+  const plugAt = (r) => 1 - phase(r.h, 0.14, 0.62)
+  const naState = (r) => ({ gate: phase(r.m ** 3, 0.02, 0.6), plug: plugAt(r), sensor: phase(r.m, 0.02, 0.85) })
+  const N4 = Math.max(...S.rows.map((r) => r.n ** 4))
+  const kGate = (r) => phase(r.n ** 4 / N4, 0.05, 0.6)
+
+  function ion(pen, x, y, kind, alpha = 1) {
+    const c = kind === 'Na' ? NA : K
+    pen.fillStyle = rgba(c, alpha)
+    pen.beginPath()
+    pen.arc(x, y, 10, 0, Math.PI * 2)
+    pen.fill()
+    text(pen, x, y + 4, kind, alpha, { size: 11, align: 'center', color: [255, 255, 255] })
+  }
+  const sway = (time, p) => [p[0] + 2.4 * Math.sin(time * 1.1 + p[0]), p[1] + 2.2 * Math.cos(time * 1.3 + p[0] * 2 + p[1])]
+  function ions(pen, time) {
+    for (const { p, kind } of P.rest) ion(pen, ...sway(time, p), kind)
+    const { top, bottom } = P
+    for (const { kind, from, to, x, s } of P.moving) {
+      const a = sway(time, from)
+      const b = sway(time, to)
+      const down = kind === 'Na'
+      const inY = down ? top - 14 : bottom + 14
+      const outY = down ? bottom + 24 : top - 20
+      // 채널로 다가가고, 구멍을 지나고, 반대쪽으로 흩어진다.
+      const go = phase(time, s - 0.75, s - 0.2)
+      const pass = clamp((time - s + 0.2) / 0.4)
+      const leave = phase(time, s + 0.2, s + 1.1)
+      if (go < 1) ion(pen, mix(a[0], x, go), mix(a[1], inY, go), kind)
+      else if (pass < 1) ion(pen, x, mix(inY, outY, pass), kind)
+      else ion(pen, mix(x, b[0], leave), mix(outY, b[1], leave), kind)
+    }
+  }
+
+  /** 막의 두 면에 놓인 전하. 전압의 부호가 바뀌면 자리가 바뀐다. */
+  function charges(pen, V) {
+    const { W, top, bottom, na, k } = P
+    const a = clamp(Math.abs(V) / 55)
+    pen.lineWidth = 2
+    pen.lineCap = 'round'
+    pen.strokeStyle = rgba(INK, 0.62 * a)
+    const sign = (x, y, plus) => {
+      pen.beginPath()
+      pen.moveTo(x - 4, y)
+      pen.lineTo(x + 4, y)
+      if (plus) {
+        pen.moveTo(x, y - 4)
+        pen.lineTo(x, y + 4)
+      }
+      pen.stroke()
+    }
+    for (let x = 14; x < W; x += P.narrow ? 24 : 28) {
+      if (Math.abs(x - na) < 48 || Math.abs(x - k) < 40) continue
+      sign(x, top - 12, V < 0)
+      sign(x, bottom + 12, V >= 0)
+    }
+  }
+
+  /* ---- 전압 그래프 ---- */
+
+  const px = (ms) => P.plot[0] + (P.plot[2] * ms) / TOTAL
+  const py = (V) => P.plot[1] + (P.plot[3] * (46 - V)) / 124
+  const minus = (v) => String(v).replace('-', '−')
+
+  function graph(pen, time, ms, L) {
+    const { sheet, plot, narrow } = P
+    pen.save()
+    pen.shadowColor = 'rgba(40,60,62,0.2)'
+    pen.shadowBlur = 10
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(...sheet, 5)
+    pen.fill()
+    pen.restore()
+    for (const v of [40, 0, -55, -70]) {
+      const limit = v === -55
+      pen.strokeStyle = limit ? rgba(NA, 0.75) : 'rgb(222,230,230)'
+      pen.lineWidth = 1
+      pen.setLineDash(limit ? [4, 4] : [])
+      pen.beginPath()
+      pen.moveTo(plot[0], py(v))
+      pen.lineTo(plot[0] + plot[2], py(v))
+      pen.stroke()
+      pen.setLineDash([])
+      text(pen, plot[0] - 8, py(v) + (v === -70 ? 7 : v === -55 ? 2 : 4), v > 0 ? `+${v}` : minus(v), 1, { size: 11, align: 'right', weight: limit ? 600 : 400, color: limit ? shade(NA, 0.86) : INK })
+    }
+    text(pen, plot[0] - 8, py(40) - 13, 'mV', 1, { size: 11, align: 'right', weight: 400 })
+    text(pen, plot[0] + plot[2], py(-55) - 5, L('문턱값', 'Threshold'), 1, { size: 11.5, align: 'right', color: shade(NA, 0.86), halo: [255, 255, 255] })
+
+    // 자극이 들어온 때
+    ;[[FIRST, L('약한 자극', 'Weak input')], [SECOND, L('충분한 자극', 'Enough input')]].forEach(([t0, name]) => {
+      const a = phase(ms, t0 - 0.05, t0 + 0.12)
+      if (a <= 0) return
+      const x = px(t0)
+      const y = py(-70)
+      pen.strokeStyle = rgba(INK, 0.75 * a)
+      pen.lineWidth = 1.8
+      pen.beginPath()
+      pen.moveTo(x, y - 34)
+      pen.lineTo(x, y - 8)
+      pen.moveTo(x - 4, y - 13)
+      pen.lineTo(x, y - 8)
+      pen.lineTo(x + 4, y - 13)
+      pen.stroke()
+      text(pen, x, y - 40, name, a, { size: narrow ? 11 : 12, align: 'center', halo: [255, 255, 255] })
+    })
+    pen.strokeStyle = rgba(INK, 1)
+    pen.lineWidth = 2.4
+    pen.lineJoin = 'round'
+    pen.beginPath()
+    for (const r of S.rows) {
+      if (r.t > ms) break
+      pen.lineTo(px(r.t), py(r.V))
+    }
+    pen.stroke()
+    const now = at(ms)
+    if (time < 31.2) {
+      pen.fillStyle = rgba(MARK, 1)
+      pen.strokeStyle = rgba(INK, 1)
+      pen.lineWidth = 1.6
+      pen.beginPath()
+      pen.arc(px(now.t), py(now.V), 5, 0, Math.PI * 2)
+      pen.fill()
+      pen.stroke()
+    }
+
+    // 그 순간의 나트륨 채널을 그래프 아래에 남긴다.
+    const names = [L('닫힘', 'Closed'), L('열림', 'Open'), L('불활성화', 'Inactivated'), L('다시 닫힘', 'Closed again')]
+    const stops = [FIRST - 0.35, T.open + 0.12, T.shut + 0.1, 14.1]
+    const xs = narrow ? [66, 146, 218, 294] : [px(stops[0]) + 8, px(stops[1]) - 34, px(stops[2]) + 62, px(stops[3]) - 6]
+    stops.forEach((t0, i) => {
+      const a = phase(ms, t0, t0 + 0.02) * phase(time, toScene(t0), toScene(t0) + 0.5)
+      if (a <= 0) return
+      const r = at(t0)
+      const y = P.icons
+      pen.save()
+      pen.globalAlpha = a
+      pen.strokeStyle = rgba(INK, 0.45)
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.moveTo(px(t0), py(r.V) + 4)
+      pen.lineTo(px(t0), Math.max(py(-78) + 4, py(r.V) + 6))
+      pen.lineTo(xs[i], y - 34)
+      pen.stroke()
+      pen.fillStyle = rgba(INK, 1)
+      pen.beginPath()
+      pen.arc(px(t0), py(r.V), 3, 0, Math.PI * 2)
+      pen.fill()
+      channel(pen, xs[i], y, 0.72, NA, naState(r))
+      pen.restore()
+      text(pen, xs[i], y + 58, names[i], a, { size: 12.5, align: 'center' })
+    })
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, narrow, top, bottom, na, k, floor } = P
+    const ms = toMs(time)
+    const now = at(ms)
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    pen.fillStyle = 'rgb(249,250,247)'
+    pen.fillRect(0, top + 25, W, floor - top - 25)
+    membrane(pen)
+    charges(pen, now.V)
+    const st = naState(now)
+    channel(pen, na, top + 25, 1, NA, { ...st, glow: st.gate * (1 - st.plug) })
+    channel(pen, k, top + 25, 1, K, { gate: kGate(now), glow: 0.8 * kGate(now) })
+    ions(pen, time)
+
+    const halo = [233, 238, 238]
+    const pale = [249, 250, 247]
+    text(pen, 10, 18, L('뉴런 바깥', narrow ? 'Outside' : 'Outside the neuron'), 1, { size: 12.5, halo })
+    text(pen, 10, floor - 8, L('뉴런 안', narrow ? 'Inside' : 'Inside the neuron'), 1, { size: 12.5, halo: pale })
+    text(pen, W - 10, floor - 8, `${now.V >= 0 ? '+' : ''}${minus(Math.round(now.V))} mV`, 1, { size: 15, align: 'right', halo: pale })
+    text(pen, na, 18, L('나트륨 채널', 'Sodium channel'), 1, { size: 13, align: 'center', color: shade(NA, 0.84), halo })
+    text(pen, k + (narrow ? 10 : 0), 18, L('칼륨 채널', 'Potassium channel'), 1, { size: 13, align: 'center', color: shade(K, 0.84), halo })
+    graph(pen, time, ms, L)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 562] : [722, 536]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      const [, , second, limit, open, peak, shut, low] = PACE.map((p) => p[0])
+      if (time < 3.4) return L('뉴런의 세포막이다. 평상시에는 안쪽이 바깥쪽보다 약 70밀리볼트 낮고, 나트륨 채널은 닫혀 있다.', 'This is the membrane of a neuron. At rest the inside is about 70 millivolts lower than the outside, and the sodium channel is closed.')
+      if (time < second) return L('자극이 약하면 전압이 조금 올랐다가 되돌아간다. 문턱값에 닿지 않으면 채널은 열리지 않는다.', 'After a weak input the voltage rises a little and falls back. Below the threshold the channel stays closed.')
+      if (time < open) return L('자극이 충분하면 전압이 문턱값을 넘는다. 채널 안의 전압 감지기가 움직이면서 문이 열린다.', 'With enough input the voltage passes the threshold. The voltage sensor in the channel moves and the gate opens.')
+      if (time < peak) return L('나트륨이 안으로 쏟아져 들어온다. 안쪽의 전압이 양성으로 뒤집힌다.', 'Sodium pours in. The voltage inside turns positive.')
+      if (time < shut) return L('채널은 열린 지 약 1밀리초 안에 안쪽의 마개로 막힌다. 이 상태가 불활성화다.', 'Within about 1 millisecond of opening, a plug on the inside blocks the channel. This state is called inactivation.')
+      if (time < low + 0.6) return L('이어서 칼륨 채널이 열리고 칼륨이 밖으로 나간다. 전압은 다시 음성으로 돌아온다.', 'Next the potassium channel opens and potassium leaves. The voltage returns to negative.')
+      return L('전압이 회복되면 마개가 빠지고 채널은 닫힌 채 다음 신호를 기다린다. 마개가 빠지기 전에는 다시 열리지 못한다.', 'Once the voltage has recovered, the plug comes out and the closed channel waits for the next signal. Until then it cannot open again.')
+    },
+    alt: ({ L }) =>
+      L(
+        '세포막에 놓인 나트륨 채널과 칼륨 채널의 단면. 자극이 문턱값인 영하 55밀리볼트를 넘으면 나트륨 채널이 열려 나트륨이 뉴런 안으로 들어오고 전압이 양성으로 오른다. 곧 마개가 채널을 막고, 칼륨이 밖으로 나가면서 전압이 영하 70밀리볼트 근처로 돌아온다. 아래 그래프에 채널의 상태가 닫힘, 열림, 불활성화, 다시 닫힘의 차례로 표시된다.',
+        'Cross-sections of a sodium channel and a potassium channel in the cell membrane. When an input passes the threshold of minus 55 millivolts, the sodium channel opens, sodium enters the neuron and the voltage becomes positive. A plug then blocks the channel, potassium leaves, and the voltage returns to about minus 70 millivolts. The graph below marks the channel states: closed, open, inactivated, closed again.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
