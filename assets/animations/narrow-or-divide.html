@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>범주를 좁히는 방법과 범주를 두고 나누는 방법</title>
+</head>
+<body>
+<noscript><img src="narrow-or-divide.png" alt="같은 사람들을 한쪽에서는 좁은 범주로 추리고 다른 쪽에서는 유전 변이에 따라 나눈 모습" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 4장. 이질성을 푸는 두 해법.
+ *
+ * 같은 진단을 받은 18명을 두 벌로 놓는다. 왼쪽에서는 원형적 자폐의 네 특징을 하나씩 살펴 모두 갖춘 사람만
+ * 남도록 범주의 테두리를 좁힌다. 오른쪽에서는 테두리를 그대로 두고 염색체의 변이를 읽어 하위 집단으로 나눈다.
+ * 노란색으로 표시한 한 사람을 두 쪽에서 따라간다. 사람 수와 배정은 모의 데이터다.
+ */
+(() => {
+  const { mix, phase } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const HUE = [[214, 106, 84], [92, 126, 178], [150, 112, 168]]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const tint = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+
+  // 시각(초)
+  const SPLIT = [3.4, 4.8]
+  const CHECK = 6.2 // 네 특징을 하나씩 살피는 때
+  const STEP = 1.25
+  const NARROWING = [11.6, 13.4]
+  const READ = [14.8, 17.6] // 염색체를 읽는 때
+  const DIVIDE = [18.4, 20.2]
+  const MEET = 22.4
+  const END = 27
+
+  // 사람마다의 변이(0 CHD8, 1 16p11.2, 2 일반 변이 여럿)와 원형적 자폐의 네 특징
+  const KIND = [2, 0, 2, 2, 1, 2, 2, 1, 2, 0, 2, 2, 2, 2, 2, 1, 2, 0]
+  const FULL = [3, 8, 11, 14] // 네 특징을 모두 갖춘 사람
+  const LACK = { 0: [1], 1: [2], 2: [0], 4: [1, 2], 5: [3], 6: [0, 3], 7: [2], 9: [2], 10: [1], 12: [0], 13: [3, 1], 15: [0, 2], 16: [0], 17: [1, 2] }
+  const ME = 9 // 따라가 볼 사람
+  const has = (i, k) => !(LACK[i] || []).includes(k)
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 742 : 440
+    const w = narrow ? 326 : 336
+    const h = narrow ? 300 : 356
+    const left = narrow ? { x: 12, y: 46 } : { x: 14, y: 62 }
+    const right = narrow ? { x: 12, y: 424 } : { x: 372, y: 62 }
+    const start = { x: (W - w) / 2, y: narrow ? 200 : 62 }
+    // 처음에는 6명씩 세 줄로 선다.
+    const crowd = KIND.map((_, i) => [(w * ((i % 6) + 0.5)) / 6, h * (0.2 + 0.3 * Math.floor(i / 6))])
+
+    // 왼쪽. 네 명은 가운데에, 나머지는 원래 자리와 가까운 바깥 자리에 선다.
+    const inner = { x: w / 2 - 108, y: h / 2 - 44, w: 216, h: 88 }
+    const ring = []
+    for (let c = 0; c < 5; c++) ring.push([(w * (c + 0.5)) / 5, h * 0.13], [(w * (c + 0.5)) / 5, h * 0.87])
+    for (const x of [w * 0.085, w * 0.915]) ring.push([x, h * 0.38], [x, h * 0.62])
+    const pick = []
+    FULL.map((i) => i).sort((a, b) => crowd[a][0] - crowd[b][0]).forEach((i, k) => (pick[i] = [w / 2 + 50 * (k - 1.5), h / 2]))
+    const free = [...ring]
+    KIND.forEach((_, i) => {
+      if (pick[i]) return
+      const d = free.map((r) => Math.hypot(r[0] - crowd[i][0], r[1] - crowd[i][1]))
+      pick[i] = free.splice(d.indexOf(Math.min(...d)), 1)[0]
+    })
+
+    // 오른쪽. 변이에 따라 세 칸으로 나뉜다.
+    const m = 9
+    const upper = h * 0.4
+    const boxes = [
+      { x: m, y: m, w: w / 2 - 1.5 * m, h: upper - m },
+      { x: w / 2 + m / 2, y: m, w: w / 2 - 1.5 * m, h: upper - m },
+      { x: m, y: upper + m, w: w - 2 * m, h: h - upper - 2 * m },
+    ]
+    const count = [0, 0, 0]
+    const place = KIND.map((k) => {
+      const n = count[k]++
+      const b = boxes[k]
+      const cols = k < 2 ? 3 : 6
+      const top = narrow ? 46 : 54
+      const room = b.h - top
+      const rows = k < 2 ? 1 : 2
+      return [b.x + (b.w * ((n % cols) + 0.5)) / cols, b.y + top + (room * (Math.floor(n / cols) + 0.5)) / rows - (narrow ? 5 : 8)]
+    })
+    P = { W, H, w, h, left, right, start, crowd, inner, pick, boxes, place, font: view.font, narrow }
+  }
+
+  /* ---- 그리는 도구 ---- */
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function body(pen, x, y, s, color, alpha = 1) {
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - 0.26 * s, 0.23 * s, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 0.38 * s, y + 0.04 * s, 0.76 * s, 0.46 * s, [0.34 * s, 0.34 * s, 0.05 * s, 0.05 * s])
+    pen.fill()
+  }
+  /** 범주의 테두리. 안쪽은 흰 바탕이다. */
+  function fence(pen, x, y, w, h, color, alpha, { fill = 0.72, width = 2, dash = [] } = {}) {
+    if (alpha <= 0) return
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 16)
+    pen.fillStyle = `rgba(255,255,255,${fill * alpha})`
+    pen.fill()
+    pen.strokeStyle = rgba(color, alpha)
+    pen.lineWidth = width
+    pen.setLineDash(dash)
+    pen.stroke()
+    pen.setLineDash([])
+  }
+
+  /** 염색체 하나. cen은 동원체의 자리, 위에서부터의 비율이다. */
+  function chromosome(pen, x, y, w, h, cen, color, alpha) {
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.roundRect(x - w / 2, y, w, h * cen - 0.4, w / 2)
+    pen.roundRect(x - w / 2, y + h * cen + 0.4, w, h * (1 - cen) - 0.4, w / 2)
+    pen.fill()
+  }
+  const BASE = [176, 192, 193]
+  /**
+   * 변이가 있는 염색체. CHD8은 14번 염색체의 약 20% 자리, 16p11.2는 16번 염색체의 약 33% 자리에 있다.
+   * 일반 변이는 여러 염색체에 흩어진 가는 표시로 그린다.
+   */
+  function genome(pen, x, y, s, kind, alpha, lit) {
+    if (alpha <= 0) return
+    const color = HUE[kind]
+    const w = 0.17 * s
+    if (kind < 2) {
+      const [h, cen, at] = kind === 0 ? [s, 0.16, 0.2] : [0.86 * s, 0.41, 0.33]
+      const top = y - h / 2
+      for (const [k, dx] of [-0.15 * s, 0.15 * s].entries()) {
+        chromosome(pen, x + dx, top, w, h, cen, BASE, alpha)
+        if (k === 0) continue
+        if (kind === 0) {
+          pen.fillStyle = rgba(color, alpha)
+          pen.fillRect(x + dx - w / 2 - 0.05 * s, top + h * at, w + 0.1 * s, 0.11 * s)
+        } else {
+          // 결실. 염색체의 한 토막이 비어 있다.
+          pen.fillStyle = rgba([255, 255, 255], alpha)
+          pen.fillRect(x + dx - w / 2 - 0.5, top + h * at - 0.05 * s, w + 1, 0.12 * s)
+          pen.strokeStyle = rgba(color, alpha)
+          pen.lineWidth = Math.max(1, 0.05 * s)
+          pen.strokeRect(x + dx - w / 2 - 0.03 * s, top + h * at - 0.05 * s, w + 0.06 * s, 0.12 * s)
+        }
+      }
+    } else {
+      const tall = [1, 0.86, 0.72]
+      const cens = [0.45, 0.38, 0.4]
+      tall.forEach((t, k) => {
+        const h = s * t
+        const cx = x + (k - 1) * 0.27 * s
+        const top = y - s / 2 + (s - h)
+        chromosome(pen, cx, top, w, h, cens[k], BASE, alpha)
+        pen.fillStyle = rgba([112, 66, 134], alpha)
+        for (const at of [[0.1, 0.27, 0.57, 0.72, 0.9], [0.16, 0.5, 0.68, 0.86], [0.12, 0.3, 0.6, 0.82]][k]) pen.fillRect(cx - w / 2, top + h * at, w, Math.max(1.3, 0.05 * s))
+      })
+    }
+    if (lit > 0) {
+      pen.strokeStyle = rgba(MARK, lit)
+      pen.lineWidth = 2.5
+      pen.beginPath()
+      pen.roundRect(x - 0.46 * s, y - 0.58 * s, 0.92 * s, 1.16 * s, 4)
+      pen.stroke()
+    }
+  }
+
+  /** 네 특징의 표시. 갖춘 것은 채운 동그라미, 아닌 것은 빈 동그라미 */
+  function ticks(pen, x, y, i, time) {
+    for (let k = 0; k < 4; k++) {
+      const at = CHECK + STEP * k + 0.35 * (i / KIND.length)
+      const a = phase(time, at, at + 0.25)
+      if (a <= 0) continue
+      const lit = 1 - phase(time, at + 0.5, at + 0.9)
+      const cx = x + 9 * (k - 1.5)
+      if (lit > 0) {
+        pen.fillStyle = rgba(MARK, a * lit)
+        pen.beginPath()
+        pen.arc(cx, y, 6, 0, Math.PI * 2)
+        pen.fill()
+      }
+      pen.beginPath()
+      pen.arc(cx, y, 2.9, 0, Math.PI * 2)
+      pen.fillStyle = has(i, k) ? rgba(TEAL, a) : `rgba(255,255,255,${a})`
+      pen.fill()
+      pen.strokeStyle = rgba(TEAL, a)
+      pen.lineWidth = 1.1
+      pen.stroke()
+    }
+  }
+  function halo(pen, x, y, r, a) {
+    if (a <= 0) return
+    pen.fillStyle = rgba(MARK, 0.9 * a)
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fill()
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, w, h, left, right, start, crowd, inner, pick, boxes, place, narrow } = P
+    const { L } = view
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    const split = phase(time, ...SPLIT)
+    const shut = phase(time, ...NARROWING)
+    const cut = phase(time, ...DIVIDE)
+    const lx = mix(start.x, left.x, split)
+    const ly = mix(start.y, left.y, split)
+    const rx = mix(start.x, right.x, split)
+    const ry = mix(start.y, right.y, split)
+    const come = phase(time, 0, 0.7)
+    const follow = phase(time, SPLIT[1] - 0.2, SPLIT[1] + 0.4)
+    const beat = time > MEET ? 1 + 0.12 * Math.sin(4 * (time - MEET)) * (1 - phase(time, END - 1.4, END - 0.4)) : 1
+
+    // 제목
+    const one = 1 - phase(time, SPLIT[0], SPLIT[0] + 0.5)
+    const two = phase(time, SPLIT[1] - 0.4, SPLIT[1] + 0.2)
+    text(pen, start.x + w / 2, start.y - 16, L('자폐스펙트럼장애 진단을 받은 사람들', 'People diagnosed with autism spectrum disorder'), one * come, { size: 14, weight: 600, align: 'center' })
+    text(pen, left.x + w / 2, left.y - 28 + (narrow ? 9 : 0), L('범주를 좁힌다', 'Narrow the category'), two, { size: 15, weight: 600, align: 'center' })
+    text(pen, right.x + w / 2, right.y - 28 + (narrow ? 9 : 0), L('범주를 두고 나눈다', 'Keep the category and divide it'), two, { size: 15, weight: 600, align: 'center' })
+
+    /* 왼쪽 */
+    if (split > 0) {
+      fence(pen, lx, ly, w, h, INK, 0.35 * shut, { fill: 0, width: 1.2, dash: [4, 5] })
+      fence(pen, lx + inner.x * shut, ly + inner.y * shut, mix(w, inner.w, shut), mix(h, inner.h, shut), TEAL, split)
+      const named = phase(time, NARROWING[1] - 0.2, NARROWING[1] + 0.4)
+      text(pen, lx + w / 2, ly + inner.y + inner.h + 17, L('원형적 자폐', 'Prototypical autism'), named, { size: 13, weight: 600, align: 'center', color: TEAL })
+      const order = KIND.map((_, i) => i).sort((a, b) => (a === ME) - (b === ME))
+      for (const i of order) {
+        const x = lx + mix(crowd[i][0], pick[i][0], shut)
+        const y = ly + mix(crowd[i][1], pick[i][1], shut)
+        if (i === ME) halo(pen, x, y - 4, 18 * beat, follow)
+        body(pen, x, y - 4, 26, FULL.includes(i) ? tint(INK, TEAL, shut) : INK, split)
+        ticks(pen, x, y + 18, i, time)
+      }
+    }
+
+    /* 오른쪽. 나뉘기 전에는 이 한 벌이 처음의 사람들이다. */
+    fence(pen, rx, ry, w, h, TEAL, come)
+    boxes.forEach((b, k) => {
+      if (cut <= 0) return
+      pen.fillStyle = rgba(HUE[k], 0.13 * cut)
+      pen.beginPath()
+      pen.roundRect(rx + b.x, ry + b.y, b.w, b.h, 11)
+      pen.fill()
+      const s = narrow ? 27 : 32
+      const wide = k === 2 ? 0.95 * s : 0.6 * s
+      const label = [L('CHD8 신생변이', 'De novo\nCHD8 variant'), L('16p11.2 결실', '16p11.2 deletion'), L('수천 개의 일반 변이', 'Thousands of common variants')][k]
+      genome(pen, rx + b.x + 10 + wide / 2, ry + b.y + 9 + s / 2, s, k, cut, 0)
+      label.split('\n').forEach((part, n, all) => {
+        text(pen, rx + b.x + 16 + wide, ry + b.y + 13 + s / 2 + 14 * (n - (all.length - 1) / 2), part, cut, { size: 12.5, weight: 600, color: tint(HUE[k], INK, 0.45) })
+      })
+    })
+    const order = KIND.map((_, i) => i).sort((a, b) => (a === ME) - (b === ME))
+    for (const i of order) {
+      const at = 0.2 + 0.09 * i
+      const here = phase(time, at, at + 0.5)
+      const seen = phase(time, READ[0] + 0.12 * i, READ[0] + 0.12 * i + 0.4)
+      const lit = seen * (1 - phase(time, READ[0] + 0.12 * i + 0.5, READ[0] + 0.12 * i + 1))
+      const x = rx + mix(crowd[i][0], place[i][0], cut)
+      const y = ry + mix(crowd[i][1], place[i][1], cut)
+      const dx = 11 * seen
+      if (i === ME) halo(pen, x - dx - 1, y - 4, 17 * beat, follow)
+      body(pen, x - dx, y - 4 + 8 * (1 - here), 26, tint(INK, HUE[KIND[i]], cut), here)
+      genome(pen, x + 14, y - 3, 23, KIND[i], seen, lit)
+    }
+
+    // 따라가 본 사람의 이름표
+    const meet = phase(time, MEET, MEET + 0.6)
+    if (meet > 0) {
+      const tag = L('같은 사람', 'Same person')
+      pen.font = `600 12px ${P.font}`
+      const tw = pen.measureText(tag).width + 14
+      for (const [x, y] of [[lx + pick[ME][0], ly + pick[ME][1]], [rx + place[ME][0] - 11, ry + place[ME][1] + 60]]) {
+        const cx = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, x))
+        pen.fillStyle = rgba(INK, meet)
+        pen.beginPath()
+        pen.roundRect(cx - tw / 2, y - 45, tw, 20, 10)
+        pen.fill()
+        text(pen, cx, y - 31, tag, meet, { size: 12, weight: 600, align: 'center', color: [255, 255, 255] })
+      }
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 742] : [722, 440]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SPLIT[0]) return L('같은 진단을 받은 사람들이지만 특징도 유전 변이도 저마다 다르다.', 'These people share one diagnosis, but their traits and genetic variants differ.')
+      if (time < CHECK - 0.3) return L('같은 사람들을 두 벌로 놓고 두 가지 해법을 견준다. 노란색으로 표시한 한 사람을 따라가 보자.', 'The same people are shown twice to compare two approaches. Follow the person marked in yellow.')
+      if (time < NARROWING[0] - 0.3) return L('한쪽에서는 온전한 운동 발달을 비롯한 원형적 자폐의 네 특징을 살핀다. 채운 동그라미가 갖춘 특징이다.', 'One approach checks four features of prototypical autism, such as intact motor development. A filled dot marks a feature that is present.')
+      if (time < READ[0] - 0.4) return L('네 특징을 모두 갖춘 사람만 남도록 범주를 좁힌다. 서로 닮은 사람들이 모이고, 나머지는 이 범주 밖에 있다.', 'The category narrows to people with all four features. Those inside are alike, and the others are outside this category.')
+      if (time < DIVIDE[0] - 0.3) return L('다른 쪽에서는 범주를 그대로 두고 사람마다 어떤 유전 변이가 있는지 읽는다.', 'The other approach keeps the category as it is and reads which genetic variants each person has.')
+      if (time < MEET) return L('비슷한 유전 변이를 가진 사람끼리 하위 집단으로 나눈다. 모두가 범주 안에 있다.', 'People with similar variants form subgroups. Everyone stays inside the category.')
+      return L('같은 사람이 한쪽에서는 좁힌 범주 밖에, 다른 쪽에서는 하위 집단 안에 있다. 달라진 것은 연구자가 묶는 방식이다. 사람 수와 배정은 모의 데이터다.', 'The same person is outside the narrowed category on one side and inside a subgroup on the other. What changed is how researchers group people. Numbers and assignments are simulated data.')
+    },
+    alt: ({ L }) => L('같은 사람들을 두 벌로 놓았다. 한쪽은 네 특징을 모두 갖춘 사람만 남도록 범주를 좁히고, 다른 쪽은 범주를 그대로 둔 채 유전 변이에 따라 세 하위 집단으로 나눈다.', 'The same people shown twice. One side narrows the category to those with all four features. The other keeps the category and divides it into three subgroups by genetic variant.'),
+  })
+})()
+</script>
+</body>
+</html>

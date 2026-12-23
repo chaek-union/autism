@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>설문 응답이 네 아형으로 묶이는 과정</title>
+</head>
+<body>
+<noscript><img src="answers-to-subtypes.png" alt="특성 응답이 비슷한 사람끼리 네 묶음으로 모인 두 코호트" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 4장. 특성 239개로 아형을 나누는 군집 분석.
+ *
+ * 한 사람의 설문 응답이 칸 239개짜리 띠 하나가 된다. 40명의 띠를 쌓고, 두 사람의 띠를 칸마다 견준다.
+ * 아무렇게나 네 묶음으로 나눈 뒤 저마다 평균이 더 닮은 묶음으로 옮기기를 되풀이하면 네 무늬가 드러난다.
+ * 다른 코호트의 사람들도 따로 나누어 같은 무늬가 나오는지 본다.
+ * 응답은 모의 데이터이고, 묶음은 아래 cluster()가 실제로 계산한다. 노란색은 지금 읽거나 견주는 부분이다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const HUE = [[214, 106, 84], [92, 126, 178], [58, 142, 128], [150, 112, 168]]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const TRAITS = 239
+  const PEOPLE = 40
+  const OTHERS = 24
+
+  // 시각(초)
+  const ANSWER = 1 // 첫 응답
+  const FILL = [4.4, 6.2] // 나머지 칸이 차는 때
+  const SHRINK = [6.5, 7.5]
+  const CROWD = [7.4, 9.6]
+  const PAIR = [10.4, 16.2] // 두 사람씩 견주는 때
+  const SWAP = 13.2
+  const ROUND = 16.9 // 첫 묶음
+  const LAP = 2.5
+  const NEXT = 27.2 // 다른 코호트
+  const NEXTSORT = 29.4
+  const END = 33
+
+  /* ---- 모의 응답과 군집 분석 ---- */
+
+  const OWN = 0.17 // 같은 무늬 안에서도 사람마다 다른 정도
+  const random = seeded(147)
+  const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
+  // 무늬마다 두드러지는 특성이 다르다. 전체 양은 비슷하게 두어 묶음이 순위로 보이지 않게 한다.
+  const SHAPE = [
+    [0.8, 0.72, 0.2, 0.3, 0.68, 0.22, 0.25, 0.6],
+    [0.25, 0.4, 0.78, 0.72, 0.2, 0.3, 0.75, 0.24],
+    [0.5, 0.2, 0.3, 0.8, 0.7, 0.75, 0.2, 0.22],
+    [0.22, 0.75, 0.6, 0.18, 0.25, 0.7, 0.5, 0.8],
+  ]
+  const EDGE = [0, 34, 62, 97, 124, 158, 184, 214, TRAITS]
+  const block = Array.from({ length: TRAITS }, (_, c) => EDGE.findIndex((e, i) => c >= e && c < EDGE[i + 1]))
+  const quirk = Array.from({ length: TRAITS }, () => 0.09 * normal())
+  const person = (kind) => {
+    const own = SHAPE[kind].map(() => OWN * normal())
+    return Array.from({ length: TRAITS }, (_, c) => clamp(SHAPE[kind][block[c]] + quirk[c] + own[block[c]] + 0.19 * normal()))
+  }
+  const gap2 = (a, b) => a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0)
+  const mean = (rows) => rows[0].map((_, c) => rows.reduce((s, r) => s + r[c], 0) / rows.length)
+
+  /** k-평균 군집 분석. 되풀이할 때마다의 묶음을 모두 돌려준다. */
+  function cluster(rows, first) {
+    const laps = [first]
+    for (;;) {
+      const now = laps.at(-1)
+      const centers = [0, 1, 2, 3].map((g) => mean(rows.filter((_, i) => now[i] === g)))
+      const next = rows.map((r) => {
+        const d = centers.map((c) => gap2(r, c))
+        return d.indexOf(Math.min(...d))
+      })
+      if (next.every((g, i) => g === now[i]) || laps.length > 12) return { laps, centers }
+      laps.push(next)
+    }
+  }
+  const shuffled = (list) => {
+    const a = [...list]
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[a[i], a[j]] = [a[j], a[i]]
+    }
+    return a
+  }
+  const kinds = shuffled(Array.from({ length: PEOPLE }, (_, i) => i % 4))
+  const main = kinds.map(person)
+  const { laps, centers } = cluster(main, shuffled(Array.from({ length: PEOPLE }, (_, i) => i % 4)))
+  // 두 코호트가 함께 잰 특성만으로 다른 코호트를 따로 나눈다.
+  const shared = Array.from({ length: 108 }, (_, i) => Math.floor((i * TRAITS) / 108))
+  const others = shuffled(Array.from({ length: OTHERS }, (_, i) => i % 4)).map((k) => {
+    const p = person(k)
+    return shared.map((c) => p[c])
+  })
+  const own = cluster(others, shuffled(Array.from({ length: OTHERS }, (_, i) => i % 4)))
+  // 따로 나온 묶음마다 SPARK의 어느 묶음과 가장 닮았는지 찾아 색을 정한다.
+  const twin = own.centers.map((c) => {
+    const d = centers.map((m) => gap2(c, shared.map((k) => m[k])))
+    return d.indexOf(Math.min(...d))
+  })
+  const otherGroup = own.laps.at(-1).map((g) => twin[g])
+
+  // 견줄 세 사람. 0번 사람과 가장 닮은 사람과 가장 다른 사람
+  const ME = 0
+  const dist = main.map((r, i) => (i === ME ? NaN : gap2(main[ME], r)))
+  const NEAR = dist.indexOf(Math.min(...dist.filter((d) => d === d)))
+  const FAR = dist.indexOf(Math.max(...dist.filter((d) => d === d)))
+  const same = (a, b) => main[a].map((v, c) => Math.abs(v - main[b][c]) < 0.2)
+
+  /** 응답 띠를 미리 그려 둔다. 진할수록 그 특성이 뚜렷하다. */
+  const strip = (row) => {
+    const cv = document.createElement('canvas')
+    cv.width = row.length * 4
+    cv.height = 4
+    const p = cv.getContext('2d')
+    row.forEach((v, c) => {
+      const t = 0.04 + 0.96 * v ** 1.35
+      p.fillStyle = `rgb(${[0, 1, 2].map((k) => Math.round(mix([244, 247, 247][k], [31, 88, 90][k], t)))})`
+      p.fillRect(c * 4, 0, 4, 4)
+    })
+    return cv
+  }
+  const mainStrip = main.map(strip)
+  const otherStrip = others.map(strip)
+  const lapMean = laps.map((lap) => [0, 1, 2, 3].map((g) => strip(mean(main.filter((_, i) => lap[i] === g)))))
+
+  /* ---- 배치 ---- */
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 640 : 452
+    const grid = narrow ? { x: 34, y: 36, w: 304, row: 7.4 } : { x: 40, y: 42, w: 424, row: 8.9 }
+    const gap = narrow ? 8 : 11
+    const side = narrow ? { x: 34, y: 404, w: 304, h: 222 } : { x: 494, y: 42, w: 206, h: 0 }
+    side.row = narrow ? 7.4 : 8.9
+    grid.h = PEOPLE * grid.row + 3 * gap
+
+    // 묶기 전에는 고르게 쌓이고, 묶을 때마다 묶음 사이가 벌어진다.
+    const flat = main.map((_, i) => grid.y + (grid.h * i) / PEOPLE)
+    const seats = laps.map((lap) => {
+      const y = []
+      let at = grid.y
+      for (let g = 0; g < 4; g++) {
+        lap.forEach((v, i) => {
+          if (v !== g) return
+          y[i] = at
+          at += grid.row
+        })
+        at += gap
+      }
+      return y
+    })
+    const oy = side.y + (narrow ? 18 : 0)
+    const og = narrow ? 8 : 11
+    const oh = narrow ? OTHERS * side.row + 3 * og : grid.h - 4 * side.row
+    const ox = narrow ? 100 : side.x + 14
+    const ow = narrow ? 137 : 192
+    const oflat = others.map((_, i) => oy + (oh * i) / OTHERS)
+    const osort = []
+    let at = oy
+    for (let g = 0; g < 4; g++) {
+      otherGroup.forEach((v, i) => {
+        if (v !== g) return
+        osort[i] = at
+        at += side.row
+      })
+      // 넓은 배치에서는 같은 색의 묶음이 나란히 놓인다.
+      at = narrow ? at + og : grid.y + (g + 1) * (10 * grid.row + gap)
+    }
+    const form = narrow ? { x: 60, y: 226, w: 230, h: 206 } : { x: 246, y: 176, w: 230, h: 206 }
+    const big = narrow ? { x: 22, y: 118, w: 306, h: 30 } : { x: 64, y: 82, w: 594, h: 36 }
+    const card = narrow ? { x: 8, y: 116, w: 334, h: 156 } : { x: 24, y: 118, w: 674, h: 184 }
+    const avg = narrow ? { x: 34, w: 304, h: 32, y0: 420 } : { x: 508, w: 192, h: 40, y0: 28 }
+    const away = narrow ? [0, 90] : [130, 0]
+    P = { avg, away, W, H, grid, side, flat, seats, form, big, card, other: { x: ox, y: oy, w: ow, h: oh, row: side.row, flat: oflat, sort: osort }, font: view.font, narrow }
+  }
+
+  /* ---- 그리는 도구 ---- */
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function paper(pen, x, y, w, h, r = 3, blur = 14) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = blur
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+    pen.fill()
+    pen.restore()
+  }
+  /** 사람 모양. (x, y)는 가운데, s는 높이 */
+  function body(pen, x, y, s, color, alpha = 1) {
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - 0.24 * s, 0.24 * s, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 0.4 * s, y + 0.06 * s, 0.8 * s, 0.44 * s, [0.34 * s, 0.34 * s, 0.05 * s, 0.05 * s])
+    pen.fill()
+  }
+  const tint = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+
+  /* ---- 설문지 ---- */
+
+  const ASKS = [
+    ['첫 단어를 말한 나이', 'Age at first words', 3],
+    ['또래와 말을 주고받는다', 'Talks back and forth with peers', 0],
+    ['같은 행동을 되풀이한다', 'Repeats the same action', 2],
+    ['주의를 오래 두기 어렵다', 'Finds it hard to keep attention', 1],
+    ['걱정이 많다', 'Worries a lot', 2],
+  ]
+  function form(pen, time, view) {
+    const { x, y, w, h } = P.form
+    const a = phase(time, 0.1, 0.8) * (1 - phase(time, 6.1, 6.8))
+    if (a <= 0) return
+    pen.save()
+    pen.globalAlpha = a
+    pen.translate(0, 14 * (1 - phase(time, 0.1, 0.8)))
+    paper(pen, x, y, w, h)
+    text(pen, x + 14, y + 24, view.L('보호자 설문', 'Parent questionnaire'), 1, { size: 13.5, weight: 600 })
+    ASKS.forEach((ask, i) => {
+      const at = ANSWER + 0.62 * i
+      const top = y + 38 + 31 * i
+      const lit = phase(time, at - 0.2, at) * (1 - phase(time, at + 0.42, at + 0.62))
+      if (lit > 0) {
+        pen.fillStyle = rgba(MARK, 0.55 * lit)
+        pen.fillRect(x + 8, top, w - 16, 29)
+      }
+      text(pen, x + 14, top + 13, view.L(ask[0], ask[1]), 0.95, { size: 11.5 })
+      for (let k = 0; k < 4; k++) {
+        pen.strokeStyle = rgba(INK, 0.45)
+        pen.lineWidth = 1
+        pen.beginPath()
+        pen.arc(x + 20 + 22 * k, top + 21.5, 4, 0, Math.PI * 2)
+        pen.stroke()
+        if (k === ask[2] && time > at) {
+          pen.fillStyle = rgba(TEAL, 1)
+          pen.beginPath()
+          pen.arc(x + 20 + 22 * k, top + 21.5, 3 * phase(time, at, at + 0.2), 0, Math.PI * 2)
+          pen.fill()
+        }
+      }
+    })
+    pen.restore()
+  }
+
+  /** 첫 사람의 띠. 크게 보였다가 40명의 띠 가운데 한 줄이 된다. */
+  function first(pen, time, view) {
+    const { big, form: f, grid } = P
+    const e = phase(time, ...SHRINK)
+    const x = mix(big.x, grid.x + P.away[0], e)
+    const y = mix(big.y, P.flat[ME] + P.away[1], e)
+    const w = mix(big.w, grid.w, e)
+    const h = mix(big.h, grid.row - 1.2, e)
+    const come = phase(time, 0.4, 1)
+    const cell = w / TRAITS
+    pen.save()
+    pen.globalAlpha = come
+    pen.fillStyle = '#fff'
+    pen.fillRect(x, y, w, h)
+    const src = mainStrip[ME]
+    // 앞의 다섯 응답은 하나씩, 나머지는 한꺼번에 찬다. 다섯 칸은 자리마다 고르게 떨어져 있다.
+    const spots = [10, 48, 110, 171, 225]
+    const rest = phase(time, ...FILL)
+    if (rest > 0) pen.drawImage(src, 0, 0, src.width * rest, 4, x, y, w * rest, h)
+    spots.forEach((c, i) => {
+      const at = ANSWER + 0.62 * i + 0.25
+      const t = phase(time, at, at + 0.75)
+      if (t <= 0) return
+      const cw = Math.max(cell, 5 * (1 - rest))
+      const fx = mix(f.x + 20 + 22 * ASKS[i][2], x + c * cell + cell / 2, t)
+      const fy = mix(f.y + 38 + 31 * i + 21.5, y + h / 2, t)
+      const s = mix(7, h, t)
+      if (rest < 1) {
+        pen.fillStyle = rgba(tint([244, 247, 247], [31, 88, 90], [0.8, 0.45, 0.6, 0.35, 0.7][i]), 1 - rest)
+        pen.fillRect(fx - mix(3.5, cw / 2, t), fy - s / 2, mix(7, cw, t), s)
+      }
+    })
+    pen.strokeStyle = rgba(INK, 0.35 * (1 - e))
+    pen.lineWidth = 1
+    pen.strokeRect(x, y, w, h)
+    pen.restore()
+    const label = come * (1 - phase(time, SHRINK[0] - 0.2, SHRINK[0] + 0.3))
+    body(pen, mix(big.x + 9, grid.x + P.away[0] - 12, e), mix(big.y - 18, P.flat[ME] + P.away[1] + grid.row / 2 - 0.6, e), mix(22, grid.row - 0.4, e), INK, come)
+    text(pen, big.x + 26, big.y - 13, view.L('한 사람', 'One person'), label, { size: 13, weight: 600 })
+    text(pen, big.x + big.w, big.y - 13, view.L(`특성 ${TRAITS}개`, `${TRAITS} traits`), phase(time, 4.2, 4.8) * label, { size: 13, weight: 600, align: 'right', color: TEAL })
+  }
+
+  /* ---- 40명의 띠 ---- */
+
+  const lapAt = (n) => ROUND + LAP * n
+  const moves = (i, n) => n > 0 && laps[n][i] !== laps[n - 1][i]
+  // 묶음을 옮기는 사람은 위에서부터 차례로 간다.
+  const turn = laps.map((_, n) => {
+    const list = main.map((_, i) => i).filter((i) => moves(i, n)).sort((a, b) => laps[n - 1][a] - laps[n - 1][b] || a - b)
+    return main.map((_, i) => (list.length > 1 ? list.indexOf(i) / (list.length - 1) : 0))
+  })
+  const moveAt = (i, n) => lapAt(n) + 1.2 * turn[n][i]
+  function rowY(i, time) {
+    let y = P.flat[i]
+    laps.forEach((_, n) => {
+      const at = moveAt(i, n)
+      y = mix(y, P.seats[n][i], moves(i, n) ? phase(time, at, at + 0.8) : phase(time, lapAt(n), lapAt(n) + 1.9))
+    })
+    return y
+  }
+  function hue(i, time) {
+    let c = INK
+    laps.forEach((lap, n) => {
+      const at = moves(i, n) ? moveAt(i, n) + 0.5 : lapAt(n)
+      c = tint(c, HUE[lap[i]], phase(time, at, at + 0.35))
+    })
+    return c
+  }
+  function crowd(pen, time, view) {
+    const { grid } = P
+    const quiet = 1 - 0.72 * phase(time, PAIR[0] - 0.4, PAIR[0] + 0.2) * (1 - phase(time, PAIR[1], PAIR[1] + 0.5))
+    const order = main.map((_, i) => i)
+    // 옮겨 가는 사람을 나중에 그려 위로 지나가게 한다.
+    const moving = (i) => Math.max(...laps.map((_, n) => (moves(i, n) ? phase(time, moveAt(i, n) - 0.1, moveAt(i, n) + 0.1) * (1 - phase(time, moveAt(i, n) + 0.7, moveAt(i, n) + 1)) : 0)))
+    order.sort((a, b) => moving(a) - moving(b))
+    for (const i of order) {
+      if (i === ME && time < CROWD[0] + 0.3) continue
+      const at = mix(CROWD[0], CROWD[1] - 0.6, i / PEOPLE)
+      const come = i === ME ? 1 : phase(time, at, at + 0.6)
+      if (come <= 0) continue
+      const y = rowY(i, time)
+      const x = grid.x + 40 * (1 - come)
+      pen.globalAlpha = come * quiet
+      const go = moving(i)
+      if (go > 0) {
+        pen.fillStyle = rgba(MARK, go)
+        pen.fillRect(x - 3, y - 1.8, grid.w + 6, grid.row + 2.4)
+      }
+      pen.drawImage(mainStrip[i], x, y, grid.w, grid.row - 1.2)
+      body(pen, x - 12, y + grid.row / 2 - 0.6, grid.row - 0.4, hue(i, time))
+      pen.globalAlpha = 1
+    }
+    const on = phase(time, CROWD[0] + 0.6, CROWD[0] + 1.2)
+    const named = phase(time, NEXT, NEXT + 0.8)
+    text(pen, grid.x, grid.y - 14, view.L(`5,392명 가운데 ${PEOPLE}명`, `${PEOPLE} of 5,392 people`), on * (1 - named), { size: 13, weight: 600 })
+    text(pen, grid.x, grid.y - 14, view.L('SPARK 코호트', 'SPARK cohort'), named, { size: 13, weight: 600 })
+    text(pen, grid.x + grid.w, grid.y - 14, view.L(`특성 ${TRAITS}개`, `${TRAITS} traits`), on, { size: 12.5, align: 'right', color: TEAL, weight: 600 })
+    // 묶음의 옆선
+    const n = laps.length - 1
+    const done = phase(time, lapAt(n) + 1.2, lapAt(n) + 1.9)
+    if (done > 0) bars(pen, grid.x + grid.w + 5, P.seats[n], laps[n], grid.row, done)
+  }
+  function bars(pen, x, ys, group, row, alpha) {
+    for (let g = 0; g < 4; g++) {
+      const mine = ys.filter((_, i) => group[i] === g)
+      const top = Math.min(...mine)
+      const bottom = Math.max(...mine) + row - 1.2
+      pen.fillStyle = rgba(HUE[g], alpha)
+      pen.fillRect(x, top, 4, (bottom - top) * alpha)
+    }
+  }
+
+  /** 두 사람의 띠를 칸마다 견준다. */
+  function pair(pen, time, view) {
+    const a = phase(time, PAIR[0], PAIR[0] + 0.5) * (1 - phase(time, PAIR[1] - 0.4, PAIR[1]))
+    if (a <= 0) return
+    const { card, narrow } = P
+    const x = card.x + (narrow ? 34 : 46)
+    const w = card.w - (narrow ? 46 : 64)
+    const h = narrow ? 24 : 30
+    const y1 = card.y + (narrow ? 42 : 48)
+    const y2 = y1 + h + (narrow ? 26 : 30)
+    pen.save()
+    pen.globalAlpha = a
+    paper(pen, card.x, card.y, card.w, card.h, 5, 20)
+    const swap = phase(time, SWAP - 0.3, SWAP + 0.3)
+    text(pen, x, card.y + 25, view.L('응답이 비슷한 두 사람', 'Two people with similar answers'), 1 - phase(time, SWAP - 0.3, SWAP), { size: 13.5, weight: 600 })
+    text(pen, x, card.y + 25, view.L('응답이 다른 두 사람', 'Two people with different answers'), phase(time, SWAP, SWAP + 0.3), { size: 13.5, weight: 600 })
+    pen.drawImage(mainStrip[ME], x, y1, w, h)
+    body(pen, x - (narrow ? 17 : 23), y1 + h / 2, narrow ? 20 : 24, INK)
+    const cell = w / TRAITS
+    for (const [who, show, at] of [[NEAR, 1 - swap, PAIR[0] + 0.7], [FAR, swap, SWAP + 0.4]]) {
+      if (show <= 0) continue
+      const dx = who === FAR ? 26 * (1 - swap) : -26 * swap
+      pen.globalAlpha = a * show
+      pen.drawImage(mainStrip[who], x + dx, y2, w, h)
+      body(pen, x - (narrow ? 17 : 23) + dx, y2 + h / 2, narrow ? 20 : 24, INK)
+      // 응답이 같은 칸
+      const seen = phase(time, at, at + 1.3) * TRAITS
+      const hit = same(ME, who)
+      pen.fillStyle = rgba(MARK, 1)
+      let n = 0
+      for (let c = 0; c < seen; c++)
+        if (hit[c]) {
+          pen.fillRect(x + c * cell, y1 + h + 3, cell + 0.2, y2 - y1 - h - 6)
+          n++
+        }
+      text(pen, x, y2 + h + 22, view.L(`응답이 비슷한 특성 ${n}개`, `${n} traits with similar answers`), phase(time, at, at + 0.3), { size: 12.5 })
+    }
+    pen.restore()
+  }
+
+  /* ---- 다른 코호트 ---- */
+
+  function second(pen, time, view) {
+    const { other, narrow } = P
+    if (time < NEXT) return
+    const e = (i) => phase(time, NEXTSORT + 0.3 * (i / OTHERS), NEXTSORT + 0.3 * (i / OTHERS) + 1.2)
+    others.forEach((_, i) => {
+      const at = NEXT + 0.2 + 0.05 * i
+      const come = phase(time, at, at + 0.6)
+      const y = mix(other.flat[i], other.sort[i], e(i))
+      const x = other.x + 30 * (1 - come)
+      pen.globalAlpha = come
+      pen.drawImage(otherStrip[i], x, y, other.w, other.row - 1.2)
+      body(pen, x - 12, y + other.row / 2 - 0.6, other.row - 0.4, tint(INK, HUE[otherGroup[i]], e(i)))
+      pen.globalAlpha = 1
+    })
+    const a = phase(time, NEXT, NEXT + 0.6)
+    text(pen, narrow ? other.x : other.x, other.y - (narrow ? 12 : 14), view.L('독립 코호트', 'Independent cohort'), a, { size: 13, weight: 600 })
+    const done = phase(time, NEXTSORT + 1.4, NEXTSORT + 2)
+    if (done > 0) bars(pen, other.x + other.w + 5, other.sort, otherGroup, other.row, done)
+  }
+
+  /** 묶음마다의 평균 무늬. 사람들이 옮길수록 또렷해진다. */
+  function averages(pen, time, view) {
+    const { avg, seats, grid, narrow } = P
+    const a = phase(time, ROUND + 1.2, ROUND + 1.8) * (1 - phase(time, NEXT - 0.6, NEXT))
+    if (a <= 0) return
+    text(pen, avg.x, avg.y0, view.L('묶음의 평균', 'Group averages'), a, { size: 13, weight: 600 })
+    for (let g = 0; g < 4; g++) {
+      const mine = seats[0].filter((_, i) => laps[0][i] === g)
+      const y = narrow ? avg.y0 + 14 + 46 * g : Math.min(...mine) + (mine.length * grid.row) / 2 - avg.h / 2
+      laps.forEach((_, n) => {
+        const on = n ? phase(time, lapAt(n) + 1.6, lapAt(n) + 2.2) : 1
+        if (on <= 0) return
+        pen.globalAlpha = a * on
+        pen.drawImage(lapMean[n][g], avg.x, y, avg.w, avg.h)
+      })
+      pen.globalAlpha = 1
+      pen.fillStyle = rgba(HUE[g], a)
+      pen.fillRect(avg.x - 8, y, 4, avg.h)
+    }
+  }
+
+  function paint(pen, time, view) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    pen.imageSmoothingEnabled = false
+    // 견줄 것이 하나일 때는 가운데 두고, 평균이 나올 때 자리를 비켜 준다.
+    const aside = 1 - phase(time, ROUND - 0.4, ROUND + 0.6)
+    pen.save()
+    pen.translate(P.away[0] * aside, P.away[1] * aside)
+    crowd(pen, time, view)
+    pen.restore()
+    if (time < CROWD[0] + 0.35) first(pen, time, view)
+    averages(pen, time, view)
+    form(pen, time, view)
+    pair(pen, time, view)
+    second(pen, time, view)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 640] : [722, 452]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < FILL[0]) return L('보호자가 아이에 관한 설문에 답한다. 답 하나가 칸 하나가 되고, 그 특성이 뚜렷할수록 칸이 진하다.', 'A parent answers questions about a child. Each answer becomes one cell, darker when the trait is stronger.')
+      if (time < CROWD[0]) return L('특성 239개의 답이 모이면 한 사람이 띠 하나로 그려진다.', 'With answers for all 239 traits, one person becomes one strip.')
+      if (time < PAIR[0] - 0.2) return L('여러 사람의 띠를 쌓는다. 모두 같은 진단을 받았지만 띠의 무늬는 저마다 다르다. 이 그림의 응답은 모의 데이터다.', 'The strips are stacked. Everyone has the same diagnosis, yet the patterns differ. The answers here are simulated data.')
+      if (time < ROUND - 0.3) return L('두 사람의 띠를 칸마다 견준다. 노란 칸이 많을수록 응답이 비슷한 사람이다.', 'Two strips are compared cell by cell. The more yellow cells, the more alike the answers.')
+      if (time < lapAt(1) - 0.2) return L('먼저 사람들을 아무렇게나 네 묶음으로 나눈다. 묶음 안의 무늬가 아직 뒤섞여 있다.', 'People are first split into four groups at random. The patterns inside each group are still mixed.')
+      if (time < lapAt(laps.length - 1) + 1.3) return L('저마다 평균이 자기와 가장 닮은 묶음으로 옮긴다. 옮길 사람이 없을 때까지 되풀이하면 평균의 무늬가 또렷해진다.', 'Each person moves to the group whose average is closest. This repeats until no one moves, and the averages grow distinct.')
+      if (time < NEXT) return L('비슷한 응답끼리 모인 네 묶음이 드러난다. 같은 묶음 안에서도 사람마다 응답은 조금씩 다르다.', 'Four groups with similar answers appear. Even within a group, answers still differ from person to person.')
+      return L('이 연구의 네 아형은 다른 사람들이 모인 독립 코호트에서도 재현되었다. 색은 묶음을 구별할 뿐 순위가 아니다. 그림의 응답은 모의 데이터다.', 'The four subtypes in this study were also found in an independent cohort. Colors tell groups apart and are not ranks. The answers drawn here are simulated data.')
+    },
+    alt: ({ L }) => L('한 사람의 설문 응답이 특성 239개의 띠가 되고, 응답이 비슷한 사람끼리 네 묶음으로 모인다. 독립 코호트를 따로 나누어도 비슷한 네 무늬가 나온다.', 'One person’s answers become a strip of 239 traits, and people with similar answers gather into four groups. An independent cohort grouped separately shows the same four patterns.'),
+  })
+})()
+</script>
+</body>
+</html>
