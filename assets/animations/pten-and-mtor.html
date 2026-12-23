@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PTEN이 절반일 때 커지는 성장 신호</title>
+</head>
+<body>
+<noscript><img src="pten-and-mtor.png" alt="PTEN이 절반인 세포에서는 세포막에 인산이 더 많이 남아 mTOR의 신호가 커지고 세포가 더 많이 늘어난다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 40장. PTEN의 양과 mTOR 신호.
+ *
+ * 세포 밖에서 성장 신호가 수용체에 닿으면 세포막 안쪽의 지질에 인산이 하나 붙는다(PI3K가 PIP3를 만드는 일).
+ * PTEN은 그 인산을 떼어 낸다. 인산이 붙은 지질에서 신호 단백질(AKT)이 mTOR로 가고, mTOR는 세포가 단백질을 만들고
+ * 자라게 한다. 두 세포에 오는 성장 신호는 같고 PTEN의 수만 네 개와 두 개로 다르다. 남은 인산의 수, mTOR에 닿는 신호,
+ * 세포가 늘어나는 빠르기는 모두 simulate()가 이 규칙에서 계산한다. 값과 세포의 수는 설명을 위한 모식이다.
+ * 과정: DeSpenza et al. 2021 (doi:10.1016/j.tins.2021.08.007). 몸과 머리에 드러나는 특징은 22장이 다룬다.
+ */
+(() => {
+  const { clamp, mix, phase, flash, seeded } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const PTEN = [58, 142, 128]
+  const GROW = [92, 126, 178]
+  const PHOS = [226, 150, 28]
+  const MTOR = [150, 112, 168]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  // 시각(초)
+  const SIGNAL = 1.2 // 성장 신호가 오기 시작한다
+  const ENTER = 7 // PTEN이 나타난다
+  const RELAY = 13.5 // 신호 단백질과 mTOR가 나타난다
+  const COLONY = 19.5 // 세포가 늘어나는 모습이 나타난다
+  const END = 34
+
+  const SITES = 21
+  const DT = 1 / 60
+  const GATES = [0.25, 0.75] // 수용체의 자리
+  const siteX = (i) => (i + 0.5) / SITES
+
+  function simulate(count) {
+    const random = seeded(7) // 두 세포에 같은 성장 신호가 온다
+    const pick = seeded(40)
+    const marks = [] // 인산 하나하나. on에 붙고 off에 떨어진다
+    const factors = []
+    const relays = []
+    const busy = Array(SITES).fill(null)
+    const steps = Math.ceil((END + 1) / DT)
+    const pten = Array.from({ length: count }, (_, i) => ({ x: (i + 0.5) / count, target: null, wait: 0, path: new Float32Array(steps) }))
+    const log2 = new Float32Array(steps)
+    const level = new Float32Array(steps)
+    let next = SIGNAL
+    let charge = 0
+    let size = 0
+    let smooth = 0
+    for (let s = 0; s < steps; s++) {
+      const t = s * DT
+      if (t >= next) {
+        const gate = random() < 0.5 ? 0 : 1
+        const spot = random()
+        factors.push({ at: t, gate, from: random() })
+        const on = t + 1.5
+        const free = busy.map((m, i) => (m ? null : i)).filter((i) => i !== null)
+        if (free.length > 1) {
+          const site = free.sort((a, b) => Math.abs(siteX(a) - spot) - Math.abs(siteX(b) - spot))[0]
+          busy[site] = { site, gate, on, off: Infinity }
+          marks.push(busy[site])
+        }
+        next += 0.55
+      }
+      const live = marks.filter((m) => m.on <= t && m.off === Infinity)
+      if (t > ENTER + 0.8) {
+        for (const p of pten) {
+          if (p.wait > 0) {
+            p.wait -= DT
+            if (p.wait <= 0 && p.target) {
+              p.target.off = t
+              busy[p.target.site] = null
+              p.target = null
+            }
+          } else {
+            if (!p.target) {
+              const mine = live.filter((m) => m.off === Infinity && !pten.some((q) => q !== p && q.target === m))
+              p.target = mine.sort((a, b) => Math.abs(siteX(a.site) - p.x) - Math.abs(siteX(b.site) - p.x))[0] || null
+            }
+            if (p.target) {
+              const d = siteX(p.target.site) - p.x
+              const v = 0.2 * DT
+              if (Math.abs(d) <= v) {
+                p.x += d
+                p.wait = 0.8
+              } else p.x += Math.sign(d) * v
+            }
+          }
+        }
+      }
+      pten.forEach((p) => (p.path[s] = p.x))
+      smooth += (live.length - smooth) * DT * 0.9
+      level[s] = smooth
+      if (t > RELAY) {
+        charge += live.length * 0.2 * DT
+        if (charge >= 1 && live.length) {
+          charge -= 1
+          relays.push({ at: t, x: siteX(live[Math.floor(pick() * live.length)].site) })
+        }
+      }
+      if (t > COLONY) size += (0.096 + 0.0108 * smooth) * DT
+      log2[s] = size
+    }
+    return { marks, factors, relays, pten, log2, level }
+  }
+  const CELLS = [4, 2].map((n) => ({ n, ...simulate(n) }))
+  const TRAVEL = 1.5
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 732, font, narrow, panel: [[6, 6], [6, 342]], w: 338, h: 328, legend: 692 }
+      : { W: 722, H: 380, font, narrow, panel: [[8, 6], [368, 6]], w: 346, h: 336, legend: 364 }
+  }
+
+  function text(pen, x, y, str, alpha = 1, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  const disc = (pen, x, y, r, color) => {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fill()
+  }
+  function blob(pen, x, y, r, color, alpha = 1) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.beginPath()
+    for (const [dx, dy, k] of [[-0.36, 0.16, 0.6], [0.3, 0.3, 0.6], [0.08, -0.34, 0.62]]) {
+      pen.moveTo(x + (dx + k) * r, y + dy * r)
+      pen.arc(x + dx * r, y + dy * r, k * r, 0, 7)
+    }
+    pen.strokeStyle = rgba(color.map((v) => v * 0.72))
+    pen.lineWidth = 2
+    pen.stroke()
+    pen.fillStyle = rgba(color)
+    pen.fill()
+    pen.restore()
+  }
+  const phosphate = (pen, x, y, a = 1, r = 4.6) => {
+    disc(pen, x, y, r, rgba(PHOS, a))
+    pen.strokeStyle = rgba(PHOS.map((v) => v * 0.68), a)
+    pen.lineWidth = 1
+    pen.stroke()
+  }
+  const factor = (pen, x, y, a = 1) => {
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(Math.PI / 4)
+    pen.fillStyle = rgba(GROW, a)
+    pen.beginPath()
+    pen.roundRect(-5, -5, 10, 10, 2)
+    pen.fill()
+    pen.restore()
+  }
+
+  // 세포가 늘어난 자리. 둘로 나뉠 때마다 어미 세포 곁으로 갈라진다.
+  const SEATS = {
+    1: [[0, 0]],
+    2: [[-1, 0], [1, 0]],
+    4: [[-1, -1], [-1, 1], [1, -1], [1, 1]],
+    8: [[-3, -1], [-1, -1], [-3, 1], [-1, 1], [1, -1], [3, -1], [1, 1], [3, 1]],
+      }
+
+  function panel(pen, time, L, k) {
+    const c = CELLS[k]
+    const [x0, y0] = P.panel[k]
+    const { w, h } = P
+    const s = Math.min(c.log2.length - 1, Math.floor(time / DT))
+    const X = (u) => x0 + 12 + u * (w - 24)
+    const outer = y0 + 86
+    const inner = y0 + 114
+    const lip = inner + 12
+
+    // 바탕: 위는 세포 밖, 아래는 세포 안
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.15)'
+    pen.shadowBlur = 10
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x0, y0, w, h, 12)
+    pen.fill()
+    pen.restore()
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(x0, y0, w, h, 12)
+    pen.clip()
+    pen.fillStyle = '#fbf6ea'
+    pen.fillRect(x0, inner, w, h)
+
+    // 세포막
+    for (let i = 0; i < 46; i++) {
+      const x = x0 + 4 + (i * (w - 8)) / 45
+      pen.strokeStyle = 'rgba(176,152,104,0.75)'
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.moveTo(x, outer + 3)
+      pen.lineTo(x, outer + 13)
+      pen.moveTo(x, inner - 3)
+      pen.lineTo(x, inner - 13)
+      pen.stroke()
+      disc(pen, x, outer, 3.4, '#d9c48f')
+      disc(pen, x, inner, 3.4, '#d9c48f')
+    }
+    // 수용체
+    GATES.forEach((g, i) => {
+      const hit = Math.max(...c.factors.filter((f) => f.gate === i && time > f.at).slice(-2).map((f) => flash(time, f.at + 0.8, 0.9)), 0)
+      const x = X(g)
+      pen.fillStyle = '#aebfda'
+      pen.strokeStyle = rgba(GROW, 0.9)
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      pen.roundRect(x - 5, outer - 9, 10, inner - outer + 20, 5)
+      pen.fill()
+      pen.stroke()
+      pen.beginPath()
+      pen.moveTo(x - 12, outer - 19)
+      pen.quadraticCurveTo(x - 10, outer - 7, x, outer - 7)
+      pen.quadraticCurveTo(x + 10, outer - 7, x + 12, outer - 19)
+      pen.lineWidth = 4
+      pen.stroke()
+      if (hit > 0.02) disc(pen, x, inner + 6, 9, rgba(PHOS, 0.45 * hit))
+    })
+    // 성장 신호
+    for (const f of c.factors) {
+      const u = (time - f.at) / 0.8
+      if (u < 0 || time > f.at + 1.8) continue
+      const e = clamp(u) ** 1.4
+      const x = mix(x0 + 20 + f.from * (w - 40), X(GATES[f.gate]), e)
+      factor(pen, x, mix(y0 + 34, outer - 17, e), clamp(u * 5) * (1 - phase(time, f.at + 1.3, f.at + 1.8)))
+    }
+    // 막에 붙은 인산
+    for (const m of c.marks) {
+      if (time < m.on - 0.6) continue
+      const x = X(siteX(m.site))
+      if (time < m.on) {
+        const u = phase(time, m.on - 0.6, m.on)
+        phosphate(pen, mix(X(GATES[m.gate]), x, u), lip + 7 * Math.sin(Math.PI * u), clamp(u * 4))
+      } else if (time < m.off) {
+        disc(pen, x, inner, 3.8, '#c79a43')
+        phosphate(pen, x, lip)
+      } else if (time < m.off + 1) {
+        const u = (time - m.off) / 1
+        phosphate(pen, x + 9 * u, lip + 46 * u, 1 - u, 4)
+      }
+    }
+    // PTEN
+    const come = phase(time, ENTER, ENTER + 0.9)
+    c.pten.forEach((p, i) => {
+      if (come > 0) blob(pen, X(p.path[s]), mix(inner + 74, lip + 17, come) + 1.6 * Math.sin(time * 2.6 + i * 2), 10.5, PTEN, come)
+    })
+
+    // mTOR와 신호 단백질
+    const mx = x0 + 70
+    const my = y0 + 232
+    const on = phase(time, RELAY - 0.8, RELAY)
+    if (on > 0) {
+      const strong = clamp(c.level[s] / 14)
+      const lit = on * phase(time, RELAY + 1, RELAY + 2.4)
+      const halo = pen.createRadialGradient(mx, my, 14, mx, my, 30 + 34 * strong)
+      halo.addColorStop(0, rgba(PHOS, 0.9 * lit * clamp(0.25 + strong)))
+      halo.addColorStop(1, rgba(PHOS, 0))
+      disc(pen, mx, my, 30 + 34 * strong, halo)
+      for (const r of c.relays) {
+        const u = (time - r.at) / TRAVEL
+        if (u < 0 || u > 1) continue
+        const x = mix(X(r.x), mx, phase(u, 0, 0.75)) // 막을 따라온 뒤 내려간다
+        const y = mix(lip + 4, lip + 34, phase(u, 0, 0.4)) + (my - lip - 46) * phase(u, 0.55, 1)
+        disc(pen, x, y, 5.4, rgba([126, 142, 150], clamp(u * 6)))
+        phosphate(pen, x + 3.6, y - 3.2, clamp(u * 6), 2.8)
+      }
+      blob(pen, mx, my, 25, MTOR, on)
+      text(pen, mx, my + 5, 'mTOR', on, { size: 13, align: 'center', color: [255, 255, 255] })
+      const say = phase(time, 17, 17.8)
+      text(pen, mx, y0 + 302, k ? L('신호가 더 크다', 'Stronger signal') : L('기준의 신호', 'Usual signal'), say, { size: 13, align: 'center', color: k ? PHOS.map((v) => v * 0.7) : INK })
+    }
+
+    // 늘어나는 세포
+    const col = phase(time, COLONY - 0.8, COLONY)
+    if (col > 0) {
+      const cx = x0 + 142 + (w - 154) / 2
+      const cy = y0 + 236
+      pen.save()
+      pen.shadowColor = `rgba(28,52,56,${0.18 * col})`
+      pen.shadowBlur = 6
+      pen.fillStyle = rgba([255, 255, 255], col)
+      pen.beginPath()
+      pen.roundRect(x0 + 142, y0 + 176, w - 154, 146, 9)
+      pen.fill()
+      pen.restore()
+      const g = c.log2[s]
+      const n = 2 ** Math.min(3, Math.floor(g))
+      const frac = clamp(g - Math.log2(n))
+      const split = Math.log2(n) > 0 ? phase(frac, 0, 0.16) : 1
+      const unit = 22
+      // mTOR가 만들게 한 단백질이 세포의 재료가 된다
+      for (const r of c.relays) {
+        const u = (time - r.at - TRAVEL) / 1.1
+        if (u < 0 || u > 1 || time < COLONY) continue
+        const reach = x0 + 150
+        disc(pen, mix(mx + 22, reach, u), my + 4 * Math.sin(u * 9 + r.x * 30), 3, rgba([176, 140, 84], clamp(4 * u) * clamp(5 - 5 * u)))
+      }
+      SEATS[n].forEach((q, i) => {
+        const mother = n > 1 ? SEATS[n / 2][i >> 1] : q
+        const x = cx + unit * mix(mother[0] * (n === 8 ? 2 : 1), q[0], split)
+        const y = cy + unit * mix(mother[1], q[1], split)
+        const r = 15 * Math.sqrt(2 ** frac) * mix(1.2, 1, split)
+        disc(pen, x, y, r, rgba([246, 238, 250], col))
+        pen.strokeStyle = rgba(MTOR, 0.95 * col)
+        pen.lineWidth = 1.5
+        pen.stroke()
+        disc(pen, x, y, r * 0.42, rgba([146, 166, 200], 0.95 * col))
+      })
+      text(pen, cx, y0 + 312, L('같은 시간 동안 늘어난 세포', 'Cells after the same time'), col, { size: 12, align: 'center' })
+    }
+    pen.restore()
+    text(pen, x0 + 14, y0 + 23, k ? L('PTEN 복사본이 하나만 일하는 세포', 'Cell with one working PTEN copy') : L('PTEN 복사본이 둘 다 일하는 세포', 'Cell with two working PTEN copies'), 1, { size: 13.5 })
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, narrow, legend } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    panel(pen, time, L, 0)
+    panel(pen, time, L, 1)
+    const y = legend
+    const xs = narrow ? [18, 128, 226] : [24, 138, 232]
+    factor(pen, xs[0], y - 4)
+    text(pen, xs[0] + 11, y, L('성장 신호', 'Growth signal'), 1, { size: 12, weight: 400 })
+    phosphate(pen, xs[1], y - 4)
+    text(pen, xs[1] + 9, y, L('인산', 'Phosphate'), 1, { size: 12, weight: 400 })
+    blob(pen, xs[2], y - 4, 8, PTEN)
+    text(pen, xs[2] + 13, y, 'PTEN', 1, { size: 12, weight: 400 })
+    const [gx, gy] = narrow ? [18, y + 24] : [316, y]
+    const relay = phase(time, RELAY - 0.8, RELAY)
+    disc(pen, gx, gy - 4, 5.4, rgba([126, 142, 150], relay))
+    text(pen, gx + 11, gy, L('mTOR로 가는 신호 단백질', 'Protein carrying the signal to mTOR'), relay, { size: 12, weight: 400 })
+    text(pen, narrow ? 338 : 710, gy, L('수와 크기는 모식', 'Schematic'), 1, { size: 12, weight: 400, align: 'right' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 732] : [722, 380]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 3.6) return L('세포막을 옆에서 본 모습이다. 위가 세포 밖, 아래가 세포 안이다. 두 세포에 같은 성장 신호가 온다.', 'A side view of the cell membrane, with the outside above and the inside below. Both cells receive the same growth signals.')
+      if (time < ENTER) return L('성장 신호가 수용체에 닿을 때마다 막의 안쪽에 인산이 하나 붙는다. 인산은 세포에 자라라고 알리는 표시다.', 'Each time a signal reaches a receptor, a phosphate is added to the inner side of the membrane. It is a mark that tells the cell to grow.')
+      if (time < RELAY - 0.6) return L('PTEN은 막을 따라다니며 이 인산을 떼어 낸다. 복사본이 하나만 일하면 PTEN이 절반이어서 인산이 더 많이 남는다.', 'PTEN moves along the membrane and removes the phosphates. With one working copy there is half as much PTEN, so more phosphates remain.')
+      if (time < COLONY - 0.6) return L('인산이 붙은 자리에서 신호가 mTOR로 간다. mTOR는 세포가 단백질을 만들고 자라게 하는 단백질이다. PTEN이 적은 쪽에서 신호가 더 자주 닿는다.', 'From each phosphate, a signal goes to mTOR, the protein that makes a cell build protein and grow. It arrives more often in the cell with less PTEN.')
+      if (time < 28.5) return L('mTOR의 신호가 크면 세포가 더 빨리 자라고 더 자주 나뉜다.', 'With a stronger mTOR signal, cells grow faster and divide more often.')
+      return L('같은 시간이 지나면 PTEN이 절반인 쪽에 세포가 더 많다. PTEN은 성장 신호를 낮추는 브레이크이고, 그 양이 성장의 빠르기를 정한다.', 'After the same time, there are more cells where PTEN is halved. PTEN is a brake on the growth signal, and its amount sets the pace of growth.')
+    },
+    alt: ({ L }) =>
+      L(
+        '두 세포의 막을 견주는 그림. 성장 신호는 같지만 PTEN이 절반인 세포에서는 인산이 더 많이 남고, mTOR에 닿는 신호가 커져 세포가 더 많이 늘어난다.',
+        'Two cells compared at the membrane. Growth signals are the same, but where PTEN is halved more phosphates remain, mTOR receives a stronger signal, and more cells form.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

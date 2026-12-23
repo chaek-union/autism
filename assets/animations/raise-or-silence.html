@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>변이의 성격에 따라 달라지는 치료 방향</title>
+</head>
+<body>
+<noscript><img src="raise-or-silence.png" alt="반수 불충분에서는 발현을 높일 때, 우성 음성에서는 변이 복사본만 끌 때 일하는 복합체가 더 많이 늘어난다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 40장. 변이의 방향을 먼저 알아야 하는 까닭.
+ *
+ * mixed-complexes의 두 세포(반수 불충분, 우성 음성)에 두 방법을 똑같이 써 본다. 규칙도 같다. 단백질 네 개가 모여
+ * 복합체가 되고 변이 단백질이 하나라도 끼면 일하지 못한다.
+ *   발현을 높인다: 두 복사본이 만드는 양이 모두 두 배가 된다. 반수 불충분 8 -> 16, 우성 음성 32개 중 1/16인 2.
+ *   변이 복사본만 끈다: 변이 복사본의 mRNA가 없어진다. 반수 불충분은 그대로 8, 우성 음성은 변이가 없는 8.
+ * 수는 table()이 이항분포에서 계산한다. 원리를 보이는 모식이고 실제 치료의 효과가 아니다.
+ * mRNA를 없애는 방법(안티센스 올리고뉴클레오티드)이 작동하는 과정은 42장이 다룬다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const GOOD = [58, 142, 128]
+  const VARIANT = [214, 106, 84]
+  const STOP = [150, 163, 168]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  // 시각(초)
+  const START = [0.6, 6.6, 15.2] // 치료 전, 발현을 높임, 변이 복사본만 끔
+  const RUN = 5.6 // 한 줄에서 복합체가 만들어지는 시간
+  const BEST = 24.6
+  const END = 32
+  const FLY = 1.1
+
+  const choose = (n, k) => (k ? (choose(n, k - 1) * (n - k + 1)) / k : 1)
+  const shuffle = (list, random) => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[list[i], list[j]] = [list[j], list[i]]
+    }
+    return list
+  }
+  /** good, bad: 두 복사본이 만드는 양(복사본 하나의 보통 양을 1로 본다) */
+  const table = (good, bad) => {
+    const n = 8 * (good + bad)
+    const p = bad / (good + bad)
+    return Array.from({ length: 5 }, (_, v) => Math.round(n * choose(4, v) * p ** v * (1 - p) ** (4 - v)))
+  }
+  // [줄][열] 두 복사본이 만드는 양
+  const DOSE = [
+    [[1, 0], [1, 1]],
+    [[2, 0], [2, 2]],
+    [[1, 0], [1, 0]],
+  ]
+  const CELLS = DOSE.map((row, r) =>
+    row.map(([good, bad], c) => {
+      const random = seeded(70 + 7 * r + c)
+      const makeup = shuffle(table(good, bad).flatMap((m, v) => Array(m).fill(v)), random)
+      return makeup.map((variants, j) => {
+        const at = START[r] + 1 + (j / makeup.length) * (RUN - 2.6)
+        const kinds = shuffle([0, 1, 2, 3].map((i) => i < variants), random)
+        const parts = kinds.map((bad, i) => ({ bad, at: at + i * 0.13, bend: (random() - 0.5) * 2 }))
+        return { variants, parts, done: at + 0.39 + FLY }
+      })
+    })
+  )
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 706, font, narrow, col: [6, 178], w: 166, row: [66, 284, 502], h: 194, gene: [10, 26], gap: 27, helix: 56, rna: 72, grid: [8, 76], pitch: 18.8, r: 3.9, num: [150, 182] }
+      : { W: 722, H: 506, font, narrow, col: [96, 412], w: 302, row: [42, 196, 350], h: 146, gene: [12, 40], gap: 44, helix: 62, rna: 28, grid: [122, 12], pitch: 21.4, r: 4.5, num: [290, 132] }
+  }
+
+  function text(pen, x, y, str, alpha = 1, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  /** 단백질 하나. 변이가 있으면 모난 모양이다. */
+  function unit(pen, x, y, r, bad, turn, alpha = 1) {
+    const color = bad ? VARIANT : GOOD
+    pen.beginPath()
+    if (bad) {
+      const q = 0.36 * r
+      const at = (px, py) => [x + px * Math.cos(turn) - py * Math.sin(turn), y + px * Math.sin(turn) + py * Math.cos(turn)]
+      const b = 0.9 * r
+      pen.moveTo(...at(0, -b))
+      for (const [cx, cy, nx, ny] of [[b, -b, b, 0], [b, b, 0, b], [-b, b, -b, 0], [-b, -b, 0, -b]]) pen.arcTo(...at(cx, cy), ...at(nx, ny), q)
+      pen.closePath()
+    } else pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fillStyle = rgba(color, alpha)
+    pen.fill()
+    pen.strokeStyle = rgba(color.map((v) => v * 0.7), alpha)
+    pen.lineWidth = 0.9
+    pen.stroke()
+  }
+  function helix(pen, x, y, w, color, change) {
+    const amp = 5
+    const turn = 16 / Math.PI
+    const at = (px, s) => y + s * amp * Math.sin(px / turn)
+    pen.lineCap = 'round'
+    for (let i = 0; i * 4 <= w; i++) {
+      const hit = change && i === 6
+      pen.strokeStyle = hit ? rgba([190, 72, 48]) : rgba(color, 0.42)
+      pen.lineWidth = hit ? 3.2 : 1
+      pen.beginPath()
+      pen.moveTo(x + i * 4, at(i * 4, 1))
+      pen.lineTo(x + i * 4, at(i * 4, -1))
+      pen.stroke()
+    }
+    for (const s of [1, -1]) {
+      pen.strokeStyle = rgba(color, s > 0 ? 1 : 0.65)
+      pen.lineWidth = 2
+      pen.beginPath()
+      for (let px = 0; px <= w; px += 1.5) pen.lineTo(x + px, at(px, s))
+      pen.stroke()
+    }
+  }
+  /** 복사본에서 나온 mRNA. cut이 커지면 조각나 사라진다. */
+  function rna(pen, x, y, w, color, alpha, cut) {
+    if (alpha <= 0) return
+    const pieces = 4
+    for (let k = 0; k < pieces; k++) {
+      const a = (k * w) / pieces
+      const b = ((k + 1) * w) / pieces
+      const dx = cut * (k - 1.5) * 3.4
+      const dy = cut * (k % 2 ? 4 : -3)
+      pen.strokeStyle = rgba(color, alpha * (1 - 0.72 * cut))
+      pen.lineWidth = 1.9
+      pen.beginPath()
+      for (let px = a; px <= b - cut * 4 + 0.01; px += 1) pen.lineTo(x + px + dx, y + dy + 1.8 * Math.sin(px / 2.9))
+      pen.stroke()
+    }
+  }
+
+  function cell(pen, time, L, r, c) {
+    const { w, h, narrow, pitch } = P
+    const x0 = P.col[c]
+    const y0 = P.row[r]
+    const come = phase(time, START[r] - 0.5, START[r] + 0.2)
+    const best = (r === 1 && c === 0) || (r === 2 && c === 1)
+    const lit = best ? phase(time, BEST, BEST + 0.8) : 0
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.14)'
+    pen.shadowBlur = 8
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x0, y0, w, h, 12)
+    pen.fill()
+    pen.restore()
+    if (lit > 0) {
+      pen.strokeStyle = rgba(MARK, lit)
+      pen.lineWidth = 4
+      pen.stroke()
+    }
+    if (come <= 0) return
+    pen.save()
+    pen.globalAlpha = come
+
+    // 두 복사본과 mRNA
+    const [gx, gy] = P.gene
+    const spots = []
+    for (const i of [0, 1]) {
+      const x = x0 + gx
+      const y = y0 + gy + i * P.gap
+      const color = i === 0 ? GOOD : c === 0 ? STOP : [206, 128, 108]
+      helix(pen, x, y, P.helix, color, i === 1)
+      const rx = narrow ? x + P.rna : x
+      const ry = (k) => (narrow ? y - 4 + k * 9 : y + 14 + k * 8)
+      const rw = narrow ? 58 : P.helix
+      const makes = i === 0 || c === 1
+      const strands = r === 1 ? 2 : 1
+      if (makes) {
+        for (let k = 0; k < strands; k++) {
+          const a = phase(time, START[r] + 0.2 + k * 0.4, START[r] + 0.8 + k * 0.4)
+          const cut = r === 2 && i === 1 ? phase(time, START[2] + 1, START[2] + 2) : 0
+          const yy = strands === 1 && narrow ? y : ry(k)
+          rna(pen, rx, yy, rw, i ? VARIANT : GOOD, a, cut)
+          spots[i] = [rx + rw, yy]
+        }
+      }
+      if (r === 2 && i === 1 && c === 1) text(pen, narrow ? rx : x + P.helix + 6, narrow ? y - 10 : y + 18, L('꺼짐', 'off'), phase(time, START[2] + 1.6, START[2] + 2.2), { size: 11.5, color: VARIANT.map((v) => v * 0.8) })
+      if (c === 0 && i === 1) text(pen, narrow ? rx + 2 : x, narrow ? y + 4 : y + 19, L('멈춤', 'stopped'), 1, { size: 11.5, color: [108, 122, 128] })
+    }
+
+    // 복합체
+    const [bx, by] = P.grid
+    let working = 0
+    CELLS[r][c].forEach((q, j) => {
+      const cx = x0 + bx + ((j % 8) + 0.5) * pitch
+      const cy = y0 + by + (Math.floor(j / 8) + 0.5) * pitch * 1.06
+      const ok = q.variants === 0
+      const on = ok ? phase(time, q.done, q.done + 0.4) : 0
+      if (ok && time > q.done + 0.2) working++
+      if (on > 0) {
+        pen.fillStyle = rgba([205, 232, 226], on)
+        pen.beginPath()
+        pen.arc(cx, cy, pitch * 0.485, 0, 7)
+        pen.fill()
+        pen.strokeStyle = rgba(GOOD, on)
+        pen.lineWidth = 1.2
+        pen.stroke()
+      }
+      const spin = ok ? Math.max(0, time - q.done) * 0.75 : 0
+      q.parts.forEach((p, i) => {
+        if (time < p.at) return
+        const u = phase(time, p.at, p.at + FLY)
+        const a = Math.PI / 4 + (i * Math.PI) / 2 + spin
+        const [sx, sy] = spots[p.bad ? 1 : 0]
+        const x = mix(sx, cx + Math.cos(a) * P.r, u)
+        const y = mix(sy, cy + Math.sin(a) * P.r, u) + Math.sin(Math.PI * u) * 9 * p.bend
+        unit(pen, x, y, P.r * 0.86, p.bad, a + (1 - u) * 4 * p.bend, clamp(u * 8))
+      })
+    })
+    const [nx, ny] = P.num
+    text(pen, x0 + nx, y0 + ny, String(working), phase(time, START[r] + 1.8, START[r] + 2.4), { size: narrow ? 22 : 25, align: 'right', color: DEEP })
+    text(pen, x0 + nx - (narrow ? 32 : 37), y0 + ny - 1, L('일하는 복합체', 'Working'), phase(time, START[r] + 1.8, START[r] + 2.4), { size: 12, weight: 400, align: 'right' })
+    pen.restore()
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const cols = [[L('반수 불충분', 'Haploinsufficiency'), L('한 복사본이 멈춤', 'One copy stopped')], [L('우성 음성', 'Dominant negative'), L('변이 단백질이 섞임', 'Variant protein mixes in')]]
+    cols.forEach(([a, b], c) => {
+      if (narrow) {
+        text(pen, P.col[c] + 8, 20, a, 1, { size: 13.5, color: DEEP })
+        text(pen, P.col[c] + 8, 37, b, 1, { size: 12, weight: 400 })
+      } else {
+        text(pen, P.col[c] + 6, 26, a, 1, { size: 14, color: DEEP })
+        pen.font = `600 14px ${P.font}`
+        const gap = pen.measureText(a).width + 14
+        text(pen, P.col[c] + gap, 26, b, 1, { size: 12, weight: 400 })
+      }
+    })
+    const rows = [
+      [L('치료 전', 'Before'), ''],
+      [L('두 복사본의', 'Raise output'), L('발현을 높인다', 'of both copies')],
+      [L('변이 복사본만', 'Silence only'), L('끈다', 'the variant')],
+    ]
+    rows.forEach(([a, b], r) => {
+      const on = phase(time, START[r] - 0.8, START[r] - 0.1)
+      if (narrow) text(pen, 14, P.row[r] - 7, `${a} ${b}`.trim(), on, { size: 13 })
+      else {
+        const y = P.row[r] + P.h / 2
+        if (!b) text(pen, 12, y + 4, a, on, { size: 13 })
+        else {
+          text(pen, 12, y - 5, a, on, { size: L(13, 12) })
+          text(pen, 12, y + 13, b, on, { size: L(13, 11.5) })
+        }
+      }
+    })
+    for (let r = 0; r < 3; r++) for (const c of [0, 1]) cell(pen, time, L, r, c)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 706] : [722, 506]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < START[1] - 0.6) return L('왼쪽 세포는 한 복사본이 멈춰 단백질이 모자라고, 오른쪽 세포는 변이 단백질이 복합체에 끼어 있다.', 'The left cell is short of protein because one copy has stopped. In the right cell, variant protein sits in the complexes.')
+      if (time < START[1] + 5) return L('먼저 두 세포 모두 유전자가 만드는 양을 두 배로 높여 본다.', 'First, double how much the genes make in both cells.')
+      if (time < START[2] - 0.6) return L('왼쪽은 8개에서 16개가 되어 기준을 채운다. 오른쪽은 변이 단백질도 함께 늘어 2개에 그친다.', 'The left cell goes from 8 to 16, the usual number. In the right cell the variant protein doubles too, so only 2 work.')
+      if (time < START[2] + 5) return L('이번에는 변이 복사본에서 나온 mRNA만 없애, 변이 단백질이 만들어지지 않게 한다.', 'Now remove only the mRNA from the variant copy, so that no variant protein is made.')
+      if (time < BEST - 0.2) return L('오른쪽은 1개에서 8개로 늘어난다. 왼쪽은 멈춘 복사본에 끌 것이 없어 그대로 8개다.', 'The right cell goes from 1 to 8. The left cell has nothing to switch off in its stopped copy, so it stays at 8.')
+      return L('같은 치료가 한쪽에는 맞고 다른 쪽에는 맞지 않는다. 그래서 치료를 고르기 전에 변이가 어떤 성격인지 먼저 알아야 한다.', 'The same treatment suits one cell and not the other. That is why the nature of a variant must be known before a treatment is chosen.')
+    },
+    alt: ({ L }) =>
+      L(
+        '두 방법을 두 세포에 써 본 표. 반수 불충분에서는 발현을 높이면 일하는 복합체가 8개에서 16개가 되고 변이 복사본을 끄면 그대로 8개다. 우성 음성에서는 발현을 높이면 1개에서 2개, 변이 복사본만 끄면 8개가 된다.',
+        'Two treatments tried in two cells. In haploinsufficiency, raising output takes working complexes from 8 to 16 and silencing leaves 8. In the dominant-negative cell, raising output takes them from 1 to 2, and silencing the variant copy gives 8.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

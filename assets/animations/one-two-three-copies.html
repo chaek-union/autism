@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같은 영역의 복사본이 하나, 둘, 셋일 때</title>
+</head>
+<body>
+<noscript><img src="one-two-three-copies.png" alt="16p11.2 영역의 복사본이 하나인 사람들은 머리 둘레의 평균이 크고 셋인 사람들은 작으며, 자폐 진단은 양쪽에 모두 있다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 40장. 16p11.2 결실과 중복의 거울상.
+ *
+ * 세 줄은 이 영역의 복사본이 하나, 둘, 셋인 경우다. 복사본 하나가 단백질 한 줄을 만든다.
+ * 머리 둘레: Steinman et al. 2016 (doi:10.1002/ajmg.a.37820). 나이와 성별을 맞춘 z 값의 평균과 표준편차는
+ *   결실 127명 1.4±1.3, 중복 103명 -0.3±1.4. 점은 이 평균과 표준편차의 정규분포에서 같은 간격으로 뽑았다.
+ *   가운데 줄은 기준이 되는 일반 인구(평균 0, 표준편차 1)이다.
+ * 자폐 진단: Niarchou et al. 2019 (doi:10.1038/s41398-018-0339-8). 결실 217명의 22%, 중복 114명의 26%.
+ * 염색체의 길이와 자리는 16번 염색체(90백만 염기, 영역은 약 30백만)의 비율이고, 영역의 크기는 보이도록 키웠다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const REGION = [150, 112, 168]
+  const HEAD = [92, 126, 178]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  // 시각(초)
+  const CHANGE = [3.4, 4.8]
+  const MAKE = 6.6
+  const PEOPLE = [12, 17.8]
+  const MEAN = [18.8, 20.4]
+  const AUTISM = [25.4, 28]
+  const END = 33
+
+  const ROWS = [
+    { copies: 1, mean: 1.4, sd: 1.3, n: 127, autism: 22 },
+    { copies: 2, mean: 0, sd: 1, n: 115 },
+    { copies: 3, mean: -0.3, sd: 1.4, n: 103, autism: 26 },
+  ]
+  /** 정규분포의 누적확률이 p인 값 */
+  const quantile = (p) => {
+    let a = -6
+    let b = 6
+    const cdf = (x) => {
+      const t = 1 / (1 + 0.2316419 * Math.abs(x))
+      const d = 0.3989422804 * Math.exp((-x * x) / 2)
+      const q = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
+      return x > 0 ? 1 - q : q
+    }
+    for (let i = 0; i < 40; i++) {
+      const m = (a + b) / 2
+      if (cdf(m) < p) a = m
+      else b = m
+    }
+    return (a + b) / 2
+  }
+  const BIN = 0.2
+  ROWS.forEach((row, k) => {
+    const random = seeded(31 + k)
+    const rank = {}
+    row.people = Array.from({ length: row.n }, (_, i) => ({ z: row.mean + row.sd * quantile((i + 0.5) / row.n), order: random() }))
+      .sort((a, b) => a.order - b.order)
+      .map((p, i) => {
+        const bin = Math.round(p.z / BIN)
+        rank[bin] = (rank[bin] || 0) + 1
+        return { bin, up: rank[bin] - 1, at: mix(PEOPLE[0], PEOPLE[1] - 0.7, i / row.n) }
+      })
+    // 100명 가운데 진단을 받은 사람의 자리
+    const seats = Array.from({ length: 100 }, (_, i) => i).sort(() => 0)
+    for (let i = 99; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[seats[i], seats[j]] = [seats[j], seats[i]]
+    }
+    row.found = new Set(seats.slice(0, row.autism || 0))
+  })
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 694, narrow, font, top: 8, rowH: 212, card: [6, 338], label: [18, 23], chr: [30, 50], chrTop: 34, chrLen: 76, pile: [82, 100], pitch: 18, base: 204, axis: [24, 326], dot: 5, grid: [240, 34], cell: 8.8 }
+      : { W: 722, H: 482, narrow, font, top: 34, rowH: 134, card: [10, 702], label: [24, 23], chr: [40, 64], chrTop: 33, chrLen: 76, pile: [112, 102], pitch: 21, base: 122, axis: [246, 562], dot: 5.3, grid: [596, 29], cell: 8.9 }
+    P.x = (z) => mix(P.axis[0], P.axis[1], (z + 4.6) / 9.9)
+  }
+
+  function text(pen, x, y, str, alpha = 1, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  const disc = (pen, x, y, r, color) => {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fill()
+  }
+
+  /** 접힌 단백질 하나 */
+  function protein(pen, x, y, r, color) {
+    pen.beginPath()
+    for (const [dx, dy, k] of [[-0.36, 0.16, 0.6], [0.3, 0.3, 0.6], [0.08, -0.34, 0.62]]) {
+      pen.moveTo(x + (dx + k) * r, y + dy * r)
+      pen.arc(x + dx * r, y + dy * r, k * r, 0, 7)
+    }
+    pen.strokeStyle = rgba(color.map((v) => v * 0.72))
+    pen.lineWidth = 1.8
+    pen.stroke()
+    pen.fillStyle = rgba(color)
+    pen.fill()
+  }
+
+  /** 16번 염색체 하나. copies는 이 염색체에 있는 영역의 수(움직이는 동안은 소수) */
+  function chromosome(pen, x, top, copies, glow) {
+    const w = P.narrow ? 12 : 14
+    const len = P.chrLen
+    const block = P.narrow ? 10 : 11
+    const at = 0.33 * len // 영역의 자리
+    const total = len - block + block * copies
+    const y0 = top + (block * (1 - Math.min(copies, 1))) / 2
+    const cen = y0 + at + block * copies + 0.05 * len // 동원체
+    const p = new Path2D()
+    p.roundRect(x - w / 2, y0, w, cen - y0, w / 2)
+    p.roundRect(x - w / 2, cen, w, y0 + total - cen, w / 2)
+    pen.fillStyle = '#c3cfd4'
+    pen.fill(p)
+    pen.save()
+    pen.clip(p)
+    pen.fillStyle = 'rgba(92,112,122,0.4)'
+    for (const [a, b] of [[0.09, 0.05], [0.2, 0.05], [0.5, 0.09], [0.68, 0.05], [0.84, 0.07]]) pen.fillRect(x - w / 2, y0 + a * len + (a > 0.33 ? block * (copies - 1) : 0), w, b * len)
+    pen.restore()
+    const blocks = []
+    for (let i = 0; i < Math.ceil(copies - 1e-6); i++) {
+      const h = block * clamp(copies - i)
+      const y = y0 + at + block * i
+      pen.fillStyle = rgba(REGION)
+      pen.fillRect(x - w / 2 - 1, y + 0.5, w + 2, Math.max(0, h - 1))
+      if (glow > 0) {
+        pen.strokeStyle = rgba(MARK, glow)
+        pen.lineWidth = 2.4
+        pen.strokeRect(x - w / 2 - 2, y, w + 4, h)
+      }
+      blocks.push([x + w / 2, y + h / 2])
+    }
+    if (copies < 0.5) {
+      // 빠진 자리
+      const a = clamp(1 - 2 * copies)
+      pen.strokeStyle = rgba(REGION, a)
+      pen.lineWidth = 1.8
+      pen.beginPath()
+      pen.moveTo(x - w / 2 - 4, y0 + at)
+      pen.lineTo(x + w / 2 + 4, y0 + at)
+      pen.stroke()
+    }
+    return blocks
+  }
+
+  function row(pen, time, L, k) {
+    const { narrow, pitch } = P
+    const r = ROWS[k]
+    const y = P.top + k * P.rowH + (narrow ? 0 : 6)
+    const h = P.rowH - 8
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.13)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(P.card[0], y, P.card[1], h, 9)
+    pen.fill()
+    pen.restore()
+
+    const go = phase(time, ...CHANGE)
+    const names = [L('결실, 복사본 1개', 'Deletion, 1 copy'), L('복사본 2개', '2 copies'), L('중복, 복사본 3개', 'Duplication, 3 copies')]
+    if (k === 1) text(pen, P.label[0], y + P.label[1], names[1])
+    else {
+      text(pen, P.label[0], y + P.label[1], names[1], 1 - go)
+      text(pen, P.label[0], y + P.label[1], names[k], go, { color: REGION.map((v) => v * 0.78) })
+    }
+
+    // 염색체와 단백질
+    const glow = time < CHANGE[0] ? phase(time, 0.8, 1.4) * (1 - phase(time, 2.8, 3.3)) : 0
+    const second = k === 0 ? 1 - go : k === 2 ? 1 + go : 1
+    const blocks = [...chromosome(pen, P.chr[0], y + P.chrTop, 1, glow), ...chromosome(pen, P.chr[1], y + P.chrTop, second, glow)]
+    const [px, base] = P.pile
+    const floor = y + base
+    const show = phase(time, MAKE - 0.8, MAKE - 0.1)
+    if (show > 0) {
+      pen.strokeStyle = rgba(INK, 0.35 * show)
+      pen.lineWidth = 1.2
+      pen.beginPath()
+      pen.moveTo(px - 4, floor + 1)
+      pen.lineTo(px + 4 * pitch + 4, floor + 1)
+      pen.stroke()
+    }
+    for (let c = 0; c < r.copies && blocks[c]; c++) {
+      for (let i = 0; i < 4; i++) {
+        const at = MAKE + i * 0.95 + c * 0.24
+        if (time < at) continue
+        const u = phase(time, at, at + 0.9)
+        const x = mix(blocks[c][0], px + (i + 0.5) * pitch, u)
+        const yy = mix(blocks[c][1], floor - (c + 0.5) * pitch, u) - 14 * Math.sin(Math.PI * u)
+        protein(pen, x, yy, pitch * 0.44 * mix(0.45, 1, u), DEEP.map((v, j) => mix(v, [58, 142, 128][j], 0.6)))
+      }
+    }
+    const line = phase(time, MAKE + 3.6, MAKE + 4.3)
+    if (line > 0) {
+      const ly = floor - 2 * pitch
+      pen.strokeStyle = rgba(INK, 0.9 * line)
+      pen.lineWidth = 1.5
+      pen.setLineDash([5, 3.5])
+      pen.beginPath()
+      pen.moveTo(px - 6, ly)
+      pen.lineTo(px + 4 * pitch + 6, ly)
+      pen.stroke()
+      pen.setLineDash([])
+      const words = [L('기준의 절반', 'Half the usual'), L('기준', 'Usual amount'), L('기준의 1.5배', '1.5 times')]
+      text(pen, px + 2 * pitch, floor + 15, words[k], line, { size: 12, align: 'center' })
+    }
+
+    // 머리 둘레의 분포
+    const base2 = y + P.base - (narrow ? 14 : 12)
+    const axis = phase(time, 0.3, 1)
+    if (axis > 0) {
+      pen.strokeStyle = rgba(INK, 0.35 * axis)
+      pen.lineWidth = 1.2
+      pen.beginPath()
+      pen.moveTo(P.axis[0], base2 + 1)
+      pen.lineTo(P.axis[1], base2 + 1)
+      pen.stroke()
+      pen.strokeStyle = rgba(INK, 0.55 * axis)
+      pen.lineWidth = 1.3
+      pen.setLineDash([3, 3])
+      pen.beginPath()
+      pen.moveTo(P.x(0), base2 - (narrow ? 68 : 82))
+      pen.lineTo(P.x(0), base2 + (narrow ? 5 : 20))
+      pen.stroke()
+      pen.setLineDash([])
+    }
+    const hue = k === 1 ? [140, 156, 158] : HEAD
+    for (const p of r.people) {
+      if (time < p.at) break
+      const u = clamp((time - p.at) / 0.6)
+      const ty = base2 - (p.up + 0.5) * P.dot
+      disc(pen, P.x(p.bin * BIN), mix(base2 - (narrow ? 70 : 92), ty, u * u), P.dot * 0.44, rgba(hue, clamp(u * 3)))
+    }
+    const m = phase(time, ...MEAN)
+    if (m > 0 && k !== 1) {
+      const x = P.x(mix(0, r.mean, m))
+      const my = base2 - (narrow ? 60 : 72)
+      // 일반 인구의 평균에서 이 집단의 평균까지 옮겨 간 거리
+      const dark = rgba(HEAD.map((v) => v * 0.62), clamp(m * 4))
+      pen.strokeStyle = pen.fillStyle = dark
+      pen.lineWidth = 4
+      pen.beginPath()
+      pen.moveTo(P.x(0), my)
+      pen.lineTo(x, my)
+      pen.stroke()
+      pen.beginPath()
+      pen.moveTo(x - 6, my - 6)
+      pen.lineTo(x + 6, my - 6)
+      pen.lineTo(x, my + 8)
+      pen.closePath()
+      pen.fill()
+      const right = r.mean > 0
+      text(pen, x + (right ? 11 : -11), my + 4, right ? L('평균이 크다', 'Larger on average') : L('평균이 조금 작다', 'Slightly smaller'), phase(time, MEAN[1] - 0.4, MEAN[1] + 0.3), { size: 12, align: right ? 'left' : 'right', color: HEAD.map((v) => v * 0.66) })
+    }
+    if (k === 1) text(pen, P.x(0) - 7, base2 - (narrow ? 57 : 69), L('일반 인구', 'General population'), axis, { size: 12, align: 'right' })
+
+    // 자폐 진단
+    if (r.autism) {
+      const a = phase(time, AUTISM[0] - 1, AUTISM[0] - 0.3)
+      if (a > 0) {
+        const [gx, gy] = P.grid
+        const lit = mix(0, 100, phase(time, ...AUTISM))
+        for (let i = 0; i < 100; i++) {
+          const on = r.found.has(i) && i < lit
+          disc(pen, gx + ((i % 10) + 0.5) * P.cell, y + gy + (Math.floor(i / 10) + 0.5) * P.cell, P.cell * 0.38, on ? rgba(DEEP, a) : rgba([176, 188, 190], 0.75 * a))
+        }
+        const s = L(`100명 중 ${r.autism}명`, `${r.autism} in 100`)
+        if (narrow) text(pen, gx + 10 * P.cell, y + 23, L(`자폐 진단, ${s}`, `Autism: ${s}`), phase(time, AUTISM[1] - 0.4, AUTISM[1] + 0.3), { size: 12.5, align: 'right', color: DEEP })
+        else text(pen, gx + 5 * P.cell, y + gy - 9, s, phase(time, AUTISM[1] - 0.4, AUTISM[1] + 0.3), { size: 12.5, align: 'center', color: DEEP })
+      }
+    }
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const axis = phase(time, 0.3, 1)
+    const late = phase(time, AUTISM[0] - 1, AUTISM[0] - 0.3)
+    for (let k = 0; k < 3; k++) row(pen, time, L, k)
+    if (!narrow) {
+      text(pen, 24, 24, L('16번 염색체 한 쌍', 'Chromosome 16'), 1, { size: 13 })
+      text(pen, P.pile[0] + 2 * P.pitch + 18, 24, L('단백질', 'Protein'), phase(time, MAKE - 0.8, MAKE - 0.1), { size: 13, align: 'center' })
+      text(pen, P.x(0.35), 24, L('머리 둘레', 'Head size'), axis, { size: 13, align: 'center' })
+      text(pen, P.grid[0] + 5 * P.cell, 24, L('자폐 진단', 'Autism diagnosis'), late, { size: 13, align: 'center' })
+    }
+    // 축의 이름
+    const y = H - (narrow ? 34 : 14)
+    const y2 = narrow ? H - 12 : y
+    text(pen, P.axis[0], y, L('작다', 'Smaller'), axis, { size: 12, weight: 400 })
+    text(pen, P.axis[1], y, L('크다', 'Larger'), axis, { size: 12, weight: 400, align: 'right' })
+    text(pen, P.x(0), y, narrow ? L('머리 둘레', 'Head size') : L('일반 인구의 평균', 'Population average'), axis, { size: 12, weight: narrow ? 600 : 400, align: 'center' })
+    if (narrow) {
+      disc(pen, P.axis[0] + 4, y2 - 4, 3, rgba(HEAD, axis))
+      text(pen, P.axis[0] + 13, y2, L('점 하나가 한 사람', 'One dot is one person'), axis, { size: 12, weight: 400 })
+    } else {
+      disc(pen, 594, y - 4, 3, rgba(HEAD, axis))
+      text(pen, 602, y, L('점 하나가 한 사람', 'One dot, one person'), axis, { size: 12, weight: 400 })
+    }
+    // 영역의 이름
+    const name = phase(time, 0.8, 1.4)
+    if (!narrow) {
+      pen.fillStyle = rgba(REGION, name)
+      pen.fillRect(24, y - 10, 13, 10)
+      text(pen, 42, y, L('16p11.2 영역(크게 그림)', '16p11.2 region (enlarged)'), name, { size: 12, weight: 400 })
+    } else {
+      pen.fillStyle = rgba(REGION, name)
+      pen.fillRect(192, y2 - 10, 13, 10)
+      text(pen, 210, y2, L('16p11.2(크게 그림)', '16p11.2 (enlarged)'), name, { size: 12, weight: 400 })
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 694] : [722, 482]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < CHANGE[0] - 0.1) return L('16번 염색체 한 쌍이다. 보라색이 16p11.2 영역이고, 유전자 약 30개가 여기에 모여 있다.', 'A pair of chromosome 16. The purple region is 16p11.2, which holds about 30 genes.')
+      if (time < MAKE - 0.2) return L('한쪽 염색체에서 이 영역이 빠지면 결실, 한 번 더 들어가면 중복이다. 복사본이 하나, 둘, 셋으로 달라진다.', 'If one chromosome lacks the region, it is a deletion. If the region appears twice, it is a duplication. The copies become one, two and three.')
+      if (time < PEOPLE[0] - 0.8) return L('복사본마다 단백질을 만든다. 결실에서는 양이 기준의 절반쯤 되고, 중복에서는 1.5배쯤 된다.', 'Each copy makes protein. A deletion gives about half the usual amount, and a duplication about 1.5 times.')
+      if (time < MEAN[0] - 0.1) return L('이제 사람들의 머리 둘레를 잰다. 결실을 가진 127명과 중복을 가진 103명이 일반 인구와 어떻게 다른지 본다.', 'Now measure head size: 127 people with the deletion and 103 with the duplication, compared with the general population.')
+      if (time < 22.2) return L('평균은 서로 반대쪽으로 움직인다. 그러나 사람마다 크게 달라 세 집단은 많이 겹친다.', 'The averages move in opposite directions. But people differ widely, and the three groups overlap a great deal.')
+      if (time < AUTISM[0] - 0.9) return L('체중도 이와 같다. 평균으로 보면 결실에서는 더 나가고 중복에서는 덜 나간다.', 'Body weight follows the same pattern. On average it is higher with the deletion and lower with the duplication.')
+      return L('자폐 진단은 두 집단 모두에 있다. 양이 줄어도 늘어도 뇌의 발달은 달라지며, 진단을 받지 않은 사람이 더 많다.', 'Autism diagnoses appear in both groups. Brain development changes whether the amount goes down or up, and most people in each group have no autism diagnosis.')
+    },
+    alt: ({ L }) =>
+      L(
+        '16p11.2 영역의 복사본이 하나, 둘, 셋인 세 줄의 그림. 단백질의 양은 기준의 절반, 기준, 1.5배이고, 머리 둘레의 평균은 결실에서 크고 중복에서 조금 작다. 자폐 진단은 결실에서 100명 중 22명, 중복에서 100명 중 26명이다.',
+        'Three rows with one, two and three copies of the 16p11.2 region. Protein is half, usual and 1.5 times. Average head size is larger with the deletion and slightly smaller with the duplication. Autism is diagnosed in 22 of 100 people with the deletion and 26 of 100 with the duplication.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

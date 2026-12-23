@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>변이 단백질이 복합체에 끼어들 때</title>
+</head>
+<body>
+<noscript><img src="mixed-complexes.png" alt="네 개가 모여 일하는 단백질에서, 두 복사본이 모두 일하면 복합체 16개, 한 복사본이 멈추면 8개, 변이 단백질이 섞이면 1개가 일한다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 40장. 우성 음성: 변이 단백질이 복합체에 끼어들어 전체의 기능을 떨어뜨리는 과정.
+ *
+ * 같은 단백질 네 개가 모여야 일하는 복합체를 예로 든다. 변이 단백질이 하나라도 끼면 일하지 못한다고 정했다.
+ * 두 복사본이 단백질을 32개씩 만들면 복합체는 16개다. 두 종류가 반씩 우연히 섞이면 변이 단백질이 0, 1, 2, 3, 4개인
+ * 복합체의 기대값은 이항분포에 따라 1, 4, 6, 4, 1개이므로 일하는 것은 16개 중 1개다. 수는 MIX에서 계산한다.
+ * 특정 유전자의 값이 아니라 원리를 보이는 모식이다. 실제 줄어드는 정도는 복합체의 크기와 변이에 따라 다르다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const GOOD = [58, 142, 128]
+  const VARIANT = [214, 106, 84]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  // 시각(초)
+  const SPAN = [[1.6, 8.6], [8.2, 13.4], [13.2, 21.4]] // 세 세포에서 단백질이 만들어지는 때
+  const COUNT = [23, 27.4] // 오른쪽 세포의 복합체를 하나씩 살피는 때
+  const END = 33
+  const FLY = 1.5
+
+  const choose = (n, k) => (k ? (choose(n, k - 1) * (n - k + 1)) / k : 1)
+  const MIX = Array.from({ length: 5 }, (_, k) => Math.round((16 * choose(4, k)) / 16)) // 변이 단백질이 k개인 복합체의 수
+  const shuffle = (list, random) => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[list[i], list[j]] = [list[j], list[i]]
+    }
+    return list
+  }
+  const CELLS = [0, 1, 2].map((k) => {
+    const random = seeded(23 + k)
+    const n = k === 1 ? 8 : 16
+    const makeup = k === 2 ? shuffle(MIX.flatMap((m, v) => Array(m).fill(v)), random) : Array(n).fill(0)
+    const [from, to] = SPAN[k]
+    let turn = 0
+    return makeup.map((variants, j) => {
+      const at = mix(from, to - 2.4, Math.pow(j / (n - 1), 0.72)) // 처음 몇 개는 천천히 모인다
+      const kinds = shuffle([0, 1, 2, 3].map((i) => i < variants), random)
+      const parts = kinds.map((bad, i) => ({ bad, copy: k === 0 ? turn++ % 2 : bad ? 1 : 0, at: at + i * 0.28, bend: (random() - 0.5) * 2, spin: random() * 6 }))
+      return { variants, parts, done: at + 3 * 0.28 + FLY }
+    })
+  })
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 668, font, narrow, w: 338, h: 212, cell: (k) => [6, 6 + k * 219], pitch: 38, r: 8, grid: [176, 34], cols: 4, genes: [[16, 78], [16, 122]], helix: 92 }
+      : { W: 722, H: 420, font, narrow, w: 230, h: 408, cell: (k) => [8 + k * 238, 6], pitch: 46, r: 9.6, grid: [23, 166], cols: 4, genes: [[16, 88], [124, 88]], helix: 90 }
+  }
+
+  function text(pen, x, y, str, alpha = 1, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 단백질 하나. 변이가 있으면 모난 모양이다. */
+  function unit(pen, x, y, r, bad, turn, alpha = 1) {
+    const color = bad ? VARIANT : GOOD
+    pen.beginPath()
+    if (bad) {
+      // 모서리가 있는 모양
+      const q = 0.36 * r
+      const at = (px, py) => [x + px * Math.cos(turn) - py * Math.sin(turn), y + px * Math.sin(turn) + py * Math.cos(turn)]
+      const b = 0.9 * r
+      pen.moveTo(...at(0, -b))
+      for (const [cx, cy, nx, ny] of [[b, -b, b, 0], [b, b, 0, b], [-b, b, -b, 0], [-b, -b, 0, -b]]) pen.arcTo(...at(cx, cy), ...at(nx, ny), q)
+      pen.closePath()
+    } else pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fillStyle = rgba(color, alpha)
+    pen.fill()
+    pen.strokeStyle = rgba(color.map((v) => v * 0.7), alpha)
+    pen.lineWidth = 1.2
+    pen.stroke()
+  }
+
+  function helix(pen, x, y, w, color, change) {
+    const amp = 6.5
+    const turn = 22 / Math.PI
+    const at = (px, s) => y + s * amp * Math.sin(px / turn)
+    pen.lineCap = 'round'
+    for (let i = 0; i * 4.4 <= w; i++) {
+      const hit = change && i === 9
+      pen.strokeStyle = hit ? rgba(VARIANT) : rgba(color, 0.42)
+      pen.lineWidth = hit ? 3.6 : 1.2
+      pen.beginPath()
+      pen.moveTo(x + i * 4.4, at(i * 4.4, 1))
+      pen.lineTo(x + i * 4.4, at(i * 4.4, -1))
+      pen.stroke()
+    }
+    for (const s of [1, -1]) {
+      pen.strokeStyle = rgba(color, s > 0 ? 1 : 0.65)
+      pen.lineWidth = 2.3
+      pen.beginPath()
+      for (let px = 0; px <= w; px += 1.5) pen.lineTo(x + px, at(px, s))
+      pen.stroke()
+    }
+  }
+
+  function cell(pen, time, L, k) {
+    const { w, h, narrow, pitch, r, cols } = P
+    const [x0, y0] = P.cell(k)
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.16)'
+    pen.shadowBlur = 10
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x0, y0, w, h, 18)
+    pen.fill()
+    pen.restore()
+    pen.strokeStyle = rgba(DEEP, 0.35)
+    pen.lineWidth = 2
+    pen.stroke()
+
+    const names = [
+      [L('두 복사본이 모두 일할 때', 'Both copies work')],
+      [L('반수 불충분', 'Haploinsufficiency'), L('한 복사본이 멈출 때', 'One copy stops')],
+      [L('우성 음성', 'Dominant negative'), L('변이 단백질이 섞일 때', 'Variant protein joins in')],
+    ][k]
+    text(pen, x0 + 16, y0 + 25, names[0], 1, { size: 14, color: k ? DEEP : INK })
+    if (names[1]) text(pen, x0 + 16, y0 + 43, names[1], 1, { size: 12, weight: 400 })
+
+    // 두 복사본
+    P.genes.forEach(([gx, gy], c) => {
+      const x = x0 + gx
+      const y = y0 + gy
+      const change = c === 1 && k > 0
+      helix(pen, x, y, P.helix, change ? (k === 1 ? [150, 163, 168] : [206, 128, 108]) : GOOD, change)
+      text(pen, x, y - 12, L(`복사본 ${c + 1}`, `Copy ${c + 1}`), 1, { size: 11.5, weight: 400 })
+      if (change) text(pen, x + P.helix, y - 12, k === 1 ? L('멈춤', 'stopped') : L('변이', 'variant'), 1, { size: 11.5, align: 'right', color: VARIANT.map((v) => v * 0.82) })
+    })
+
+    // 복합체
+    const [gx, gy] = P.grid
+    const check = k === 2 ? mix(-1, 16, clamp((time - COUNT[0]) / (COUNT[1] - COUNT[0]))) : -1
+    let working = 0
+    const flying = []
+    CELLS[k].forEach((c, j) => {
+      const cx = x0 + gx + ((j % cols) + 0.5) * pitch
+      const cy = y0 + gy + (Math.floor(j / cols) + 0.5) * pitch
+      const ok = c.variants === 0
+      const on = ok ? phase(time, c.done + 0.1, c.done + 0.6) : 0
+      if (ok && time > c.done + 0.3 && (k !== 2 || check >= j)) working++
+      if (on > 0) {
+        pen.fillStyle = rgba([205, 232, 226], on)
+        pen.beginPath()
+        pen.arc(cx, cy, pitch * 0.485, 0, 7)
+        pen.fill()
+        pen.strokeStyle = rgba(GOOD, on)
+        pen.lineWidth = 1.6
+        pen.stroke()
+      }
+      if (k === 2 && check > j - 1 && check < j + 0.6 && time < COUNT[1]) {
+        pen.fillStyle = rgba(MARK, 0.85)
+        pen.beginPath()
+        pen.roundRect(cx - pitch / 2, cy - pitch / 2, pitch, pitch, 8)
+        pen.fill()
+      }
+      // 일하는 복합체는 천천히 돈다
+      const spin = ok ? Math.max(0, time - c.done - 0.2) * 0.75 : 0
+      c.parts.forEach((p, i) => {
+        if (time < p.at) return
+        const u = phase(time, p.at, p.at + FLY)
+        const a = Math.PI / 4 + (i * Math.PI) / 2 + spin
+        const tx = cx + Math.cos(a) * r * 1.02
+        const ty = cy + Math.sin(a) * r * 1.02
+        if (u >= 1) unit(pen, tx, ty, r * 0.84, p.bad, a)
+        else flying.push([p, u, tx, ty, a])
+      })
+    })
+    for (const [p, u, tx, ty, a] of flying) {
+      const [hx, hy] = P.genes[p.copy]
+      const sx = x0 + hx + P.helix * (narrow ? 1 : 0.5)
+      const sy = y0 + hy + (narrow ? 0 : 8)
+      const sway = Math.sin(Math.PI * u) * 16 * p.bend + 3 * Math.sin(u * 14 + p.spin) * (1 - u)
+      unit(pen, mix(sx, tx, u) + (narrow ? 0 : sway), mix(sy, ty, u) + (narrow ? sway : 0), r * 0.84 * mix(0.6, 1, clamp(u * 3)), p.bad, a + (1 - u) * 4 * p.bend, clamp(u * 8))
+    }
+
+    // 일하는 복합체의 수
+    const say = k === 2 ? phase(time, COUNT[0] - 0.6, COUNT[0]) : phase(time, SPAN[k][0] + 1.6, SPAN[k][0] + 2.2)
+    if (narrow) {
+      text(pen, x0 + 16, y0 + 163, L('일하는 복합체', 'Working complexes'), say, { size: 12.5 })
+      text(pen, x0 + 16, y0 + 194, String(working), say, { size: 27, color: DEEP })
+    } else {
+      text(pen, x0 + 16, y0 + 388, L('일하는 복합체', 'Working complexes'), say, { size: 13 })
+      text(pen, x0 + w - 18, y0 + 392, String(working), say, { size: 28, align: 'right', color: DEEP })
+    }
+  }
+
+  function paint(pen, time, { L }) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    for (let k = 0; k < 3; k++) cell(pen, time, L, k)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 668] : [722, 420]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 4.8) return L('어떤 단백질은 같은 것 네 개가 모여 복합체를 이루어야 일한다. 네 개가 다 모이면 일을 시작한다.', 'Some proteins work only when four of the same kind join into one complex. Once all four are in place, it starts to work.')
+      if (time < 8) return L('두 복사본이 모두 단백질을 만들면 이 세포에서는 복합체 16개가 일한다.', 'When both copies make protein, 16 complexes work in this cell.')
+      if (time < 13) return L('한 복사본이 멈추면 단백질이 절반이 되고, 일하는 복합체도 절반인 8개가 된다. 반수 불충분이다.', 'If one copy stops, there is half the protein and half the working complexes, 8. This is haploinsufficiency.')
+      if (time < 17.6) return L('이번에는 복사본 2가 멈추지 않고 모양이 다른 변이 단백질을 만든다. 이 단백질도 복합체에 끼어든다.', 'Now copy 2 does not stop. It makes a variant protein with a different shape, which also joins the complexes.')
+      if (time < COUNT[0] - 0.4) return L('복합체는 전처럼 16개가 만들어진다. 그런데 변이 단백질이 하나라도 끼면 그 복합체는 일하지 못한다고 하자.', 'As before, 16 complexes form. Suppose a complex cannot work if even one variant protein is in it.')
+      if (time < COUNT[1] + 0.2) return L('네 자리가 모두 변이 없는 단백질인 복합체를 찾아 센다.', 'Count the complexes in which all four places hold protein without the variant.')
+      return L('16개 가운데 하나만 일한다. 변이 단백질이 다른 단백질의 일까지 막으므로, 한 복사본이 멈춘 경우보다 기능이 더 크게 줄어든다.', 'Only one of the 16 works. The variant protein also blocks the others, so more function is lost than when one copy simply stops.')
+    },
+    alt: ({ L }) =>
+      L(
+        '단백질 네 개가 모여 일하는 복합체를 세 세포에서 견준 그림. 두 복사본이 모두 일하면 16개, 한 복사본이 멈추면 8개가 일하고, 변이 단백질이 섞이면 16개 중 1개만 일한다.',
+        'Complexes of four proteins compared in three cells. With both copies working, 16 complexes work. With one copy stopped, 8 work. When variant protein mixes in, only 1 of 16 works.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
