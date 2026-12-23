@@ -149,10 +149,11 @@
     function hold() {
       caption.style.minHeight = ''
       let height = 0
+      let seen = null
       for (let t = 0; t <= scene.seconds; t += 0.5) {
         const text = scene.caption(t, view)
-        if (caption.textContent === text) continue
-        caption.textContent = text
+        if (text === seen) continue
+        caption.textContent = seen = text
         height = Math.max(height, caption.getBoundingClientRect().height)
       }
       caption.style.minHeight = `${Math.ceil(height)}px`
