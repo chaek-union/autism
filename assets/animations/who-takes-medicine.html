@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>약을 먹은 어머니와 먹지 않은 어머니가 처음부터 다른 까닭</title>
+</head>
+<body>
+<noscript><img src="who-takes-medicine.png" alt="같은 어머니의 두 임신을 견주면 유전적 배경과 가정 환경이 양쪽에서 같다. 형제끼리 견준 자폐 위험비는 0.98이다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 35장. 교란변수. 약을 먹는 데에는 이유가 있다.
+ *
+ * 열이나 두통이 있는 어머니가 약을 먹는 쪽으로 간다. 그래서 두 집단은 약 말고도 여러 점에서 다르다.
+ * 비율은 본문과 Ahlqvist et al. (2024) 표 1의 값을 어머니 100명으로 반올림한 것이다.
+ * 끝에서는 같은 어머니가 양쪽에 서서 배경이 같아진다. 어머니 A~F는 설명을 위해 만든 사람이다.
+ */
+(() => {
+  const { mix, phase, flash, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const DX = [150, 112, 168] // 자폐 진단
+  const KID = [176, 190, 192]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  let P
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    str.split('\n').forEach((line, i) => pen.fillText(line, x, y + size * 1.3 * i))
+  }
+
+  /** 사람 하나. (x, y)는 발의 가운데, h는 키 */
+  function person(pen, x, y, h, color, alpha, { glow = 0, ghost = false } = {}) {
+    if (alpha <= 0) return
+    pen.beginPath()
+    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
+    pen.roundRect(x - h * 0.23, y - h * 0.62, h * 0.46, h * 0.62, [h * 0.2, h * 0.2, h * 0.05, h * 0.05])
+    if (ghost) {
+      pen.strokeStyle = rgba(color, alpha)
+      pen.lineWidth = 1.2
+      pen.setLineDash([3, 2.5])
+      pen.stroke()
+      pen.setLineDash([])
+      return
+    }
+    if (glow > 0) {
+      pen.strokeStyle = rgba(MARK, glow * alpha)
+      pen.lineWidth = Math.max(2.4, h * 0.16)
+      pen.lineJoin = 'round'
+      pen.stroke()
+    }
+    pen.fillStyle = rgba(color, alpha)
+    pen.fill()
+  }
+
+  /** 알약(캡슐) 하나 */
+  function capsule(pen, x, y, w, alpha) {
+    if (alpha <= 0) return
+    const h = w * 0.44
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.translate(x, y)
+    pen.rotate(-0.35)
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(-w / 2, -h / 2, w, h, h / 2)
+    pen.fill()
+    pen.fillStyle = rgba(TEAL, 1)
+    pen.beginPath()
+    pen.roundRect(-w / 2, -h / 2, w / 2, h, [h / 2, 0, 0, h / 2])
+    pen.fill()
+    pen.strokeStyle = rgba(TEAL, 1)
+    pen.lineWidth = Math.max(0.7, w * 0.06)
+    pen.beginPath()
+    pen.roundRect(-w / 2, -h / 2, w, h, h / 2)
+    pen.stroke()
+    pen.restore()
+  }
+
+  function sheet(pen, x, y, w, h, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 8
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 5)
+    pen.fill()
+    pen.restore()
+  }
+
+  function ground(pen) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+  }
+
+  const FACTS = [
+    { ko: '감염 진단', en: 'Infection diagnosis', rate: [6.7, 4.4], color: [214, 106, 84] },
+    { ko: '오피오이드 진통제를 함께 사용', en: 'Opioid painkiller as well', rate: [15.0, 2.4], color: [92, 126, 178] },
+    { ko: '정신 질환 진단 이력', en: 'Psychiatric history', rate: [14.3, 9.4], color: [184, 128, 20] },
+  ]
+  const N = 100
+  const MOTHER = [132, 152, 154]
+  const pick = seeded(7)
+  const chosen = FACTS.map(({ rate }) => rate.map((r) => new Set([...Array(N).keys()].map((i) => [pick(), i]).sort((a, b) => a[0] - b[0]).slice(0, Math.round(r)).map((d) => d[1]))))
+
+  // 처음에 나오는 열 사람. 증상이 있는 사람과 약을 먹는 사람(side 0)
+  const LINEUP = [['', 1], ['heat', 0], ['', 1], ['', 1], ['ache', 0], ['ache', 1], ['', 1], ['heat', 0], ['', 1], ['ache', 0]].map(([sign, side]) => ({ sign, side }))
+  const FAMILIES = [[58, 142, 128], [92, 126, 178], [150, 112, 168], [198, 112, 92], [178, 132, 40], [104, 122, 124]]
+
+  // 시각(초)
+  const SIGN = 1.6
+  const WALK = 3.8
+  const FILL = 7.6
+  const FACT = [9.6, 12.6, 15.6]
+  const CLEAR = 19.4
+  const SPLIT = 20.4
+  const EQUAL = 24
+  const END = 30
+
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 470, pw: 163, px: [8, 179], py: 10, ph: 382, cols: 10, dx: 14.6, dy: 21, h: 17, gy: 66, fact: 296, fs: 11.5, fd: 36, lh: 42, ly: 262, narrow, font }
+      : { W: 722, H: 430, pw: 341, px: [14, 367], py: 14, ph: 340, cols: 20, dx: 15.9, dy: 31, h: 25, gy: 74, fact: 262, fs: 14, fd: 30, lh: 66, ly: 238, narrow, font }
+  }
+
+  /** 증상. 체온계와 두통 */
+  function sign(pen, x, y, kind, alpha) {
+    if (alpha <= 0 || !kind) return
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.translate(x, y)
+    if (kind === 'heat') {
+      pen.fillStyle = '#fff'
+      pen.strokeStyle = rgba(INK, 0.8)
+      pen.lineWidth = 1.2
+      pen.beginPath()
+      pen.roundRect(-3, -20, 6, 17, 3)
+      pen.fill()
+      pen.stroke()
+      pen.fillStyle = rgba([214, 106, 84], 1)
+      pen.beginPath()
+      pen.arc(0, -2, 4.6, 0, Math.PI * 2)
+      pen.fill()
+      pen.fillRect(-1.3, -15, 2.6, 12)
+    } else {
+      pen.strokeStyle = rgba([214, 106, 84], 1)
+      pen.lineWidth = 2
+      pen.lineJoin = 'round'
+      for (const s of [-1, 0, 1]) {
+        pen.save()
+        pen.translate(s * 9, s ? 0 : -5)
+        pen.rotate(s * 0.45)
+        pen.beginPath()
+        pen.moveTo(1.5, -11)
+        pen.lineTo(-2, -6)
+        pen.lineTo(2, -4)
+        pen.lineTo(-1, 1)
+        pen.stroke()
+        pen.restore()
+      }
+    }
+    pen.restore()
+  }
+
+  function paint(pen, time, { L }) {
+    ground(pen)
+    const { W, pw, px, py, ph, cols, dx, dy, h, gy, fact, fs, fd, lh, ly, narrow } = P
+    const clear = 1 - phase(time, CLEAR, CLEAR + 0.8)
+    const open = phase(time, WALK - 0.9, WALK)
+    px.forEach((x) => sheet(pen, x, py, pw, ph, open))
+    const heads = [L('약을 먹은 임신', narrow ? 'Medicine taken' : 'With the medicine'), L('먹지 않은 임신', narrow ? 'Not taken' : 'Without the medicine')]
+    px.forEach((x, s) => {
+      const size = narrow ? 14 : 16
+      text(pen, x + (narrow ? 10 : 14), py + 27, heads[s], open, { size, align: 'left' })
+      if (!s) {
+        pen.font = `600 ${size}px ${P.font}`
+        capsule(pen, x + (narrow ? 10 : 14) + pen.measureText(heads[0]).width + 18, py + 22, 21, open)
+      }
+    })
+
+    // 1. 이유가 있는 사람이 약을 먹는 쪽으로 간다.
+    const out = 1 - phase(time, FILL - 0.7, FILL)
+    if (out > 0) {
+      const seat = [0, 0]
+      LINEUP.forEach((m, k) => {
+        const n = seat[m.side]++
+        const total = LINEUP.filter((d) => d.side === m.side).length
+        const row = narrow ? Math.floor(n / 3) : 0
+        const per = narrow ? 3 : total
+        const inRow = narrow ? Math.min(3, total - row * 3) : total
+        const go = phase(time, WALK + 0.14 * k, WALK + 1.6 + 0.14 * k)
+        const sx = narrow ? 34 + 70.5 * (k % 5) : 52 + 68.6 * k
+        const sy = narrow ? ly + (k < 5 ? -50 : 40) : ly
+        const ex = px[m.side] + pw / 2 + (n % per - (inRow - 1) / 2) * (narrow ? 48 : 52)
+        const ey = narrow ? 148 + 92 * row : ly
+        const x = mix(sx, ex, go)
+        const y = mix(sy, ey, go) - Math.abs(Math.sin(go * Math.PI * 4)) * 4
+        const a = phase(time, 0.1 + 0.08 * k, 0.6 + 0.08 * k) * out
+        person(pen, x, y, lh, MOTHER, a)
+        pen.fillStyle = rgba(MOTHER, a)
+        pen.beginPath()
+        pen.ellipse(x + lh * 0.16, y - lh * 0.28, lh * 0.17, lh * 0.17, 0, 0, Math.PI * 2)
+        pen.fill()
+        sign(pen, x, y - lh - 6, m.sign, phase(time, SIGN + 0.1 * k, SIGN + 0.6 + 0.1 * k) * out)
+        if (!m.side) capsule(pen, x - lh * 0.36, y - lh * 0.42, 19, phase(time, WALK + 1.5 + 0.14 * k, WALK + 2 + 0.14 * k) * out)
+      })
+    }
+
+    // 2. 어머니 100명씩. 한 번에 한 가지 배경을 센다.
+    px.forEach((x, s) => {
+      const gx = x + (pw - dx * (cols - 1)) / 2
+      const say = phase(time, FILL, FILL + 0.6) * clear
+      text(pen, x + pw - (narrow ? 10 : 14), py + (narrow ? 44 : 27), L('어머니 100명 가운데', 'Of 100 mothers'), say, { size: 12, align: 'right', weight: 400 })
+      for (let i = 0; i < N; i++) {
+        const a = phase(time, FILL + 0.008 * i, FILL + 0.4 + 0.008 * i) * clear
+        if (a <= 0) continue
+        let color = MOTHER.map((c) => mix(c, 255, 0.4))
+        let glow = 0
+        FACTS.forEach((f, k) => {
+          if (!chosen[k][s].has(i)) return
+          const on = phase(time, FACT[k], FACT[k] + 0.6) * (1 - phase(time, (FACT[k + 1] ?? 99) - 0.4, FACT[k + 1] ?? 99.5))
+          color = color.map((c, j) => mix(c, f.color[j], on))
+          glow = Math.max(glow, flash(time, FACT[k] + 0.2, 1.8))
+        })
+        person(pen, gx + dx * (i % cols), gy + dy * Math.floor(i / cols) + h, h, color, a, { glow })
+      }
+      FACTS.forEach((f, k) => {
+        const a = phase(time, FACT[k] + 0.3, FACT[k] + 0.9) * clear
+        const y = fact + fd * k
+        const n = Math.round(f.rate[s])
+        const word = narrow ? L(f.ko.replace('를 함께 사용', ' 함께 사용'), f.en) : L(f.ko, f.en)
+        text(pen, x + (narrow ? 10 : 14), y, word, a, { size: fs, align: 'left', color: f.color.map((c) => c * 0.82) })
+        text(pen, x + pw - (narrow ? 10 : 14), y + (narrow ? 15 : 0), L(`${n}명`, `${n}`), a, { size: narrow ? 14 : 17, align: 'right', color: f.color.map((c) => c * 0.82) })
+      })
+    })
+
+    // 3. 같은 어머니가 양쪽에 선다. 옆의 아이는 그 임신에서 태어난 아이다.
+    const per = narrow ? 3 : 6
+    const big = narrow ? 48 : 58
+    FAMILIES.forEach((color, k) => {
+      const t0 = SPLIT + 0.3 * k
+      const show = phase(time, t0, t0 + 0.4)
+      if (show <= 0) return
+      const go = phase(time, t0 + 0.4, t0 + 1.6)
+      const gap = (pw - (narrow ? 8 : 18)) / per
+      px.forEach((x, s) => {
+        const tx = x + (narrow ? 4 : 9) + gap * (k % per + 0.5) - big * 0.2
+        const ty = narrow ? 142 + 84 * Math.floor(k / per) : 160
+        const mx = mix(W / 2, tx, go)
+        person(pen, mx, ty, big, color, show)
+        text(pen, mx, ty - big * 0.24, 'ABCDEF'[k], show, { size: big * 0.24, color: [255, 255, 255] })
+        const born = phase(time, t0 + 1.5, t0 + 2.1)
+        person(pen, mx + big * 0.44, ty, big * 0.52, KID, born)
+        if (!s) capsule(pen, mx + big * 0.44, ty - big * 0.66, narrow ? 14 : 17, born)
+      })
+    })
+    const legend = phase(time, SPLIT + 3, SPLIT + 3.6)
+    px.forEach((x) => text(pen, x + pw / 2, narrow ? 250 : 188, L(narrow ? '같은 어머니와\n그 임신에서 태어난 아이' : '같은 어머니와 그 임신에서 태어난 아이', narrow ? 'Same mother and the child\nof that pregnancy' : 'Same mother and the child of that pregnancy'), legend, { size: 12, weight: 400 }))
+
+    const same = [L('유전적 배경', 'Genetic background'), L('가정 환경', 'Home environment'), L('어머니의 정신 질환 이력', narrow ? 'Mother’s psychiatric history' : 'Mother’s psychiatric history')]
+    same.forEach((word, k) => {
+      const a = phase(time, EQUAL + 0.5 * k, EQUAL + 0.6 + 0.5 * k)
+      if (a <= 0) return
+      const y = (narrow ? 290 : 216) + (narrow ? 34 : 42) * k
+      const x = px[0] + (narrow ? 10 : 14)
+      const w = W - 2 * x
+      pen.fillStyle = rgba([222, 235, 233], a)
+      pen.beginPath()
+      pen.roundRect(x, y, mix(w * 0.1, w, a), narrow ? 27 : 33, 5)
+      pen.fill()
+      text(pen, W / 2, y + (narrow ? 18.5 : 22.5), L(`${word}: 양쪽이 같다`, `${word}: the same on both sides`), a, { size: narrow ? 12.5 : 15, color: TEAL })
+    })
+    const end = phase(time, EQUAL + 2.2, EQUAL + 3)
+    text(pen, W / 2, narrow ? 420 : 384, L('형제끼리 견준 자폐 위험비 0.98', 'Autism hazard ratio between siblings: 0.98'), end, { size: narrow ? 15 : 18 })
+    text(pen, W / 2, narrow ? 444 : 410, L('95% 신뢰구간 0.93~1.04, 유의한 차이 없음', '95% CI 0.93 to 1.04, no significant difference'), end, { size: narrow ? 12.5 : 14, weight: 400 })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size(view) {
+      setup(view)
+      return [P.W, P.H]
+    },
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < FILL - 0.3) return L('열이나 두통처럼 이유가 있는 사람이 아세트아미노펜을 먹는다. 약을 먹은 쪽에는 아픈 사람이 더 많이 모인다.', 'People take acetaminophen for a reason, such as fever or headache. More people who are unwell gather on that side.')
+      if (time < CLEAR) return L('그래서 두 집단은 약 말고도 여러 점에서 다르다. 자녀의 진단에 차이가 보여도 약 때문인지, 다른 배경 때문인지 가를 수 없다.', 'So the two groups differ in more than the medicine. If their children’s diagnoses differ, the medicine and the other background cannot be told apart.')
+      if (time < EQUAL - 0.2) return L('이번에는 약을 먹은 임신과 먹지 않은 임신을 모두 겪은 어머니만 본다. 같은 어머니가 양쪽에 선다.', 'Now look only at mothers who had one pregnancy with the medicine and one without. The same mother stands on both sides.')
+      return L('같은 어머니의 두 임신에서는 가족의 배경이 양쪽에서 같다. 이렇게 견주면 자폐와의 연관이 사라진다. 비율과 위험비는 Ahlqvist et al. (2024)의 값이다.', 'Across two pregnancies of the same mother, the family background is the same on both sides. Compared this way, the association with autism disappears. Rates and hazard ratios are from Ahlqvist et al. (2024).')
+    },
+    alt: ({ L }) =>
+      L(
+        '약을 먹은 어머니 100명과 먹지 않은 어머니 100명은 감염 7명과 4명, 오피오이드 진통제 사용 15명과 2명, 정신 질환 진단 이력 14명과 9명으로 처음부터 다르다. 같은 어머니의 두 임신을 견주면 유전적 배경과 가정 환경이 같아지고, 자폐 위험비는 0.98로 유의한 차이가 없다.',
+        'Of 100 mothers who took the medicine and 100 who did not, 7 and 4 had an infection, 15 and 2 used opioid painkillers, and 14 and 9 had a psychiatric history. When two pregnancies of the same mother are compared, genetic background and home environment are the same, and the autism hazard ratio is 0.98, not a significant difference.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
