@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>어미 마우스의 장내 세균에 따라 달라지는 면역 반응</title>
+</head>
+<body>
+<noscript><img src="gut-bacteria-three-mothers.png" alt="어미 마우스 셋의 장 단면. SFB가 있는 두 어미에게서만 혈액의 IL-17a가 늘고 새끼의 행동이 달라진다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 32장. 어미 마우스의 장내 세균 SFB가 있을 때와 없을 때(Kim et al. 2017).
+ *
+ * 카드 하나가 어미 하나다. 위는 소장의 단면(융모와 그 안의 면역 세포, 아래는 혈관)이고, 아래는 새끼가 자란 뒤
+ * 다른 마우스와 물건이 있는 상자에서 움직인 자취다. SFB가 있던 어미, 없던 어미, 없다가 옮겨 받은 어미가
+ * 모두 같은 폴리아이씨 주사를 받는다. 세포와 분자의 수, 자취와 머문 시간의 비율은 정한 것이다.
+ */
+(() => {
+  const { mix, phase, seeded, clamp } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const CORAL = [214, 106, 84]
+  const PURPLE = [150, 112, 168]
+  const BLUE = [92, 126, 178]
+  const GREEN = [58, 142, 128]
+  const GREY = [128, 146, 149]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, t) => a.map((v, i) => Math.round(mix(v, b[i], t)))
+
+  // 시각(초)
+  const MOVE = 5.4 // SFB를 옮겨 넣는 시각
+  const SHOT = 11.2 // 폴리아이씨 주사
+  const GROWN = 18.2 // 새끼를 살피는 시각
+  const RUN = 8.5
+  const END = 33
+
+  // 새끼가 차례로 찾아가는 쪽. L은 다른 마우스, R은 물건이다.
+  const VISITS = ['RLRLRLLRRL', 'LLLRLLLRLL', 'LRRLRLRRLL']
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 586, narrow, font, cards: [0, 1, 2].map((i) => [8, 20 + i * 180, 334, 173]) }
+      : { W: 722, H: 472, narrow, font, cards: [0, 1, 2].map((i) => [12 + i * 236, 14, 226, 424]) }
+    P.arena = narrow ? { w: 130, h: 92 } : { w: 206, h: 118 }
+    P.track = VISITS.map((plan, n) => {
+      const random = seeded(17 + n * 5)
+      const { w, h } = P.arena
+      const stops = [[w / 2, h * 0.8]]
+      for (const side of plan) {
+        const a = random() * Math.PI * 1.5 - Math.PI * 0.75
+        const cx = side === 'L' ? w * 0.2 : w * 0.8
+        const k = side === 'L' ? 1 : -1
+        stops.push([cx + k * (0.13 * w) * Math.cos(a * 0.7), h * 0.5 + 0.36 * h * Math.sin(a)])
+      }
+      const N = 340
+      const pts = []
+      for (let i = 0; i <= N; i++) {
+        const q = (i / N) * (stops.length - 1)
+        const j = Math.min(stops.length - 2, Math.floor(q))
+        const e = phase(q - j, 0.12, 0.88)
+        const [a, b] = [stops[j], stops[j + 1]]
+        const sway = Math.sin(e * Math.PI) * 9 * (j % 2 ? 1 : -1)
+        let px = mix(a[0], b[0], e) + sway * 0.3
+        let py = mix(a[1], b[1], e) + sway
+        // 망 안으로는 들어가지 않고 둘레로 돌아간다
+        for (const cx of [w * 0.2, w * 0.8]) {
+          const d = Math.hypot(px - cx, py - h / 2) || 1
+          const keep = narrow ? 23 : 30
+          if (d < keep) { px = cx + ((px - cx) * keep) / d; py = h / 2 + ((py - h / 2) * keep) / d }
+        }
+        pts.push([Math.max(9, Math.min(w - 9, px)), Math.max(8, Math.min(h - 8, py))])
+      }
+      let near = 0
+      const share = pts.map(([x], i) => (near += x < w / 2 ? 1 : 0) / (i + 1))
+      return { pts, share }
+    })
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  function disc(pen, x, y, r, fill, stroke, width = 1) {
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    if (fill) { pen.fillStyle = fill; pen.fill() }
+    if (stroke) { pen.strokeStyle = stroke; pen.lineWidth = width; pen.stroke() }
+  }
+
+  /** 주사기. (x, y)가 바늘 끝이고 left는 남은 양이다. */
+  function syringe(pen, x, y, angle, s, left, fluid, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.rotate(angle)
+    pen.scale(s, s)
+    pen.strokeStyle = rgba(INK, 0.75)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.moveTo(0, 0)
+    pen.lineTo(26, 0)
+    pen.stroke()
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(26, -7, 52, 14, 2)
+    pen.fill()
+    pen.fillStyle = rgba(fluid, 0.75)
+    pen.fillRect(27, -6, 46 * left, 12)
+    pen.stroke()
+    pen.fillStyle = rgba(INK, 0.75)
+    pen.fillRect(27 + 46 * left, -6, 4, 12)
+    pen.fillRect(31 + 46 * left, -1.4, 30, 2.8)
+    pen.fillRect(60 + 46 * left, -7, 3, 14)
+    pen.restore()
+  }
+
+  /** IL-17a: 두 개가 붙어 다니는 신호 분자 */
+  function il17(pen, x, y, r, alpha = 1, turn = 0.6) {
+    if (alpha <= 0) return
+    for (const k of [-1, 1]) disc(pen, x + k * r * 0.62 * Math.cos(turn), y + k * r * 0.62 * Math.sin(turn), r * 0.82, rgba(CORAL, alpha), rgba([255, 255, 255], 0.7 * alpha), 0.6)
+  }
+
+  function tcell(pen, x, y, r, on) {
+    disc(pen, x, y, r, rgba(blend([226, 232, 233], [224, 210, 232], on), 1), rgba(blend(GREY, PURPLE, on), 1), 1.6)
+    disc(pen, x, y, r * 0.6, rgba(blend([172, 186, 188], PURPLE, on), 1))
+  }
+
+  /** 오른쪽을 보는 마우스. 발이 닿는 바닥이 y = 0이고 몸길이는 110 단위다. */
+  function mouse(pen, x, y, s, { coat = [250, 251, 251], line = INK, belly = 0, eye = true } = {}) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.lineJoin = pen.lineCap = 'round'
+    pen.strokeStyle = 'rgb(222,168,160)'
+    pen.lineWidth = 3
+    pen.beginPath()
+    pen.moveTo(-45, -9)
+    pen.bezierCurveTo(-66, 2, -78, -2, -98, -13)
+    pen.stroke()
+    pen.fillStyle = 'rgb(230,184,176)'
+    for (const fx of [24, -30]) { pen.beginPath(); pen.ellipse(fx, -1, 8, 2.6, 0, 0, Math.PI * 2); pen.fill() }
+    const b = belly
+    pen.beginPath()
+    pen.moveTo(64, -15)
+    pen.bezierCurveTo(58, -24, 48, -32, 36, -33 - 2 * b)
+    pen.bezierCurveTo(22, -40 - 6 * b, 4, -48 - 10 * b, -16, -46 - 10 * b)
+    pen.bezierCurveTo(-40 - 5 * b, -44 - 8 * b, -52 - 5 * b, -26, -46 - 3 * b, -10)
+    pen.bezierCurveTo(-44, -3 + b, -36, -2 + 2 * b, -28, -2 + 2 * b)
+    pen.lineTo(20, -2 + 2 * b)
+    pen.bezierCurveTo(40, -2, 50, -6, 58, -9)
+    pen.bezierCurveTo(63, -10, 66, -12, 64, -15)
+    pen.closePath()
+    pen.fillStyle = rgba(coat, 1)
+    pen.fill()
+    pen.strokeStyle = rgba(line, 0.6)
+    pen.lineWidth = 1.5 / Math.sqrt(s)
+    pen.stroke()
+    pen.beginPath()
+    pen.ellipse(31, -37 - 2 * b, 8.5, 10, 0.25, 0, Math.PI * 2)
+    pen.fillStyle = rgba(coat, 1)
+    pen.fill()
+    pen.stroke()
+    pen.beginPath()
+    pen.ellipse(31.5, -36.5 - 2 * b, 5.2, 6.6, 0.25, 0, Math.PI * 2)
+    pen.fillStyle = 'rgb(236,196,190)'
+    pen.fill()
+    if (eye) disc(pen, 48, -21, 2.1, rgba(INK, 1))
+    disc(pen, 64, -14.5, 2, 'rgb(222,150,142)')
+    pen.strokeStyle = rgba(line, 0.35)
+    pen.lineWidth = 0.7
+    for (const k of [-4, 0, 4]) { pen.beginPath(); pen.moveTo(57, -13); pen.lineTo(68, -13 + k * 1.6 + 3); pen.stroke() }
+    pen.restore()
+  }
+
+  /** 위에서 본 마우스 */
+  function above(pen, x, y, turn, s, coat = [250, 251, 251], wag = 0) {
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(turn)
+    pen.scale(s, s)
+    pen.lineCap = 'round'
+    pen.strokeStyle = 'rgb(222,168,160)'
+    pen.lineWidth = 1.8
+    pen.beginPath()
+    pen.moveTo(-11, 0)
+    pen.quadraticCurveTo(-19, 5 * wag, -27, -3 * wag)
+    pen.stroke()
+    pen.fillStyle = rgba(coat, 1)
+    pen.strokeStyle = rgba(INK, 0.65)
+    pen.lineWidth = 1
+    pen.beginPath()
+    pen.ellipse(-2, 0, 11, 6.6, 0, 0, Math.PI * 2)
+    pen.fill()
+    pen.stroke()
+    pen.beginPath()
+    pen.moveTo(5, -5)
+    pen.quadraticCurveTo(13, -4, 18, 0)
+    pen.quadraticCurveTo(13, 4, 5, 5)
+    pen.fill()
+    pen.stroke()
+    for (const k of [-1, 1]) disc(pen, 7, 5.2 * k, 2.8, 'rgb(236,196,190)', rgba(INK, 0.55), 0.8)
+    pen.restore()
+  }
+
+  /** 소장의 단면과 그 아래 혈관 */
+  function gut(pen, n, time, x, y, w, h, L) {
+    const { narrow } = P
+    const vh = narrow ? 24 : 30
+    const base = y + h - vh - 10
+    const vy = y + h - vh / 2
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 5)
+    pen.clip()
+    pen.fillStyle = 'rgb(250,246,235)'
+    pen.fillRect(x, y, w, h)
+    const count = 3
+    const gap = w / count
+    const hw = Math.min(gap * 0.36, narrow ? 27 : 27)
+    const top = base - (base - y) * (narrow ? 0.62 : 0.68)
+    const has = (i) => (n === 0 ? 1 : n === 1 ? 0 : phase(time, MOVE + 0.5 + 0.2 * i, MOVE + 2.4 + 0.2 * i))
+    // 융모
+    for (let v = 0; v < count; v++) {
+      const cx = x + gap * (v + 0.5)
+      const shape = () => {
+        pen.beginPath()
+        pen.moveTo(cx - gap * 0.5, base + 9)
+        pen.quadraticCurveTo(cx - hw, base + 7, cx - hw, base - 10)
+        pen.lineTo(cx - hw, top + hw)
+        pen.arc(cx, top + hw, hw, Math.PI, 0)
+        pen.lineTo(cx + hw, base - 10)
+        pen.quadraticCurveTo(cx + hw, base + 7, cx + gap * 0.5, base + 9)
+      }
+      shape()
+      pen.fillStyle = 'rgb(252,238,234)'
+      pen.fill()
+      pen.lineWidth = 7
+      pen.strokeStyle = 'rgb(232,184,174)'
+      pen.stroke()
+      pen.setLineDash([1, 6])
+      pen.strokeStyle = 'rgba(178,112,98,0.55)'
+      pen.stroke()
+      pen.setLineDash([])
+    }
+    pen.fillStyle = 'rgb(252,238,234)'
+    pen.fillRect(x, base + 10, w, h)
+    // 세균 SFB: 융모에 끝을 붙인, 마디가 있는 긴 실
+    for (let i = 0; i < 9; i++) {
+      const here = has(i)
+      if (here <= 0) continue
+      const cx = x + gap * (Math.floor(i / 3) + 0.5)
+      const a = [-2.75, -1.62, -0.42][i % 3] + 0.12 * Math.sin(i * 5)
+      const far = n === 2 ? 1 - here : 0
+      const ax = cx + (hw + 3) * Math.cos(a) - far * 70
+      const ay = top + hw + (hw + 3) * Math.sin(a) - far * 46
+      const long = Math.min(top - y - (narrow ? 19 : 24), (narrow ? 22 : 28) + 7 * Math.sin(i * 3.1))
+      const lean = a * 0.35 - Math.PI * 0.325 + 0.1 * Math.sin(time * 1.3 + i)
+      pen.strokeStyle = rgba(GREEN, Math.min(1, here * 3))
+      pen.lineWidth = 3.2
+      pen.setLineDash([4.6, 1])
+      pen.beginPath()
+      pen.moveTo(ax, ay)
+      const wave = 5 * Math.sin(time * 1.1 + i * 1.7)
+      pen.bezierCurveTo(
+        ax + long * 0.35 * Math.cos(lean) - wave * Math.sin(lean), ay + long * 0.35 * Math.sin(lean) + wave * Math.cos(lean),
+        ax + long * 0.7 * Math.cos(lean) + wave * Math.sin(lean), ay + long * 0.7 * Math.sin(lean) - wave * Math.cos(lean),
+        ax + long * Math.cos(lean), ay + long * Math.sin(lean)
+      )
+      pen.stroke()
+      pen.setLineDash([])
+    }
+    // 혈관
+    pen.fillStyle = 'rgb(248,214,206)'
+    pen.fillRect(x - 5, y + h - vh, w + 10, vh + 5)
+    pen.strokeStyle = 'rgba(190,104,92,0.75)'
+    pen.lineWidth = 2
+    pen.beginPath()
+    pen.moveTo(x - 5, y + h - vh)
+    pen.lineTo(x + w + 5, y + h - vh)
+    pen.stroke()
+    const random = seeded(5 + n)
+    for (let i = 0; i < 9; i++) {
+      const cx = x + ((random() * w + 9 * time) % (w + 16)) - 8
+      pen.fillStyle = 'rgba(214,106,84,0.2)'
+      pen.beginPath()
+      pen.ellipse(cx, vy + (random() - 0.5) * (vh - 12), 7, 4.4, random() * 3, 0, Math.PI * 2)
+      pen.fill()
+    }
+    // 면역 세포. SFB가 있으면 TH17 세포가 많다.
+    const spots = []
+    for (let i = 0; i < 6; i++) {
+      const cx = x + gap * (Math.floor(i / 2) + 0.5)
+      spots.push([cx + (i % 2 ? 0.26 : -0.26) * hw, mix(top + hw * 0.95, base - 2, i % 2 ? (narrow ? (i === 1 ? 0.96 : 0.7) : 0.8) : narrow ? 0.02 : 0.1)])
+    }
+    const purple = (i) => (n === 0 ? (i === 3 ? 0 : 1) : i === 0 ? 1 : n === 2 && i !== 4 ? phase(time, MOVE + 2.6 + 0.35 * i, MOVE + 3.4 + 0.35 * i) : 0)
+    const rt = narrow ? 8.5 : 10
+    spots.forEach(([cx, cy], i) => tcell(pen, cx, cy, rt, purple(i)))
+    // IL-17a가 혈액으로 나간다
+    const sources = n === 1 ? [0] : n === 0 ? [0, 1, 2, 4, 5] : [0, 1, 2, 3, 5]
+    const N = n === 1 ? 1 : narrow ? 10 : 15
+    for (let k = 0; k < N; k++) {
+      const born = SHOT + 1.6 + 0.16 * k
+      if (time < born) break
+      const src = spots[sources[k % sources.length]]
+      const a = phase(time, born, born + 1.5)
+      const b = phase(time, born + 1.3, born + 3)
+      const goal = x + w * (((k * 7) % N) + 0.5) / N
+      const fall = mix(src[1] + rt, vy + ((k % 3) - 1) * (vh * 0.24), a)
+      il17(pen, mix(src[0], goal, b) + 1.5 * Math.sin(time * 1.3 + k), fall, narrow ? 3.3 : 3.7, Math.min(1, (time - born) * 4), k)
+    }
+    pen.restore()
+    return { hw, top, vy, spots, rt, gap }
+  }
+
+  /** 새끼가 자란 뒤의 상자. 왼쪽 망 안에 다른 마우스가 있고 오른쪽 망 안에 물건이 있다. */
+  function arena(pen, n, time, x, y, alpha, L) {
+    if (alpha <= 0) return
+    const { narrow } = P
+    const { w, h } = P.arena
+    const run = clamp((time - GROWN) / RUN)
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.fillStyle = 'rgb(246,248,248)'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 4)
+    pen.fill()
+    pen.strokeStyle = rgba(INK, 0.5)
+    pen.lineWidth = 2
+    pen.stroke()
+    const s = narrow ? 0.72 : 0.95
+    const { pts, share } = P.track[n]
+    const at = Math.round(run * (pts.length - 1))
+    pen.lineWidth = 1.4
+    pen.lineJoin = 'round'
+    pen.strokeStyle = rgba(INK, 0.28)
+    pen.beginPath()
+    for (let i = 0; i <= at; i++) pen[i ? 'lineTo' : 'moveTo'](x + pts[i][0], y + pts[i][1])
+    pen.stroke()
+    const cage = (cx) => {
+      disc(pen, cx, y + h / 2, 15 * s, 'rgba(255,255,255,0.9)')
+      pen.setLineDash([2.4, 2])
+      disc(pen, cx, y + h / 2, 17 * s, null, rgba(INK, 0.6), 1.6)
+      pen.setLineDash([])
+    }
+    cage(x + w * 0.2)
+    cage(x + w * 0.8)
+    above(pen, x + w * 0.2 + 1, y + h / 2, 0.5 + 0.2 * Math.sin(time), 0.52 * s, [216, 204, 224], Math.sin(time * 2))
+    pen.fillStyle = rgba([176, 188, 190], 1)
+    pen.fillRect(x + w * 0.8 - 6 * s, y + h / 2 - 6 * s, 12 * s, 12 * s)
+    const p = pts[at]
+    const q = pts[Math.min(pts.length - 1, at + 3)]
+    const o = pts[Math.max(0, at - 3)]
+    above(pen, x + p[0], y + p[1], Math.atan2(q[1] - o[1], q[0] - o[0]), s, [250, 251, 251], Math.sin(time * 5))
+    // 머문 시간
+    const part = share[at]
+    const by = y + h + (narrow ? 9 : 24)
+    const bh = narrow ? 9 : 11
+    pen.fillStyle = rgba([176, 188, 190], 1)
+    pen.fillRect(x, by, w, bh)
+    pen.fillStyle = rgba(PURPLE, 1)
+    pen.fillRect(x, by, w * mix(0.5, part, Math.min(1, run * 6)), bh)
+    pen.fillStyle = '#fff'
+    pen.fillRect(x + w * mix(0.5, part, Math.min(1, run * 6)) - 1, by, 2, bh)
+    if (narrow) {
+      text(pen, x, by + 21, L('마우스 곁', 'By mouse'), 1, { size: 11, align: 'left', color: [112, 74, 132] })
+      text(pen, x + w, by + 21, L('물건 곁', 'By object'), 1, { size: 11, align: 'right', color: [92, 108, 110] })
+    } else {
+      text(pen, x, by - 6, L('다른 마우스 곁', 'By the other mouse'), 1, { size: 11.5, align: 'left', color: [112, 74, 132] })
+      text(pen, x + w, by - 6, L('물건 곁', 'By the object'), 1, { size: 11.5, align: 'right', color: [92, 108, 110] })
+      text(pen, x + w / 2, by + bh + 15, L('머문 시간', 'Time spent'), 1, { size: 11.5, weight: 400 })
+    }
+    pen.restore()
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, cards, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const names = [L('SFB가 있는 어미', 'Mother with SFB'), L('SFB가 없는 어미', 'Mother without SFB'), L('SFB를 옮겨 받은 어미', 'Mother given SFB')]
+    const small = phase(time, GROWN - 1.7, GROWN - 0.7) // 장을 줄이고 새끼의 상자를 놓는다
+    cards.forEach(([x, y, w, h], n) => {
+      const come = phase(time, 0.1 + 0.5 * n, 0.7 + 0.5 * n)
+      if (come <= 0) return
+      pen.save()
+      pen.globalAlpha = come
+      const now = n === 2 ? phase(time, MOVE - 0.4, MOVE) * (1 - phase(time, SHOT - 1, SHOT - 0.4)) : 0
+      if (now > 0) {
+        pen.fillStyle = rgba(MARK, now)
+        pen.beginPath()
+        pen.roundRect(x - 4, y - 4, w + 8, h + 8, 8)
+        pen.fill()
+      }
+      pen.save()
+      pen.shadowColor = 'rgba(28,52,56,0.2)'
+      pen.shadowBlur = 9
+      pen.shadowOffsetY = 2.5
+      pen.fillStyle = '#fff'
+      pen.beginPath()
+      pen.roundRect(x, y, w, h, 5)
+      pen.fill()
+      pen.restore()
+      text(pen, x + 10, y + (narrow ? 20 : 26), n === 2 && time < MOVE - 0.2 ? names[1] : names[n], 1, { size: narrow ? 13 : 14, align: 'left' })
+      const gx = x + 10
+      const gy = y + (narrow ? 30 : 42)
+      const gw = narrow ? mix(w - 20, 176, small) : w - 20
+      const gh = narrow ? h - 40 : mix(h - 52, 178, small)
+      const g = gut(pen, n, time, gx, gy, gw, gh, L)
+      // 주사
+      const shot = phase(time, SHOT - 0.5, SHOT) * (1 - phase(time, SHOT + 2.2, SHOT + 2.8))
+      const ms = narrow ? 0.36 : 0.44
+      const mx = x + w - (narrow ? 32 : 38)
+      const my = y + (narrow ? 25 : 35)
+      pen.save()
+      pen.globalAlpha *= narrow ? 1 - small : 1
+      mouse(pen, mx, my, ms, { belly: 0.75 })
+      pen.restore()
+      syringe(pen, mx - 22 * ms, my - 40 * ms, -Math.PI * 0.8, narrow ? 0.4 : 0.46, 1 - 0.92 * phase(time, SHOT + 0.3, SHOT + 1.5), BLUE, shot)
+      if (narrow) text(pen, mx - 52, y + 20, L('폴리아이씨 주사', 'poly(I:C)'), shot, { size: 11.5, align: 'right', color: [60, 92, 142] })
+      else text(pen, gx + gw - 6, gy + 16, L('폴리아이씨 주사', 'poly(I:C) injected'), shot, { size: 12, align: 'right', color: [60, 92, 142] })
+      // 이름표
+      const ls = { size: narrow ? 11 : 12 }
+      if (n === 0) {
+        const lit = phase(time, 1.4, 2)
+        text(pen, gx + 6, gy + (narrow ? 13 : 16), L('세균 SFB', 'SFB bacteria'), lit, { ...ls, align: 'left', color: [36, 104, 92] })
+        const [p, q] = g.spots
+        text(pen, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + 4, 'TH17', lit, { ...ls, size: 11, color: [112, 74, 132] })
+      }
+      if (n === 1) text(pen, gx + 6, gy + (narrow ? 13 : 16), L('장 안', 'Inside of the gut'), phase(time, 1.4, 2), { ...ls, align: 'left', color: [128, 112, 74] })
+      const vesselText = L('어미의 혈액', 'Mother’s blood')
+      text(pen, gx + 6, g.vy + 4, vesselText, (1 - phase(time, SHOT + 1.8, SHOT + 2.6)) * phase(time, 1.4, 2), { ...ls, align: 'left', color: [150, 72, 62] })
+      if (n !== 1) text(pen, gx + gw - 5, g.vy - (narrow ? 15 : 19), 'IL-17a', phase(time, SHOT + 4, SHOT + 4.6), { ...ls, align: 'right', color: [168, 74, 54] })
+      const ay = narrow ? y + 30 : y + h - 178
+      const ax = narrow ? x + w - 10 - P.arena.w : x + 10
+      const seen = phase(time, GROWN - 0.8, GROWN - 0.1)
+      if (!narrow) text(pen, x + 10, ay - 9, L('자란 새끼', 'Offspring, grown up'), seen, { size: 12.5, align: 'left' })
+      else text(pen, x + w - 10, y + 20, L('자란 새끼', 'Offspring, grown'), seen, { size: 12, align: 'right' })
+      arena(pen, n, time, ax, ay, seen, L)
+      pen.restore()
+    })
+    text(pen, 14, H - 12, L('마우스 실험이며 사람에게 그대로 적용할 수 없다', 'Mouse experiments; not directly applicable to people'), phase(time, 0.3, 0.9), { size: narrow ? 11.5 : 12, align: 'left' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 586] : [722, 472]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < MOVE - 0.4) return L('어미 마우스의 장을 잘라 본 단면이다. 장벽에 실 모양의 세균 SFB가 붙어 있으면 그 안에 TH17 세포가 많다.', 'These are cross-sections of the gut in mother mice. Where the thread-like bacteria SFB are attached to the wall, there are many TH17 cells inside it.')
+      if (time < SHOT - 0.7) return L('SFB가 없던 어미에게 SFB를 옮겨 넣으면 장벽 안에 TH17 세포가 늘어난다.', 'When a mother without SFB is given the bacteria, TH17 cells increase inside her gut wall.')
+      if (time < GROWN - 1.4) return L('세 어미가 임신 중에 똑같이 폴리아이씨 주사를 받는다. SFB가 있는 두 어미에게서만 혈액의 IL-17a가 크게 늘어난다.', 'During pregnancy, all three receive the same poly(I:C) injection. IL-17a in the blood rises sharply only in the two mothers with SFB.')
+      if (time < GROWN + RUN + 0.6) return L('새끼가 자란 뒤 다른 마우스와 물건이 있는 상자에 넣고 어느 쪽 곁에 머무는지 본다.', 'After the offspring grow up, each is placed in a box with another mouse and an object, to see which one it stays near.')
+      return L('같은 자극을 받아도 어미의 장내 세균에 따라 새끼의 행동이 달라졌다. 마우스 실험이며 사람의 임신에 그대로 적용할 수 없다.', 'With the same stimulus, the offspring’s behavior differed depending on the mother’s gut bacteria. This is a mouse experiment and cannot be applied directly to human pregnancy.')
+    },
+    alt: ({ L }) =>
+      L(
+        '어미 마우스 셋의 장 단면과 자란 새끼의 행동. 같은 폴리아이씨 주사를 받았지만, 세균 SFB가 있던 어미와 옮겨 받은 어미에게서만 혈액의 IL-17a가 늘고 새끼가 다른 마우스 곁에 머문 시간이 짧다. SFB가 없는 어미의 새끼는 다른 마우스 곁에 더 오래 머문다.',
+        'Gut cross-sections of three mother mice and the behavior of their grown offspring. All received the same poly(I:C) injection, but IL-17a rose in the blood and offspring spent less time by another mouse only when the mother had the bacteria SFB or was given them. Offspring of the mother without SFB stayed longer by the other mouse.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

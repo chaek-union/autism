@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>낳은 어미와 기른 어미를 바꾸어 본 마우스 실험</title>
+</head>
+<body>
+<noscript><img src="birth-mother-foster-mother.png" alt="새끼를 바꾸어 기른 마우스 실험. 행동은 낳은 어미를, 장 염증은 기른 어미를 따른다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 32장. 갓 태어난 새끼를 서로 바꾸어 기른 실험(Kim et al. 2022).
+ *
+ * 둥지 넷에 한배 새끼가 셋씩 있다. 파란 어미는 임신 중에 폴리아이씨를, 흰 어미는 식염수를 맞았다.
+ * 가운데 두 둥지의 새끼를 태어난 날 맞바꾼다. 새끼의 털색은 낳은 어미를, 장의 색은 기른 어미를 따른다.
+ * 다 자란 뒤 어울린 시간은 털색을, 장에 세균을 감염시켰을 때의 염증은 장의 색을 따라 갈린다.
+ * 새끼의 수와 막대의 길이는 정한 것이다.
+ */
+(() => {
+  const { mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const CORAL = [214, 106, 84]
+  const PURPLE = [150, 112, 168]
+  const BLUE = [92, 126, 178]
+  const COAT = [[158, 184, 220], [252, 252, 252]] // 폴리아이씨, 식염수
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, t) => a.map((v, i) => Math.round(mix(v, b[i], t)))
+
+  // 둥지마다 있는 어미와, 그 둥지에서 태어난 새끼가 옮겨 갈 둥지. 0은 폴리아이씨, 1은 식염수
+  const DAM = [0, 0, 1, 1]
+  const GOES = [0, 2, 1, 3]
+
+  // 시각(초)
+  const BORN = 3.2
+  const SWAP = 6.4
+  const NURSE = 11
+  const ADULT = 15
+  const SOCIAL = 17.4
+  const GUT = 22.6
+  const END = 33
+
+  let P
+  function setup({ narrow, font }) {
+    // nest와 y는 [처음, 자란 새끼가 나온 뒤]
+    P = narrow
+      ? { W: 350, H: 500, narrow, font, x: [8, 93, 178, 263], cw: 79, y: [92, 32], nest: [236, 138], dam: 0.5, pup: 0.36, adult: 0.47, strip: [216, 82], ay: 288, s1: 306, s2: 384 }
+      : { W: 722, H: 500, narrow, font, x: [12, 189, 366, 543], cw: 167, y: [84, 32], nest: [246, 150], dam: 1.02, pup: 0.5, adult: 0.92, strip: [234, 94], ay: 318, s1: 337, s2: 407 }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  function disc(pen, x, y, r, fill, stroke, width = 1) {
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    if (fill) { pen.fillStyle = fill; pen.fill() }
+    if (stroke) { pen.strokeStyle = stroke; pen.lineWidth = width; pen.stroke() }
+  }
+
+  /** 오른쪽을 보는 마우스. 발이 닿는 바닥이 y = 0이고 몸길이는 110 단위다. */
+  function mouse(pen, x, y, s, { coat = [250, 251, 251], line = INK, belly = 0, eye = true } = {}) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.lineJoin = pen.lineCap = 'round'
+    pen.strokeStyle = 'rgb(222,168,160)'
+    pen.lineWidth = 3
+    pen.beginPath()
+    pen.moveTo(-45, -9)
+    pen.bezierCurveTo(-66, 2, -78, -2, -98, -13)
+    pen.stroke()
+    pen.fillStyle = 'rgb(230,184,176)'
+    for (const fx of [24, -30]) { pen.beginPath(); pen.ellipse(fx, -1, 8, 2.6, 0, 0, Math.PI * 2); pen.fill() }
+    const b = belly
+    pen.beginPath()
+    pen.moveTo(64, -15)
+    pen.bezierCurveTo(58, -24, 48, -32, 36, -33 - 2 * b)
+    pen.bezierCurveTo(22, -40 - 6 * b, 4, -48 - 10 * b, -16, -46 - 10 * b)
+    pen.bezierCurveTo(-40 - 5 * b, -44 - 8 * b, -52 - 5 * b, -26, -46 - 3 * b, -10)
+    pen.bezierCurveTo(-44, -3 + b, -36, -2 + 2 * b, -28, -2 + 2 * b)
+    pen.lineTo(20, -2 + 2 * b)
+    pen.bezierCurveTo(40, -2, 50, -6, 58, -9)
+    pen.bezierCurveTo(63, -10, 66, -12, 64, -15)
+    pen.closePath()
+    pen.fillStyle = rgba(coat, 1)
+    pen.fill()
+    pen.strokeStyle = rgba(line, 0.6)
+    pen.lineWidth = 1.5 / Math.sqrt(s)
+    pen.stroke()
+    pen.beginPath()
+    pen.ellipse(31, -37 - 2 * b, 8.5, 10, 0.25, 0, Math.PI * 2)
+    pen.fillStyle = rgba(coat, 1)
+    pen.fill()
+    pen.stroke()
+    pen.beginPath()
+    pen.ellipse(31.5, -36.5 - 2 * b, 5.2, 6.6, 0.25, 0, Math.PI * 2)
+    pen.fillStyle = 'rgb(236,196,190)'
+    pen.fill()
+    if (eye) disc(pen, 48, -21, 2.1, rgba(INK, 1))
+    disc(pen, 64, -14.5, 2, 'rgb(222,150,142)')
+    pen.strokeStyle = rgba(line, 0.35)
+    pen.lineWidth = 0.7
+    for (const k of [-4, 0, 4]) { pen.beginPath(); pen.moveTo(57, -13); pen.lineTo(68, -13 + k * 1.6 + 3); pen.stroke() }
+    pen.restore()
+  }
+
+  /** 주사기. (x, y)가 바늘 끝이고 left는 남은 양이다. */
+  function syringe(pen, x, y, angle, s, left, fluid, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.rotate(angle)
+    pen.scale(s, s)
+    pen.strokeStyle = rgba(INK, 0.75)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.moveTo(0, 0)
+    pen.lineTo(26, 0)
+    pen.stroke()
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(26, -7, 52, 14, 2)
+    pen.fill()
+    pen.fillStyle = rgba(fluid, 0.75)
+    pen.fillRect(27, -6, 46 * left, 12)
+    pen.stroke()
+    pen.fillStyle = rgba(INK, 0.75)
+    pen.fillRect(27 + 46 * left, -6, 4, 12)
+    pen.fillRect(31 + 46 * left, -1.4, 30, 2.8)
+    pen.fillRect(60 + 46 * left, -7, 3, 14)
+    pen.restore()
+  }
+
+  /** 갓 태어난 새끼. 털이 없는 분홍빛에 낳은 어미의 색을 옅게 입힌다. */
+  function pup(pen, x, y, s, coat, grown) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.strokeStyle = rgba(INK, 0.55)
+    pen.lineWidth = 1.6
+    pen.fillStyle = rgba(blend([240, 206, 198], coat, 0.35 + 0.65 * grown), 1)
+    pen.beginPath()
+    pen.moveTo(30, -10)
+    pen.bezierCurveTo(26, -26, 6, -24, -4, -23)
+    pen.bezierCurveTo(-26, -22, -32, -2, -18, 0)
+    pen.lineTo(18, 0)
+    pen.bezierCurveTo(28, 0, 34, -4, 30, -10)
+    pen.closePath()
+    pen.fill()
+    pen.stroke()
+    pen.beginPath()
+    pen.moveTo(-24, -4)
+    pen.quadraticCurveTo(-34, 0, -40, -6)
+    pen.stroke()
+    disc(pen, 21, -13, 1.5, rgba(INK, 0.8))
+    disc(pen, 10, -20, 4, rgba(blend([240, 206, 198], coat, 0.35 + 0.65 * grown), 1), rgba(INK, 0.45), 1.2)
+    pen.restore()
+  }
+
+  /** 배 속에 비쳐 보이는 장. 색은 기른 어미를 따른다. */
+  function bowel(pen, x, y, s, color, swell = 0) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.lineJoin = pen.lineCap = 'round'
+    const path = () => {
+      pen.beginPath()
+      pen.moveTo(-34, -24)
+      for (let i = 0; i < 4; i++) {
+        const lx = -31 + i * 13
+        pen.bezierCurveTo(lx, -38, lx + 6.5, -38, lx + 6.5, -24)
+        pen.bezierCurveTo(lx + 6.5, -8, lx + 13, -8, lx + 13, -24)
+      }
+    }
+    path()
+    pen.strokeStyle = rgba(INK, 0.55)
+    pen.lineWidth = 8 + 3 * swell
+    pen.stroke()
+    path()
+    pen.strokeStyle = rgba(blend(color, CORAL, swell), 1)
+    pen.lineWidth = 6 + 3 * swell
+    pen.stroke()
+    pen.restore()
+  }
+
+  const LINING = [[92, 126, 178], [226, 232, 234]] // 기른 어미에게서 받은 장내 세균의 구성
+
+  function paint(pen, time, { L }) {
+    const { W, H, x, cw, narrow } = P
+    const settle = phase(time, ADULT - 2, ADULT - 0.7)
+    const y = mix(...P.y, settle)
+    const nest = mix(...P.nest, settle)
+    const bed = nest * 0.38
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const fs = narrow ? 11.5 : 13
+    const swap = phase(time, SWAP, SWAP + 2.8)
+    const grown = phase(time, ADULT - 1.6, ADULT)
+    // 폴리아이씨를 맞은 어미와 식염수를 맞은 어미
+    ;[0, 1].forEach((k) => {
+      const a = x[k * 2]
+      const b = x[k * 2 + 1] + cw
+      const show = phase(time, 0.2, 0.8)
+      text(pen, (a + b) / 2, y - 12, k ? L(narrow ? '식염수를 맞은 어미' : '임신 중 식염수를 맞은 어미', narrow ? 'Saline' : 'Saline during pregnancy') : L(narrow ? '폴리아이씨 맞은 어미' : '임신 중 폴리아이씨를 맞은 어미', narrow ? 'poly(I:C)' : 'poly(I:C) during pregnancy'), show, { size: narrow ? 12.5 : 13.5, color: k ? INK : [60, 92, 142] })
+    })
+    // 둥지
+    DAM.forEach((d, i) => {
+      const cx = x[i] + cw / 2
+      pen.save()
+      pen.shadowColor = 'rgba(28,52,56,0.2)'
+      pen.shadowBlur = 9
+      pen.shadowOffsetY = 2.5
+      pen.fillStyle = '#fff'
+      pen.beginPath()
+      pen.roundRect(x[i], y, cw, nest, 5)
+      pen.fill()
+      pen.restore()
+      pen.save()
+      pen.beginPath()
+      pen.roundRect(x[i], y, cw, nest, 5)
+      pen.clip()
+      // 깔짚
+      const random = seeded(3 + i)
+      pen.fillStyle = 'rgb(243,234,214)'
+      pen.fillRect(x[i], y + nest - bed, cw, bed)
+      pen.strokeStyle = 'rgba(190,164,112,0.6)'
+      pen.lineWidth = 1.2
+      for (let k = 0; k < (narrow ? 34 : 70); k++) {
+        const sx = x[i] + random() * cw
+        const sy = y + nest - bed + (bed - 2) * random()
+        const a = random() * 3
+        pen.beginPath()
+        pen.moveTo(sx, sy)
+        pen.lineTo(sx + 8 * Math.cos(a), sy + 4 * Math.sin(a))
+        pen.stroke()
+      }
+      const dy = y + nest * 0.6
+      const dx = cx + (narrow ? 1 : 6)
+      const carry = 1 - phase(time, BORN - 1.2, BORN - 0.2)
+      mouse(pen, dx, dy, P.dam, { coat: COAT[d], belly: 0.75 * carry })
+      // 어미의 장내 세균
+      const see = phase(time, NURSE, NURSE + 0.8)
+      if (see > 0) {
+        pen.save()
+        pen.globalAlpha = see
+        bowel(pen, dx - 2 * P.dam, dy + 3 * P.dam, P.dam * 0.82, LINING[d])
+        pen.restore()
+      }
+      pen.restore()
+      const shot = phase(time, 0.5, 0.9) * (1 - phase(time, 2, 2.5))
+      syringe(pen, dx - 24 * P.dam, dy - 45 * P.dam, -Math.PI * (narrow ? 0.66 : 0.8), narrow ? 0.42 : 0.6, 1 - 0.92 * phase(time, 0.9, 1.9), d ? [206, 216, 218] : BLUE, shot)
+    })
+    // 새끼: 태어나고, 가운데 두 배를 맞바꾸고, 자란다
+    const out = phase(time, BORN - 0.5, BORN + 0.4)
+    DAM.forEach((d, i) => {
+      const from = x[i] + cw / 2
+      const to = x[GOES[i]] + cw / 2
+      const moved = GOES[i] !== i
+      for (let k = 0; k < 3; k++) {
+        const u = moved ? phase(time, SWAP + 0.12 * k, SWAP + 2.5 + 0.12 * k) : 0
+        const gap = narrow ? 24 : 42
+        const px = mix(from, to, u) + (k - 1) * gap
+        const arc = Math.sin(u * Math.PI) * (i === 1 ? -bed * 0.75 : -bed * 0.12)
+        const py = y + nest - bed * 0.3 + (k % 2 ? -14 : 0) * (narrow ? 1 : 0.7) + arc
+        if (out > 0) {
+          pen.save()
+          pen.globalAlpha = out
+          pup(pen, px, py, P.pup * mix(0.7, 1, out) * mix(1, 1.12, grown), COAT[d], grown)
+          pen.restore()
+        }
+        const dyBowel = y + nest * 0.6 - 20 * P.dam
+        // 기르는 동안 어미의 장내 세균이 새끼에게 옮겨 간다
+        for (let q = 0; q < 3; q++) {
+          const start = NURSE + 0.9 + 0.75 * q + 0.2 * k
+          const f = phase(time, start, start + 1.3)
+          if (f <= 0 || f >= 1) continue
+          const home = GOES[i]
+          const bx = mix(x[home] + cw / 2 - 4, px, f)
+          const by = mix(dyBowel, py - 6, f)
+          pen.save()
+          pen.translate(bx, by)
+          pen.rotate(q * 1.3 + time)
+          pen.fillStyle = rgba(LINING[DAM[home]], 1)
+          pen.strokeStyle = rgba(INK, 0.6)
+          pen.lineWidth = 0.9
+          pen.beginPath()
+          pen.roundRect(-5, -2.2, 10, 4.4, 2.2)
+          pen.fill()
+          pen.stroke()
+          pen.restore()
+        }
+      }
+    })
+    const hl = phase(time, SWAP - 0.6, SWAP) * (1 - phase(time, SWAP + 3, SWAP + 3.6))
+    if (hl > 0) {
+      pen.strokeStyle = rgba(MARK, hl)
+      pen.lineWidth = 3.5
+      for (const i of [1, 2]) { pen.beginPath(); pen.roundRect(x[i] + 1.5, y + 1.5, cw - 3, nest - 3, 5); pen.stroke() }
+    }
+    // 다 자란 새끼
+    const full = phase(time, ADULT - 0.6, ADULT + 0.4)
+    if (full <= 0) {
+      const cap = phase(time, 0.4, 1)
+      text(pen, 14, H - 12, L('마우스 실험이며 사람에게 그대로 적용할 수 없다', 'Mouse experiments; not directly applicable to people'), cap, { size: narrow ? 11.5 : 12, align: 'left' })
+      const lab = phase(time, BORN + 0.4, BORN + 1)
+      if (lab > 0) {
+        const cy = y + nest + 32
+        for (const i of [0, 1, 2, 3]) {
+          const birth = DAM[GOES.indexOf(i)]
+          const seen = i === 0 || i === 3 ? lab : lab * Math.max(1 - phase(time, SWAP - 0.2, SWAP + 0.3), phase(time, SWAP + 2.6, SWAP + 3.1))
+          const who = time < SWAP + 1 ? DAM[i] : birth
+          rows(pen, i, who, time > SWAP + 1 ? DAM[i] : null, cy, seen, L)
+        }
+      }
+      return
+    }
+    pen.save()
+    pen.globalAlpha = full
+    pen.fillStyle = 'rgb(246,248,248)'
+    pen.beginPath()
+    pen.roundRect(x[0], P.strip[0], x[3] + cw - x[0], P.strip[1], 5)
+    pen.fill()
+    text(pen, x[0] + 12, P.strip[0] + 19, L('다 자란 새끼', 'Grown offspring'), 1, { size: fs, align: 'left' })
+    text(pen, x[3] + cw - 10, P.strip[0] + 19, L('털색은 낳은 어미, 장의 색은 기른 어미', narrow ? 'Coat: birth mother. Gut: rearing mother' : 'Coat color: birth mother. Gut color: mother that raised them'), 1, { size: narrow ? 11 : 12, weight: 400, align: 'right' })
+    for (let i = 0; i < 4; i++) {
+      const birth = DAM[GOES.indexOf(i)]
+      rows(pen, i, birth, DAM[i], y + nest + 32, 1, L)
+      const cx = x[i] + cw / 2
+      const s = P.adult
+      const ax = cx + (narrow ? 8 : 14) * s
+      const infect = phase(time, GUT, GUT + 1.2)
+      const flame = DAM[i] === 0 ? phase(time, GUT + 0.8, GUT + 2.8) : 0.12 * infect
+      mouse(pen, ax, P.ay, s, { coat: COAT[birth] })
+      bowel(pen, ax, P.ay + 1, s * 0.8, LINING[DAM[i]], flame)
+    }
+    pen.restore()
+    // 결과 두 줄
+    const lane = (top, start, title, long, color, hint) => {
+      const a = phase(time, start - 0.4, start + 0.2)
+      if (a <= 0) return
+      const now = phase(time, start - 0.3, start + 0.2) * (1 - phase(time, start + 4.4, start + 5))
+      const h = narrow ? 70 : 60
+      pen.save()
+      pen.globalAlpha = a
+      pen.fillStyle = '#fff'
+      pen.beginPath()
+      pen.roundRect(x[0], top, x[3] + cw - x[0], h, 5)
+      pen.fill()
+      pen.fillStyle = rgba(MARK, now)
+      pen.fillRect(x[0], top + 4, 4, h - 8)
+      text(pen, x[0] + 12, top + 19, title, 1, { size: fs, align: 'left' })
+      text(pen, x[3] + cw - 10, top + (narrow ? 62 : 19), hint, phase(time, start + 2.6, start + 3.4), { size: fs, align: 'right', color: TEAL })
+      for (let i = 0; i < 4; i++) {
+        const w = cw - (narrow ? 16 : 28)
+        const bx = x[i] + (narrow ? 10 : 14)
+        const by = top + (narrow ? 32 : 35)
+        pen.fillStyle = 'rgba(38,56,58,0.1)'
+        pen.fillRect(bx, by, w, 12)
+        pen.fillStyle = rgba(color, 1)
+        pen.fillRect(bx, by, w * long(i) * phase(time, start + 0.5, start + 2.5), 12)
+      }
+      pen.restore()
+    }
+    lane(P.s1, SOCIAL, L('다른 마우스와 어울린 시간', 'Time spent with another mouse'), (i) => (DAM[GOES.indexOf(i)] === 0 ? 0.42 : 0.78), PURPLE, L('낳은 어미를 따른다', 'Follows the birth mother'))
+    lane(P.s2, GUT, L('세균에 감염되었을 때 장의 염증', narrow ? 'Gut inflammation after bacterial infection' : 'Gut inflammation after a bacterial infection'), (i) => (DAM[i] === 0 ? 0.8 : 0.36), CORAL, L('기른 어미를 따른다', narrow ? 'Follows the rearing mother' : 'Follows the mother that raised them'))
+    text(pen, 14, H - 12, L('마우스 실험이며 사람에게 그대로 적용할 수 없다', 'Mouse experiments; not directly applicable to people'), 1, { size: narrow ? 11.5 : 12, align: 'left' })
+  }
+
+  /** 둥지 아래에 적는 낳은 어미와 기른 어미 */
+  function rows(pen, i, birth, rear, y, alpha, L) {
+    if (alpha <= 0) return
+    const { x, cw, narrow } = P
+    const names = [L('폴리아이씨', 'poly(I:C)'), L('식염수', 'saline')]
+    const line = (label, who, dy) => {
+      const bx = x[i] + (narrow ? 2 : 12)
+      disc(pen, bx + 5, y + dy - 4, 4.6, rgba(who ? [252, 252, 252] : BLUE, alpha), rgba(INK, 0.6 * alpha), 1)
+      text(pen, bx + 13, y + dy, narrow ? label : `${label}: ${names[who]}`, alpha, { size: narrow ? 11 : 12.5, weight: 400, align: 'left' })
+    }
+    line(L('낳은 어미', 'Birth mother'), birth, -10)
+    if (rear !== null) line(L('기른 어미', 'Raised by'), rear, narrow ? 6 : 8)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 500] : [722, 500]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < BORN - 0.4) return L('어미 마우스 둘은 임신 중에 폴리아이씨를, 다른 둘은 비교를 위해 식염수를 맞는다.', 'During pregnancy, two mother mice receive poly(I:C) and the other two receive saline for comparison.')
+      if (time < SWAP - 0.5) return L('새끼가 태어난다. 새끼의 색은 낳은 어미를 나타낸다.', 'The pups are born. A pup’s color shows its birth mother.')
+      if (time < NURSE - 0.4) return L('가운데 두 어미의 새끼를 태어난 날 서로 바꾼다. 이제 낳은 어미와 기르는 어미가 다르다.', 'On the day of birth, the pups of the two middle mothers are exchanged. Their birth mother and the mother raising them now differ.')
+      if (time < ADULT - 0.4) return L('새끼는 기르는 어미에게서 장내 세균을 받는다. 장의 색은 기른 어미를 나타낸다.', 'Pups receive gut bacteria from the mother raising them. The color of the gut shows the mother that raised them.')
+      if (time < GUT - 0.5) return L('다 자란 뒤 다른 마우스와 어울리는 시간을 잰다. 누가 길렀는지와 관계없이 낳은 어미에 따라 갈린다.', 'Once they are grown, the time spent with another mouse is measured. It depends on the birth mother, whoever raised them.')
+      if (time < 28.4) return L('장에 세균을 감염시켜 염증을 잰다. 이번에는 누가 낳았는지와 관계없이 기른 어미에 따라 갈린다.', 'Gut inflammation is measured after a bacterial infection. This time it depends on the mother that raised them, whoever gave birth.')
+      return L('행동은 태어나기 전에, 면역 반응은 태어난 뒤에 따로 정해졌다. 마우스 실험이며 사람에게 그대로 적용할 수 없다.', 'Behavior was set before birth and the immune response after birth, separately. This is a mouse experiment and cannot be applied directly to people.')
+    },
+    alt: ({ L }) =>
+      L(
+        '임신 중 폴리아이씨를 맞은 어미와 식염수를 맞은 어미의 새끼를 태어난 날 바꾸어 기른 마우스 실험. 다른 마우스와 어울린 시간은 낳은 어미에 따라, 세균에 감염되었을 때 장의 염증은 기른 어미에 따라 갈린다.',
+        'A mouse experiment in which pups of mothers given poly(I:C) or saline during pregnancy were exchanged on the day of birth. Time spent with another mouse follows the birth mother, while gut inflammation after a bacterial infection follows the mother that raised them.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
