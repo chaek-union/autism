@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>서로 다른 전사 조절 인자를 억제해도 같은 유전자들의 발현이 비슷하게 바뀌는 과정</title>
+</head>
+<body>
+<noscript><img src="two-knockdowns.png" alt="ARID1B를 억제한 세포와 TBR1을 억제한 세포에서 같은 유전자들의 RNA가 비슷한 방향으로 늘거나 줄었다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 25장. CRISPRi로 ARID1B와 TBR1을 따로 억제한 실험(Darbandi et al. 2024).
+ *
+ * 안내 RNA를 따라간 dCas9이 프로모터에 앉으면 RNA 중합효소가 지나가지 못한다. 유전자는 그대로 있고
+ * RNA와 단백질만 줄어든다. 하류 유전자 열 개를 세 줄에서 같은 순서로 세우면, 어느 인자를 억제하든
+ * 같은 유전자의 RNA가 같은 쪽으로 바뀌는지 세로로 견줄 수 있다. 셋째 줄은 자폐 진단군의 사후 뇌이고
+ * 방향은 비슷하지만 변화의 크기는 더 작다(논문의 서술).
+ *
+ * 실험은 갓 태어난 마우스의 대뇌 피질 세포에서 했다. 8일째에 남은 발현은 논문에서 Arid1b 25%, Tbr1 5%다.
+ * 하류 유전자마다의 RNA 양은 모의 데이터다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const RNA = [92, 126, 178]
+  const CAS = [104, 118, 128]
+  const GUIDE = [214, 150, 20]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const BASE = 5
+  const ROWS = [
+    { name: 'ARID1B', color: [150, 112, 168], deep: [118, 80, 138], left: 2, start: 5, level: [2, 1, 8, 2, 5, 9, 1, 8, 6, 2] },
+    { name: 'TBR1', color: [214, 106, 84], deep: [178, 78, 56], left: 0.5, start: 14.6, level: [1, 2, 9, 1, 6, 8, 2, 7, 5, 1] },
+    { level: [4, 4, 6, 4, 5, 6, 4, 6, 5, 4] },
+  ]
+  const FULL = 8 // 억제하기 전에 그리는 단백질의 수
+
+  // 시각(초)
+  const BRAIN = 23.6
+  const END = 30
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 666, top: [8, 238, 468], h: [222, 222, 190], gx: 14, gw: 322, gy: [204, 204, 172], dna: 74, px: 58, dw: 210, pile: 7.4 }
+      : { W: 722, H: 480, top: [10, 167, 324], h: [146, 146, 146], gx: 302, gw: 396, gy: [116, 116, 116], dna: 104, px: 62, dw: 250, pile: 8.4 }
+    Object.assign(P, { narrow, font })
+    const random = seeded(12)
+    P.spots = Array.from({ length: FULL }, (_, i) => [((i % 4) + 0.5) / 4 + 0.06 * (random() - 0.5), (Math.floor(i / 4) + 0.5) / 2 + 0.16 * (random() - 0.5), random() * 6])
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function wiggle(pen, x, y, w, color, alpha, { amp = 1.7, width = 2.2, phase0 = 0 } = {}) {
+    pen.strokeStyle = rgba(color, alpha)
+    pen.lineWidth = width
+    pen.lineCap = 'round'
+    pen.beginPath()
+    for (let k = 0; k <= w; k += 1.5) pen[k ? 'lineTo' : 'moveTo'](x + k, y + amp * Math.sin(k * 0.62 + phase0))
+    pen.stroke()
+    pen.lineCap = 'butt'
+  }
+  function helix(pen, x0, x1, y, alpha) {
+    pen.strokeStyle = rgba(INK, 0.22 * alpha)
+    pen.lineWidth = 1
+    pen.beginPath()
+    for (let x = x0 + 2; x < x1; x += 4.4) {
+      pen.moveTo(x, y + 4.5 * Math.sin(x * 0.24))
+      pen.lineTo(x, y - 4.5 * Math.sin(x * 0.24))
+    }
+    pen.stroke()
+    for (const s of [1, -1]) {
+      pen.strokeStyle = rgba(s > 0 ? [112, 132, 135] : [150, 166, 168], alpha)
+      pen.lineWidth = 1.7
+      pen.beginPath()
+      for (let x = x0; x <= x1; x += 2) pen[x === x0 ? 'moveTo' : 'lineTo'](x, y + s * 4.5 * Math.sin(x * 0.24))
+      pen.stroke()
+    }
+  }
+  function card(pen, y, h) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.18)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2.5
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(8, y, P.W - 16, h, 6)
+    pen.fill()
+    pen.restore()
+  }
+
+  /** 억제할 유전자. 프로모터, 유전자, 지나가는 중합효소와 만들어진 단백질 */
+  function regulator(pen, r, time, L) {
+    const { top, dna, px, dw, narrow } = P
+    const y = top[r] + dna
+    const row = ROWS[r]
+    const x0 = 22
+    const x1 = x0 + dw
+    const block = phase(time, row.start, row.start + 1.3)
+    const less = phase(time, row.start + 1.6, row.start + 4)
+    text(pen, 22, top[r] + 22, block > 0.5 ? L(`${row.name}${r ? '을' : '를'} 억제한 마우스 세포`, `Mouse cells, ${row.name} reduced`) : L('마우스의 뇌세포', 'Mouse brain cells'), 1, { align: 'left', size: 14, color: block > 0.5 ? row.deep : INK })
+
+    helix(pen, x0, x1, y, 1)
+    const gene = [x0 + px + 6, x1 - 12]
+    pen.fillStyle = rgba(row.color, 0.9)
+    pen.beginPath()
+    pen.roundRect(gene[0], y - 6.5, gene[1] - gene[0], 13, 3)
+    pen.fill()
+    text(pen, (gene[0] + gene[1]) / 2, y + 24, L(`${row.name} 유전자`, `${row.name} gene`), 1, { size: 12, color: row.deep })
+    pen.fillStyle = rgba([126, 196, 178], 1)
+    pen.fillRect(gene[0] - 36, y - 6.5, 30, 13)
+    text(pen, gene[0] - 24, y + 24, L('프로모터', 'Promoter'), 1, { size: 11, color: [36, 112, 98] })
+
+    // RNA 중합효소. 억제한 뒤에는 새로 출발하지 못한다
+    const turn = 2.6
+    for (let k = -2; k < 14; k++) {
+      const go = k * (turn / 2) + 0.2
+      if (go > row.start + 0.7) continue
+      const t = (time - go) / turn
+      if (t < 0 || t > 1) continue
+      const x = mix(gene[0] - 14, gene[1], t)
+      const seen = Math.min(1, t * 8, (1 - t) * 8)
+      pen.save()
+      pen.translate(x, y - 8)
+      pen.rotate(-1.25)
+      wiggle(pen, 0, 0, 26 * t, RNA, seen, { amp: 1.6 })
+      pen.restore()
+      pen.fillStyle = rgba([92, 108, 110], seen)
+      pen.strokeStyle = `rgba(255,255,255,${seen})`
+      pen.lineWidth = 1.5
+      pen.beginPath()
+      pen.ellipse(x, y, 10, 8.5, 0, 0, 7)
+      pen.fill()
+      pen.stroke()
+    }
+
+    // 안내 RNA를 따라온 dCas9
+    if (block > 0) {
+      const cx = gene[0] - 21
+      const cy = mix(top[r] + 28, y - 3, block)
+      pen.save()
+      pen.globalAlpha = clamp(block * 2.5)
+      pen.fillStyle = rgba(CAS, 0.94)
+      pen.strokeStyle = '#fff'
+      pen.lineWidth = 1.6
+      pen.beginPath()
+      pen.moveTo(cx - 22, cy + 3)
+      pen.bezierCurveTo(cx - 26, cy - 19, cx - 6, cy - 25, cx + 5, cy - 18)
+      pen.bezierCurveTo(cx + 23, cy - 21, cx + 28, cy + 2, cx + 18, cy + 10)
+      pen.bezierCurveTo(cx + 6, cy + 16, cx - 14, cy + 15, cx - 22, cy + 3)
+      pen.fill()
+      pen.stroke()
+      wiggle(pen, cx - 13, cy + 3, 26, GUIDE, 1, { amp: 2.2, width: 2.6 })
+      pen.restore()
+      text(pen, cx + (narrow ? 28 : 28), cy - 13, 'dCas9', clamp(block * 2 - 1), { size: 11.5, align: 'left', color: [80, 92, 102] })
+    }
+
+    // 단백질의 양
+    const bx = narrow ? 244 : 106
+    const bw = narrow ? 92 : 104
+    const by = narrow ? top[r] + 34 : top[r] + 32
+    const count = mix(FULL, row.left, less)
+    P.spots.forEach(([u, v, a], i) => {
+      const k = clamp(count - i)
+      if (k <= 0) return
+      const x = bx + bw * u + 1.6 * Math.sin(time * 1.3 + a)
+      const yy = by + (narrow ? 42 : 34) * v + 1.6 * Math.cos(time * 1.1 + a)
+      pen.fillStyle = rgba(row.color, 1)
+      pen.beginPath()
+      pen.ellipse(x - 3, yy, 6.4 * Math.sqrt(k), 6.8 * Math.sqrt(k), 0, 0, 7)
+      pen.ellipse(x + 4.6, yy + 1, 5.2 * Math.sqrt(k), 5.4 * Math.sqrt(k), 0, 0, 7)
+      pen.fill()
+    })
+    if (narrow) text(pen, bx + bw / 2, by + 60, L(`${row.name} 단백질`, `${row.name} protein`), 1, { size: 11.5, color: row.deep })
+    else {
+      text(pen, bx + bw + 8, by + 15, row.name, 1, { size: 12, align: 'left', color: row.deep })
+      text(pen, bx + bw + 8, by + 30, L('단백질', 'protein'), 1, { size: 12, align: 'left', color: row.deep })
+    }
+  }
+
+  /** 사람 뇌를 옆에서 본 모습 */
+  function brain(pen, x, y, k, alpha) {
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.translate(x, y)
+    pen.scale(k, k)
+    pen.fillStyle = '#ead9d3'
+    pen.strokeStyle = 'rgba(120,84,74,0.75)'
+    pen.lineWidth = 1.8
+    pen.lineJoin = 'round'
+    pen.beginPath() // 뇌줄기와 소뇌
+    pen.moveTo(8, 22)
+    pen.quadraticCurveTo(12, 38, 10, 48)
+    pen.lineTo(22, 48)
+    pen.quadraticCurveTo(21, 34, 27, 24)
+    pen.closePath()
+    pen.fill()
+    pen.stroke()
+    pen.beginPath()
+    pen.ellipse(36, 25, 17, 11, -0.2, 0, 7)
+    pen.fill()
+    pen.stroke()
+    pen.beginPath()
+    pen.moveTo(-54, 8)
+    pen.bezierCurveTo(-64, -14, -44, -38, -20, -40)
+    pen.bezierCurveTo(4, -50, 38, -42, 50, -22)
+    pen.bezierCurveTo(64, -6, 60, 14, 46, 19)
+    pen.bezierCurveTo(30, 24, 18, 20, 8, 25)
+    pen.bezierCurveTo(-6, 34, -28, 32, -32, 20)
+    pen.bezierCurveTo(-42, 20, -50, 16, -54, 8)
+    pen.fill()
+    pen.stroke()
+    pen.lineWidth = 1.5
+    pen.lineCap = 'round'
+    for (const [a, b, c, d, e, f] of [[-32, 19, -14, 4, 14, 2], [-8, -40, -2, -22, -10, -8], [6, -43, 14, -24, 6, -8], [-34, -32, -26, -20, -36, -8], [26, -38, 26, -24, 36, -12], [52, -10, 38, -8, 30, 2], [-24, 24, -8, 14, 4, 14], [-52, -4, -42, -4, -38, 4]]) {
+      pen.beginPath()
+      pen.moveTo(a, b)
+      pen.quadraticCurveTo(c, d, e, f)
+      pen.stroke()
+    }
+    pen.restore()
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, top, h, gx, gw, gy, pile, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const third = phase(time, BRAIN, BRAIN + 0.8)
+    const cell = gw / 10
+    const w = cell * 0.62
+    const same = phase(time, 20.4, 21.4)
+
+    ROWS.forEach((row, r) => {
+      const come = r === 2 ? third : phase(time, 0, 0.6)
+      if (come <= 0) return
+      pen.save()
+      pen.globalAlpha = come
+      card(pen, top[r], h[r])
+      pen.restore()
+    })
+
+    // 하류 유전자마다의 RNA
+    ROWS.forEach((row, r) => {
+      const come = r === 2 ? third : phase(time, 0, 0.6)
+      if (come <= 0) return
+      const y = top[r] + gy[r]
+      const shift = r === 2 ? phase(time, BRAIN + 1, BRAIN + 2.6) : 0
+      for (let g = 0; g < 10; g++) {
+        const x = gx + cell * (g + 0.5)
+        const go = r === 2 ? shift : phase(time, row.start + 4.2 + 0.12 * g, row.start + 6 + 0.12 * g)
+        const n = mix(BASE, row.level[g], go)
+        const way = Math.sign(row.level[g] - BASE)
+        // 두 실험에서 방향이 같은 유전자
+        const agree = r < 2 && Math.sign(ROWS[0].level[g] - BASE) === Math.sign(ROWS[1].level[g] - BASE) && way
+        if (agree && same > 0) {
+          pen.fillStyle = rgba(MARK, 0.4 * same)
+          pen.beginPath()
+          pen.roundRect(x - cell / 2 + 2, y - 9.6 * pile - 3, cell - 4, 9.6 * pile + 17, 4)
+          pen.fill()
+        }
+        for (let k = 0; k < Math.ceil(n - 0.001); k++) {
+          const part = clamp(n - k)
+          wiggle(pen, x - w / 2, y - 5 - pile * k, w, RNA, come * part * (0.55 + 0.45 * part), { phase0: g + k * 1.7 })
+        }
+        // 억제하기 전의 양
+        const ly = y - 5 - pile * (BASE - 0.5)
+        pen.strokeStyle = rgba(INK, 0.5 * come)
+        pen.lineWidth = 1.1
+        pen.setLineDash([3, 3])
+        pen.beginPath()
+        pen.moveTo(x - cell / 2 + 2, ly)
+        pen.lineTo(x + cell / 2 - 2, ly)
+        pen.stroke()
+        pen.setLineDash([])
+        pen.fillStyle = rgba(TEAL, come)
+        pen.beginPath()
+        pen.roundRect(x - cell * 0.4, y, cell * 0.8, 8, 2)
+        pen.fill()
+      }
+      if (!narrow) text(pen, gx + 2, top[r] + 22, L('하류 유전자 열 개의 RNA', 'RNA from ten downstream genes'), come, { align: 'left', size: 12.5, color: [58, 88, 138] })
+      else text(pen, gx + 2, y - 9.6 * pile - 8, L('하류 유전자 열 개의 RNA', 'RNA from ten downstream genes'), r === 2 ? 0 : come, { align: 'left', size: 11.5, color: [58, 88, 138] })
+      const note = r === 2 ? L('점선: 비진단군', 'Dashed: people without a diagnosis') : L('점선: 억제하기 전', 'Dashed: before')
+      if (!narrow) text(pen, gx + gw - 2, top[r] + 22, note, come * (r === 2 ? 1 : phase(time, row.start + 4, row.start + 5)), { align: 'right', size: 11.5, weight: 500, color: [84, 100, 102] })
+      else text(pen, gx + gw - 2, y - 9.6 * pile - 8, note, come * (r === 2 ? 1 : phase(time, row.start + 4, row.start + 5)), { align: 'right', size: 11, weight: 500, color: [84, 100, 102] })
+    })
+
+    regulator(pen, 0, time, L)
+    regulator(pen, 1, time, L)
+    if (third > 0) {
+      text(pen, 22, top[2] + 22, L('자폐 진단군의 사후 뇌(사람)', narrow ? 'Donated brains of autistic people' : 'Donated brains, autistic people'), third, { align: 'left', size: 14 })
+      brain(pen, narrow ? 66 : 146, top[2] + (narrow ? 60 : 84), narrow ? 0.66 : 0.92, third)
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 666] : [722, 480]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 4.6) return L('마우스의 뇌세포에서 ARID1B와 TBR1 유전자가 저마다 단백질을 만든다. ' + (P.narrow ? '아래쪽은' : '오른쪽은') + ' 두 단백질이 함께 조절하는 하류 유전자들이다.', 'In mouse brain cells, the ARID1B and TBR1 genes each make their protein. The ten genes are downstream genes that both proteins regulate.')
+      if (time < 9) return L('CRISPRi는 dCas9을 ARID1B의 프로모터에 앉혀 읽기를 막는다. 유전자는 그대로 있고 RNA와 단백질이 줄어든다.', 'CRISPRi places dCas9 on the ARID1B promoter and blocks reading. The gene stays intact, while its RNA and protein decrease.')
+      if (time < 14.2) return L('ARID1B가 줄자 하류 유전자의 RNA가 바뀐다. 어떤 유전자는 줄고 어떤 유전자는 는다.', 'With less ARID1B, RNA from the downstream genes changes. Some genes make less and some make more.')
+      if (time < 20.2) return L('다른 세포에서는 TBR1만 억제한다. 같은 유전자들의 RNA가 다시 바뀐다.', 'In other cells, only TBR1 is reduced. RNA from the same genes changes again.')
+      if (time < BRAIN) return L('억제한 인자는 다르지만 대부분의 유전자가 같은 쪽으로 바뀐다.', 'The reduced factor differs, yet most genes change in the same direction.')
+      return L('자폐 진단군의 사후 뇌에서 보이는 발현 차이와도 방향이 비슷하고, 크기는 사후 뇌에서 더 작다. RNA 양은 모의 데이터다.', 'The direction also resembles the expression differences seen in donated brains of autistic people, where the changes are smaller. RNA amounts are simulated data.')
+    },
+    alt: ({ L }) =>
+      L(
+        '마우스의 뇌세포에서 CRISPRi로 ARID1B를 억제할 때와 TBR1을 억제할 때, 같은 하류 유전자들의 RNA가 비슷한 방향으로 늘거나 줄어든다. 자폐 진단군의 사후 뇌에서도 방향이 비슷하고 변화의 크기는 더 작다.',
+        'In mouse brain cells, reducing ARID1B or TBR1 with CRISPRi shifts RNA from the same downstream genes in similar directions. Donated brains of autistic people show similar directions with smaller changes.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
