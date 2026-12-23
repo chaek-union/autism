@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대화를 맞추는 동안 쌓이는 피로</title>
+</head>
+<body>
+<noscript><img src="effort-behind-conversation.png" alt="드라마에서 배운 대화를 하루 동안 하나씩 떠올려 쓰고 밤에 집에서 혼자 쉬는 여성과 그동안 쌓인 피로" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 45장. 사회적 마스킹.
+ *
+ * 저녁에 드라마를 되돌려 보며 사람들이 어떤 말에 어떻게 답하는지 공책에 적는다. 다음 날 점심, 회의,
+ * 퇴근길에서 적어 둔 것을 하나씩 떠올려 쓴다. 곁에서 보면 모두 똑같이 이야기한다. 떠올릴 때마다
+ * 공책에 표시가 하나 늘고 쌓인 피로가 한 칸 올라간다. 밤에는 집에서 혼자 쉰다.
+ *
+ * 근거는 Bargiela et al. 2016의 면접이다(TV, 책, 잡지로 배움 6명, 마스킹의 비용 5명. 모두 14명).
+ * 피로의 높이는 떠올린 횟수(ACTS)를 그대로 쌓은 모의 데이터다. 사람 모양은 모두 같다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const HER = [214, 106, 84]
+  const MATES = [[122, 146, 176], [150, 168, 160], [172, 156, 176]]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const FLOOR = 176
+
+  /* ---- 시각(초) ---- */
+  const LUNCH = 8.8
+  const MEET = 21.2
+  const WALK = 25
+  const HOME = 28.6
+  const END = 34
+  const STARTS = [LUNCH, MEET, WALK, HOME]
+  const SHOWN = 3 // 아래 하루에 놓는 자리. 집은 위의 큰 그림으로 남는다
+  const MOVE = 0.8 // 지나간 자리가 아래 하루로 내려가는 시간
+
+  /** 의식해서 떠올린 일. [시각, 공책의 몇 번째 줄] */
+  const ACTS = [[13.5, 0], [16.4, 1], [19.3, 2], [22.5, 2], [23.1, 1], [23.7, 2], [24.3, 2], [26.1, 0], [26.9, 1], [27.6, 2]]
+  /** 공책에 적는 시각 */
+  const WRITE = [[3.7, 5.1], [5.7, 6.6], [7.1, 8]]
+
+  let P
+  let T // 화면의 말
+  function setup(view) {
+    const { narrow, L } = view
+    P = narrow
+      ? { W: 350, H: 604, main: [10, 30, 330 / 320], book: [10, 266, 330, 122], strip: { x: 10, w: 330, gap: 9, top: 424, z: 0.325, base: 570, tall: 62 } }
+      : { W: 722, H: 484, main: [14, 32, 1.12], book: [396, 32, 312, 224], strip: { x: 14, w: 694, gap: 14, top: 294, z: 0.44, base: 454, tall: 60 } }
+    P.narrow = narrow
+    P.font = view.font
+    T = {
+      ask: L('오늘 어때?', "How's your day?"),
+      reply: L('좋아, 너는?', 'Good, and you?'),
+      laugh: L('하하', 'Haha'),
+    }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, color = INK, align = 'left' } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function rect(pen, x, y, w, h, r, color) {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+    pen.fill()
+  }
+  function person(pen, x, y, h, color, nod = 0) {
+    pen.fillStyle = rgba(color, 1)
+    pen.beginPath()
+    pen.arc(x, y - h * (0.83 - 0.06 * nod), h * 0.165, 0, Math.PI * 2)
+    pen.roundRect(x - h * 0.22, y - h * 0.62, h * 0.44, h * 0.62, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
+    pen.fill()
+  }
+  /** 말풍선. words가 없으면 말하는 동안 길어지는 줄 둘을 그린다. x, y는 꼬리 끝 */
+  function bubble(pen, x, y, on, words, { size = 11.5, hot = false, said = 1, room = [4, 316] } = {}) {
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha *= clamp(on)
+    pen.font = `600 ${size}px ${P.font}`
+    const w = words ? pen.measureText(words).width + 16 : 54
+    const h = words ? size + 11 : 25
+    const left = Math.max(room[0], Math.min(room[1] - w, x - w / 2))
+    pen.beginPath()
+    pen.roundRect(left, y - 7 - h, w, h, 8)
+    pen.moveTo(x - 5, y - 7.5)
+    pen.lineTo(x, y)
+    pen.lineTo(x + 5, y - 7.5)
+    pen.strokeStyle = rgba(INK, 0.45)
+    pen.lineWidth = 1.5
+    pen.stroke()
+    pen.fillStyle = hot ? rgba(MARK, 1) : '#fff'
+    pen.fill()
+    if (words) {
+      pen.textAlign = 'left'
+      pen.fillStyle = rgba(INK, 1)
+      pen.fillText(words, left + 8, y - 7 - h / 2 + size * 0.36)
+    } else {
+      pen.fillStyle = rgba(INK, 0.5)
+      pen.fillRect(left + 8, y - 26, 38 * clamp(said * 2), 3)
+      pen.fillRect(left + 8, y - 18, 26 * clamp(said * 2 - 1), 3)
+    }
+    pen.restore()
+  }
+  const during = (time, a, b) => Math.min(clamp((time - a) / 0.18), clamp((b - time) / 0.18))
+
+  /* ---- 장소. 모두 320 x 200 단위. mini이면 아래 하루에 놓이는 작은 그림 ---- */
+  function windowAt(pen, x, y, w, h, sky) {
+    rect(pen, x, y, w, h, 3, sky)
+    pen.strokeStyle = '#fff'
+    pen.lineWidth = 4
+    pen.strokeRect(x, y, w, h)
+    pen.beginPath()
+    pen.moveTo(x + w / 2, y)
+    pen.lineTo(x + w / 2, y + h)
+    pen.stroke()
+  }
+  function base(pen, wall, floor) {
+    pen.fillStyle = wall
+    pen.fillRect(0, 0, 320, 200)
+    pen.fillStyle = floor
+    pen.fillRect(0, FLOOR - 16, 320, 40)
+  }
+  /** 소파에 앉은 그 여성 */
+  function seated(pen, x) {
+    rect(pen, x - 46, 104, 92, 62, 10, 'rgb(158,184,180)')
+    person(pen, x, 166, 98, HER)
+    rect(pen, x - 42, 148, 84, 24, 6, 'rgb(172,196,192)')
+    rect(pen, x - 52, 126, 15, 50, 7, 'rgb(136,164,160)')
+    rect(pen, x + 37, 126, 15, 50, 7, 'rgb(136,164,160)')
+  }
+  function television(pen, time) {
+    rect(pen, 24, 150, 184, 18, 3, 'rgb(172,146,112)')
+    rect(pen, 16, 26, 200, 122, 5, 'rgb(52,64,68)')
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(22, 32, 188, 110, 3)
+    pen.clip()
+    pen.fillStyle = 'rgb(222,234,240)'
+    pen.fillRect(22, 32, 188, 110)
+    pen.fillStyle = 'rgb(196,214,204)'
+    pen.fillRect(22, 122, 188, 20)
+    // 드라마의 두 사람. 첫 대화는 되돌려 한 번 더 본다.
+    const back = during(time, 3.1, 3.7)
+    const t = time > 3.4 ? time - 2.9 : time
+    const nod = Math.sin(Math.PI * clamp((time - 7.2) / 0.5)) + Math.sin(Math.PI * clamp((time - 7.7) / 0.5))
+    person(pen, 78, 150, 76, [128, 150, 110])
+    person(pen, 156, 150, 76, [140, 128, 160], nod)
+    const inside = { room: [25, 207] }
+    if (time < 5.2) {
+      bubble(pen, 78, 70, during(t, 0.5, 1.5) * (1 - back), T.ask, inside)
+      bubble(pen, 156, 70, during(t, 1.6, 2.6) * (1 - back), T.reply, inside)
+    }
+    bubble(pen, 78, 70, during(time, 5.4, 6.3), T.laugh, inside)
+    bubble(pen, 156, 70, during(time, 5.7, 6.5), T.laugh, inside)
+    bubble(pen, 78, 70, during(time, 6.6, 7.6), '', { ...inside, said: clamp((time - 6.6) / 0.7) })
+    if (back > 0) {
+      pen.fillStyle = `rgba(52,64,68,${0.42 * back})`
+      pen.fillRect(22, 32, 188, 110)
+      pen.fillStyle = `rgba(255,255,255,${back})`
+      for (const x of [98, 118]) {
+        pen.beginPath()
+        pen.moveTo(x, 87)
+        pen.lineTo(x + 19, 75)
+        pen.lineTo(x + 19, 99)
+        pen.fill()
+      }
+    }
+    pen.restore()
+  }
+
+  const SEAT = [46, 118, 190, 268] // 마지막 자리가 그 여성
+  const headTop = (h) => FLOOR - h - 2
+  const act = (time, i) => Math.sin(Math.PI * clamp((time - ACTS[i][0] - 0.4) / 0.45)) + Math.sin(Math.PI * clamp((time - ACTS[i][0] - 0.8) / 0.45))
+
+  const DRAW = {
+    drama(pen, time) {
+      base(pen, 'rgb(246,240,228)', 'rgb(228,214,190)')
+      windowAt(pen, 238, 14, 56, 40, 'rgb(74,92,124)')
+      television(pen, time)
+      seated(pen, 266)
+    },
+    lunch(pen, time, mini) {
+      base(pen, 'rgb(250,246,236)', 'rgb(232,222,204)')
+      windowAt(pen, 20, 14, 66, 34, 'rgb(190,218,232)')
+      windowAt(pen, 112, 14, 66, 34, 'rgb(190,218,232)')
+      const nod = mini ? 0 : act(time, 2)
+      SEAT.forEach((x, i) => person(pen, x, FLOOR, 104, i < 3 ? MATES[i] : HER, i < 3 ? 0 : nod))
+      rect(pen, 6, 130, 308, 9, 3, 'rgb(188,158,114)')
+      for (const x of [20, 292]) rect(pen, x, 139, 8, 46, 1, 'rgb(160,130,90)')
+      for (const x of SEAT) {
+        rect(pen, x - 22, 123, 44, 7, 2, '#fff')
+        rect(pen, x - 17, 118, 14, 6, 3, rgba([206, 160, 84], 0.9))
+        rect(pen, x + 1, 118, 14, 6, 3, rgba([58, 142, 128], 0.8))
+      }
+      const y = headTop(104)
+      if (mini) {
+        bubble(pen, SEAT[1], y, 1, '')
+        bubble(pen, SEAT[3], y, 1, '')
+        return
+      }
+      bubble(pen, SEAT[0], y, during(time, 9.8, 11), T.ask)
+      bubble(pen, SEAT[1], y, during(time, 11, 12.2), T.reply)
+      bubble(pen, SEAT[2], y, during(time, 12.4, 14.2), T.ask)
+      bubble(pen, SEAT[3], y, during(time, 14.4, 15.6), T.reply)
+      bubble(pen, SEAT[0], y, during(time, 15.8, 17.2), T.laugh)
+      bubble(pen, SEAT[1], y, during(time, 16, 17.3), T.laugh)
+      bubble(pen, SEAT[3], y, during(time, 16.9, 17.9), T.laugh)
+      bubble(pen, SEAT[2], y, during(time, 18, 19.4), '', { said: clamp((time - 18) / 1.1) })
+      bubble(pen, SEAT[1], y, during(time, 20.2, 21.6), '', { said: clamp((time - 20.2) / 1) })
+    },
+    meeting(pen, time, mini) {
+      base(pen, 'rgb(238,243,248)', 'rgb(214,222,230)')
+      rect(pen, 92, 12, 136, 46, 3, '#fff')
+      pen.strokeStyle = rgba(INK, 0.35)
+      pen.lineWidth = 2
+      pen.strokeRect(92, 12, 136, 46)
+      pen.fillStyle = rgba([92, 126, 178], 0.7)
+      ;[14, 24, 19, 30].forEach((h, i) => pen.fillRect(108 + i * 15, 51 - h, 9, h))
+      pen.fillStyle = rgba(INK, 0.3)
+      for (const [y, w] of [[23, 42], [32, 34], [41, 40]]) pen.fillRect(176, y, w, 2.6)
+      const nod = mini ? 0 : act(time, 3) + act(time, 5) + act(time, 6)
+      SEAT.forEach((x, i) => person(pen, x, FLOOR, 104, i < 3 ? MATES[i] : HER, i < 3 ? 0 : clamp(nod)))
+      rect(pen, 6, 130, 308, 9, 3, 'rgb(170,182,190)')
+      for (const x of [20, 292]) rect(pen, x, 139, 8, 46, 1, 'rgb(140,152,160)')
+      for (const x of SEAT) {
+        rect(pen, x - 15, 111, 30, 18, 2, 'rgb(96,110,118)')
+        rect(pen, x - 18, 127, 36, 3, 1, 'rgb(120,134,142)')
+      }
+      const y = headTop(104)
+      if (mini) {
+        bubble(pen, SEAT[0], y, 1, '')
+        bubble(pen, SEAT[2], y, 1, '')
+        return
+      }
+      bubble(pen, SEAT[0], y, during(time, 21.6, 22.9), '', { said: clamp((time - 21.6) / 0.9) })
+      bubble(pen, SEAT[2], y, during(time, 22.8, 23.6), T.laugh)
+      bubble(pen, SEAT[3], y, during(time, 23.4, 24.1), T.laugh)
+      bubble(pen, SEAT[1], y, during(time, 23.5, 25), '', { said: clamp((time - 23.5) / 0.9) })
+    },
+    street(pen, time, mini) {
+      base(pen, 'rgb(250,226,200)', 'rgb(206,206,204)')
+      const shade = 'rgb(222,196,182)'
+      for (const [x, w, h] of [[0, 54, 92], [60, 40, 66], [106, 62, 108], [176, 44, 76], [228, 92, 98]]) {
+        pen.fillStyle = shade
+        pen.fillRect(x, 160 - h, w, h)
+        pen.fillStyle = 'rgba(255,240,206,0.95)'
+        for (let r = 0; r < Math.floor(h / 22); r++) for (let c = 0; c < Math.floor(w / 18); c++) if ((r * 3 + c * 5 + x) % 4) pen.fillRect(x + 7 + c * 17, 160 - h + 9 + r * 21, 8, 10)
+      }
+      const step = (i) => (mini ? 0 : Math.abs(Math.sin(time * 5 + i)) * 2.5)
+      const places = [[92, MATES[1]], [178, MATES[2]], [262, HER]]
+      places.forEach(([x, color], i) => person(pen, x, FLOOR + 10 - step(i), 104, color, i === 2 && !mini ? clamp(act(time, 9)) : 0))
+      const y = headTop(104) + 10
+      if (mini) {
+        bubble(pen, 178, y, 1, '')
+        bubble(pen, 262, y, 1, '')
+        return
+      }
+      bubble(pen, 178, y, during(time, 25.5, 26.7), T.ask)
+      bubble(pen, 262, y, during(time, 26.5, 27.2), T.reply)
+      bubble(pen, 92, y, during(time, 26.7, 27.6), T.laugh)
+      bubble(pen, 262, y, during(time, 27.3, 27.9), T.laugh)
+    },
+    home(pen) {
+      base(pen, 'rgb(214,214,218)', 'rgb(196,190,184)')
+      windowAt(pen, 46, 26, 72, 58, 'rgb(48,60,92)')
+      // 켜 둔 스탠드 하나
+      pen.fillStyle = 'rgba(255,238,196,0.55)'
+      pen.beginPath()
+      pen.arc(276, 74, 46, 0, Math.PI * 2)
+      pen.fill()
+      rect(pen, 274, 80, 4, 92, 1, 'rgb(120,112,104)')
+      rect(pen, 262, 170, 28, 5, 2, 'rgb(120,112,104)')
+      pen.fillStyle = 'rgb(250,226,170)'
+      pen.beginPath()
+      pen.moveTo(264, 58)
+      pen.lineTo(288, 58)
+      pen.lineTo(296, 84)
+      pen.lineTo(256, 84)
+      pen.fill()
+      seated(pen, 180)
+    },
+  }
+  const DAY = ['lunch', 'meeting', 'street', 'home']
+
+  /** 장소 하나를 그린다 */
+  function place(pen, kind, x, y, z, alpha, time, mini) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.translate(x, y)
+    pen.scale(z, z)
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    rect(pen, 0, 0, 320, 200, 6, '#fff')
+    pen.restore()
+    pen.beginPath()
+    pen.roundRect(0, 0, 320, 200, 6)
+    pen.clip()
+    DRAW[kind](pen, time, mini)
+    pen.restore()
+  }
+
+  const column = (i) => {
+    const { x, w, gap } = P.strip
+    const each = (w - gap * (SHOWN - 1)) / SHOWN
+    return [x + i * (each + gap), each]
+  }
+
+  /** 공책. 저녁에는 적고 낮에는 떠올린다. */
+  function notebook(pen, time, { L }) {
+    const [x, y, w, h] = P.book
+    const { narrow } = P
+    const mind = phase(time, LUNCH, LUNCH + 0.8)
+    const tail = mind * (1 - phase(time, HOME, HOME + 0.5))
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    rect(pen, x, y, w, h, mix(4, 22, mind), '#fff')
+    pen.restore()
+    // 떠올리는 생각의 꼬리
+    if (tail > 0) {
+      const dots = narrow ? [[288, 243, 4], [282, 254, 6]] : [[379, 98, 3.5], [388, 88, 6]]
+      for (const [dx, dy, r] of dots) {
+        pen.beginPath()
+        pen.arc(dx, dy, r, 0, Math.PI * 2)
+        pen.fillStyle = `rgba(255,255,255,${tail})`
+        pen.fill()
+        pen.strokeStyle = rgba(INK, 0.3 * tail)
+        pen.lineWidth = 1.2
+        pen.stroke()
+      }
+    }
+    const lines = [
+      L(`“${T.ask}” 하면 “${T.reply}”`, `“${T.ask}” “${T.reply}”`),
+      L('상대가 웃으면 같이 웃는다', 'They laugh: laugh too'),
+      L('말이 끝나면 고개를 끄덕인다', 'They finish: nod'),
+    ]
+    const size = narrow ? 13 : 15
+    const step = narrow ? 30 : 56
+    const top = y + (narrow ? 26 : 32)
+    const left = x + (narrow ? 14 : 22)
+    text(pen, left, top - (narrow ? 4 : 2), L('대화할 때 쓸 말과 몸짓', 'Words and gestures to use'), 1, { size: narrow ? 12 : 13, color: TEAL })
+    lines.forEach((line, i) => {
+      const at = top + (narrow ? 22 : 38) + i * step
+      const made = clamp((time - WRITE[i][0]) / (WRITE[i][1] - WRITE[i][0]))
+      pen.font = `600 ${size}px ${P.font}`
+      const full = pen.measureText(line).width
+      const writing = made > 0 && made < 1 ? 1 : 0
+      let hot = writing
+      for (const [t, k] of ACTS) if (k === i) hot = Math.max(hot, during(time, t, t + (t < MEET ? 1.3 : 0.6)))
+      if (hot > 0) rect(pen, left - 5, at - size - 1, (full + 10) * (writing ? made : 1), size + 8, 3, rgba(MARK, 0.85 * hot))
+      pen.fillStyle = rgba(INK, 0.16)
+      pen.fillRect(left, at + (narrow ? 7.5 : 9), w - (left - x) * 2, 1)
+      if (made > 0) {
+        pen.save()
+        pen.beginPath()
+        pen.rect(left - 2, at - size - 4, full * made + 3, size + 12)
+        pen.clip()
+        text(pen, left, at, line, 1, { size })
+        pen.restore()
+      }
+      // 떠올린 횟수
+      let n = 0
+      for (const [t, k] of ACTS) {
+        if (k !== i) continue
+        const on = phase(time, t + 0.3, t + 0.6)
+        const tx = (narrow ? x + w - 58 : left + 4) + n * 9
+        const ty = narrow ? at - 11 : at + 17
+        n++
+        if (on > 0) rect(pen, tx, ty + 12 * (1 - on), 3.4, 12 * on, 1.5, rgba(HER, 1))
+      }
+    })
+  }
+
+  /** 아래에 놓인 하루. 떠올릴 때마다 한 칸씩 올라간다. */
+  function day(pen, time, { L }) {
+    const { top, z, base: ground, tall } = P.strip
+    const { narrow } = P
+    const on = 1
+    const [first] = column(0)
+    const [last, each] = column(SHOWN - 1)
+    const hours = [L('다음 날 낮 12시', 'Next day, noon'), L('오후 3시', '3 pm'), L('저녁 6시', '6 pm')]
+    hours.forEach((name, i) => {
+      const [cx] = column(i)
+      text(pen, cx, top - 7, name, on, { size: narrow ? 11.5 : 13 })
+      pen.strokeStyle = rgba(INK, 0.22 * on)
+      pen.lineWidth = 1.2
+      pen.setLineDash([4, 4])
+      pen.beginPath()
+      pen.roundRect(cx, top, 320 * z, 200 * z, 4)
+      pen.stroke()
+      pen.setLineDash([])
+    })
+    const now = clamp((time - LUNCH) / 1)
+    // 시각을 가로 자리로 바꾼다. 네 자리의 너비는 같다.
+    const across = (t) => {
+      let i = SHOWN - 1
+      while (i > 0 && t < STARTS[i]) i--
+      const until = STARTS[i + 1]
+      return column(i)[0] + (each + P.strip.gap) * clamp((t - STARTS[i]) / (until - STARTS[i]))
+    }
+    const right = Math.min(last + each, across(time))
+    pen.fillStyle = rgba(INK, 0.45 * now)
+    pen.fillRect(first, ground, last + each - first, 1.4)
+    let level = 0
+    pen.beginPath()
+    pen.moveTo(first, ground)
+    for (const [t] of ACTS) {
+      const up = phase(time, t + 0.3, t + 0.7)
+      if (up <= 0) break
+      const px = across(t + 0.3)
+      pen.lineTo(px, ground - (level / ACTS.length) * tall)
+      level += up
+      pen.lineTo(px, ground - (level / ACTS.length) * tall)
+    }
+    pen.lineTo(right, ground - (level / ACTS.length) * tall)
+    pen.lineTo(right, ground)
+    pen.closePath()
+    pen.fillStyle = rgba(HER, 0.62)
+    pen.fill()
+    text(pen, first, ground + (narrow ? 18 : 19), L('쌓인 피로(모의 데이터)', 'Built-up fatigue (simulated data)'), on, { size: narrow ? 12 : 13, color: [176, 74, 54] })
+  }
+
+  function paint(pen, time, view) {
+    const { L } = view
+    const { W, H, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    notebook(pen, time, view)
+    day(pen, time, view)
+
+    const [mx, my, mz] = P.main
+    const at = STARTS.reduce((n, t, i) => (time >= t ? i : n), -1)
+    const names = [L('전날 저녁, 집', 'The evening before, at home'), L('점심시간', 'Lunch'), L('회의', 'Meeting'), L('퇴근길', 'On the way home'), L('밤 9시, 집', '9 pm, at home')]
+    const size = narrow ? 13 : 15
+    const from = at < 0 ? 0 : STARTS[at]
+    text(pen, mx, my - (narrow ? 9 : 10), names[at + 1], phase(time, from + 0.2, from + 0.7) || (at < 0 ? 1 : 0), { size, weight: 700 })
+    const who = L('진단받기 전의 여성', 'Woman before diagnosis')
+    const edge = mx + 320 * mz
+    text(pen, edge, my - (narrow ? 9 : 10), who, at < 0 && narrow && view.lang === 'en' ? 0 : 1, { size: narrow ? 12 : 13, color: [176, 74, 54], align: 'right' })
+
+    place(pen, at < 0 ? 'drama' : DAY[at], mx, my, mz, at < 0 ? 1 : phase(time, from, from + 0.6), time, false)
+    if (at === 0) place(pen, 'drama', mx, my, mz, 1 - phase(time, from, from + 0.6), time, false)
+    // 지나간 자리가 작은 그림이 되어 하루에 놓인다.
+    for (let i = 0; i < SHOWN; i++) {
+      const leave = STARTS[i + 1]
+      if (time < leave) continue
+      const go = phase(time, leave, leave + MOVE)
+      const [cx] = column(i)
+      place(pen, DAY[i], mix(mx, cx, go), mix(my, P.strip.top, go), mix(mz, P.strip.z, go), 1, time, go > 0.5)
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 604] : [722, 484]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < LUNCH) return L('드라마를 되돌려 보며 사람들이 어떤 말에 어떻게 답하는지 적는다. 다음 날 대화할 때 쓰기 위해서다.', 'She rewinds a TV drama and writes down how people answer each other, to use in conversation the next day.')
+      if (time < 15.8) return L('점심시간에 동료가 말을 걸면 적어 둔 답을 떠올려 말한다. 떠올릴 때마다 표시가 하나 늘고 피로도 한 칸 쌓인다.', 'At lunch a colleague speaks to her, and she recalls the answer she wrote down. Each recall adds one mark and one step of fatigue.')
+      if (time < MEET) return L('언제 웃고 언제 고개를 끄덕일지도 떠올려 맞춘다. 곁에서는 네 사람이 똑같이 이야기하는 것으로 보인다.', 'She also recalls when to laugh and when to nod. To the others, all four people seem to be talking in the same way.')
+      if (time < HOME) return L('회의와 퇴근길에서도 같은 일이 이어진다. 잘 어울려 보이므로 주변 사람은 그 노력을 알아차리기 어렵다.', 'The same work continues in a meeting and on the way home. She seems to fit in, so the people around her can hardly notice the effort.')
+      return L('집에 돌아와 혼자 쉴 때는 하루의 피로가 쌓여 있다. 어울리기 위한 이런 노력을 마스킹이라고 하며, 오래 이어지면 소진과 우울, 불안으로 이어질 수 있다.', 'When she rests alone at home, the fatigue of the day has built up. This effort to fit in is called masking. Over a long time it can lead to exhaustion, depression and anxiety.')
+    },
+    alt: ({ L }) =>
+      L(
+        '한 여성이 저녁에 드라마를 되돌려 보며 대화하는 방법을 공책에 적는다. 다음 날 점심시간, 회의, 퇴근길에서 적어 둔 말과 몸짓을 하나씩 떠올려 쓴다. 곁에서는 모두 똑같이 이야기하는 것으로 보이지만, 떠올릴 때마다 피로가 한 칸씩 쌓이고 밤에는 집에서 혼자 쉰다.',
+        'In the evening a woman rewinds a TV drama and writes down how conversations work. The next day, at lunch, in a meeting and on the way home, she recalls those words and gestures one by one. To others everyone seems to talk in the same way, but each recall adds a step of fatigue, and at night she rests alone at home.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

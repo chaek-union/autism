@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>먼저 받은 진단에 가려진 자폐가 드러나는 과정</title>
+</head>
+<body>
+<noscript><img src="asking-about-childhood.png" alt="불안장애와 우울증이 먼저 적힌 진료 기록에 어린 시절을 물은 뒤 자폐스펙트럼장애가 함께 적힌 모습" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 45장. 진단 가림.
+ *
+ * 아래에는 한 사람이 4세부터 32세까지 겪은 일이 언제 시작되었는지 막대로 이어진다. 16세와 23세의
+ * 진료에서는 요즘 힘든 것만 묻는다. 어릴 때부터 있던 모습 셋도 그때의 진단(불안장애, 우울증) 때문으로
+ * 적힌다. 32세의 진료에서 어린 시절을 묻자 노란 범위가 4세까지 넓어지고, 셋이 불안과 우울보다 먼저
+ * 시작된 것이 드러난다. 셋은 자폐스펙트럼장애 아래로 옮겨지고 먼저 받은 두 진단은 그대로 남는다.
+ *
+ * 나이와 겪은 일은 설명을 위해 지어낸 한 사람의 예다. 32세는 Diemer et al. 2025에서 성인기에 진단받은
+ * 사람들의 평균 31.8세에 맞추었다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const HER = [214, 106, 84]
+  const DOCTOR = [120, 140, 142]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const FLOOR = 176
+
+  /* ---- 시각(초)과 나이 ---- */
+  const GROW = [[0.8, 5.2, 4, 16], [13, 14.8, 16, 23], [21, 22.8, 23, 32]]
+  const VISITS = [
+    { from: 5.4, until: 13, age: 16 },
+    { from: 15, until: 21, age: 23 },
+    { from: 23, until: 99, age: 32 },
+  ]
+  const BACK = [24.6, 26.8] // 노란 범위가 어린 시절까지 넓어지는 때
+  const SORT = 27.4 // 기록이 다시 나뉘는 때
+  const END = 34
+
+  function ageAt(time) {
+    let age = 4
+    for (const [a, b, from, to] of GROW) if (time > a) age = mix(from, to, clamp((time - a) / (b - a)))
+    return age
+  }
+
+  /* ---- 겪은 일. start는 시작한 나이, say는 진료실에서 말하는 시각, first와 final은 기록의 줄 ---- */
+  const DX = [
+    { hue: [92, 126, 178], ko: '불안장애', en: 'Anxiety disorder', at: 9.4, first: 0, final: 0 },
+    { hue: [150, 112, 168], ko: '우울증', en: 'Depression', at: 17.2, first: 4, final: 3 },
+    { hue: TEAL, ko: '자폐스펙트럼장애', en: 'Autism spectrum disorder', at: SORT + 1.5, first: 5, final: 5 },
+  ]
+  const LIFE = [
+    { start: 4, dx: 2, was: 0, ko: '사람을 만나면 지친다', en: 'Tired after socializing', say: 10.6, first: 3, final: 6 },
+    { start: 4, dx: 2, was: 1, ko: '소리가 크게 들린다', en: 'Sounds feel too loud', say: 18.3, first: 6, final: 7 },
+    { start: 4, dx: 2, was: 1, ko: '하던 순서가 바뀌면 힘들다', en: 'Changes are hard', say: 19.2, first: 7, final: 8 },
+    { start: 15, dx: 0, was: 0, ko: '걱정이 멈추지 않는다', en: 'Worry does not stop', say: 7.2, first: 1, final: 1 },
+    { start: 15.4, dx: 0, was: 0, ko: '잠을 이루지 못한다', en: 'Cannot sleep', say: 8.1, first: 2, final: 2 },
+    { start: 22, dx: 1, was: 1, ko: '기운이 없다', en: 'No energy', say: 16, first: 5, final: 4 },
+  ]
+  const FLY = 0.8
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 660, room: [10, 28, 330 / 320, 176], note: [10, 236, 330, 196], line: 19.6, chart: { x: 10, w: 330, y: 496, row: 22, bar: 19 }, size: 12 }
+      : { W: 722, H: 478, room: [14, 32, 1.03, 200], note: [358, 32, 350, 206], line: 21, chart: { x: 14, w: 694, y: 304, row: 23.5, bar: 20 }, size: 13 }
+    P.narrow = narrow
+    P.font = view.font
+  }
+  const xOf = (age) => P.chart.x + ((age - 4) / 30) * P.chart.w
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, color = INK, align = 'left' } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function rect(pen, x, y, w, h, r, color) {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+    pen.fill()
+  }
+  function person(pen, x, y, h, color, alpha = 1) {
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
+    pen.roundRect(x - h * 0.22, y - h * 0.62, h * 0.44, h * 0.62, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
+    pen.fill()
+  }
+  const during = (time, a, b) => Math.min(clamp((time - a) / 0.2), clamp((b - time) / 0.2))
+
+  function bubble(pen, x, y, on, words) {
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha *= on
+    pen.font = `600 13px ${P.font}`
+    const w = pen.measureText(words).width + 20
+    const left = Math.max(6, Math.min(314 - w, x - w / 2))
+    pen.beginPath()
+    pen.roundRect(left, y - 34, w, 26, 9)
+    pen.moveTo(x - 6, y - 8.5)
+    pen.lineTo(x, y)
+    pen.lineTo(x + 6, y - 8.5)
+    pen.strokeStyle = rgba(INK, 0.45)
+    pen.lineWidth = 1.5
+    pen.stroke()
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.textAlign = 'left'
+    pen.fillStyle = rgba(INK, 1)
+    pen.fillText(words, left + 10, y - 16.5)
+    pen.restore()
+  }
+
+  /** 진료실. 320 x 200 단위 */
+  function room(pen, time, { L }) {
+    const [x, y, z, tall] = P.room
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(z, z)
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    rect(pen, 0, 0, 320, tall, 6, '#fff')
+    pen.restore()
+    pen.beginPath()
+    pen.roundRect(0, 0, 320, tall, 6)
+    pen.clip()
+    pen.translate(0, tall - 200)
+    pen.fillStyle = 'rgb(248,250,249)'
+    pen.fillRect(0, 0, 320, 200)
+    pen.fillStyle = 'rgb(222,230,229)'
+    pen.fillRect(0, FLOOR - 14, 320, 40)
+    // 창문
+    rect(pen, 24, 50, 54, 46, 3, 'rgb(196,220,232)')
+    pen.strokeStyle = 'rgb(214,222,222)'
+    pen.lineWidth = 3
+    pen.strokeRect(24, 50, 54, 46)
+    pen.beginPath()
+    pen.moveTo(51, 50)
+    pen.lineTo(51, 96)
+    pen.stroke()
+    // 어린 시절에는 아직 진료실에 오지 않았다.
+    const here = Math.max(...VISITS.map((v) => Math.min(phase(time, v.from - 0.2, v.from + 0.4), 1 - phase(time, v.until - 0.1, v.until + 0.4))))
+    person(pen, 236, FLOOR, 106, DOCTOR)
+    if (here > 0) person(pen, 96, FLOOR, ageAt(time) < 20 ? 98 : 106, HER, here)
+    // 책상, 화면과 자판
+    rect(pen, 148, 122, 160, 8, 2, 'rgb(188,158,114)')
+    rect(pen, 156, 130, 7, 50, 1, 'rgb(160,130,90)')
+    rect(pen, 294, 130, 7, 50, 1, 'rgb(160,130,90)')
+    rect(pen, 166, 88, 40, 27, 2, 'rgb(84,98,104)')
+    rect(pen, 183, 115, 6, 7, 0, 'rgb(84,98,104)')
+    rect(pen, 214, 118, 34, 4, 1, 'rgb(150,164,168)')
+    text(pen, 96, 194, L('이 사람', 'This person'), here, { size: 12, color: [176, 74, 54], align: 'center' })
+    text(pen, 236, 194, L('의사', 'Doctor'), 1, { size: 12, align: 'center' })
+    // 어린 시절의 교실. 모두 같은 모양으로 앉아 있다.
+    const school = 1 - phase(time, 4.8, 5.4)
+    if (school > 0) {
+      pen.save()
+      pen.globalAlpha *= school
+      pen.fillStyle = 'rgb(238,243,250)'
+      pen.fillRect(0, 0, 320, 200)
+      pen.fillStyle = 'rgb(214,222,232)'
+      pen.fillRect(0, FLOOR - 14, 320, 40)
+      rect(pen, 84, 34, 152, 44, 3, 'rgb(74,112,98)')
+      pen.fillStyle = 'rgba(255,255,255,0.7)'
+      for (const [lx, ly, lw] of [[96, 45, 66], [96, 55, 92], [96, 65, 50]]) pen.fillRect(lx, ly, lw, 2.6)
+      const tall = mix(66, 88, clamp((ageAt(time) - 4) / 12))
+      const mates = [[122, 146, 176], [150, 168, 160], HER, [172, 156, 176], [168, 162, 144]]
+      mates.forEach((color, i) => {
+        const cx = 36 + i * 62
+        person(pen, cx, FLOOR, tall, color)
+        rect(pen, cx - 25, FLOOR - 40, 50, 6, 2, 'rgb(188,158,114)')
+        rect(pen, cx - 21, FLOOR - 34, 4, 40, 1, 'rgb(160,130,90)')
+        rect(pen, cx + 17, FLOOR - 34, 4, 40, 1, 'rgb(160,130,90)')
+      })
+      text(pen, 160, 195, L('이 사람', 'This person'), 1, { size: 12, color: [176, 74, 54], align: 'center' })
+      pen.restore()
+    }
+    const now = L('요즘 무엇이 힘든가요?', 'What is hard these days?')
+    bubble(pen, 236, 68, during(time, 6, 10.4), now)
+    bubble(pen, 236, 68, during(time, 15.3, 18.3), now)
+    bubble(pen, 236, 68, during(time, 23.5, END + 9), L('어릴 때는 어땠나요?', 'What was it like in childhood?'))
+    pen.restore()
+  }
+
+  const lineY = (n) => P.note[1] + (P.narrow ? 18 : 22) + n * P.line
+  /** 기록의 줄 위치. 다시 나뉘면 first에서 final로 옮겨 간다. */
+  const slot = (it, time) => mix(lineY(it.first), lineY(it.final), phase(time, SORT + 0.5, SORT + 1.6))
+
+  /** 진료 기록지 */
+  function record(pen, time, { L, lang }) {
+    const [x, y, w, h] = P.note
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    rect(pen, x, y, w, h, 3, '#fff')
+    pen.restore()
+    const { size } = P
+    for (const d of DX) {
+      const on = phase(time, d.at, d.at + 0.5)
+      const at = d === DX[2] ? lineY(d.final) : slot(d, time)
+      if (on <= 0) continue
+      const name = d[lang]
+      const hot = during(time, d.at, d.at + 1.6)
+      pen.font = `700 ${size + 1}px ${P.font}`
+      const wide = pen.measureText(name).width
+      if (hot > 0) rect(pen, x + 9, at - size - 1, (wide + 12) * on, size + 7, 3, rgba(MARK, 0.9 * hot))
+      text(pen, x + 14, at, name, on, { size: size + 1, weight: 700, color: d.hue.map((v) => v * 0.8) })
+    }
+    for (const it of LIFE) {
+      if (time < it.say) continue
+      const go = phase(time, it.say, it.say + FLY)
+      // 노란 범위에 걸린 막대에서 떼어 와 기록에 적는다. 옆으로 먼저, 그다음 위로 간다.
+      const asked = it.was === 0 ? 16 : 23
+      const row = P.chart.y + LIFE.indexOf(it) * P.chart.row + P.chart.bar / 2 + size * 0.36
+      const aside = it.dx === 2 ? Math.min(phase(time, SORT, SORT + 0.5), 1 - phase(time, SORT + 1.7, SORT + 2.2)) : 0
+      const px = mix(xOf(asked) - 10, x + 34, phase(time, it.say, it.say + FLY * 0.6)) + 128 * aside
+      const at = mix(row, slot(it, time), phase(time, it.say + FLY * 0.2, it.say + FLY))
+      const moved = phase(time, SORT + 0.2, SORT + 1.6)
+      const hue = it.dx === it.was ? DX[it.was].hue : DX[it.was].hue.map((v, k) => mix(v, DX[2].hue[k], moved))
+      const words = it[lang]
+      pen.font = `600 ${size}px ${P.font}`
+      const wide = pen.measureText(words).width
+      const lift = Math.max(1 - go, it.dx === 2 ? during(time, SORT - 0.4, SORT + 2.4) : 0)
+      if (lift > 0) rect(pen, px - 6, at - size - 1, wide + 12, size + 7, 3, rgba(MARK, 0.9 * lift))
+      rect(pen, x + 20 + 128 * aside, at - size * 0.72, 6, 6, 1.5, rgba(hue, phase(time, it.say + FLY * 0.8, it.say + FLY + 0.2)))
+      text(pen, px, at, words, clamp((time - it.say) / 0.15), { size })
+    }
+  }
+
+  /** 겪은 일이 언제 시작되어 얼마나 이어졌는지 나이 위에 놓는다. */
+  function life(pen, time, { L, lang }) {
+    const { x, w, y, row, bar } = P.chart
+    const { narrow, size } = P
+    const age = ageAt(time)
+    const bottom = y + row * LIFE.length + 4
+    // 지금 묻는 범위
+    const visit = VISITS.find((v) => time >= v.from && time < v.until)
+    if (visit) {
+      const on = Math.min(phase(time, visit.from + 0.5, visit.from + 1), 1 - phase(time, visit.until - 0.5, visit.until))
+      const past = visit.age === 32 ? phase(time, ...BACK) : 0
+      const left = mix(xOf(visit.age) - (narrow ? 14 : 26), x, past)
+      const alpha = visit.age === 32 ? on * phase(time, 23.8, 24.3) * (1 - 0.5 * phase(time, SORT + 2, SORT + 3)) : on
+      rect(pen, left, y - 5, xOf(visit.age) - left, bottom - y + 5, 3, rgba(MARK, 0.55 * alpha))
+    }
+    for (const a of [4, 10, 16, 23, 32]) {
+      const px = xOf(a)
+      text(pen, a === 4 ? px : px, bottom + 17, L(`${a}세`, a === 4 ? 'Age 4' : `${a}`), 1, { size: narrow ? 11.5 : 13, weight: a === 10 ? 400 : 600, align: a === 4 ? 'left' : 'center' })
+    }
+    pen.fillStyle = rgba(INK, 0.45)
+    pen.fillRect(x, bottom, w, 1.4)
+    LIFE.forEach((it, i) => {
+      const grown = age - it.start
+      if (grown <= 0 && it.start > 4) return
+      const left = xOf(it.start)
+      const wide = Math.max(3, xOf(age) - left)
+      const top = y + i * row
+      const early = it.start === 4
+      const hue = early ? TEAL : DX[it.dx].hue
+      rect(pen, left, top, wide, bar, 3, '#fff')
+      rect(pen, left, top, wide, bar, 3, rgba(hue, early ? 0.3 : 0.34))
+      // 시작한 때를 짚는다.
+      const found = visit?.age === 32 ? phase(time, 26 - (left - x) / w, 26.6 - (left - x) / w) : 0
+      rect(pen, left, top, 5, bar, [3, 0, 0, 3], rgba(hue, 0.55 + 0.45 * found))
+      pen.save()
+      pen.beginPath()
+      // 막대가 짧을 때도 이름이 다 보이게 오른쪽으로 넘치는 것을 허용한다.
+      pen.rect(left, top, Math.max(wide, early ? wide : xOf(34) - left), bar)
+      pen.clip()
+      text(pen, left + 11, top + bar / 2 + size * 0.36, it[lang], early ? 1 : clamp(grown / 0.6), { size: narrow ? 11.5 : 13 })
+      pen.restore()
+    })
+    // 지금의 나이
+    const px = xOf(age)
+    pen.fillStyle = rgba(HER, 1)
+    pen.fillRect(px - 1, y - 5, 2, bottom - y + 5)
+    person(pen, px, y - 6, mix(17, narrow ? 26 : 28, clamp((age - 4) / 13)), HER)
+  }
+
+  function paint(pen, time, view) {
+    const { L } = view
+    const { W, H, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const size = narrow ? 13 : 15
+    const up = narrow ? 8 : 10
+    const visit = VISITS.find((v) => time >= v.from - 0.2 && time < v.until)
+    text(pen, P.room[0], P.room[1] - up, visit ? L(`${visit.age}세의 진료`, `Visit at age ${visit.age}`) : time < 5.4 ? L('교실', 'Classroom') : L('진료실', 'Clinic'), 1, { size, weight: 700 })
+    text(pen, P.note[0], P.note[1] - up, L('진료 기록', 'Medical record'), 1, { size, weight: 700 })
+    const note = L('한 사람의 예', 'An example person')
+    text(pen, P.note[0] + P.note[2], P.note[1] - up, note, 1, { size: narrow ? 11.5 : 12.5, weight: 400, align: 'right' })
+    life(pen, time, view)
+    pen.font = `400 ${narrow ? 11.5 : 12.5}px ${P.font}`
+    const key = L('의사가 묻는 때', 'What the doctor asks about')
+    const right = P.chart.x + P.chart.w
+    const keyX = right - pen.measureText(key).width
+    text(pen, right, P.chart.y - 40, key, 1, { size: narrow ? 11.5 : 12.5, weight: 400, align: 'right' })
+    rect(pen, keyX - 17, P.chart.y - 50, 12, 12, 2, rgba(MARK, 0.75))
+    text(pen, P.chart.x, P.chart.y - 40, L('겪은 일이 시작된 나이', 'When each began'), 1, { size, weight: 700 })
+    room(pen, time, view)
+    record(pen, time, view)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 660] : [722, 478]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 5.4) return L('한 사람이 자란다. 어릴 때부터 이어진 모습이 셋 있지만, 주변에서는 조용하고 얌전한 아이로 여겼다.', 'A person grows up. Three things have been there since childhood, but others see a quiet, well-behaved child.')
+      if (time < 13) return L('16세에 걱정과 불면으로 진료를 받는다. 의사는 요즘 힘든 것을 묻고, 사람을 만나면 지치는 것도 불안장애 때문이라고 적는다.', 'At 16 the person seeks help for worry and poor sleep. The doctor asks about recent problems, and tiredness after socializing is also put down to anxiety.')
+      if (time < 21) return L('23세에도 요즘 힘든 것을 묻는다. 어릴 때부터 있던 나머지 두 가지도 우울증 때문이라고 적힌다.', 'At 23 the question is again about recent problems. The other two things from childhood are put down to depression.')
+      if (time < SORT) return L('32세에 만난 의사는 어린 시절을 묻는다. 세 가지가 불안과 우울보다 훨씬 먼저 시작되었다는 것이 드러난다.', 'At 32 a doctor asks about childhood. It becomes clear that the three things began long before the anxiety and the depression.')
+      return L('세 가지는 자폐스펙트럼장애로 옮겨 적힌다. 불안장애와 우울증도 실제로 겪은 일이므로 기록에 함께 남는다.', 'The three things are moved under autism spectrum disorder. The anxiety and the depression were also real, so they stay in the record.')
+    },
+    alt: ({ L }) =>
+      L(
+        '한 사람이 4세부터 32세까지 겪은 일을 나이 위의 막대로 보여 준다. 16세와 23세의 진료에서는 요즘 힘든 것만 물어, 어릴 때부터 있던 모습 셋이 불안장애와 우울증 아래에 적힌다. 32세에 어린 시절을 묻자 셋이 먼저 시작된 것이 드러나 자폐스펙트럼장애 아래로 옮겨지고, 불안장애와 우울증은 그대로 남는다.',
+        'Bars over age show what one person experienced from 4 to 32. At 16 and 23 the doctor asks only about recent problems, so three things present since childhood are recorded under anxiety disorder and depression. At 32 a doctor asks about childhood, the three turn out to have begun first, and they move under autism spectrum disorder while the earlier diagnoses remain.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
