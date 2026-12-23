@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>살 집을 정하는 세 가지 방식과 지원받는 의사결정</title>
+</head>
+<body>
+<noscript><img src="supported-decision.png" alt="가족이 대신 계약하는 방식, 혼자 두는 방식, 지원을 받아 본인이 고르고 서명하는 방식" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 44장. 지원받는 의사결정.
+ *
+ * 성인이 된 자폐인이 살 집을 두 곳 가운데 정한다. 같은 일을 세 방식으로 되풀이한다.
+ *   1. 가족이 대신 서명한다. 본인이 마음에 둔 집은 B인데 A로 이사한다.
+ *   2. 도움 없이 혼자 둔다. 어려운 서류 앞에서 달력이 넘어가고 서명란은 비어 있다.
+ *   3. 가족과 지원하는 사람이 서류를 그림표로 풀고 두 집을 함께 가 본다. 본인이 B를 고르고 서명한다.
+ * 설명을 위해 만든 예시이며 연구 결과가 아니다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const SELF = [214, 106, 84]
+  const FAMILY = [168, 124, 84]
+  const HELP = [120, 140, 142]
+  const HOME = { A: [92, 126, 178], B: [150, 112, 168] }
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  /* ---- 시각(초) ---- */
+  const S2 = 9
+  const S3 = 16.6
+  const EASY = 19 // 서류가 그림표로 바뀐다
+  const GO_A = 23
+  const GO_B = 25.2
+  const BACK = 27.2
+  const SIGN = 28.8
+  const MOVE = 30.6
+  const END = 34
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 640, x: 8, w: 334, card: [[8, 152], [168, 152], [328, 304]], self1: 162, self: 26, kin: 34, sheet: 58, stack: 48, cal: 110, form2: 156, house: [246, 304], hs: 0.86, three: [26, 62, 100], table: [22, 32, 306, 116], sheet3: 150, back: [234, 128, 90], man: 54 }
+      : { W: 722, H: 512, x: 10, w: 702, card: [[8, 144], [160, 144], [312, 192]], self1: 236, self: 236, kin: 346, sheet: 376, stack: 274, cal: 404, form2: 472, house: [590, 668], hs: 1, three: [40, 86, 134], table: [180, 14, 206, 142], sheet3: 392, back: [467, 502, 541], man: 66 }
+    P.narrow = narrow
+    P.font = view.font
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, color = INK, align = 'left' } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function box(pen, x, y, w, h, r, color) {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+    pen.fill()
+  }
+  /** 발이 (x, y)에 닿는 사람. 아래에 이름을 적는다 */
+  function person(pen, x, y, h, color, name, alpha = 1) {
+    if (alpha <= 0) return
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
+    pen.roundRect(x - h * 0.21, y - h * 0.63, h * 0.42, h * 0.63, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
+    pen.fill()
+    if (name) text(pen, x, y + 14, name, alpha, { size: 11.5, color, align: 'center' })
+  }
+  function house(pen, x, y, name, s = 1, alpha = 1, lit = 0) {
+    const hue = HOME[name]
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    box(pen, -23, -36, 46, 36, 1, rgba(hue, 0.35))
+    pen.fillStyle = rgba(hue, 1)
+    pen.beginPath()
+    pen.moveTo(-30, -34)
+    pen.lineTo(0, -60)
+    pen.lineTo(30, -34)
+    pen.fill()
+    box(pen, -18, -17, 12, 17, 1, rgba(hue, 1))
+    box(pen, 4, -26, 13, 12, 1, '#fff')
+    // 사람이 들어가 살면 창에 불이 켜진다
+    if (lit > 0) box(pen, 4, -26, 13, 12, 1, rgba(MARK, lit))
+    pen.font = `600 15px ${P.font}`
+    pen.textAlign = 'center'
+    pen.fillStyle = '#fff'
+    pen.fillText(name, 0, -39)
+    pen.restore()
+  }
+  /** 생각 풍선. (x, y)는 머리 위 */
+  function thought(pen, x, y, alpha, draw, s = 1) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.fillStyle = 'rgb(226,234,234)'
+    pen.beginPath()
+    pen.arc(3, -3, 2.4, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.arc(7, -9, 3.6, 0, Math.PI * 2)
+    pen.fill()
+    box(pen, -8, -48, 46, 36, 13, 'rgb(226,234,234)')
+    draw()
+    pen.restore()
+  }
+  const wish = (pen, name) => () => house(pen, 15, -15, name, 0.5)
+  /** 서명하는 계약서. sign은 0~1, 색은 서명한 사람 */
+  function contract(pen, x, y, view, sign, color, blank = 0) {
+    const [w, h] = [58, 74]
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.25)'
+    pen.shadowBlur = 7
+    pen.shadowOffsetY = 2
+    box(pen, x, y - h, w, h, 2, '#fff')
+    pen.restore()
+    pen.strokeStyle = rgba(INK, 0.25)
+    pen.lineWidth = 1
+    pen.strokeRect(x, y - h, w, h)
+    text(pen, x + w / 2, y - h + 15, view.L('계약서', 'Lease'), 1, { size: 11, align: 'center' })
+    pen.fillStyle = rgba(INK, 0.3)
+    for (let i = 0; i < 4; i++) pen.fillRect(x + 8, y - h + 22 + i * 5.5, w - 16 - (i === 3 ? 14 : 0), 2)
+    if (blank > 0) {
+      pen.fillStyle = rgba(MARK, 0.75 * blank)
+      pen.fillRect(x + 7, y - 24, w - 14, 15)
+    }
+    pen.fillStyle = rgba(INK, 0.6)
+    pen.fillRect(x + 8, y - 9, w - 16, 1.2)
+    if (sign > 0) {
+      pen.strokeStyle = rgba(color, 1)
+      pen.lineWidth = 2.2
+      pen.lineCap = 'round'
+      pen.lineJoin = 'round'
+      pen.beginPath()
+      const n = Math.round(44 * sign)
+      for (let i = 0; i <= n; i++) {
+        const u = i / 44
+        pen[i ? 'lineTo' : 'moveTo'](x + 11 + 35 * u + 3 * Math.sin(u * 25), y - 16 + 5 * Math.cos(u * 25) * (1 - 0.5 * u))
+      }
+      pen.stroke()
+      pen.lineCap = 'butt'
+    }
+  }
+
+  function card(pen, i, title, alpha) {
+    const [y, h] = P.card[i]
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.16)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2
+    box(pen, P.x, y, P.w, h, 5, '#fff')
+    pen.restore()
+    text(pen, P.x + 14, y + 22, title, alpha, { size: 13.5 })
+    pen.fillStyle = rgba(INK, 0.16)
+    pen.fillRect(P.x + 10, y + h - 24, P.w - 20, 1.2)
+    return y + h - 24
+  }
+
+  function instead(pen, time, view) {
+    const { L } = view
+    const { narrow, self1, kin, sheet, house: at, hs, man } = P
+    const floor = card(pen, 0, L('가족이 대신 정한다', 'The family decides'), 1)
+    house(pen, at[0], floor, 'A', hs, 1, phase(time, 7.6, 8.1))
+    house(pen, at[1], floor, 'B', hs)
+    contract(pen, sheet, floor - 4, view, phase(time, 3.4, 5), FAMILY)
+    person(pen, kin, floor, man, FAMILY, L('가족', 'Family'))
+    const go = phase(time, 5.6, 7.8)
+    const x = mix(self1, at[0] - (narrow ? 34 : 46), go)
+    person(pen, x, floor, man, SELF, L('본인', 'Self'))
+    thought(pen, x, floor - man - 1, phase(time, 1.2, 1.9), wish(pen, 'B'), narrow ? 0.86 : 1)
+  }
+
+  function alone(pen, time, view) {
+    const { L } = view
+    const { narrow, self, stack, cal, form2, house: at, hs, man } = P
+    const on = phase(time, S2 - 0.5, S2 + 0.2)
+    const floor = card(pen, 1, L('도움 없이 혼자 둔다', 'Left alone, without support'), 1)
+    house(pen, at[0], floor, 'A', hs)
+    house(pen, at[1], floor, 'B', hs)
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha = on
+    person(pen, self, floor, man, SELF, L('본인', 'Self'))
+    // 글이 빽빽한 서류가 쌓인다
+    const n = clamp((time - S2) / 3) * 5
+    for (let i = 0; i < 5; i++) {
+      const u = clamp(n - i)
+      if (u <= 0) continue
+      const w = narrow ? 44 : 54
+      const h = narrow ? 56 : 66
+      const x = stack + i * (narrow ? 3 : 14)
+      const y = floor - 4 - h - i * (narrow ? 2 : 3) - 24 * (1 - u)
+      pen.save()
+      pen.globalAlpha = on * u
+      box(pen, x, y, w, h, 1.5, '#fff')
+      pen.strokeStyle = rgba(INK, 0.45)
+      pen.lineWidth = 1
+      pen.strokeRect(x, y, w, h)
+      pen.fillStyle = rgba(INK, 0.5)
+      for (let k = 0; k < (narrow ? 12 : 15); k++) pen.fillRect(x + 4, y + 5 + k * 4, w - 8 - (k % 5 === 4 ? 12 : 0), 1.7)
+      pen.restore()
+    }
+    thought(pen, self, floor - man - 1, phase(time, S2 + 1.6, S2 + 2.3), () => text(pen, 15, -22, '?', 1, { size: 24, align: 'center' }), narrow ? 0.86 : 1)
+    // 달력이 넘어간다
+    const days = clamp((time - S2 - 2.6) / 3.2)
+    const day = Math.min(30, 21 + Math.floor(days * 9.01))
+    const [cw, ch] = narrow ? [40, 46] : [52, 56]
+    const cy = floor - 6 - ch
+    box(pen, cal, cy, cw, ch, 3, 'rgb(240,244,244)')
+    pen.strokeStyle = rgba(INK, 0.4)
+    pen.strokeRect(cal, cy, cw, ch)
+    box(pen, cal, cy, cw, 13, 1, rgba(TEAL, 1))
+    text(pen, cal + cw / 2, cy + ch - 12, String(day), 1, { size: narrow ? 19 : 23, align: 'center' })
+    const f = (days * 9) % 1
+    if (days > 0 && days < 1) {
+      box(pen, cal, cy + 13, cw, (ch - 13) * (1 - f), 1, 'rgb(252,253,253)')
+      pen.strokeRect(cal, cy + 13, cw, (ch - 13) * (1 - f))
+    }
+    text(pen, cal + cw / 2, floor + 14, L('마감일', 'Deadline'), phase(days, 0.9, 1), { size: 11.5, align: 'center' })
+    contract(pen, form2, floor - 4, view, 0, SELF, phase(time, S2 + 5.4, S2 + 6.2))
+    pen.restore()
+  }
+
+  /** 서류를 풀어 쓴 그림표. 집 두 곳의 월세, 거리, 소리를 견준다 */
+  function table(pen, time, view, y0) {
+    const { L } = view
+    const { narrow } = P
+    const [tx, ty, w, h] = P.table
+    const x = tx
+    const y = y0 + ty
+    const u = phase(time, EASY, EASY + 0.9)
+    const come = phase(time, S3 + 0.8, S3 + 1.4)
+    if (come <= 0) return
+    pen.save()
+    pen.globalAlpha *= come
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 7
+    pen.shadowOffsetY = 2
+    box(pen, x, y, w, h, 3, '#fff')
+    pen.restore()
+    pen.strokeStyle = rgba(INK, 0.3)
+    pen.lineWidth = 1
+    pen.strokeRect(x, y, w, h)
+    // 빽빽한 글
+    if (u < 1) {
+      pen.fillStyle = rgba(INK, 0.45 * (1 - u))
+      for (let k = 0; k < (h - 14) / 5; k++) pen.fillRect(x + 8, y + 8 + k * 5, w - 16 - (k % 6 === 5 ? 50 : 0), 2)
+    }
+    if (u > 0) {
+      const head = narrow ? 24 : 32
+      const step = (h - head - 4) / 3
+      const cols = narrow ? [x + w * 0.52, x + w * 0.83] : [x + w * 0.48, x + w * 0.82]
+      const names = [L('월세', 'Rent'), L('일터까지', 'To work'), L('바깥 소리', 'Noise')]
+      ;['A', 'B'].forEach((n, i) => house(pen, cols[i], y + head - 1, n, narrow ? 0.36 : 0.46, u))
+      names.forEach((name, r) => {
+        const a = phase(time, EASY + 0.6 + r * 0.7, EASY + 1.1 + r * 0.7)
+        const cy = y + head + step * (r + 0.5)
+        pen.fillStyle = rgba(INK, 0.14 * u)
+        pen.fillRect(x + 8, cy - step / 2, w - 16, 1)
+        const lit = a * (1 - phase(time, EASY + 1.7 + r * 0.7, EASY + 2.3 + r * 0.7))
+        if (lit > 0) {
+          pen.fillStyle = rgba(MARK, 0.5 * lit)
+          pen.fillRect(x + 5, cy - step / 2 + 2, w - 10, step - 3)
+        }
+        text(pen, x + 11, cy + 4.5, name, a, { size: 12.5 })
+        cols.forEach((cx, i) => {
+          pen.save()
+          pen.globalAlpha *= a
+          if (r === 0) {
+            const n = i ? 3 : 2
+            for (let k = 0; k < n; k++) {
+              pen.beginPath()
+              pen.arc(cx + (k - (n - 1) / 2) * 13, cy, 5.8, 0, Math.PI * 2)
+              pen.fillStyle = 'rgb(226,184,86)'
+              pen.fill()
+              pen.strokeStyle = 'rgb(168,126,40)'
+              pen.lineWidth = 1.2
+              pen.stroke()
+            }
+          } else if (r === 1) {
+            // 버스와 걸리는 시간
+            box(pen, cx - 29, cy - 7, 22, 12, 2.5, rgba(TEAL, 1))
+            for (const k of [0, 1, 2]) box(pen, cx - 26.5 + k * 6, cy - 4.5, 4.4, 4, 0.5, '#fff')
+            for (const k of [-24, -12]) {
+              pen.beginPath()
+              pen.arc(cx + k, cy + 5.5, 2.6, 0, Math.PI * 2)
+              pen.fillStyle = rgba(INK, 1)
+              pen.fill()
+            }
+            text(pen, cx - 2, cy + 4.5, L(i ? '20분' : '10분', (i ? '20' : '10') + (narrow ? ' min' : 'min')), 1, { size: 11.5, weight: 400 })
+          } else {
+            const loud = i ? 1 : 4
+            pen.fillStyle = rgba(INK, 0.85)
+            pen.beginPath()
+            pen.moveTo(cx - 18, cy - 3)
+            pen.lineTo(cx - 14, cy - 3)
+            pen.lineTo(cx - 8, cy - 8)
+            pen.lineTo(cx - 8, cy + 8)
+            pen.lineTo(cx - 14, cy + 3)
+            pen.lineTo(cx - 18, cy + 3)
+            pen.fill()
+            pen.strokeStyle = rgba(INK, 0.8)
+            pen.lineWidth = 1.7
+            for (let k = 0; k < loud; k++) {
+              pen.beginPath()
+              pen.arc(cx - 9, cy, 6 + k * 5, -0.65, 0.65)
+              pen.stroke()
+            }
+          }
+          pen.restore()
+        })
+      })
+    }
+    pen.restore()
+  }
+
+  function supported(pen, time, view) {
+    const { L } = view
+    const { narrow, three, sheet3, back, house: at, hs, man } = P
+    const on = phase(time, S3 - 0.5, S3 + 0.2)
+    const floor = card(pen, 2, L('지원을 받아 스스로 정한다', 'Deciding with support'), 1)
+    house(pen, at[0], floor, 'A', hs)
+    house(pen, at[1], floor, 'B', hs, 1, phase(time, MOVE + 1.1, MOVE + 1.6))
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha = on
+    table(pen, time, view, P.card[2][0])
+    // A 앞 큰길의 소리
+    const near = phase(time, GO_A + 1, GO_A + 1.5) * (1 - phase(time, GO_B, GO_B + 0.5))
+    if (near > 0) for (let k = 0; k < 3; k++) {
+      const v = (time * 1.1 + k / 3) % 1
+      pen.strokeStyle = rgba(INK, 0.55 * near * (1 - v))
+      pen.lineWidth = 2
+      pen.beginPath()
+      pen.arc(at[0], floor - 62 * hs, 8 + 22 * v, 1.15 * Math.PI, 1.85 * Math.PI)
+      pen.stroke()
+    }
+    const signed = phase(time, SIGN, SIGN + 1.4)
+    const paper = phase(time, BACK, BACK + 0.7)
+    if (paper > 0) {
+      pen.save()
+      pen.globalAlpha *= paper
+      contract(pen, sheet3, floor - 4, view, signed, SELF, phase(time, BACK + 0.6, BACK + 1.2) * (1 - 0.5 * signed))
+      pen.restore()
+    }
+    // 함께 걷는다. 두 집을 보고 계약서 앞으로 돌아온다
+    const d = narrow ? 28 : 34
+    const stops = (home, i) => {
+      const a = at[0] - (narrow ? 14 : 24) - i * d
+      const b = at[1] - (narrow ? 14 : 24) - i * d
+      const r = back[i]
+      let x = home
+      x = mix(x, a, phase(time, GO_A + i * 0.12, GO_A + 1.3 + i * 0.12))
+      x = mix(x, b, phase(time, GO_B + i * 0.12, GO_B + 0.9 + i * 0.12))
+      x = mix(x, r, phase(time, BACK - 0.3, BACK + 0.9))
+      return x
+    }
+    let me = stops(three[0], 0)
+    me = mix(me, at[1] - (narrow ? 30 : 40), phase(time, MOVE, MOVE + 1.2))
+    person(pen, stops(three[2], 2), floor, man, HELP, L('지원자', 'Helper'))
+    person(pen, stops(three[1], 1), floor, man, FAMILY, L('가족', 'Family'))
+    person(pen, me, floor, man, SELF, L('본인', 'Self'))
+    thought(pen, me, floor - man - 1, phase(time, BACK - 0.6, BACK), wish(pen, 'B'), narrow ? 0.86 : 1)
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    instead(pen, time, view)
+    alone(pen, time, view)
+    supported(pen, time, view)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 640] : [722, 512]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < S2 - 0.5) return L('성인이 된 자녀가 살 집을 정한다. 가족이 대신 계약하면 일은 빨리 끝나지만 본인이 마음에 둔 집과 다를 수 있다.', 'An adult child needs a home. If the family signs instead, it is quick, but the home may differ from the one the person had in mind.')
+      if (time < S3 - 0.5) return L('도움 없이 혼자 두면 어려운 서류 앞에서 고르지 못한 채 마감일이 올 수 있다.', 'Left alone with difficult papers, the person may reach the deadline without being able to choose.')
+      if (time < GO_A) return L('지원받는 의사결정에서는 가족과 지원자가 서류의 내용을 그림과 쉬운 말로 풀어 준다.', 'In supported decision-making, family and a helper turn the papers into pictures and plain words.')
+      if (time < BACK - 0.3) return L('두 집을 함께 가 보고 소리와 거리를 직접 겪는다.', 'They visit both homes together, so the person can hear the noise and feel the distance.')
+      return L('고르고 서명하는 사람은 본인이다. 필요한 지원의 종류와 양은 사람마다 다르다. 설명을 위해 만든 예시다.', 'The person chooses and signs. The kind and amount of support differ from person to person. This is a made-up example.')
+    },
+    alt: ({ L }) =>
+      L(
+        '집을 정하는 세 방식. 가족이 대신 서명하면 본인은 원하지 않은 A로 간다. 혼자 두면 서류가 쌓이고 서명란이 빈 채 마감일이 된다. 지원을 받으면 그림표로 견주고 두 집을 가 본 뒤 본인이 B를 고르고 서명한다.',
+        'Three ways to decide on a home. When the family signs, the person moves to A although they wanted B. Left alone, papers pile up and the lease is unsigned at the deadline. With support, the person compares pictures, visits both homes, chooses B and signs.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

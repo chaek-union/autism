@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같은 삶을 본인과 어머니가 평가할 때</title>
+</head>
+<body>
+<noscript><img src="two-answers-one-life.png" alt="같은 삶의 질 설문지에 자폐가 있는 성인과 어머니가 따로 답한 모습과 네 영역의 평균 점수" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 44장. 본인의 답과 부모의 답.
+ *
+ * 자폐가 있는 성인과 어머니가 같은 삶의 질 설문지에 따로 답한다. 본인은 스트레스와 겪은 일을 알고, 어머니는
+ * 건강과 스스로 해내는 집안일을 본다. 60쌍의 평균을 네 영역에 놓으면 사회적 관계에서 가장 크게 벌어진다.
+ * 어머니에게 "자녀라면 어떻게 답할까"를 물으면 그 차이가 줄지만 똑같아지지는 않는다.
+ *
+ * 수치는 Hong et al. (2016) 표 3의 평균이다(WHOQOL-BREF, 0~100점, 25~55세 자폐 성인 60명과 어머니).
+ *   본인 73.3, 69.5, 71.2, 77.4 / 어머니 자신의 평가 72.1, 66.5, 60.2, 75.6 / 어머니가 짐작한 자녀의 답 73.4, 68.8, 67.2, 74.5
+ * 본인과 어머니 자신의 평가가 통계적으로 다른 영역은 사회적 관계뿐이다. 설문지에 표시한 답은 예시다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const SELF = [214, 106, 84]
+  const MOM = [168, 124, 84]
+  const GREY = [150, 164, 166]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const ROWS = [
+    { ko: '신체 건강', en: 'Physical health', self: 73.3, mom: 72.1, guess: 73.4 },
+    { ko: '심리', en: 'Psychological', self: 69.5, mom: 66.5, guess: 68.8 },
+    { ko: '사회적 관계', en: 'Social relationships', short: 'Relationships', self: 71.2, mom: 60.2, guess: 67.2 },
+    { ko: '환경', en: 'Environment', self: 77.4, mom: 75.6, guess: 74.5 },
+  ]
+  const [LOW, HIGH] = [50, 85]
+
+  /* ---- 시각(초) ---- */
+  const TICK = 3.4
+  const SEE = [6.4, 9.6] // 본인이 아는 것, 어머니가 보는 것
+  const MEANS = 14
+  const GAP = 18.4
+  const ASK = 22.4
+  const SHIFT = [25.4, 27]
+  const END = 32
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 570, side: [{ x: 8, w: 163 }, { x: 179, w: 163 }], bub: [10, 90], sheet: [172, 118], man: [172, 52], z: 0.8, rows: [352, 50], x0: 20, x1: 334 }
+      : { W: 722, H: 500, side: [{ x: 16, w: 336 }, { x: 370, w: 336 }], bub: [12, 100], sheet: [128, 126], man: [254, 104], z: 1.1, rows: [312, 44], x0: 176, x1: 690 }
+    P.narrow = narrow
+    P.font = view.font
+    P.X = (v) => mix(P.x0, P.x1, (v - LOW) / (HIGH - LOW))
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, color = INK, align = 'left' } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, h, color, alpha = 1) {
+    if (alpha <= 0) return
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
+    pen.roundRect(x - h * 0.21, y - h * 0.63, h * 0.42, h * 0.63, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
+    pen.fill()
+  }
+  function box(pen, x, y, w, h, r, color) {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+    pen.fill()
+  }
+
+  /* ---- 생각 속의 그림. 저마다 가운데 아래 (0, 0)에 서고 너비 70쯤이다 ---- */
+  const PIC = {
+    // 할 일이 쌓이고 시간은 빠듯한 책상
+    stress(pen, time) {
+      person(pen, -20, 0, 46, SELF)
+      box(pen, -4, -17, 40, 3, 1, 'rgb(176,146,104)')
+      box(pen, 0, -14, 3, 14, 0, 'rgb(150,122,84)')
+      box(pen, 30, -14, 3, 14, 0, 'rgb(150,122,84)')
+      for (let i = 0; i < 6; i++) {
+        pen.strokeStyle = rgba(INK, 0.5)
+        pen.lineWidth = 0.8
+        pen.fillStyle = '#fff'
+        pen.beginPath()
+        pen.rect(2 + (i % 2) * 2, -20.5 - i * 3.4, 17, 3.2)
+        pen.fill()
+        pen.stroke()
+      }
+      pen.beginPath()
+      pen.arc(29, -40, 9, 0, Math.PI * 2)
+      pen.fillStyle = '#fff'
+      pen.fill()
+      pen.strokeStyle = rgba(INK, 0.8)
+      pen.lineWidth = 1.6
+      pen.stroke()
+      const a = time * 2.2
+      pen.beginPath()
+      pen.moveTo(29, -40)
+      pen.lineTo(29 + 6 * Math.sin(a), -40 - 6 * Math.cos(a))
+      pen.moveTo(29, -40)
+      pen.lineTo(29 + 4 * Math.sin(a / 12), -40 - 4 * Math.cos(a / 12))
+      pen.stroke()
+    },
+    // 여러 사람이 한 사람을 두고 말하던 기억
+    past(pen, time) {
+      person(pen, -27, 0, 40, SELF)
+      ;[4, 19, 34].forEach((x, i) => {
+        person(pen, x, 0, 42 + (i % 2) * 3, GREY)
+        const on = 0.35 + 0.65 * Math.max(0, Math.sin(time * 2.6 - i * 2))
+        pen.fillStyle = rgba(INK, 0.55 * on)
+        pen.beginPath()
+        pen.roundRect(x - 9, -58 + (i % 2) * -3, 13, 8, 3)
+        pen.moveTo(x - 6, -51)
+        pen.lineTo(x - 5, -46)
+        pen.lineTo(x - 1, -51)
+        pen.fill()
+      })
+    },
+    // 병원에서 잰 혈압과 약
+    health(pen, time) {
+      person(pen, -19, 0, 46, SELF)
+      pen.fillStyle = rgba([92, 126, 178], 0.95)
+      box(pen, 4, -16, 15, 16, 2.5, rgba([92, 126, 178], 0.95))
+      box(pen, 5.5, -20, 12, 4.5, 1, 'rgb(236,240,244)')
+      pen.fillStyle = '#fff'
+      pen.fillRect(10, -12.5, 3, 9)
+      pen.fillRect(7, -9.5, 9, 3)
+      const b = 1 + 0.09 * Math.max(0, Math.sin(time * 5))
+      pen.save()
+      pen.translate(24, -36)
+      pen.scale(b, b)
+      pen.fillStyle = rgba([196, 84, 84], 1)
+      pen.beginPath()
+      pen.moveTo(0, 8)
+      pen.bezierCurveTo(-13, -1, -8, -11, 0, -5)
+      pen.bezierCurveTo(8, -11, 13, -1, 0, 8)
+      pen.fill()
+      pen.restore()
+    },
+    // 스스로 밥을 짓는 모습
+    chores(pen, time) {
+      person(pen, -18, 0, 46, SELF)
+      box(pen, -2, -20, 38, 20, 2, 'rgb(206,214,216)')
+      box(pen, 3, -14, 28, 11, 2, 'rgb(120,136,140)')
+      box(pen, 6, -31, 20, 11, 2, 'rgb(92,126,178)')
+      box(pen, 26, -29, 8, 2.4, 1, 'rgb(70,96,140)')
+      pen.strokeStyle = rgba(INK, 0.35)
+      pen.lineWidth = 1.6
+      for (let i = 0; i < 3; i++) {
+        pen.beginPath()
+        for (let k = 0; k <= 8; k++) pen[k ? 'lineTo' : 'moveTo'](10 + i * 6 + 1.8 * Math.sin(k * 0.9 - time * 4 + i), -34 - k * 1.8)
+        pen.stroke()
+      }
+    },
+  }
+
+  /** 한 사람 쪽: 생각 풍선, 설문지, 사람 */
+  function half(pen, time, k, view) {
+    const { L } = view
+    const { narrow, z } = P
+    const { x, w } = P.side[k]
+    const hue = k ? MOM : SELF
+    const [my, mh] = P.man
+    const mx = narrow ? x + 24 : x + 40
+    const foot = my
+    person(pen, mx, foot, mh, hue)
+    if (narrow) text(pen, mx + 18, foot - 12, k ? L('어머니', 'Mother') : L('본인', 'Self'), 1, { size: 13.5, color: hue })
+    const [by, bh] = P.bub
+    const see = phase(time, SEE[k], SEE[k] + 0.7)
+    if (see > 0) {
+      pen.save()
+      pen.globalAlpha = see
+      box(pen, x, by, w, bh, 16, '#fff')
+      // 생각을 잇는 동그라미
+      const hy = foot - mh
+      pen.fillStyle = '#fff'
+      pen.beginPath()
+      if (narrow) {
+        pen.arc(mx + 5, by + bh + 7, 4.4, 0, Math.PI * 2)
+        pen.arc(mx + 1, hy - 4, 2.6, 0, Math.PI * 2)
+      } else {
+        pen.arc(mx + 6, by + bh + 8, 6, 0, Math.PI * 2)
+        pen.arc(mx + 2, hy - 7, 3.6, 0, Math.PI * 2)
+      }
+      pen.fill()
+      const pics = k ? [['health', L('건강', 'Health')], ['chores', narrow ? L('집안일', 'Chores') : L('스스로 하는 집안일', 'Doing chores alone')]] : [['stress', L('스트레스', 'Stress')], ['past', narrow ? L('괴롭힘', 'Bullying') : L('괴롭힘을 겪은 일', 'Having been bullied')]]
+      pics.forEach(([name, label], i) => {
+        const cx = x + w * (narrow ? 0.25 : 0.27) + i * w * (narrow ? 0.49 : 0.48)
+        pen.save()
+        pen.translate(cx, by + bh - 24)
+        pen.scale(z, z)
+        PIC[name](pen, time)
+        pen.restore()
+        text(pen, cx, by + bh - 8, label, 1, { size: narrow ? 11.5 : 12, align: 'center' })
+      })
+      pen.restore()
+    }
+
+    // 설문지
+    const [sy, sh] = P.sheet
+    const px = narrow ? x : x + 84
+    const pw = narrow ? w : w - 84
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 11
+    pen.shadowOffsetY = 3
+    box(pen, px, sy, pw, sh, 3, '#fff')
+    pen.restore()
+    const ph = sh
+    const change = k ? phase(time, ASK, ASK + 0.6) : 0
+    const head = (str, a) => {
+      if (a <= 0) return
+      pen.font = `600 12.5px ${P.font}`
+      text(pen, px + 12, sy + 22, str, a, { size: 12.5, color: hue })
+    }
+    if (change > 0) {
+      const lit = change * (1 - 0.45 * phase(time, SHIFT[1], SHIFT[1] + 1))
+      pen.fillStyle = rgba(MARK, 0.8 * lit)
+      pen.fillRect(px + 7, sy + 8, (pw - 14) * change, 20)
+    }
+    head(k ? narrow ? L('내가 보기에', 'In my own view') : L('어머니: 내가 보기에', 'Mother: in my own view') : narrow ? L('내 삶은', 'My own life') : L('본인: 내 삶은', 'Self: my own life'), 1 - change)
+    if (k) head(narrow ? L('자녀라면 이렇게', 'As my child would') : L('어머니: 자녀라면 이렇게 답할 것이다', 'Mother: how my child would answer'), change)
+    const lines = narrow ? L(['사람들과의 관계에', '얼마나 만족합니까?'], ['How satisfied with', 'your relationships?']) : L(['사람들과의 관계에 얼마나 만족합니까?'], ['How satisfied are you with', 'your relationships?'])
+    lines.forEach((s, i) => text(pen, px + 12, sy + 46 + i * 16, s, 1, { size: narrow ? 12 : 13, weight: 400 }))
+    // 다섯 칸의 답
+    const oy = sy + ph - (narrow ? 28 : 32)
+    const gap = (pw - (narrow ? 44 : 70)) / 4
+    const ox = px + (narrow ? 22 : 35)
+    const first = k ? 1 : 3
+    const come = phase(time, TICK + k * 0.7, TICK + k * 0.7 + 0.4)
+    const swap = phase(time, SHIFT[0], SHIFT[0] + 0.7)
+    const at = k ? mix(first, 2, swap) : first
+    for (let i = 0; i < 5; i++) {
+      pen.strokeStyle = rgba(INK, 0.45)
+      pen.lineWidth = 1.3
+      pen.beginPath()
+      pen.arc(ox + gap * i, oy, narrow ? 7 : 8, 0, Math.PI * 2)
+      pen.stroke()
+    }
+    if (come > 0) {
+      pen.fillStyle = rgba(hue, come)
+      pen.beginPath()
+      pen.arc(ox + gap * at, oy, (narrow ? 5 : 5.8) * come, 0, Math.PI * 2)
+      pen.fill()
+    }
+    text(pen, ox - (narrow ? 8 : 10), oy + 21, L('불만족', 'Not at all'), 1, { size: 11, weight: 400 })
+    text(pen, ox + gap * 4 + (narrow ? 8 : 10), oy + 21, L('만족', 'Very'), 1, { size: 11, weight: 400, align: 'right' })
+  }
+
+  function means(pen, time, view) {
+    const { L } = view
+    const { narrow, x0, x1, X, H } = P
+    const [ry, step] = P.rows
+    const on = phase(time, MEANS - 0.6, MEANS + 0.2)
+    if (on <= 0) return
+    const top = narrow ? ry - 40 : ry - 26
+    pen.save()
+    pen.globalAlpha = on
+    pen.strokeStyle = rgba(INK, 0.16)
+    pen.lineWidth = 1
+    const floor = ry + step * 3 + (narrow ? 10 : 12)
+    ;[50, 60, 70, 80].forEach((v) => {
+      pen.beginPath()
+      pen.moveTo(X(v), top + 6)
+      pen.lineTo(X(v), floor + 6)
+      pen.stroke()
+      text(pen, X(v), floor + 20, L(`${v}점`, String(v)), 0.85, { size: 11, weight: 400, align: 'center' })
+    })
+    ROWS.forEach((row, i) => {
+      const y = ry + i * step
+      const go = phase(time, MEANS + 0.3 + i * 0.45, MEANS + 1.3 + i * 0.45)
+      const lit = i === 2 ? phase(time, GAP, GAP + 0.7) : 0
+      const guess = phase(time, ...SHIFT)
+      const b = mix(row.mom, row.guess, guess)
+      const [sx, mx] = [X(mix(LOW, row.self, go)), X(mix(LOW, b, go))]
+      if (lit > 0) {
+        pen.fillStyle = rgba(MARK, 0.75 * lit)
+        pen.fillRect(Math.min(sx, mx), y - 1, Math.abs(sx - mx), 10)
+      }
+      pen.fillStyle = rgba(INK, 0.5)
+      pen.fillRect(x0, y + 9, x1 - x0, 1.2)
+      if (narrow) text(pen, x0, y - 6, (view.lang === 'en' && row.short) || row[view.lang], 1, { size: 12.5 })
+      else text(pen, x0 - 16, y + 6, row[view.lang], 1, { size: 13, align: 'right' })
+      const h = narrow ? 27 : 29
+      // 처음 자리
+      if (guess > 0 && Math.abs(row.mom - row.guess) > 0.5) {
+        pen.setLineDash([2, 2])
+        pen.strokeStyle = rgba(MOM, 0.75 * guess)
+        pen.lineWidth = 1
+        pen.beginPath()
+        pen.arc(X(row.mom), y + 9 - h * 0.83, h * 0.165, 0, Math.PI * 2)
+        pen.stroke()
+        pen.beginPath()
+        pen.roundRect(X(row.mom) - h * 0.21, y + 9 - h * 0.63, h * 0.42, h * 0.63, [h * 0.19, h * 0.19, 1, 1])
+        pen.stroke()
+        pen.setLineDash([])
+      }
+      person(pen, mx, y + 9, h + 5, MOM, clamp(go * 4))
+      person(pen, sx, y + 9, h, SELF, clamp(go * 4) * 0.94)
+    })
+    text(pen, narrow ? x0 : x1, H - 8, L('60쌍의 평균 (Hong et al. 2016)', 'Averages of 60 pairs (Hong et al. 2016)'), 1, { size: 11.5, weight: 400, align: narrow ? 'left' : 'right' })
+    text(pen, narrow ? x1 : 40, H - 8, narrow ? L('점선: 처음 답', 'Dashed: before') : L('점선: 어머니의 처음 답', 'Dashed: mothers’ first answer'), phase(time, ...SHIFT), { size: 11.5, weight: 400, color: MOM, align: narrow ? 'right' : 'left' })
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    // 점수 축이 나오기 전에는 두 사람을 가운데에 둔다
+    pen.save()
+    pen.translate(0, (P.narrow ? 120 : 105) * (1 - phase(time, MEANS - 1.6, MEANS - 0.5)))
+    half(pen, time, 0, view)
+    half(pen, time, 1, view)
+    pen.restore()
+    means(pen, time, view)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 570] : [722, 500]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SEE[0]) return L('자폐가 있는 성인과 어머니가 같은 삶의 질 설문지에 따로 답한다. 묻는 것은 한 사람의 삶이다.', 'An autistic adult and their mother answer the same quality-of-life questionnaire separately. Both are asked about one person’s life.')
+      if (time < MEANS - 0.6) return L('본인의 답은 스트레스와 괴롭힘을 겪은 일에 따라 달랐고, 어머니의 답은 건강과 스스로 하는 일에 따라 달랐다.', 'The adults’ answers varied with stress and with having been bullied. The mothers’ answers varied with health and daily independence.')
+      if (time < GAP) return L('60쌍의 답을 100점 만점으로 바꾸어 영역마다 평균을 놓는다. 오른쪽일수록 삶의 질이 높다고 답한 것이다.', 'The answers of 60 pairs are turned into scores out of 100 and averaged. Further right means a better quality of life.')
+      if (time < ASK) return L('사회적 관계에서 가장 크게 벌어진다. 평균으로 보면 본인은 어머니가 보는 것보다 자기 관계에 더 만족한다고 답했다.', 'The widest gap is in social relationships. On average, the adults were more satisfied with their relationships than their mothers were.')
+      return L('어머니에게 자녀라면 어떻게 답할지 물으면 관계의 차이가 11점에서 4점으로 준다. 그래도 심리 영역은 한 쌍씩 견주면 자주 어긋나서 본인에게 직접 물어야 한다.', 'Asked how their child would answer, mothers come closer: the gap shrinks from 11 points to 4. Pair by pair, answers on psychological health still often differ, so ask the person directly.')
+    },
+    alt: ({ L }) =>
+      L(
+        '자폐가 있는 성인과 어머니가 같은 설문지에 답한다. 60쌍의 평균에서 사회적 관계 점수는 본인 71.2점, 어머니 60.2점이고, 어머니가 자녀의 답을 짐작하면 67.2점이 된다. 다른 세 영역의 평균은 비슷하다.',
+        'An autistic adult and their mother fill in the same questionnaire. Across 60 pairs, the social relationships score is 71.2 from the adults and 60.2 from the mothers, and 67.2 when mothers guess their child’s answer. The other three averages are similar.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
