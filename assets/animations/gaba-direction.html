@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GABA 신호의 방향을 바꾸려던 부메타나이드의 발상과 임상시험</title>
+</head>
+<body>
+<noscript><img src="gaba-direction.png" alt="염소 이온이 뉴런 안에 적으면 GABA가 신호를 멎게 하고, 안에 쌓이면 신호를 늘린다. 부메타나이드로 되돌리려던 발상은 합해 422명이 참여한 3상 임상시험 두 건에서 위약과 차이가 없었다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 41장. 부메타나이드의 발상과 SIGN 시험.
+ *
+ * GABA가 수용체에 붙으면 염소 이온의 통로가 열린다. 뉴런 안에 염소 이온이 적으면 밖에서 들어와 신호가 멎고,
+ * 안에 쌓여 있으면 밖으로 나가 신호가 늘어난다. 이온을 들여오는 펌프(NKCC1)를 부메타나이드로 막으면
+ * 내보내는 펌프(KCC2)가 안쪽의 이온을 줄여 방향이 되돌아온다는 것이 발상이다(Persico et al. 2025).
+ * 아래의 사람은 시험 두 건, SIGN 1과 SIGN 2의 참여자를 합한 422명이다(부메타나이드 214명, 위약 208명. Fuentes et al. 2023).
+ *
+ * 이온의 수, 펌프의 크기, 전기 신호의 모양은 모식이다. 안쪽 이온은 늘어난 때에도 바깥보다 많지 않게 그린다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const SOFT = [84, 102, 105]
+  const ION = [72, 108, 166]
+  const GABA = [138, 98, 160]
+  const RECEPTOR = [58, 142, 128]
+  const LET_IN = [200, 138, 24]
+  const LET_OUT = [120, 138, 141]
+  const DRUG = [206, 92, 70]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  // 칸마다의 시각(초): 나타남, 이온이 옮겨지는 때, GABA가 나옴
+  const PANEL = [
+    { show: 0.1, gaba: 2.8 },
+    { show: 7.6, pump: [8.6, 11.2], gaba: 11.8 },
+    { show: 15.8, drug: [16.6, 17.8], pump: [18, 20.8], gaba: 21.4 },
+  ]
+  const OPEN = 0.9 // GABA가 나온 뒤 통로가 열리는 때
+  const TRACE = [-1.4, 3.4] // 전기 신호를 그리는 구간. GABA가 나온 때가 기준이다
+  const PEOPLE = 26
+  const RESULT = 28.4
+  const END = 32
+
+  const random = seeded(41)
+  // 이온의 자리(0~1). 바깥 12개, 안쪽 2개에서 11개까지
+  const spots = (n, cols) => Array.from({ length: n }, (_, i) => ({
+    u: ((i % cols) + 0.5 + 0.44 * (random() - 0.5)) / cols,
+    v: (Math.floor(i / cols) + 0.5 + 0.4 * (random() - 0.5)) / Math.ceil(n / cols),
+    turn: random() * 6.28,
+  }))
+  const OUT = spots(12, 6)
+  const IN = spots(12, 6)
+  const ORDER = [1, 9, 4, 6, 11, 2, 7, 0, 5, 10, 3] // 안쪽 자리가 차는 순서
+  const FLOW = Array.from({ length: 4 }, (_, i) => ({ from: random(), to: random(), offset: i / 4 }))
+
+  let P
+  function setup({ narrow, font }) {
+    if (narrow) {
+      const c = { w: 212, out: 56, mem: 19, inn: 65 }
+      const step = 169
+      P = { W: 350, H: 730, narrow, font, c, at: [0, 1, 2].map((i) => [8, 27 + i * step]), title: -8, trace: [224, 26, 110, 58], word: [279, 106], people: { y: 558, w: 334, cols: 43, rows: 5, dy: 10.6, s: 0.4 } }
+    } else {
+      const c = { w: 226, out: 78, mem: 22, inn: 88 }
+      P = { W: 722, H: 464, narrow, font, c, at: [0, 1, 2].map((i) => [8 + i * 240, 32]), title: -11, trace: [0, 197, 226, 52], word: [113, 267], people: { y: 349, w: 346, cols: 43, rows: 5, dy: 14, s: 0.46 } }
+    }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'left', color = INK, halo = 0 } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    if (halo) {
+      pen.strokeStyle = `rgba(255,255,255,${0.85 * alpha})`
+      pen.lineWidth = halo
+      pen.lineJoin = 'round'
+      pen.strokeText(str, x, y)
+    }
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function disc(pen, x, y, r, fill) {
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fillStyle = fill
+    pen.fill()
+  }
+  function ion(pen, x, y, alpha) {
+    if (alpha <= 0) return
+    disc(pen, x, y, 5.6, rgba(ION, alpha))
+    pen.fillStyle = `rgba(255,255,255,${alpha})`
+    pen.fillRect(x - 2.7, y - 0.75, 5.4, 1.5)
+  }
+  function person(pen, x, y, s, color) {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.arc(x, y, 5 * s, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.moveTo(x - 8 * s, y + 19 * s)
+    pen.lineTo(x - 8 * s, y + 14 * s)
+    pen.arc(x, y + 14 * s, 8 * s, Math.PI, 0)
+    pen.lineTo(x + 8 * s, y + 19 * s)
+    pen.closePath()
+    pen.fill()
+  }
+
+  /** 인지질 두 겹의 막. gaps에는 단백질이 박혀 있어 그리지 않는다. */
+  function membrane(pen, y, gaps) {
+    const { w, mem } = P.c
+    pen.fillStyle = 'rgb(236,226,204)'
+    pen.fillRect(0, y, w, mem)
+    pen.strokeStyle = 'rgba(178,156,108,0.7)'
+    pen.lineWidth = 0.9
+    for (let x = 3.6; x < w; x += 7.2) {
+      if (gaps.some(([a, b]) => x > a && x < b)) continue
+      pen.beginPath()
+      for (const d of [-1.4, 1.4]) {
+        pen.moveTo(x + d, y + 3)
+        pen.lineTo(x + d, y + mem / 2 - 0.8)
+        pen.moveTo(x + d, y + mem - 3)
+        pen.lineTo(x + d, y + mem / 2 + 0.8)
+      }
+      pen.stroke()
+      disc(pen, x, y + 1.6, 2.9, 'rgb(206,184,136)')
+      disc(pen, x, y + mem - 1.6, 2.9, 'rgb(206,184,136)')
+    }
+  }
+  function shape(pen, path, color, alpha = 1) {
+    pen.fillStyle = rgba(color.map((v) => mix(v, 255, 0.45)), alpha)
+    pen.fill(path)
+    pen.strokeStyle = rgba(color.map((v) => v * 0.8), alpha)
+    pen.lineWidth = 1.4
+    pen.stroke(path)
+  }
+  /** GABA 수용체. 두 기둥 사이가 이온의 통로다. */
+  function receptor(pen, x, y, open) {
+    const { mem } = P.c
+    for (const side of [-1, 1]) {
+      const p = new Path2D()
+      const a = x + side * mix(1.2, 7.4, open)
+      const b = a + side * 9
+      const top = x + side * 9.5
+      p.moveTo(top, y - 13)
+      p.quadraticCurveTo(top + side * 12, y - 16, top + side * 11, y - 5)
+      p.lineTo(b, y + 3)
+      p.lineTo(b, y + mem + 4)
+      p.quadraticCurveTo(b - side * 4, y + mem + 8, a, y + mem + 4)
+      p.lineTo(a, y + 2)
+      p.closePath()
+      shape(pen, p, RECEPTOR)
+    }
+  }
+  /** 막을 사이에 두고 이온을 나르는 펌프. dir 1은 안으로, -1은 밖으로 */
+  function pump(pen, x, y, color, tilt) {
+    const { mem } = P.c
+    for (const side of [-1, 1]) {
+      const p = new Path2D()
+      const top = 7.5 + 3 * tilt
+      const bottom = 7.5 - 3 * tilt
+      p.moveTo(x + side * top, y - 7)
+      p.quadraticCurveTo(x + side * 20, y - 8, x + side * 17, y + mem / 2)
+      p.quadraticCurveTo(x + side * 20, y + mem + 8, x + side * bottom, y + mem + 7)
+      p.quadraticCurveTo(x + side * 3, y + mem / 2, x + side * top, y - 7)
+      shape(pen, p, color)
+    }
+  }
+  function arrow(pen, x, y0, y1, color, alpha) {
+    if (alpha <= 0) return
+    const d = Math.sign(y1 - y0)
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.moveTo(x - 2.4, y0)
+    pen.lineTo(x + 2.4, y0)
+    pen.lineTo(x + 2.4, y1 - 8 * d)
+    pen.lineTo(x + 6.6, y1 - 8 * d)
+    pen.lineTo(x, y1)
+    pen.lineTo(x - 6.6, y1 - 8 * d)
+    pen.lineTo(x - 2.4, y1 - 8 * d)
+    pen.closePath()
+    pen.fill()
+  }
+  /** GABA를 내보내는 앞 뉴런의 끝 */
+  function terminal(pen, x, time, start) {
+    const p = new Path2D()
+    p.moveTo(x - 9, -2)
+    p.bezierCurveTo(x - 9, 8, x - 27, 6, x - 26, 18)
+    p.bezierCurveTo(x - 25, 30, x + 25, 30, x + 26, 18)
+    p.bezierCurveTo(x + 27, 6, x + 9, 8, x + 9, -2)
+    pen.fillStyle = 'rgb(222,228,228)'
+    pen.fill(p)
+    pen.strokeStyle = rgba(INK, 0.42)
+    pen.lineWidth = 1.3
+    pen.stroke(p)
+    ;[[-15, 17], [-6, 13], [5, 14], [14, 18], [0, 21]].forEach(([dx, dy], i) => {
+      if (i < 4 || time < start) disc(pen, x + dx, dy, 3, rgba(GABA, 0.85))
+    })
+  }
+
+  /** 뉴런의 전기 신호(0~1의 시각에서 -1~1의 높이) */
+  function voltage(kind, u) {
+    const on = 0.42
+    const step = phase(u, on, on + 0.1)
+    const spikes = kind === 1 ? [0.2, 0.5, 0.58, 0.66, 0.74, 0.82, 0.9] : [0.08, 0.2, 0.32]
+    let v = kind === 1 ? 0.24 * step : -0.26 * step
+    for (const s of spikes) {
+      const d = (u - s) / 0.009
+      if (d > -4 && d < 12) v += d < 0 ? 0.92 * Math.exp(-d * d / 2) : 0.92 * Math.exp(-d * d / 3) - 0.16 * (d / 4) * Math.exp(-d / 3)
+    }
+    return v
+  }
+
+  function trace(pen, k, time, L) {
+    const [x, y, w, h] = P.trace
+    const { gaba } = PANEL[k]
+    pen.fillStyle = 'rgba(255,255,255,0.8)'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 5)
+    pen.fill()
+    const u = clamp((time - gaba - TRACE[0]) / (TRACE[1] - TRACE[0]))
+    const shade = phase(u, 0.34, 0.42)
+    pen.fillStyle = rgba(GABA, 0.16 * shade)
+    pen.fillRect(x + w * 0.42, y, w * 0.58 * clamp((u - 0.42) / 0.58), h)
+    text(pen, x + w * 0.42 + 4, k === 1 ? y + h - 4 : y + 13, 'GABA', shade * clamp((u - 0.55) / 0.1), { size: 11, color: GABA })
+    if (u <= 0) return
+    const base = y + h * (k === 1 ? 0.74 : 0.66)
+    pen.strokeStyle = rgba(INK, 0.9)
+    pen.lineWidth = 1.5
+    pen.lineJoin = 'round'
+    pen.beginPath()
+    for (let s = 0; s <= u + 1e-6; s += 0.0025) pen.lineTo(x + 5 + (w - 10) * s, base - voltage(k, s) * h * 0.58)
+    pen.stroke()
+    if (u < 1) disc(pen, x + 5 + (w - 10) * u, base - voltage(k, u) * h * 0.58, 3.4, 'rgb(255,205,72)')
+    const words = k === 1 ? L('GABA에 신호가 늘어난다', 'GABA: more signals') : L('GABA에 신호가 멎는다', 'GABA: signals stop')
+    const short = k === 1 ? L('신호가 늘어난다', 'More signals') : L('신호가 멎는다', 'Signals stop')
+    text(pen, ...P.word, P.narrow ? short : words, phase(u, 0.72, 0.9), { size: 13, align: 'center' })
+  }
+
+  function panel(pen, k, time, L) {
+    const { show, pump: moving, gaba, drug } = PANEL[k]
+    const alpha = phase(time, show, show + 0.7)
+    if (alpha <= 0) return
+    const { c, narrow } = P
+    // 넓은 화면은 나온 칸을 가운데에 모으고, 좁은 화면은 새 칸을 설명 문구 가까이에 둔다
+    const [px, py] = P.at[k].map((v, i) => v + slide(time)[i])
+    const { w, out, mem, inn } = c
+    const xr = w * (k === 0 ? 0.32 : 0.24)
+    const xi = w * 0.58
+    const xo = w * (k === 0 ? 0.76 : 0.86)
+    const H = out + mem + inn
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.translate(px, py)
+    const title = [
+      L('뉴런 안에 염소 이온이 적다', 'Little chloride inside'),
+      L('가설: 염소 이온이 쌓여 있다', 'Hypothesis: chloride builds up'),
+      L('발상: 들여오는 펌프를 막는다', 'Idea: block the inward pump'),
+    ][k]
+    text(pen, 1, P.title, title, 1, { size: 14 })
+
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(0, 0, w, H, 7)
+    pen.clip()
+    pen.fillStyle = '#fff'
+    pen.fillRect(0, 0, w, out + 4)
+    pen.fillStyle = 'rgb(247,238,222)'
+    pen.fillRect(0, out + mem - 4, w, inn + 4)
+    membrane(pen, out, [[xr - 19, xr + 19], [xo - 19, xo + 19], ...(k ? [[xi - 19, xi + 19]] : [])])
+    text(pen, w - 6, 14, L('뉴런 밖', 'Outside'), 1, { size: 11.5, weight: 400, align: 'right', color: SOFT })
+    text(pen, w - 6, H - 6, L('뉴런 안', 'Inside'), 1, { size: 11.5, weight: 400, align: 'right', color: SOFT })
+
+    // 이온
+    const near = (p, top, h) => [8 + (w - 16) * p.u + 1.6 * Math.sin(time * 1.3 + p.turn), top + h * p.v + 1.6 * Math.cos(time * 1.1 + p.turn * 1.7)]
+    const outside = (p) => near({ ...p, u: mix(0.34, 0.99, p.u) }, 18, out - 32)
+    const inside = (p) => near(p, out + mem + 24, inn - 45)
+    OUT.forEach((p) => { const [x, y] = outside(p); if (Math.abs(x - xr) > 30 || y > 46) ion(pen, x, y, 0.95) })
+    /** 펌프를 지나는 이온의 자리. e는 0에서 1 */
+    const through = (a, x, b, e) => {
+      const pts = [a, [x, out - 12], [x, out + mem + 12], b]
+      const [i, f] = e < 0.35 ? [0, e / 0.35] : e < 0.65 ? [1, (e - 0.35) / 0.3] : [2, (e - 0.65) / 0.35]
+      return [mix(pts[i][0], pts[i + 1][0], f), mix(pts[i][1], pts[i + 1][1], f)]
+    }
+    const full = k === 0 ? 2 : 11
+    let work = 0
+    for (let i = 0; i < full; i++) {
+      const home = inside(IN[ORDER[i]])
+      if (k === 0 || i < 2) { ion(pen, ...home, 0.95); continue }
+      const share = k === 1 ? (i - 2) / 9 : (10 - i) / 9
+      const t0 = moving[0] + (moving[1] - moving[0] - 0.9) * share
+      const e = clamp((time - t0) / 0.9)
+      if (k === 1 && e > 0) ion(pen, ...through([xi + 24 * Math.sin(i * 2.4), 8], xi, home, e), clamp(e / 0.15))
+      if (k === 2 && e < 1) ion(pen, ...through([xo + 14 * Math.sin(i * 2.4), 10], xo, home, 1 - e), 0.95 * clamp((1 - e) / 0.2))
+      if (e > 0 && e < 1) work = Math.sin(time * 14)
+    }
+
+    // 단백질
+    const open = phase(time, gaba + OPEN - 0.2, gaba + OPEN + 0.2)
+    const flowIn = k !== 1
+    if (open > 0) for (const f of FLOW) {
+      const e = ((time - gaba - OPEN) / 2.1 + f.offset) % 1
+      const age = time - gaba - OPEN - e * 2.1
+      if (age < -0.05) continue
+      const top = [xr + 26 + 16 * f.from, out - 22]
+      const bottom = [xr + 44 * (f.to - 0.5), out + mem + inn * 0.62]
+      const [x, y] = flowIn ? through(top, xr, bottom, e) : through(top, xr, bottom, 1 - e)
+      ion(pen, x, y, open * clamp(e / 0.14) * clamp((1 - e) / 0.16))
+    }
+    receptor(pen, xr, out, open)
+    if (k) pump(pen, xi, out, LET_IN, k === 1 && work ? work : 1)
+    pump(pen, xo, out, LET_OUT, k === 2 && work ? work : -1)
+    if (drug) {
+      const e = phase(time, ...drug)
+      const x = mix(w + 20, xi, e)
+      const y = mix(6, out - 6, e) - 16 * Math.sin(Math.PI * e)
+      pen.save()
+      pen.translate(x, y)
+      pen.rotate(mix(1.4, 0, e))
+      pen.beginPath()
+      pen.roundRect(-7.5, -8, 15, 15, 5)
+      pen.fillStyle = rgba(DRUG, 1)
+      pen.fill()
+      pen.restore()
+      text(pen, xi, out - 21, L('부메타나이드', 'Bumetanide'), phase(time, drug[1] - 0.2, drug[1] + 0.3), { size: 12, align: 'center', color: DRUG.map((v) => v * 0.86), halo: 4 })
+    }
+
+    // GABA
+    terminal(pen, xr, time, gaba)
+    ;[-1, 1].forEach((side, i) => {
+      const e = phase(time, gaba + i * 0.12, gaba + 0.75 + i * 0.12)
+      if (e > 0) disc(pen, xr + side * mix(2, 13, e), mix(22, out - 17, e), 3.6, rgba(GABA, 1))
+    })
+    arrow(pen, xr + (k ? 26 : 28), flowIn ? out - 8 : out + mem + 9, flowIn ? out + mem + 12 : out - 13, ION, phase(time, gaba + OPEN + 0.4, gaba + OPEN + 0.9))
+    text(pen, xr + 31, 15, 'GABA', phase(time, gaba - 0.8, gaba - 0.3), { size: 12, color: GABA, halo: 3.5 })
+    const label = (x, str, color) => text(pen, x, out + mem + 20, str, 1, { size: 11.5, align: 'center', color: color.map((v) => v * 0.72), halo: 4 })
+    if (k === 0) {
+      const [x, y] = inside(IN[ORDER[1]])
+      text(pen, x + 10, y + 4, L('염소 이온', 'Chloride'), 1, { size: 12, color: ION, halo: 3 })
+      label(xo, L('내보내는 펌프', 'Outward pump'), LET_OUT)
+    }
+    if (k === 1) label(xi, L('들여오는 펌프', 'Inward pump'), LET_IN)
+    pen.restore()
+    trace(pen, k, time, L)
+    pen.restore()
+  }
+
+  function slide(time) {
+    const more = phase(time, PANEL[1].show - 0.6, PANEL[1].show + 0.3) + phase(time, PANEL[2].show - 0.6, PANEL[2].show + 0.3)
+    const below = 1 - phase(time, PEOPLE - 0.9, PEOPLE + 0.1)
+    return P.narrow ? [0, 169 * (2 - more) + 165 * below] : [120 * (2 - more), 62 * below]
+  }
+
+  function trial(pen, time, L) {
+    const come = phase(time, PEOPLE, PEOPLE + 0.6)
+    if (come <= 0) return
+    const { narrow, people: q } = P
+    const arms = [[214, DRUG, L('부메타나이드를 받은 사람', 'Given bumetanide')], [208, [118, 136, 139], L('위약을 받은 사람', 'Given placebo')]]
+    pen.fillStyle = rgba(INK, 0.16 * come)
+    pen.fillRect(8, q.y - 40, P.W - 16, 1)
+    text(pen, 9, q.y - 20, L('3상 시험 두 건, 합해 422명', 'Two phase 3 trials, 422 people'), come, { size: 14 })
+    text(pen, P.W - 9, q.y - 20, L('두 시험 모두 차이 없음', narrow ? 'No difference' : 'No difference in either trial'), phase(time, RESULT, RESULT + 0.6), { size: 14, align: 'right', color: [45, 106, 106] })
+    arms.forEach(([n, color, name], g) => {
+      const x0 = narrow ? 8 : 8 + g * 360
+      const y0 = q.y + (narrow ? g * 80 : 0)
+      const dx = q.w / q.cols
+      text(pen, x0 + 1, y0 + 2, name, come, { size: 12.5, color: color.map((v) => v * 0.82) })
+      for (let i = 0; i < n; i++) {
+        const a = phase(time, PEOPLE + 0.3 + 0.006 * i, PEOPLE + 0.7 + 0.006 * i)
+        if (a > 0) person(pen, x0 + dx * ((i % q.cols) + 0.5), y0 + 14 + q.dy * Math.floor(i / q.cols), q.s, rgba(color, 0.92 * a))
+      }
+    })
+  }
+
+  function paint(pen, time, { L }) {
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    for (let k = 0; k < 3; k++) panel(pen, k, time, L)
+    trial(pen, time, L)
+    if (!P.narrow) text(pen, P.W - 9, P.H - 9, L('이온의 수와 신호의 모양은 모식이다', 'Ion numbers and signals are schematic'), phase(time, 0.3, 1), { size: 11, weight: 400, align: 'right', color: SOFT })
+    else text(pen, P.W - 9, P.H - 7, L('이온의 수와 신호의 모양은 모식이다', 'Ion numbers and signals are schematic'), phase(time, 0.3, 1), { size: 11, weight: 400, align: 'right', color: SOFT })
+  }
+
+  function caption(time, { L }) {
+    if (time < PANEL[0].gaba - 0.2) return L('뉴런을 둘러싼 막을 크게 본 모습이다. 다 자란 뉴런은 염소 이온을 밖으로 내보내 안쪽에 적게 둔다.', 'A close view of the membrane around a neuron. A mature neuron pumps chloride out and keeps little inside.')
+    if (time < PANEL[1].show - 0.2) return L('GABA가 붙으면 통로가 열리고 염소 이온이 안으로 들어온다. 음전하가 들어오므로 뉴런의 신호가 멎는다.', 'When GABA binds, a channel opens and chloride flows in. It carries negative charge, so the neuron stops signaling.')
+    if (time < PANEL[1].gaba - 0.3) return L('자폐가 있는 사람의 일부 뉴런에는 염소 이온이 안에 쌓여 있을 것이라는 가설이 있었다.', 'One hypothesis held that chloride builds up inside some neurons in autistic people.')
+    if (time < PANEL[2].show - 0.2) return L('그러면 같은 GABA에도 염소 이온이 거꾸로 나가고, 멎어야 할 신호가 오히려 늘어난다.', 'Then the same GABA makes chloride flow out instead, and signals increase rather than stop.')
+    if (time < PANEL[2].gaba - 0.3) return L('이뇨제인 부메타나이드는 들여오는 펌프를 막는다. 안쪽의 염소 이온이 줄면 방향이 되돌아올 것이라고 기대했다.', 'Bumetanide, a diuretic, blocks the inward pump. The hope was that with less chloride inside, the direction would switch back.')
+    if (time < PEOPLE) return L('이 발상대로라면 GABA가 다시 신호를 멎게 한다. 세포와 동물 연구에서 나온 발상이고, 초기의 작은 시험에서는 긍정적인 결과도 있었다.', 'If the idea holds, GABA stops the signals again. It came from cell and animal studies, and small early trials looked positive.')
+    if (time < RESULT) return L('사람에게 도움이 되는지는 따로 확인해야 한다. 시험 두 건에 합해 422명이 참여해 약이나 위약(약 성분이 없는 가짜 약)을 받았다.', 'Whether it helps people has to be tested separately. In two trials with 422 people in total, each person received the drug or a placebo, a look-alike without the drug.')
+    return L('두 시험 모두 약과 위약의 차이가 없었다. 세포에서 그럴듯한 기전도 사람에게서 도움이 되는지는 시험해 보아야 안다.', 'Neither trial found a difference between drug and placebo. A mechanism that makes sense in cells still has to be tested in people.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => { setup(view); return [P.W, P.H] },
+    setup,
+    paint,
+    caption,
+    alt: ({ L }) => L(
+      '뉴런 안에 염소 이온이 적으면 GABA가 신호를 멎게 하고, 안에 쌓여 있으면 GABA가 신호를 늘린다. 부메타나이드로 들여오는 펌프를 막아 방향을 되돌리려 했지만 합해 422명이 참여한 3상 임상시험 두 건에서 위약과 차이가 없었다.',
+      'With little chloride inside a neuron, GABA stops its signals. With chloride built up inside, GABA increases them. Bumetanide was meant to switch the direction back by blocking the inward pump, but two phase 3 trials with 422 people in total found no difference from placebo.'
+    ),
+  })
+})()
+</script>
+</body>
+</html>

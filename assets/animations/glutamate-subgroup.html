@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>뇌의 글루타메이트를 재어 나누었을 때 메만틴 시험의 결과가 달라지는 과정</title>
+</head>
+<body>
+<noscript><img src="glutamate-subgroup.png" alt="메만틴 집단과 위약 집단의 반응률은 전체에서 56.2%와 21.0%, 글루타메이트가 높은 참여자만 보면 80.0%와 20.0%이다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 41장. 바이오마커로 나눈 메만틴 시험 (Joshi et al. 2025).
+ *
+ * 참여자 42명 가운데 결과를 분석한 35명을 한 사람씩 그린다. 반응 기준을 채운 사람은 메만틴 16명 중 9명(56.2%),
+ * 위약 19명 중 4명(21.0%)이다. 시험 전에 자기공명분광법으로 잰 전대상피질의 글루타메이트가 높은 사람은 집단마다
+ * 10명이고 그 가운데 8명(80.0%)과 2명(20.0%)이 기준을 채웠다. 나머지는 뺄셈으로 6명 중 1명, 9명 중 2명이다.
+ * 나머지에는 글루타메이트가 높지 않은 사람과 재지 못한 사람(집단마다 1명)이 함께 있다.
+ *
+ * 사람마다의 막대와 스펙트럼의 높이는 모의 데이터다. 봉우리의 자리(ppm)는 실제 값이다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const SOFT = [84, 102, 105]
+  const TEAL = [45, 120, 114]
+  const GREY = [172, 186, 188]
+  const GLU = [196, 92, 62]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+
+  const ARMS = [
+    { n: 16, good: 9, high: 10, highGood: 8, all: 56.2, part: 80 },
+    { n: 19, good: 4, high: 10, highGood: 2, all: 21, part: 20 },
+  ]
+  // 시각(초)
+  const FILL = [3, 6]
+  const BRAIN = 8.6
+  const SCAN = [10.4, 12.4]
+  const PEAKS = [[12, 14], [14.4, 16.4]]
+  const BARS = [17.2, 19.6]
+  const SORT = [20.6, 22.8]
+  const PART = 23.6
+  const END = 31
+
+  const random = seeded(1241)
+  function shuffle(n) {
+    const a = Array.from({ length: n }, (_, i) => i)
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[a[i], a[j]] = [a[j], a[i]]
+    }
+    return a
+  }
+  // 사람 i: 앞의 high명이 글루타메이트가 높은 사람이고, 저마다 앞쪽이 기준을 채운 사람이다. 마지막 묶음의 한 사람은 재지 못했다.
+  const PEOPLE = ARMS.map((arm, g) => {
+    const seat = shuffle(arm.n)
+    return Array.from({ length: arm.n }, (_, i) => {
+      const high = i < arm.high
+      const good = high ? i < arm.highGood : i - arm.high < arm.good - arm.highGood
+      const missing = g === 0 ? i === arm.high : i === arm.n - 1
+      return { seat: seat[i], high, good, level: missing ? null : high ? 0.66 + 0.32 * random() : 0.2 + 0.28 * random(), when: mix(FILL[0], FILL[1], random()) }
+    })
+  })
+
+  let P
+  function setup({ narrow, font }) {
+    if (narrow) P = { W: 350, H: 484, narrow, font, dx: 17.2, s: 0.74, gap: 7, x: 8, top: [272, 388], center: -84, head: [4, 26, 0.7], graph: [158, 44, 184, 58], step: 92, bar: 17, info: null }
+    else P = { W: 722, H: 440, narrow, font, dx: 24, s: 1.08, gap: 20, x: 10, top: [262, 368], center: -92, head: [104, 7, 0.86], graph: [318, 42, 176, 108], step: 200, bar: 24, info: [522, 190] }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'left', color = INK, halo = 0 } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    if (halo) {
+      pen.strokeStyle = `rgba(255,255,255,${0.9 * alpha})`
+      pen.lineWidth = halo
+      pen.lineJoin = 'round'
+      pen.strokeText(str, x, y)
+    }
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, s, color) {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.arc(x, y, 5 * s, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.moveTo(x - 8 * s, y + 19 * s)
+    pen.lineTo(x - 8 * s, y + 14 * s)
+    pen.arc(x, y + 14 * s, 8 * s, Math.PI, 0)
+    pen.lineTo(x + 8 * s, y + 19 * s)
+    pen.closePath()
+    pen.fill()
+  }
+
+  /* ---- 뇌와 스펙트럼 ---- */
+
+  const HEAD = new Path2D('M112 8 C66 6 34 32 33 72 C33 80 30 86 26 94 L15 113 C13 117 17 120 24 121 L23 131 L26 136 L23 142 C22 146 26 148 26 152 C25 164 32 170 46 169 L68 166 C74 178 74 192 70 212 L152 212 C148 190 156 172 172 150 C188 128 196 108 194 84 C190 38 158 9 112 8 Z')
+  const CORTEX = new Path2D('M60 112 C46 104 42 84 47 66 C54 40 82 22 114 22 C150 22 180 46 182 82 C183 98 178 112 168 120 C158 124 146 118 136 112 C124 106 112 108 102 112 C90 118 74 118 60 112 Z')
+  const STEM = new Path2D('M104 104 C108 122 112 138 112 168 L128 170 C130 150 132 134 136 116 Z')
+  const CEREBELLUM = new Path2D('M134 122 C146 112 166 118 170 130 C172 146 156 156 144 152 C134 148 128 132 134 122 Z')
+  const CALLOSUM = new Path2D('M78 94 C66 86 72 64 100 60 C126 56 146 68 146 84 C146 92 136 92 135 85 C133 74 118 69 102 71 C86 73 80 80 86 88 C88 93 82 97 78 94 Z')
+  const FOLDS = new Path2D('M50 74 C58 68 60 60 58 52 M72 34 C74 44 70 50 64 54 M92 25 C90 36 94 44 88 50 M112 23 C116 34 110 42 114 50 M134 26 C132 38 138 44 134 52 M154 36 C148 44 150 52 144 58 M172 54 C162 56 160 64 152 66 M181 78 C170 76 166 82 156 80 M178 100 C168 96 162 98 152 94 M60 98 C66 100 70 102 76 102')
+  const LEAF = new Path2D('M137 130 C146 128 158 126 168 128 M136 138 C146 138 158 136 169 138 M142 147 C150 146 158 144 164 146 M137 130 L150 137')
+  const BOX = [52, 68, 17, 17] // 뇌들보의 앞쪽, 전대상피질
+
+  function brain(pen, time, L) {
+    const a = phase(time, BRAIN, BRAIN + 0.8)
+    if (a <= 0) return
+    const [x, y, k] = P.head
+    pen.save()
+    pen.globalAlpha = a
+    pen.translate(x, y)
+    pen.scale(k, k)
+    pen.lineJoin = pen.lineCap = 'round'
+    const paintPath = (path, fill, stroke, width) => {
+      if (fill) { pen.fillStyle = fill; pen.fill(path) }
+      if (stroke) { pen.strokeStyle = stroke; pen.lineWidth = width; pen.stroke(path) }
+    }
+    paintPath(HEAD, 'rgb(250,246,238)', rgba(INK, 0.45), 1.8)
+    paintPath(STEM, 'rgb(228,214,220)', rgba([120, 92, 108], 0.7), 1.3)
+    paintPath(CEREBELLUM, 'rgb(222,204,214)', rgba([120, 92, 108], 0.7), 1.3)
+    paintPath(LEAF, null, rgba([120, 92, 108], 0.45), 1.1)
+    paintPath(CORTEX, 'rgb(236,220,226)', rgba([120, 92, 108], 0.8), 1.5)
+    paintPath(FOLDS, null, rgba([120, 92, 108], 0.5), 1.4)
+    paintPath(CALLOSUM, 'rgb(250,246,242)', rgba([120, 92, 108], 0.7), 1.2)
+    const b = phase(time, SCAN[0] - 0.6, SCAN[0])
+    if (b > 0) {
+      pen.fillStyle = rgba(MARK, 0.85 * b)
+      pen.fillRect(...BOX)
+      pen.strokeStyle = rgba(INK, 0.85 * b)
+      pen.lineWidth = 1.6
+      pen.strokeRect(...BOX)
+    }
+    pen.restore()
+    // 재는 자리에서 스펙트럼으로 이어지는 선
+    const go = phase(time, SCAN[0] + 0.4, SCAN[1])
+    const [gx, gy, , gh] = P.graph
+    const from = [x + (BOX[0] + BOX[2]) * k, y + (BOX[1] + BOX[3] / 2) * k]
+    const to = [gx - 6, gy + gh * 0.5]
+    if (go > 0) {
+      pen.strokeStyle = rgba(INK, 0.55)
+      pen.lineWidth = 1.2
+      pen.beginPath()
+      pen.moveTo(...from)
+      pen.lineTo(mix(from[0], to[0], go), mix(from[1], to[1], go))
+      pen.stroke()
+    }
+    const name = phase(time, SCAN[0] - 0.4, SCAN[0] + 0.1)
+    if (P.narrow) text(pen, 9, 20, L('전대상피질', 'Anterior cingulate cortex'), name, { size: 12.5 })
+    else {
+      text(pen, x + 6, y + 60, L('전대상피질', 'Anterior'), name, { size: 13, align: 'right' })
+      if (L(0, 1)) text(pen, x + 6, y + 76, 'cingulate cortex', name, { size: 13, align: 'right' })
+    }
+  }
+
+  // [ppm, 높이, 폭]. 글루타메이트는 2.35 언저리
+  const LINES = [[3.93, 0.4, 0.03], [3.56, 0.42, 0.045], [3.22, 0.62, 0.03], [3.03, 0.78, 0.03], [2.02, 1, 0.032]]
+  const signal = (ppm, glu) => LINES.reduce((sum, [c, h, w]) => sum + h / (1 + ((ppm - c) / w) ** 2), 0.02) + glu * [[2.35, 1, 0.032], [2.29, 0.5, 0.026], [2.42, 0.5, 0.026]].reduce((sum, [c, h, w]) => sum + h / (1 + ((ppm - c) / w) ** 2), 0)
+
+  function spectra(pen, time, L) {
+    const [gx, gy, gw, gh] = P.graph
+    ;[0.5, 0.17].forEach((glu, n) => {
+      const a = phase(time, PEAKS[n][0] - 0.6, PEAKS[n][0])
+      if (a <= 0) return
+      const x = P.narrow ? gx : gx + n * P.step
+      const y = P.narrow ? gy + n * P.step : gy
+      const X = (ppm) => x + 6 + (gw - 12) * ((4.05 - ppm) / 2.2)
+      pen.fillStyle = `rgba(255,255,255,${0.92 * a})`
+      pen.beginPath()
+      pen.roundRect(x, y, gw, gh, 5)
+      pen.fill()
+      const u = clamp((time - PEAKS[n][0]) / (PEAKS[n][1] - PEAKS[n][0]))
+      pen.fillStyle = rgba(MARK, 0.6 * a * phase(u, 0.72, 0.9))
+      pen.fillRect(X(2.5), y, X(2.2) - X(2.5), gh)
+      pen.strokeStyle = rgba(INK, 0.9 * a)
+      pen.lineWidth = 1.5
+      pen.lineJoin = 'round'
+      pen.beginPath()
+      for (let ppm = 4.05; ppm >= 4.05 - 2.2 * u; ppm -= 0.008) pen.lineTo(X(ppm), y + gh - 6 - (gh - 18) * signal(ppm, glu) / 1.06)
+      pen.stroke()
+      const said = phase(u, 0.8, 1)
+      const words = n ? L('높지 않은 참여자', 'Not high') : L('글루타메이트가 높은 참여자', 'High glutamate')
+      text(pen, x + 1, y - 7, words, said, { size: P.narrow ? 12 : 13, color: n ? SOFT : GLU })
+      if (!P.narrow || n === 1) text(pen, X(2.35), y + gh + 15, L('글루타메이트', 'Glutamate'), said, { size: 11.5, align: 'center', color: GLU })
+    })
+  }
+
+  /* ---- 참여자 ---- */
+
+  function arms(pen, time, L) {
+    const { narrow, W, dx, s, gap, x: left, top, info, bar } = P
+    const down = phase(time, BRAIN - 1, BRAIN)
+    const order = phase(time, SORT[0], SORT[1])
+    const lift = P.center * (1 - down)
+    const names = [L('메만틴을 받은 16명', '16 given memantine'), L('위약을 받은 19명', '19 given placebo')]
+    const split = left + 10 * dx + gap
+    ARMS.forEach((arm, g) => {
+      const y = top[g] + lift
+      const come = phase(time, 0.1 + 0.4 * g, 0.7 + 0.4 * g)
+      // 글루타메이트가 높은 사람이 모이는 자리
+      if (order > 0) {
+        pen.fillStyle = `rgba(255,255,255,${0.85 * order})`
+        pen.beginPath()
+        pen.roundRect(left - 4, y - bar - 9 * s, 10 * dx + 8, bar + 32 * s, 6)
+        pen.fill()
+      }
+      const nameY = y - bar - (narrow ? 14 : 17)
+      text(pen, left, nameY, names[g], come, { size: narrow ? 13 : 14.5 })
+      PEOPLE[g].forEach((p, i) => {
+        const x0 = left + dx * (p.seat + 0.5)
+        const x1 = p.high ? left + dx * (i + 0.5) : split + dx * (i - arm.high + 0.5) * (narrow ? 0.98 : 1)
+        const x = mix(x0, x1, order)
+        const yy = y - 7 * Math.sin(Math.PI * order) * (p.high ? 1 : -1)
+        const good = p.good ? phase(time, p.when, p.when + 0.4) : 0
+        const dim = p.high ? 1 : mix(1, 0.5, phase(time, SORT[1], PART))
+        person(pen, x, yy, s, rgba(blend(GREY, TEAL, good), come * dim))
+        const t = mix(BARS[0], BARS[1] - 0.6, p.seat / arm.n)
+        const grow = phase(time, t, t + 0.6)
+        if (p.level && grow > 0) {
+          pen.fillStyle = p.high ? rgba(GLU, 1) : rgba([170, 150, 142], dim)
+          const h = bar * p.level * grow
+          pen.fillRect(x - 3.4 * s, yy - 8.5 * s - h, 6.8 * s, h)
+        }
+      })
+      // 반응률
+      const all = phase(time, FILL[1] + 0.3, FILL[1] + 0.9)
+      const part = phase(time, PART, PART + 0.7)
+      const row = (yy, name, value, alpha, color) => {
+        if (alpha <= 0) return
+        if (narrow) return
+        const [ix, iw] = info
+        text(pen, ix, yy, name, alpha, { size: 12.5 })
+        text(pen, ix + iw, yy, `${value.toFixed(1)}%`, alpha, { size: 15, align: 'right', color })
+        pen.fillStyle = `rgba(255,255,255,${0.9 * alpha})`
+        pen.fillRect(ix, yy + 6, iw, 8)
+        pen.fillStyle = rgba(color, alpha)
+        pen.fillRect(ix, yy + 6, iw * (value / 100) * alpha, 8)
+      }
+      const light = blend(TEAL, [255, 255, 255], 0.3)
+      if (narrow) {
+        const yy = y + 19 * s + 18
+        text(pen, W - 9, nameY, L(`전체 ${arm.all.toFixed(1)}%`, `All: ${arm.all.toFixed(1)}%`), all, { size: 13, align: 'right', color: TEAL })
+        text(pen, left, yy + 1, L(`글루타메이트가 높은 10명 ${arm.part.toFixed(1)}%`, `10 with high glutamate: ${arm.part.toFixed(1)}%`), part, { size: 13, color: GLU })
+        text(pen, W - 9, yy + 1, L('그 밖의 참여자', 'Others'), part, { size: 11.5, weight: 400, align: 'right', color: SOFT })
+      } else {
+        row(y - 26, L('전체에서 좋아진 비율', 'Improved, everyone'), arm.all, all, light)
+        row(y + 9, L('글루타메이트가 높은 10명', '10 with high glutamate'), arm.part, part, GLU)
+        text(pen, split, nameY, L('그 밖의 참여자', 'Others'), order, { size: 12.5, weight: 400, color: SOFT })
+      }
+    })
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, narrow } = P
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    brain(pen, time, L)
+    spectra(pen, time, L)
+    arms(pen, time, L)
+    text(pen, W - 9, H - 7, L('사람마다의 막대와 신호의 높이는 모의 데이터', narrow ? 'Bars and signal heights are simulated' : 'Individual bars and signal heights are simulated'), phase(time, BRAIN, BRAIN + 0.6), { size: 11, weight: 400, align: 'right', color: SOFT })
+  }
+
+  function caption(time, { L }) {
+    if (time < FILL[0] - 0.3) return L('자폐 청소년 42명이 참여한 시험이다. 결과를 분석한 35명을 약과 위약(약 성분이 없는 가짜 약)으로 나누어 그렸다.', 'This trial enrolled 42 autistic youths. The 35 whose results were analyzed are shown, split between the drug and a placebo without the drug.')
+    if (time < BRAIN - 0.6) return L('초록은 12주 뒤 정해 둔 기준만큼 좋아진 사람이다. 약을 받은 집단에도 좋아지지 않은 사람이 많다.', 'Green marks those who improved by a preset amount after 12 weeks. Many in the drug group did not.')
+    if (time < PEAKS[0][0] - 0.2) return L('연구진은 약을 주기 전에 뇌의 전대상피질에서 글루타메이트의 양을 재어 두었다. 메만틴이 줄이려는 신호를 전하는 물질이다.', 'Before treatment, the researchers had measured glutamate in the anterior cingulate cortex. It carries the signal that memantine is meant to dampen.')
+    if (time < BARS[0] - 0.2) return L('자기공명분광법에서는 물질마다 정해진 자리에 봉우리가 생긴다. 글루타메이트의 봉우리는 사람마다 높이가 다르다.', 'In magnetic resonance spectroscopy, each substance gives peaks at its own position. The glutamate peak differs in height from person to person.')
+    if (time < SORT[0] - 0.2) return L('머리 위의 막대가 그 사람의 글루타메이트다. 높은 사람과 그렇지 않은 사람이 두 집단에 섞여 있다. 재지 못한 사람은 막대가 없다.', 'The bar above each head is that person’s glutamate. High and lower levels are mixed in both groups. Those not measured have no bar.')
+    if (time < PART + 0.4) return L('글루타메이트가 높은 사람끼리 모아 다시 센다.', 'Those with high glutamate are brought together and counted again.')
+    return L('높은 사람끼리 견주면 80.0%와 20.0%로 차이가 더 벌어진다. 다만 10명씩의 작은 비교라 우연의 몫이 클 수 있고, 더 큰 시험에서 확인해야 한다.', 'Among those with high glutamate, the gap widens to 80.0% against 20.0%. But this compares only 10 people with 10, so chance may play a large part and bigger trials are needed.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => { setup(view); return [P.W, P.H] },
+    setup,
+    paint,
+    caption,
+    alt: ({ L }) => L(
+      '메만틴 시험에서 좋아진 비율은 메만틴 16명 가운데 56.2%, 위약 19명 가운데 21.0%이다. 뇌의 전대상피질에서 잰 글루타메이트가 높은 사람만 10명씩 모으면 80.0%와 20.0%이다.',
+      'In the memantine trial, 56.2% of 16 people on memantine and 21.0% of 19 on placebo improved. Among the 10 people in each group with high glutamate in the anterior cingulate cortex, the rates were 80.0% and 20.0%.'
+    ),
+  })
+})()
+</script>
+</body>
+</html>

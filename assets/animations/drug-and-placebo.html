@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>약물군과 위약군이 함께 좋아질 때 약의 효과를 세는 과정</title>
+</head>
+<body>
+<noscript><img src="drug-and-placebo.png" alt="약물군 100명 가운데 30명, 위약군 100명 가운데 25명이 좋아졌다면 약이 더한 몫은 5명이다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 41장. 위약 반응과 약의 효과.
+ *
+ * 두 아이가 겉모습이 같은 캡슐을 받고 둘 다 좋아진다. 한쪽 캡슐에는 약이 없다. 그래서 한 아이만 보아서는 약 때문인지
+ * 알 수 없고, 100명씩 견주어 위약군에서도 좋아진 만큼을 뺀다. 30명과 25명은 본문의 예시(30%와 25%)다.
+ * 설문 점수의 선과 누가 언제 좋아졌는지는 모의 데이터다. 노란색은 약이 더한 몫이다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const SOFT = [84, 102, 105]
+  const TEAL = [45, 120, 114]
+  const GREY = [172, 186, 188]
+  const SHELL = [92, 126, 178]
+  const DRUG = [206, 92, 70]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+
+  const N = 100
+  const COLS = 25
+  const BETTER = [30, 25]
+  // 시각(초)
+  const LINE = [2.6, 7]
+  const CRACK = [7.8, 8.8]
+  const CROWD = [12.6, 14]
+  const FILL = [14.8, 18.8]
+  const SORT = [19.6, 21.4]
+  const SLIDE = [22.8, 24.4]
+  const REST = 25
+  const END = 30
+
+  const random = seeded(7)
+  function shuffle(n) {
+    const a = Array.from({ length: n }, (_, i) => i)
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[a[i], a[j]] = [a[j], a[i]]
+    }
+    return a
+  }
+  // 사람 i의 처음 자리. 앞의 BETTER[g]명이 좋아진 사람이다.
+  const SEAT = BETTER.map(() => shuffle(N))
+  const WHEN = BETTER.map((n) => shuffle(n).map((k) => mix(FILL[0], FILL[1] - 0.4, (k + 0.5) / n)))
+  // 설문 점수의 흔들림. 위로 갈수록 좋아진 것이다.
+  const SCORE = [
+    [0.12, 0.2, 0.15, 0.33, 0.27, 0.45, 0.4, 0.36, 0.55, 0.6, 0.72, 0.68, 0.8],
+    [0.14, 0.1, 0.24, 0.3, 0.22, 0.34, 0.5, 0.44, 0.41, 0.58, 0.66, 0.77, 0.74],
+  ]
+  const GOAL = 0.56
+  const POWDER = Array.from({ length: 34 }, () => [random() - 0.5, random() - 0.5])
+
+  let P
+  function setup({ narrow, font }) {
+    const W = narrow ? 350 : 722
+    const dy = narrow ? 24 : 32
+    const s = narrow ? 0.66 : 1.05
+    const top = [narrow ? 42 : 46, 0]
+    top[1] = top[0] + 5 * dy + (narrow ? 34 : 36)
+    const H = top[1] + 4 * dy + (narrow ? 22 : 16)
+    const card = narrow ? { w: 334, h: 122 } : { w: 346, h: 224 }
+    const at = narrow ? [[8, 32], [8, 32 + 122 + 9]] : [[8, (H - 224) / 2], [368, (H - 224) / 2]]
+    P = { W, H, narrow, font, dy, s, top, card, at, x: 8, dx: (W - 16) / COLS }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return 0
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+    return pen.measureText(str).width
+  }
+  function person(pen, x, y, s, color) {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.arc(x, y, 5 * s, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.moveTo(x - 8 * s, y + 19 * s)
+    pen.lineTo(x - 8 * s, y + 14 * s)
+    pen.arc(x, y + 14 * s, 8 * s, Math.PI, 0)
+    pen.lineTo(x + 8 * s, y + 19 * s)
+    pen.closePath()
+    pen.fill()
+  }
+
+  /** 캡슐. open이 1이면 두 쪽이 벌어지고 안의 가루가 보인다. */
+  function capsule(pen, x, y, r, open, full) {
+    const gap = r * 1.5 * open
+    if (open > 0) for (const [u, v] of POWDER) {
+      pen.beginPath()
+      pen.arc(x + u * 2 * (gap + r * 0.8), y + v * r * 1.3, r * 0.13, 0, 7)
+      pen.fillStyle = full ? rgba(DRUG, open) : `rgba(255,255,255,${open})`
+      pen.fill()
+      if (!full) {
+        pen.strokeStyle = rgba(SOFT, 0.6 * open)
+        pen.lineWidth = 0.7
+        pen.stroke()
+      }
+    }
+    for (const side of [-1, 1]) {
+      pen.save()
+      pen.translate(x + side * gap, y)
+      pen.beginPath()
+      pen.moveTo(0, -r)
+      pen.lineTo(side * r * 1.2, -r)
+      pen.arc(side * r * 1.2, 0, r, -Math.PI / 2, Math.PI / 2, side < 0)
+      pen.lineTo(0, r)
+      pen.closePath()
+      pen.fillStyle = side < 0 ? rgba(SHELL, 0.9) : 'rgba(250,251,251,0.95)'
+      pen.fill()
+      pen.strokeStyle = rgba(blend(SHELL, INK, 0.4), 0.8)
+      pen.lineWidth = 1.3
+      pen.stroke()
+      pen.restore()
+    }
+  }
+
+  function card(pen, g, time, L) {
+    const alpha = phase(time, 0.1 + 0.3 * g, 0.8 + 0.3 * g) * (1 - phase(time, CROWD[0], CROWD[0] + 0.6))
+    if (alpha <= 0) return
+    const { narrow, card: c } = P
+    const [x, y] = P.at[g]
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.save()
+    pen.shadowColor = 'rgba(38,56,58,0.14)'
+    pen.shadowBlur = 5
+    pen.shadowOffsetY = 1.5
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, c.w, c.h, 7)
+    pen.fill()
+    pen.restore()
+    const px = x + (narrow ? 58 : 66)
+    const open = phase(time, ...CRACK)
+    capsule(pen, px, y + (narrow ? 88 : 144), narrow ? 9 : 12, open, g === 0)
+    const name = g === 0 ? L('약', 'Drug') : L('위약', 'Placebo')
+    const more = g === 0 ? L('약 성분이 있다', 'Contains the drug') : L('약 성분이 없다', 'Contains no drug')
+    text(pen, px, y + (narrow ? 111 : 180), narrow ? more : name, open, { size: narrow ? 12 : 15, align: 'center', color: g ? SOFT : blend(DRUG, INK, 0.12) })
+    if (!narrow) text(pen, px, y + 199, more, open, { size: 12.5, weight: 400, align: 'center' })
+
+    // 설문 점수의 선
+    const gx = x + (narrow ? 122 : 138)
+    const gy = y + (narrow ? 14 : 34)
+    const gw = narrow ? 202 : 194
+    const gh = narrow ? 86 : 148
+    if (!narrow) text(pen, gx, y + 22, L('설문으로 잰 변화', 'Change on a questionnaire'), 1, { size: 12.5 })
+    pen.strokeStyle = rgba(INK, 0.45)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.moveTo(gx, gy)
+    pen.lineTo(gx, gy + gh)
+    pen.lineTo(gx + gw, gy + gh)
+    pen.stroke()
+    const goal = gy + gh * (1 - GOAL)
+    pen.fillStyle = rgba(TEAL, 0.09)
+    pen.fillRect(gx + 1, gy, gw - 1, goal - gy)
+    pen.strokeStyle = rgba(TEAL, 0.8)
+    pen.setLineDash([5, 4])
+    pen.beginPath()
+    pen.moveTo(gx, goal)
+    pen.lineTo(gx + gw, goal)
+    pen.stroke()
+    pen.setLineDash([])
+    text(pen, gx + 6, goal - 6, L('좋아졌다고 세는 선', 'Counted as improved'), 1, { size: 11.5, color: TEAL })
+    text(pen, gx, gy + gh + 15, L('시작', 'Start'), 1, { size: 11.5, weight: 400, color: SOFT })
+    text(pen, gx + gw, gy + gh + 15, L('시험이 끝날 때', 'End of the trial'), 1, { size: 11.5, weight: 400, align: 'right', color: SOFT })
+    const u = 12 * clamp((time - LINE[0]) / (LINE[1] - LINE[0]))
+    const point = (i) => [gx + 4 + (gw - 14) * (i / 12), gy + gh * (1 - SCORE[g][i])]
+    pen.strokeStyle = rgba(INK, 0.9)
+    pen.lineWidth = 2
+    pen.lineJoin = 'round'
+    pen.beginPath()
+    pen.moveTo(...point(0))
+    for (let i = 1; i <= Math.floor(u); i++) pen.lineTo(...point(i))
+    const i = Math.min(11, Math.floor(u))
+    const tip = point(i).map((v, k) => mix(v, point(i + 1)[k], u - i))
+    pen.lineTo(...tip)
+    pen.stroke()
+    pen.beginPath()
+    pen.arc(...tip, 4.6, 0, 7)
+    pen.fillStyle = u >= 12 ? rgba(TEAL, 1) : 'rgb(255,205,72)'
+    pen.fill()
+    pen.restore()
+  }
+
+  /** 사람 i가 서 있는 자리. sorted면 좋아진 사람이 앞줄에 온다. */
+  function place(g, k) {
+    return [P.x + P.dx * ((k % COLS) + 0.5), P.top[g] + P.dy * Math.floor(k / COLS)]
+  }
+  const sorted = (g, i) => (i < BETTER[g] ? i : i - BETTER[g] + COLS * Math.ceil(BETTER[g] / COLS))
+
+  function band(pen, y, from, to, fill, alpha, stroke) {
+    if (alpha <= 0) return
+    const { dx, dy, s, x } = P
+    pen.beginPath()
+    pen.roundRect(x + dx * from - 1, y - 7.5 * s, dx * (to - from) + 2, 29 * s, 6)
+    if (fill) {
+      pen.fillStyle = rgba(fill, alpha)
+      pen.fill()
+    }
+    if (stroke) {
+      pen.strokeStyle = rgba(stroke, alpha)
+      pen.lineWidth = 1.6
+      pen.stroke()
+    }
+  }
+
+  function crowd(pen, time, L) {
+    const come = phase(time, CROWD[0], CROWD[1])
+    const { narrow, top, dy, dx, s, W } = P
+    // 처음 두 아이는 카드에서 자기 자리로 옮겨 간다
+    if (come > 0) {
+      const order = phase(time, SORT[0], SORT[1])
+      const lift = phase(time, ...SLIDE)
+      band(pen, top[1], 0, 25, [255, 255, 255], 0.85 * phase(time, SORT[1], SORT[1] + 0.5))
+      if (lift >= 1) band(pen, top[0], 0, 25, [255, 255, 255], 0.85)
+      band(pen, top[0] + dy, 0, 5, [255, 205, 72], phase(time, REST - 0.4, REST + 0.2))
+      const names = [L('약을 받은 100명', '100 given the drug'), L('위약을 받은 100명', '100 given placebo')]
+      names.forEach((name, g) => {
+        const y = top[g] - (narrow ? 13 : 16)
+        text(pen, 9, y, name, come, { size: narrow ? 13 : 14.5 })
+        const n = WHEN[g].filter((t) => time > t).length
+        text(pen, W - 9, y, L(`좋아진 사람 ${n}명`, `${n} improved`), phase(time, FILL[0] - 0.4, FILL[0]), { size: narrow ? 13 : 14.5, align: 'right', color: TEAL })
+      })
+      for (const g of [1, 0]) for (let i = N - 1; i >= 0; i--) {
+        if (i === 0) continue
+        const a = phase(time, CROWD[0] + 0.5 + 0.008 * SEAT[g][i], CROWD[0] + 0.9 + 0.008 * SEAT[g][i])
+        if (a <= 0) continue
+        draw(pen, g, i, time, order, a)
+      }
+      // 위약군의 25명을 그대로 들어 약물군의 첫 줄에 겹친다
+      if (lift > 0 && lift < 1) {
+        const y = mix(top[1], top[0], lift)
+        band(pen, y, 0, 25, [255, 255, 255], 0.92)
+        for (let k = 0; k < 25; k++) person(pen, P.x + dx * (k + 0.5), y, s, rgba(TEAL, 0.8))
+      }
+      const rest = phase(time, REST, REST + 0.6)
+      const label = L('위약군만큼을 빼고 남은 5명이 약이 더한 몫', narrow ? '5 left after subtracting placebo: the drug' : 'Subtracting the placebo group leaves 5. That is what the drug added')
+      text(pen, P.x + dx * 5 + 8, top[0] + dy + 11 * s, label, rest, { size: narrow ? 12 : 14 })
+    }
+    for (const g of [0, 1]) {
+      const [cx, cy] = P.at[g]
+      const from = narrow ? [cx + 58, cy + 26, 1.9] : [cx + 66, cy + 50, 3]
+      const seen = phase(time, 0.1 + 0.3 * g, 0.8 + 0.3 * g)
+      if (come <= 0) person(pen, from[0], from[1], from[2], rgba(blend(GREY, TEAL, phase(time, LINE[1] - 0.6, LINE[1])), seen))
+      else draw(pen, g, 0, time, phase(time, SORT[0], SORT[1]), 1, from, come)
+    }
+  }
+  function draw(pen, g, i, time, order, alpha, from, come = 1) {
+    const [x0, y0] = place(g, SEAT[g][i])
+    const [x1, y1] = place(g, sorted(g, i))
+    let x = mix(x0, x1, order)
+    let y = mix(y0, y1, order)
+    let s = P.s
+    if (from) {
+      x = mix(from[0], x, come)
+      y = mix(from[1], y, come)
+      s = mix(from[2], s, come)
+    }
+    // 큰 두 아이의 색은 시험을 처음부터 다시 볼 때 되돌린다
+    const good = i < BETTER[g] ? (from ? Math.max(1 - phase(time, CROWD[0], CROWD[1]), phase(time, WHEN[g][i], WHEN[g][i] + 0.35)) : phase(time, WHEN[g][i], WHEN[g][i] + 0.35)) : 0
+    person(pen, x, y, s, rgba(blend(GREY, TEAL, good), alpha))
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, narrow } = P
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    card(pen, 0, time, L)
+    card(pen, 1, time, L)
+    if (narrow) {
+      const a = phase(time, 0.1, 0.8) * (1 - phase(time, CROWD[0], CROWD[0] + 0.5))
+      text(pen, 9, 22, L('설문으로 잰 변화', 'Change on a questionnaire'), a, { size: 13 })
+    }
+    crowd(pen, time, L)
+    text(pen, W - 9, narrow ? H - 7 : H - 8, L('이해를 돕기 위한 가상의 수치', 'Made-up numbers for illustration'), phase(time, 0.5, 1.2), { size: 11, weight: 400, align: 'right', color: SOFT })
+  }
+
+  function caption(time, { L }) {
+    if (time < LINE[0]) return L('두 아이가 겉모습이 같은 캡슐을 받는다. 가족도 평가자도 어느 쪽에 약이 들었는지 모른다.', 'Two children receive capsules that look the same. Neither the families nor the raters know which one holds the drug.')
+    if (time < CRACK[0] - 0.1) return L('점수는 오르내리다가 두 아이 모두 좋아졌다고 세는 선을 넘었다.', 'The scores go up and down, and both children end above the line that counts as improved.')
+    if (time < CROWD[0]) return L('한쪽 캡슐에는 약이 없었다. 부모와 평가자의 기대만으로도 좋아졌다는 답이 늘 수 있어서, 한 아이만 보고는 약 때문인지 알 수 없다.', 'One capsule held no drug. Hope alone can raise the ratings of parents and raters, so one child cannot show whether the drug was the reason.')
+    if (time < SORT[0] - 0.2) return L('그래서 많은 사람을 두 집단으로 나누어 견준다. 약을 받은 집단에서도, 위약을 받은 집단에서도 좋아진 사람이 나온다.', 'So many people are split into two groups and compared. Some improve in the drug group, and some improve in the placebo group too.')
+    if (time < SLIDE[0] - 0.2) return L('좋아진 사람을 앞줄에 모으면 30명과 25명이다.', 'With those who improved moved to the front, there are 30 and 25.')
+    if (time < REST) return L('위약군에서도 25명이 좋아졌다. 약을 받고 좋아진 30명 가운데 이만큼은 약이 없었어도 좋아졌을 몫이다.', 'Of the 30 in the drug group, about 25 would be expected to improve even without the drug.')
+    return L('약의 효과는 30명이 아니라 5명이다. 위약군에서 좋아지는 사람이 많을수록 약의 효과를 가려내기 어렵다.', 'The effect of the drug is 5 people, not 30. The more people improve on placebo, the harder it is to see what a drug does.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => { setup(view); return [P.W, P.H] },
+    setup,
+    paint,
+    caption,
+    alt: ({ L }) => L(
+      '약을 받은 100명 가운데 30명, 위약을 받은 100명 가운데 25명이 좋아진 가상의 시험. 위약군에서도 좋아진 25명만큼을 빼면 약이 더한 몫은 5명이다.',
+      'A made-up trial in which 30 of 100 people given a drug and 25 of 100 given placebo improve. Subtracting the 25 who would improve on placebo leaves 5 people as the effect of the drug.'
+    ),
+  })
+})()
+</script>
+</body>
+</html>
