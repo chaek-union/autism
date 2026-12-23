@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>엑솜 시퀀싱과 전장 유전체 시퀀싱이 읽는 범위</title>
+</head>
+<body>
+<noscript><img src="exome-genome-range.png" alt="같은 DNA에서 엑솜 시퀀싱은 엑손만, 전장 유전체 시퀀싱은 전체를 읽는다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 14장 첫머리. 같은 DNA를 두 방법으로 읽는다.
+ *
+ * 2번 염색체에서 글자 100만 개가 이어진 구간이 실처럼 풀려 나온다. 엑솜 시퀀싱은 엑손만 골라 읽어
+ * 조각을 모으고, 전장 유전체 시퀀싱은 실을 처음부터 끝까지 따라간다. 읽은 자리에서만 변이가 보인다.
+ *
+ * 구간은 GRCh38 chr2:164,744,000-165,744,000이다. 유전자와 엑손은 MANE Select 전사체의 좌표이고
+ * (단백질을 만드는 부분만), 합이 15,209글자로 1.52%여서 유전체 전체의 비율과 같다. 프로모터와 인핸서는
+ * ENCODE cCRE의 자리에서 골랐다. 글자는 그 자리의 실제 서열이고, 변이는 설명을 위한 예시다.
+ */
+(() => {
+  const { clamp, mix, phase, flash } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const CORAL = [214, 106, 84]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const SPAN = 1e6
+  const GENES = [[0, 97823], [150353, 211525], [343525, 460050], [495413, 648304], [725697, 945407]]
+  const EXONS = [[97155,41],[154436,294],[164639,132],[167635,113],[171111,162],[171902,71],[193349,80],[195449,107],[200568,66],[201592,135],[208706,75],[210630,115],[211208,39],[346149,1196],[348253,271],[350373,105],[351510,138],[352466,54],[353251,273],[356301,123],[368884,174],[369815,155],[371454,121],[383630,471],[385939,357],[387243,174],[393878,239],[395475,133],[396650,348],[402738,291],[410451,207],[411761,142],[418307,64],[418555,273],[419617,92],[420391,129],[424735,90],[426429,119],[432130,264],[551823,267],[553016,119],[563847,90],[564665,129],[565351,92],[566322,273],[568024,64],[569619,142],[569901,207],[571470,288],[579155,345],[582851,133],[587329,239],[598295,174],[600554,357],[610191,480],[621142,121],[623216,155],[626125,174],[629224,123],[630684,282],[633596,54],[636591,138],[637092,105],[642745,271],[644628,1196],[851065,148],[913760,260],[932311,297],[934700,1053]]
+  const READ = EXONS.reduce((sum, [, n]) => sum + n, 0) / SPAN
+  // 2번 염색체의 띠(백만 글자)와 진하기. 9는 동원체다
+  const BANDS = [[0,0],[4.4,2],[6.9,0],[12,3],[16.5,0],[19,3],[23.8,0],[27.7,1],[29.8,0],[31.8,3],[36.3,0],[38.3,2],[41.5,0],[47.5,4],[52.6,0],[54.7,4],[61,0],[63.9,2],[68.4,0],[71.3,2],[73.3,0],[74.8,4],[83.1,0],[91.8,9],[96,0],[102.1,2],[105.3,0],[106.7,1],[108.7,0],[112.2,2],[118.1,0],[121.6,2],[129.1,0],[131.7,1],[134.3,0],[136.1,4],[141.5,0],[143.4,4],[147.9,0],[149,1],[149.6,0],[154,3],[158.9,0],[162.9,3],[168.9,0],[177.1,2],[179.7,0],[182.1,3],[188.5,0],[191.1,3],[196.6,0],[202.5,2],[204.1,0],[208.2,4],[214.5,0],[220.7,3],[224.3,0],[225.2,4],[230.1,0],[234.7,2],[236.4,0]]
+  const CHR = 242.19
+  const HERE = 165.24
+  const CHR_NAME = ['사람의 2번 염색체', 'Human chromosome 2']
+
+  // 실에 놓인 차례대로 번호를 붙인다.
+  const CUT = [290000, 312000]
+  const FINDS = [
+    { at: 301000, name: ['큰 결실', 'Large deletion'], cut: ['AAGG', 'TCTC'], note: ['글자 2만 2천 개가 빠졌다', '22,000 letters missing'] },
+    { at: 495330, name: ['프로모터의 변이', 'Promoter variant'], seq: 'TGGTTCCAC', to: 'C' },
+    { at: 610302, name: ['엑손의 변이', 'Exon variant'], seq: 'GATGCAGAA', to: 'T', exon: true },
+    { at: 699680, name: ['인핸서의 변이', 'Enhancer variant'], seq: 'GATGAAGTG', to: 'G' },
+  ]
+
+  // 시각(초)
+  const UNROLL = [1, 4.8]
+  const EXOME = [6.4, 11.4]
+  const BLIND = [12, 15.4]
+  const GENOME = [16, 25]
+  const END = 28
+
+  let P
+
+  function setup(view) {
+    const n = view.narrow
+    const W = n ? 350 : 722
+        const rows = n ? 17 : 12
+    const gap = n ? 18 : 22
+    const left = n ? 24 : 38
+    const row = W - 2 * left
+    const top = n ? 92 : 84
+    const turn = (Math.PI * gap) / 2
+    const long = rows * row + (rows - 1) * turn
+    /** 실의 처음부터 s만큼 간 자리와 방향 */
+    const at = (s) => {
+      const i = Math.min(rows - 1, Math.floor(s / (row + turn)))
+      const rest = s - i * (row + turn)
+      const y = top + i * gap
+      const dir = i % 2 ? -1 : 1
+      const start = dir > 0 ? left : left + row
+      if (rest <= row) return [start + dir * rest, y, dir > 0 ? 0 : Math.PI]
+      const a = ((rest - row) / turn) * Math.PI
+      return [start + dir * (row + (Math.sin(a) * gap) / 2), y + gap / 2 - (Math.cos(a) * gap) / 2, dir > 0 ? a : Math.PI - a]
+    }
+    const px = long / SPAN // 글자 하나의 길이
+    const points = []
+    for (let s = 0; s <= long; s += 4) points.push([s, ...at(s)])
+    const bottom = top + (rows - 1) * gap
+    const chr = { x: n ? 14 : 38, y: n ? 26 : 26, w: W - (n ? 28 : 76), h: 13 }
+    const bars = n
+      ? { x: 14, w: 322, y: [bottom + 42, bottom + 78], h: 9, above: true }
+      : { x: 186, w: 498, y: [bottom + 36, bottom + 61], h: 14 }
+    const cy = bars.y[1] + (n ? 26 : 32)
+    const cw = n ? 156 : 156
+    const cards = FINDS.map((_, i) => (n ? { x: 14 + (i % 2) * 166, y: cy + Math.floor(i / 2) * 88 } : { x: 38 + i * 163.3, y: cy }))
+    const H = n ? cy + 88 + 80 + 14 : 508
+    // 엑손이 모인 막대에서 놓이는 자리
+    let sum = 0
+    const slots = EXONS.map(([, len]) => {
+      const from = sum
+      sum += len / SPAN
+      return from
+    })
+    P = { n, W, H, long, at, px, points, chr, bars, cards, cw, ch: 80, slots, gap, half: n ? 5.5 : 7 }
+  }
+
+  /** 풀려 나오는 동안의 자리. 앞쪽부터 염색체에서 빠져나온다. */
+  function placed(s, time) {
+    const [x, y, a] = P.at(s)
+    const lag = (s / P.long) * 0.62
+    const t = phase((time - UNROLL[0]) / (UNROLL[1] - UNROLL[0]), lag, lag + 0.38)
+    if (t >= 1) return [x, y, a, 1]
+    const hx = P.chr.x + (P.chr.w * HERE) / CHR
+    return [mix(hx, x, t), mix(P.chr.y + P.chr.h / 2, y, t * t), a, t]
+  }
+
+  /** 실의 한 구간을 선으로 그린다. */
+  function strand(pen, from, to, time) {
+    if (to <= from) return
+    pen.beginPath()
+    pen.moveTo(...placed(from, time).slice(0, 2))
+    for (const [s] of P.points) if (s > from && s < to) pen.lineTo(...placed(s, time).slice(0, 2))
+    pen.lineTo(...placed(to, time).slice(0, 2))
+    pen.stroke()
+  }
+
+  function label(pen, text, x, y, size, weight, color, align = 'left') {
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = color
+    pen.fillText(text, x, y)
+  }
+
+  function chromosome(pen, time, view) {
+    const { x, y, w, h } = P.chr
+    const mid = x + (w * 93.9) / CHR
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(x, y, mid - x, h, h / 2)
+    pen.roundRect(mid, y, x + w - mid, h, h / 2)
+    pen.clip()
+    pen.fillStyle = '#fff'
+    pen.fillRect(x, y, w, h)
+    BANDS.forEach(([from, tone], i) => {
+      const to = BANDS[i + 1]?.[0] ?? CHR
+      pen.fillStyle = rgba(INK, tone === 9 ? 0.3 : 0.07 + tone * 0.13)
+      pen.fillRect(x + (w * from) / CHR, y, (w * (to - from)) / CHR + 0.3, h)
+    })
+    pen.restore()
+    const hx = x + (w * HERE) / CHR
+    pen.fillStyle = rgba(MARK, 1)
+    pen.strokeStyle = rgba(INK, 0.9)
+    pen.lineWidth = 1
+    pen.fillRect(hx - 1.6, y - 4, 3.2, h + 8)
+    pen.strokeRect(hx - 1.6, y - 4, 3.2, h + 8)
+    label(pen, view.L(...CHR_NAME), x, y - 8, 12.5, 600, rgba(INK, 0.95))
+    label(pen, view.L('글자 100만 개 구간', '1 million letters'), hx, y - 8, 12, 400, rgba(INK, 0.95), 'center')
+    // 실이 어디에서 왔는지 이어 주는 선
+    const a = phase(time, UNROLL[1] - 0.6, UNROLL[1] + 0.2)
+    if (a > 0) {
+      const [sx, sy] = P.at(0)
+      pen.strokeStyle = rgba(INK, 0.28 * a)
+      pen.lineWidth = 0.9
+      pen.beginPath()
+      pen.moveTo(hx, y + h + 4)
+      pen.bezierCurveTo(hx, y + h + 22, sx, sy - 30, sx, sy)
+      pen.stroke()
+    }
+  }
+
+  /** 실이 무엇인지 알려 주는 이름표 */
+  function key(pen, time, view) {
+    const a = phase(time, UNROLL[1] - 0.4, UNROLL[1] + 0.4)
+    if (a <= 0) return
+    pen.save()
+    pen.globalAlpha = a
+    const y = P.n ? P.chr.y + P.chr.h + 18 : P.chr.y - 8
+    const bar = P.n ? 14 : 20
+    pen.font = `600 12.5px ${P.font}`
+    let x = P.n ? P.chr.x + (P.chr.w * HERE) / CHR + 14 : P.chr.x + pen.measureText(view.L(...CHR_NAME)).width + 20
+    pen.strokeStyle = rgba(INK, 0.55)
+    pen.lineCap = 'butt'
+    pen.lineWidth = 4
+    pen.beginPath()
+    pen.moveTo(x, y - 4)
+    pen.lineTo(x + bar, y - 4)
+    pen.stroke()
+    const g = view.L('유전자', 'gene')
+    label(pen, g, x + bar + 4, y, 12, 400, rgba(INK, 0.95))
+    x += bar + 4 + pen.measureText(g).width + (P.n ? 9 : 16)
+    pen.fillStyle = rgba(TEAL, 1)
+    pen.fillRect(x, y - 10, 2.6, 12)
+    label(pen, P.n ? view.L('엑손', 'exon') : view.L('엑손(단백질을 만드는 부분)', 'exon (protein-coding part)'), x + 7, y, 12, 400, rgba(INK, 0.95))
+    pen.restore()
+  }
+
+  const exonAt = (i) => mix(EXOME[0], EXOME[1] - 0.8, i / (EXONS.length - 1))
+  const reach = (time) => clamp((time - GENOME[0]) / (GENOME[1] - GENOME[0])) * P.long
+  const seenAt = (bp) => mix(GENOME[0], GENOME[1], bp / SPAN)
+
+  function thread(pen, time) {
+    if (time < UNROLL[0]) return
+    const { px, half } = P
+    const pale = phase(time, EXOME[0] - 0.7, EXOME[0])
+    const head = reach(time)
+    pen.lineCap = 'butt'
+    pen.lineJoin = 'round'
+    const cut = CUT.map((v) => v * px)
+    const gone = phase(time, seenAt(CUT[1]), seenAt(CUT[1]) + 0.5)
+    const pieces = (from, to, draw) => {
+      if (gone <= 0) return draw(from, to)
+      draw(from, Math.min(to, cut[0]))
+      draw(Math.max(from, cut[1]), to)
+    }
+    // 아직 읽지 않은 실은 옅고, 읽은 실은 진하다.
+    pen.strokeStyle = rgba(INK, mix(0.6, 0.2, pale))
+    pen.lineWidth = 1.5
+    pieces(head, P.long, (a, b) => strand(pen, a, b, time))
+    pen.lineWidth = 4.2
+    for (const [a, b] of GENES) if (b * px > head) strand(pen, Math.max(a * px, head), b * px, time)
+    if (head > 0) {
+      pen.strokeStyle = rgba(TEAL, 0.85)
+      pen.lineWidth = 1.5
+      pieces(0, head, (a, b) => strand(pen, a, b, time))
+      pen.lineWidth = 4.2
+      for (const [a, b] of GENES) if (a * px < head) strand(pen, a * px, Math.min(b * px, head), time)
+    }
+    if (gone > 0) {
+      pen.save()
+      pen.setLineDash([2.5, 3])
+      pen.lineWidth = 1.2
+      pen.strokeStyle = rgba(CORAL, 0.9 * gone)
+      strand(pen, cut[0], cut[1], time)
+      pen.setLineDash([])
+      pen.lineWidth = 2
+      for (const s of cut) {
+        const [x, y, a] = P.at(s)
+        pen.beginPath()
+        pen.moveTo(x + Math.sin(a) * half, y - Math.cos(a) * half)
+        pen.lineTo(x - Math.sin(a) * half, y + Math.cos(a) * half)
+        pen.stroke()
+      }
+      pen.restore()
+    }
+    // 읽는 머리
+    if (head > 0 && head < P.long) {
+      pen.save()
+      pen.globalCompositeOperation = 'multiply'
+      for (let i = 0; i < 8; i++) {
+        pen.strokeStyle = rgba(MARK, 0.16)
+        pen.lineWidth = 2 * half + 1
+        strand(pen, Math.max(0, head - 14 * (i + 1)), head, time)
+      }
+      pen.restore()
+    }
+    // 엑손
+    EXONS.forEach(([from, len], i) => {
+      const [x, y, a, out] = placed((from + len / 2) * px, time)
+      if (out <= 0) return
+      const read = phase(time, exonAt(i), exonAt(i) + 0.15)
+      const hot = flash(time, exonAt(i), 0.9)
+      const wide = len * px
+      pen.save()
+      pen.globalAlpha = out
+      pen.translate(x, y)
+      pen.rotate(a)
+      if (hot > 0.02) {
+        pen.fillStyle = rgba(MARK, 0.95 * hot)
+        pen.fillRect(-wide / 2 - 4, -half - 2.5, wide + 8, 2 * half + 5)
+      }
+      pen.fillStyle = rgba(TEAL, mix(mix(1, 0.6, pale), 1, read))
+      pen.fillRect(-wide / 2, -half, wide, 2 * half)
+      pen.restore()
+    })
+  }
+
+  /** 엑솜 시퀀싱이 골라낸 조각이 막대로 모인다. */
+  function pieces(pen, time) {
+    const { bars, px, half } = P
+    EXONS.forEach(([from, len], i) => {
+      const t = phase(time, exonAt(i) + 0.05, exonAt(i) + 0.8)
+      if (t <= 0 || t >= 1) return
+      const [x, y] = P.at((from + len / 2) * px)
+      const tx = bars.x + (P.slots[i] + len / SPAN / 2) * bars.w
+      pen.fillStyle = rgba(TEAL, 0.9)
+      const w = Math.max(1, len * px)
+      pen.fillRect(mix(x, tx, t) - w / 2, mix(y, bars.y[0] + bars.h / 2, t) - half - 8 * Math.sin(Math.PI * t), w, mix(2 * half, bars.h, t))
+    })
+  }
+
+  function meters(pen, time, view) {
+    const { bars } = P
+    const L = view.L
+    const names = [L('엑솜 시퀀싱', 'Exome sequencing'), P.n ? L('전장 유전체 시퀀싱', 'Whole-genome sequencing') : L('전장 유전체 시퀀싱', 'Whole-genome seq.')]
+    const values = [L(`약 ${(READ * 100).toFixed(1)}%`, `about ${(READ * 100).toFixed(1)}%`), '100%']
+    const starts = [UNROLL[1] - 0.3, UNROLL[1]]
+    const landed = EXONS.reduce((sum, [, len], i) => sum + (time > exonAt(i) + 0.8 ? len / SPAN : 0), 0)
+    const fills = [landed, reach(time) / P.long]
+    names.forEach((name, i) => {
+      const a = phase(time, starts[i], starts[i] + 0.5)
+      if (a <= 0) return
+      const y = bars.y[i]
+      pen.save()
+      pen.globalAlpha = a
+      pen.fillStyle = '#fff'
+      pen.fillRect(bars.x, y, bars.w, bars.h)
+      pen.fillStyle = rgba(TEAL, 1)
+      pen.fillRect(bars.x, y, bars.w * fills[i], bars.h)
+      pen.strokeStyle = rgba(INK, 0.35)
+      pen.lineWidth = 0.8
+      pen.strokeRect(bars.x, y, bars.w, bars.h)
+      if (bars.above) label(pen, name, bars.x, y - 6, 12.5, 600, rgba(INK, 1))
+      else label(pen, name, bars.x - 12, y + 11.5, 13, 600, rgba(INK, 1), 'right')
+      const done = phase(time, i ? GENOME[1] : EXOME[1], (i ? GENOME[1] : EXOME[1]) + 0.4)
+      pen.globalAlpha = a * done
+      if (bars.above) label(pen, values[i], bars.x + bars.w, y - 6, 12.5, 600, rgba(TEAL, 1), 'right')
+      else if (i) label(pen, values[i], bars.x + bars.w - 8, y + 11, 11.5, 600, '#fff', 'right')
+      else label(pen, values[i], bars.x + bars.w * READ + 8, y + 11.5, 12, 600, rgba(TEAL, 1))
+      pen.restore()
+    })
+  }
+
+  function badge(pen, x, y, text, color, alpha, hollow) {
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.beginPath()
+    pen.arc(x, y, 7.5, 0, 7)
+    pen.fillStyle = hollow ? '#fff' : rgba(color, 1)
+    pen.fill()
+    pen.strokeStyle = hollow ? rgba(INK, 0.7) : '#fff'
+    pen.lineWidth = 1.1
+    if (hollow) pen.setLineDash([2.4, 2.2])
+    pen.stroke()
+    label(pen, text, x, y + 4, 11, 600, hollow ? rgba(INK, 0.9) : '#fff', 'center')
+    pen.restore()
+  }
+
+  const foundAt = (f) => (f.exon ? exonAt(EXONS.findIndex(([a, n]) => f.at >= a && f.at < a + n)) + 0.1 : seenAt(f.cut ? CUT[1] : f.at) + 0.05)
+
+  function finds(pen, time, view) {
+    const { L } = view
+    FINDS.forEach((f, i) => {
+      const at = foundAt(f)
+      const [x, y] = P.at(f.at * P.px)
+      const up = f.cut ? y : y - (P.n ? 11 : 13.5) // 번호가 변이 자리를 가리지 않게 실 위에 놓는다
+      const blind = f.exon ? 0 : phase(time, BLIND[0] + 0.35 * i, BLIND[0] + 0.35 * i + 0.4) * (1 - phase(time, at - 0.1, at))
+      if (blind > 0) badge(pen, x, up, '?', INK, blind, true)
+      const a = phase(time, at, at + 0.35)
+      if (a <= 0) return
+      if (!f.cut) {
+        pen.fillStyle = rgba(CORAL, a)
+        pen.fillRect(x - 1, y - P.half - 1, 2, 2 * P.half + 2)
+      }
+      badge(pen, x, up, String(i + 1), CORAL, a)
+      card(pen, f, i, a, time, L)
+    })
+  }
+
+  function card(pen, f, i, a, time, L) {
+    const { cw, ch } = P
+    const c = P.cards[i]
+    pen.save()
+    pen.globalAlpha = a
+    pen.translate(c.x, c.y + 8 * (1 - a))
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(0, 0, cw, ch, 3)
+    pen.fill()
+    pen.restore()
+    badge(pen, 15, 15, String(i + 1), CORAL, a)
+    label(pen, L(...f.name), 28, 19.5, 12.5, 600, rgba(INK, 1))
+    // 읽어 낸 글자
+    const size = 14
+    const hot = flash(time, foundAt(f), 2.4)
+    const tile = (ch1, x, y, changed) => {
+      pen.fillStyle = rgba(BASE[ch1], changed ? 1 : 0.16)
+      pen.fillRect(x + 0.6, y, size - 1.2, 17)
+      label(pen, ch1, x + size / 2, y + 13, 12.5, 600, changed ? '#fff' : rgba(BASE[ch1], 1), 'center')
+    }
+    const y = 28
+    if (f.cut) {
+      const x0 = (cw - 2 * 4 * size - 24) / 2
+      ;[...f.cut[0]].forEach((b, k) => tile(b, x0 + k * size, y))
+      ;[...f.cut[1]].forEach((b, k) => tile(b, x0 + 4 * size + 24 + k * size, y))
+      pen.strokeStyle = rgba(CORAL, 1)
+      pen.lineWidth = 1.4
+      pen.setLineDash([2.5, 2.5])
+      pen.strokeRect(x0 + 4 * size + 3, y, 18, 17)
+      pen.setLineDash([])
+      label(pen, L(...f.note), cw / 2, 58, 11, 400, rgba(INK, 0.9), 'center')
+    } else {
+      const x0 = (cw - 9 * size) / 2
+      if (hot > 0.02) {
+        pen.fillStyle = rgba(MARK, 0.9 * hot)
+        pen.fillRect(x0 + 4 * size - 3, y - 3, size + 6, 23)
+      }
+      ;[...f.seq].forEach((b, k) => tile(k === 4 ? f.to : b, x0 + k * size, y, k === 4))
+      label(pen, L(`글자 하나가 ${f.seq[4]}에서 ${f.to}로`, `one letter, ${f.seq[4]} to ${f.to}`), cw / 2, 58, 11, 400, rgba(INK, 0.9), 'center')
+    }
+    // 어느 방법에서 보이는가
+    const who = f.exon ? phase(time, seenAt(f.at), seenAt(f.at) + 0.4) : 1
+    const text = f.exon ? (who > 0.5 ? L('두 방법 모두 찾음', 'Found by both') : L('엑솜 시퀀싱이 찾음', 'Found by exome')) : L('전장 유전체에서만 찾음', 'Whole genome only')
+    label(pen, text, cw / 2, 73.5, 11.5, 600, rgba(TEAL, 1), 'center')
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    P.font = view.font
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    chromosome(pen, time, view)
+    thread(pen, time)
+    key(pen, time, view)
+    meters(pen, time, view)
+    pieces(pen, time)
+    finds(pen, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < EXOME[0] - 0.4) return L('2번 염색체에서 글자 100만 개가 이어진 구간을 실처럼 풀었다. 굵은 선은 유전자, 가는 막대는 단백질을 만드는 부분인 엑손이고 길이는 실제 비율이다.', 'A stretch of one million letters is unwound from chromosome 2 like thread. Thick lines are genes, thin bars are exons (the parts that code for protein), and lengths are true to scale.')
+    if (time < BLIND[0] - 0.2) return L('엑솜 시퀀싱은 엑손만 골라 읽는다. 읽은 조각을 모두 이어 붙여도 전체의 약 1.5%다.', 'Exome sequencing picks out and reads only the exons. Joined end to end, the pieces make up about 1.5% of the whole.')
+    if (time < GENOME[0] - 0.3) return L('나머지 98.5%는 읽지 않는다. 그 안에 변이가 있어도 엑솜 시퀀싱으로는 알 수 없다.', 'The other 98.5% is not read. If a variant lies there, exome sequencing cannot show it.')
+    if (time < GENOME[1] + 0.3) return L('전장 유전체 시퀀싱은 실을 처음부터 끝까지 따라가며 읽는다. 유전자를 켜고 조절하는 스위치도, 엑손 바깥의 큰 결실도 지나간다.', 'Whole-genome sequencing follows the thread from start to end. It passes the switches that turn genes on and tune them, and large deletions outside the exons.')
+    return L('엑손의 변이는 두 방법 모두 찾지만, 프로모터와 인핸서의 변이와 엑손 바깥의 큰 결실은 전장 유전체 시퀀싱에서만 보인다. 변이의 자리는 설명을 위한 예시다.', 'Both methods find the variant in an exon. Only whole-genome sequencing shows the variants in the promoter and enhancer and the large deletion outside the exons. The variant positions are examples.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => { setup(view); return [P.W, P.H] },
+    setup,
+    paint,
+    caption,
+    alt: ({ L }) => L('2번 염색체의 글자 100만 개 구간을 두 방법으로 읽는 애니메이션. 엑솜 시퀀싱은 약 1.5%인 엑손만 읽고, 전장 유전체 시퀀싱은 전체를 읽어 프로모터, 인핸서, 큰 결실의 변이까지 찾는다.', 'Animation of one million letters of chromosome 2 read in two ways. Exome sequencing reads only the exons, about 1.5%. Whole-genome sequencing reads all of it and also finds variants in a promoter, an enhancer and a large deletion.'),
+  })
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>진단 수율 14.1%의 뜻</title>
+</head>
+<body>
+<noscript><img src="diagnostic-yield.png" alt="100명 중 약 14명에게서 원인으로 지목할 변이가 나오고, 나머지에게도 일반 변이 수천 개가 작용한다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 14장 MSSNG 절. 진단 수율 14.1%(Trost et al. 2022)를 100명으로 센다.
+ *
+ * 자폐 진단을 받은 100명의 유전체를 차례로 읽는다. 원인으로 지목할 변이가 나온 약 14명과 나오지 않은
+ * 약 86명이 두 무리로 나뉜다. 두 무리에서 한 사람씩 골라 염색체를 펼치면, 한 사람에게는 효과가 큰 변이가
+ * 하나 있고, 두 사람 모두에게 효과가 작은 일반 변이가 수천 개 흩어져 있다. 지목할 변이가 없다는 말이
+ * 유전적 요인이 없다는 뜻이 아님을 보인다.
+ *
+ * 염색체의 길이와 동원체 자리는 GRCh38이다. 누가 14명인지, 변이가 어디 있는지는 설명을 위한 예시다.
+ */
+(() => {
+  const { clamp, mix, phase, flash, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const CORAL = [214, 106, 84]
+  const BODY = [92, 134, 134]
+  const DOT = [92, 126, 178]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+
+  const TOTAL = 100
+  const FOUND = Math.round((14.1 * TOTAL) / 100)
+  // 1번부터 22번, X의 [길이, 동원체 자리](백만 글자)
+  const CHRS = [[249, 123.4], [242.2, 93.9], [198.3, 90.9], [190.2, 50], [181.5, 48.8], [170.8, 59.8], [159.3, 60.1], [145.1, 45.2], [138.4, 43], [133.8, 39.8], [135.1, 53.4], [133.3, 35.5], [114.4, 17.7], [107, 17.2], [102, 19], [90.3, 36.8], [83.3, 25.1], [80.4, 18.5], [58.6, 26.2], [64.4, 28.1], [46.7, 12], [50.8, 15], [156, 61]]
+  const SUM = CHRS.reduce((s, [n]) => s + n, 0)
+  const DOTS = 2000
+
+  // 시각(초)
+  const READ = [2, 9]
+  const SPLIT = [10.2, 12.4]
+  const OPEN = [14, 15.6]
+  const BIG = 16.6
+  const RAIN = [19.4, 25]
+  const END = 28.5
+
+  // 지목할 변이가 나온 사람. 한곳에 몰리지 않게 고른 예시다
+  const picked = (() => {
+    const random = seeded(29)
+    const set = new Set()
+    for (let i = 0; i < FOUND; i++) set.add(Math.min(TOTAL - 1, Math.floor(((i + random()) * TOTAL) / FOUND)))
+    for (let i = 0; set.size < FOUND; i++) set.add((i * 37) % TOTAL)
+    return [...set].sort((a, b) => a - b)
+  })()
+  /** 염색체 위에 흩어진 일반 변이. 두 사람의 자리가 다르다 */
+  const scatter = (seed) => {
+    const random = seeded(seed)
+    return Array.from({ length: DOTS }, () => {
+      let v = random() * SUM
+      let c = 0
+      while (v > CHRS[c][0]) v -= CHRS[c++][0]
+      return { c, v: Math.max(3, Math.min(CHRS[c][0] - 3, v)), side: random(), at: random() }
+    })
+  }
+  const SMALL = [scatter(5), scatter(11)]
+  const LARGE = { c: 1, v: 165.3 }
+
+  let P
+
+  function setup(view) {
+    const n = view.narrow
+    const W = n ? 350 : 722
+    const cols = n ? 10 : 20
+    const step = n ? [30, 38] : [32, 50]
+    const size = n ? 1 : 1.25
+    const x0 = (W - (cols - 1) * step[0]) / 2
+    const y0 = n ? 68 : 96
+    const crowd = Array.from({ length: TOTAL }, (_, i) => [x0 + (i % cols) * step[0], y0 + Math.floor(i / cols) * step[1]])
+    // 두 무리
+    const half = n ? { w: 330, x: [10, 10], y: [58, 286] } : { w: 330, x: [18, 374], y: [76, 76] }
+    const small = n ? 0.5 : 0.62
+    const spot = (g, k) => {
+      const per = g ? (n ? 29 : 22) : n ? 14 : 14
+      const sx = g ? (n ? 11 : 14.6) : n ? 14 : 15
+      const sy = n ? 18 : 23
+      return [half.x[g] + 8 + (k % per) * sx, half.y[g] + 26 + Math.floor(k / per) * sy]
+    }
+    let a = 0
+    let b = 0
+    const people = crowd.map((from, i) => {
+      const g = picked.includes(i) ? 0 : 1
+      return { from, g, to: spot(g, g ? b++ : a++), i }
+    })
+    // 펼친 염색체
+    const chosen = [people.find((p) => p.g === 0), people.filter((p) => p.g === 1).findLast((p) => p.to[0] < half.x[1] + 9)]
+    const kar = [0, 1].map((g) => ({ x: half.x[g] + 6, y: half.y[g] + (n ? (g ? 98 : 62) : 146), w: 318, h: n ? 96 : 176 }))
+    const H = n ? 538 : 466
+    P = { n, W, H, people, chosen, half, kar, size, small, cols, step, y0, x0, rows: TOTAL / cols }
+  }
+
+  function label(pen, text, x, y, size, weight, color, align = 'left') {
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = color
+    pen.fillText(text, x, y)
+  }
+
+  /** 사람 모양. 모두 크기와 모양이 같다. (x, y)는 머리의 중심 */
+  function person(pen, x, y, s, color) {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.arc(x, y, 5 * s, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.moveTo(x - 8 * s, y + 19 * s)
+    pen.lineTo(x - 8 * s, y + 14 * s)
+    pen.arc(x, y + 14 * s, 8 * s, Math.PI, 0)
+    pen.lineTo(x + 8 * s, y + 19 * s)
+    pen.closePath()
+    pen.fill()
+  }
+
+  const readAt = (i) => mix(READ[0], READ[1], (i + 0.5) / TOTAL)
+
+  function people(pen, time) {
+    for (const p of P.people) {
+      const go = phase(time, SPLIT[0] + 0.004 * p.i, SPLIT[1] - 0.4 + 0.004 * p.i)
+      const x = mix(p.from[0], p.to[0], go)
+      const y = mix(p.from[1], p.to[1], go)
+      const s = mix(P.size, P.small, go)
+      const hot = flash(time, readAt(p.i), 0.5)
+      if (hot > 0.02) {
+        pen.fillStyle = rgba(MARK, 0.95 * hot)
+        pen.beginPath()
+        pen.roundRect(x - 11 * s, y - 8 * s, 22 * s, 30 * s, 4 * s)
+        pen.fill()
+      }
+      const c = p.g ? 0 : phase(time, readAt(p.i), readAt(p.i) + 0.25)
+      person(pen, x, y, s, rgba(blend(BODY, CORAL, c), 1))
+    }
+  }
+
+  function counts(pen, time, { L }) {
+    const n = P.n
+    const before = 1 - phase(time, SPLIT[0] - 0.2, SPLIT[0] + 0.3)
+    label(pen, L('자폐 진단을 받은 100명', '100 people with an autism diagnosis'), n ? 13 : 21, n ? 28 : 40, 15, 600, rgba(INK, 1))
+    if (before > 0) {
+      pen.save()
+      pen.globalAlpha = before
+      const got = P.people.filter((p) => !p.g && time > readAt(p.i)).length
+      const y = P.y0 + P.rows * P.step[1] + (n ? 10 : 24)
+      if (time > READ[0]) {
+        person(pen, P.x0 + 1, y - 8, 0.72, rgba(CORAL, 1))
+        label(pen, L(`원인으로 지목할 변이가 나온 사람 ${got}명`, `A variant that can be named as a cause: ${got}`), P.x0 + 14, y + 2, n ? 12.5 : 14, 600, rgba(INK, 1))
+      }
+      pen.restore()
+    }
+    const after = phase(time, SPLIT[1] - 0.5, SPLIT[1])
+    if (after <= 0) return
+    pen.save()
+    pen.globalAlpha = after
+    const names = [
+      [L('약 14명', 'About 14'), L('원인으로 지목할 변이가 나왔다', 'a variant named as a cause')],
+      [L('약 86명', 'About 86'), L('지목할 변이가 나오지 않았다', 'no single variant to name')],
+    ]
+    names.forEach(([count, text], g) => {
+      const x = P.half.x[g] + 3
+      const y = P.half.y[g] + 7
+      label(pen, count, x, y, 15, 600, g ? rgba(INK, 1) : rgba([184, 78, 56], 1))
+      const w = pen.measureText(count).width
+      label(pen, text, x + w + 8, y, 12.5, 400, rgba(INK, 1))
+    })
+    pen.restore()
+  }
+
+  /** 염색체 하나하나의 자리 */
+  function chromAt(g, c) {
+    const k = P.kar[g]
+    const pitch = k.w / CHRS.length
+    const s = k.h / CHRS[0][0]
+    return { x: k.x + pitch * (c + 0.5), y: k.y, w: P.n ? 8 : 8.4, s, h: CHRS[c][0] * s }
+  }
+
+  function genome(pen, time, g, { L }) {
+    const open = phase(time, OPEN[0] + 0.3, OPEN[1])
+    if (open <= 0) return
+    const who = P.chosen[g].to
+    const k = P.kar[g]
+    // 이 사람의 염색체라는 것을 보이는 쐐기
+    pen.fillStyle = rgba([255, 255, 255], 0.62 * open)
+    pen.beginPath()
+    pen.moveTo(who[0], who[1] + 21 * P.small)
+    pen.lineTo(k.x + 16, k.y - 12)
+    pen.lineTo(k.x + k.w + 4, k.y - 12)
+    pen.arcTo(k.x + k.w + 8, k.y - 12, k.x + k.w + 8, k.y, 4)
+    pen.lineTo(k.x + k.w + 8, k.y + k.h + 8)
+    pen.lineTo(k.x - 6, k.y + k.h + 8)
+    pen.lineTo(k.x - 6, k.y - 12)
+    pen.lineTo(who[0] - 1, k.y - 12)
+    pen.closePath()
+    pen.fill()
+    CHRS.forEach(([len, cen], c) => {
+      const t = phase(time, OPEN[0] + 0.3 + 0.02 * c, OPEN[1] - 0.2 + 0.02 * c)
+      if (t <= 0) return
+      const r = chromAt(g, c)
+      const x = mix(who[0], r.x, t)
+      const y = mix(who[1] + 8, r.y, t)
+      const h = r.h * t
+      pen.save()
+      pen.globalAlpha = t
+      const mid = cen * r.s * t
+      pen.beginPath()
+      pen.roundRect(x - r.w / 2, y, r.w, mid, Math.min(r.w / 2, mid / 2))
+      pen.roundRect(x - r.w / 2, y + mid, r.w, h - mid, Math.min(r.w / 2, (h - mid) / 2))
+      pen.fillStyle = '#fff'
+      pen.fill()
+      pen.strokeStyle = rgba(INK, 0.45)
+      pen.lineWidth = 0.8
+      pen.stroke()
+      pen.restore()
+    })
+    // 일반 변이
+    pen.fillStyle = rgba(DOT, 0.95)
+    for (const d of SMALL[g]) {
+      const at = mix(RAIN[0], RAIN[1] - 0.4, d.at)
+      if (time < at) continue
+      const r = chromAt(g, d.c)
+      const grow = 1 + 1.4 * flash(time, at, 0.4)
+      const q = 1.25 * grow
+      pen.fillRect(r.x + (d.side - 0.5) * (r.w - 2.6) - q / 2, r.y + d.v * r.s - q / 2, q, q)
+    }
+    // 효과가 큰 변이 하나
+    if (g === 0 && time > BIG) {
+      const r = chromAt(0, LARGE.c)
+      const y = r.y + LARGE.v * r.s
+      const t = phase(time, BIG, BIG + 0.4)
+      const hot = flash(time, BIG, 2)
+      pen.fillStyle = rgba(MARK, 0.9 * hot)
+      pen.beginPath()
+      pen.arc(r.x, y, 14, 0, 7)
+      pen.fill()
+      pen.fillStyle = rgba(CORAL, t)
+      pen.fillRect(r.x - r.w / 2 - 2.5, y - 2.6, r.w + 5, 5.2)
+      pen.strokeStyle = '#fff'
+      pen.lineWidth = 0.8
+      pen.strokeRect(r.x - r.w / 2 - 2.5, y - 2.6, r.w + 5, 5.2)
+    }
+  }
+
+  function notes(pen, time, { L }) {
+    const n = P.n
+    const rows = [
+      [0, BIG + 0.3, CORAL, L('효과가 큰 변이 하나', 'one variant with a large effect')],
+      [0, RAIN[0] + 0.4, DOT, L('효과가 작은 일반 변이 수천 개', 'thousands of common variants, small effects')],
+      [1, RAIN[0] + 0.4, DOT, L('효과가 작은 일반 변이 수천 개', 'thousands of common variants, small effects')],
+    ]
+    rows.forEach(([g, at, color, text], i) => {
+      const a = phase(time, at, at + 0.5)
+      if (a <= 0) return
+      const k = P.kar[g]
+      const x = k.x
+      const y = k.y + k.h + 24 + (i === 1 ? 17 : 0)
+      pen.save()
+      pen.globalAlpha = a
+      if (color === CORAL) {
+        pen.fillStyle = rgba(CORAL, 1)
+        pen.fillRect(x, y - 6.5, 12, 5.2)
+      } else {
+        pen.fillStyle = rgba(DOT, 1)
+        for (const [dx, dy] of [[1, -7], [5, -3], [9, -8], [11, -2], [3, 0]]) pen.fillRect(x + dx - 0.6, y + dy - 0.6, 1.6, 1.6)
+      }
+      label(pen, text, x + 19, y, 12.5, 600, rgba(INK, 1))
+      pen.restore()
+    })
+  }
+
+  function paint(pen, time, view) {
+    P.font = view.font
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    genome(pen, time, 0, view)
+    genome(pen, time, 1, view)
+    people(pen, time)
+    counts(pen, time, view)
+    notes(pen, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < SPLIT[0] - 0.2) return L('자폐 진단을 받은 100명의 유전체를 한 사람씩 처음부터 끝까지 읽는다. 원인으로 지목할 수 있는 변이가 나오는 사람은 약 14명이다.', 'The genomes of 100 people with an autism diagnosis are read one by one, from start to end. In about 14 of them, a variant turns up that can be named as a cause.')
+    if (time < OPEN[0]) return L('이 비율을 진단 수율이라고 한다. 연구에서 나온 값은 14.1%였다(Trost et al. 2022).', 'This share is called the diagnostic yield. The study measured 14.1% (Trost et al. 2022).')
+    if (time < RAIN[0] - 0.3) return L('두 무리에서 한 사람씩 염색체를 펼쳤다. 왼쪽 사람에게는 효과가 커서 하나만으로도 지목할 수 있는 변이가 있다.', 'Here are the chromosomes of one person from each group. The first person carries a variant whose effect is large enough to be named on its own.')
+    if (time < RAIN[1]) return L('두 사람 모두에게 일반 변이 수천 개가 흩어져 있다. 하나하나의 효과는 작지만 모두 더해져 작용한다. 점 하나가 변이 하나이고, 자리는 예시다.', 'Both people carry thousands of common variants. Each has a small effect, and the effects add up. One dot is one variant, at an example position.')
+    return L('지목할 변이가 나오지 않았다는 말은 유전적 요인이 없다는 뜻이 아니다. 수천 개의 작은 효과와 아직 해석하지 못한 변이가 남아 있다.', 'Finding no single variant to name does not mean that genetics plays no part. Thousands of small effects remain, along with variants not yet understood.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => { setup(view); return [P.W, P.H] },
+    setup,
+    paint,
+    caption: (time, view) => caption(time, view).replace(view.narrow ? '왼쪽 사람' : '\u0000', '위쪽 사람'),
+    alt: ({ L }) => L('자폐 진단을 받은 100명의 유전체를 읽는 애니메이션. 약 14명에게서 원인으로 지목할 변이가 나온다. 두 무리의 한 사람씩을 펼치면 두 사람 모두에게 효과가 작은 일반 변이 수천 개가 흩어져 있다.', 'Animation of reading the genomes of 100 people with an autism diagnosis. In about 14, a variant can be named as a cause. One person from each group is opened up, and both carry thousands of common variants with small effects.'),
+  })
+})()
+</script>
+</body>
+</html>
