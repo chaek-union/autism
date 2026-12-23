@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>복사본 하나가 멈출 때 단백질의 양</title>
+</head>
+<body>
+<noscript><img src="haploinsufficiency.png" alt="복사본 하나만 작동할 때 필요한 단백질의 양을 채우는 유전자와 채우지 못하는 유전자" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 11장 '반수 불충분이라는 개념'.
+ *
+ * 세포 두 개를 나란히 놓는다. 유전자마다 두 복사본에서 mRNA가 나오고 리보솜이 그것을 읽어
+ * 단백질을 만든다. 단백질은 아래에 쌓이고 오래된 것부터 분해되므로 높이가 일정해진다.
+ * 두 유전자 모두 복사본 하나가 바뀌면 높이가 절반으로 내려간다. 다른 것은 필요한 양의 선뿐이다.
+ * 만드는 속도(RATE)와 수명(LIFE)에서 높이를 계산한다. 값은 설명을 위해 정한 것이다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const COPY = [[58, 142, 128], [92, 126, 178]]
+  const CHANGE = [214, 106, 84]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  const START = 2.6 // 첫 단백질이 나오는 때
+  const RATE = 0.6 // 복사본 하나가 단백질을 내놓는 간격(초)
+  const LIFE = 9 // 단백질 하나가 남아 있는 시간(초)
+  const VARIANT = 14 // 두 번째 복사본이 바뀌는 때
+  const COLS = 5
+  const FLY = 0.8
+  const END = 31
+  const NEED = [2.3, 5.2] // 필요한 양(쌓인 줄의 수). 두 복사본은 6줄, 한 복사본은 3줄을 만든다
+
+  // 단백질마다 나온 때, 만든 복사본, 쌓이는 칸을 정한다.
+  const proteins = []
+  for (let i = 0; START + i * RATE < END + 1; i++) {
+    for (const copy of [0, 1]) {
+      const at = START + i * RATE + (copy * RATE) / 2
+      if (copy === 1 && at > VARIANT + 0.2) continue
+      proteins.push({ at, copy })
+    }
+  }
+  proteins.sort((a, b) => a.at - b.at).forEach((p, i) => (p.col = i % COLS))
+  const left = (p, time) => 1 - phase(time, p.at + FLY + LIFE - 0.6, p.at + FLY + LIFE) // 아직 남은 정도
+
+  let P
+  function setup({ narrow }) {
+    const W = narrow ? 350 : 722
+    const H = narrow ? 408 : 428
+    const w = narrow ? 168 : 344
+    const pitch = narrow ? 20 : 28
+    const cells = [narrow ? 4 : 11, W - w - (narrow ? 4 : 11)].map((x) => ({ x, y: narrow ? 50 : 34, w, h: H - (narrow ? 60 : 46) }))
+    const floor = H - (narrow ? 22 : 26)
+    P = { W, H, narrow, pitch, cells, floor, helix: narrow ? 66 : 130, pileX: narrow ? 11 : 62 }
+  }
+
+  function label(pen, text, x, y, { size = 12.5, weight = 400, color = rgba(INK), align = 'left' } = {}, view) {
+    pen.font = `${weight} ${size}px ${view.font}`
+    pen.textAlign = align
+    pen.fillStyle = color
+    pen.fillText(text, x, y)
+  }
+
+  /** 꼬인 DNA 한 도막. change가 0보다 크면 가운데 오른쪽의 한 단이 바뀐 색이 된다. */
+  function helix(pen, x, y, w, color, change) {
+    const amp = P.narrow ? 7 : 9
+    const turn = (P.narrow ? 22 : 26) / Math.PI
+    const at = (px, s) => y + s * amp * Math.sin(px / turn)
+    const step = P.narrow ? 4.4 : 5.2
+    const spot = Math.round((w * 0.45) / step)
+    pen.lineCap = 'round'
+    for (let i = 0; i * step <= w; i++) {
+      const px = i * step
+      const hit = i === spot && change > 0
+      pen.strokeStyle = hit ? rgba(CHANGE, change) : rgba(color, 0.42)
+      pen.lineWidth = hit ? 3.4 : 1.3
+      pen.beginPath()
+      pen.moveTo(x + px, at(px, 1))
+      pen.lineTo(x + px, at(px, -1))
+      pen.stroke()
+    }
+    for (const s of [1, -1]) {
+      pen.strokeStyle = rgba(color, s > 0 ? 1 : 0.7)
+      pen.lineWidth = 2.6
+      pen.beginPath()
+      for (let px = 0; px <= w; px += 1.5) px ? pen.lineTo(x + px, at(px, s)) : pen.moveTo(x, at(0, s))
+      pen.stroke()
+    }
+    return x + spot * step
+  }
+
+  /** 접힌 단백질 하나 */
+  function protein(pen, x, y, r, color, alpha = 1) {
+    if (r <= 0.3 || alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.beginPath()
+    for (const [dx, dy, k] of [[-0.36, 0.16, 0.6], [0.3, 0.3, 0.6], [0.08, -0.34, 0.62]]) {
+      pen.moveTo(x + (dx + k) * r, y + dy * r)
+      pen.arc(x + dx * r, y + dy * r, k * r, 0, 7)
+    }
+    pen.strokeStyle = rgba(color.map((v) => v * 0.72))
+    pen.lineWidth = 2
+    pen.stroke()
+    pen.fillStyle = rgba(color)
+    pen.fill()
+    pen.restore()
+  }
+
+  /** mRNA 한 가닥과 그 위를 지나는 리보솜. 바뀐 복사본에서는 중간에서 멈추고 짧은 조각이 사라진다. */
+  function factory(pen, time, x, y, w, copy, spotX) {
+    const born = phase(time, 1.2, 2.2)
+    if (born <= 0) return
+    const color = COPY[copy]
+    pen.save()
+    pen.globalAlpha = born
+    const top = mix(y - (P.narrow ? 44 : 48), y, born)
+    pen.strokeStyle = rgba(color, 0.9)
+    pen.lineWidth = 2
+    pen.beginPath()
+    for (let px = 0; px <= w; px += 1.5) pen.lineTo(x + px, top + 2 * Math.sin(px / 3.2))
+    pen.stroke()
+    const changed = copy === 1 && time > VARIANT
+    if (changed) {
+      pen.fillStyle = rgba(CHANGE, phase(time, VARIANT, VARIANT + 0.4))
+      pen.beginPath()
+      pen.arc(spotX, top, 3.6, 0, 7)
+      pen.fill()
+    }
+    const travel = RATE * 3
+    const first = START - travel + (copy * RATE) / 2
+    const k0 = Math.floor((time - first) / RATE)
+    for (let k = Math.max(0, k0 - 4); k <= k0; k++) {
+      const go = (time - first - k * RATE) / travel
+      if (go < 0) continue
+      const stops = copy === 1 && first + k * RATE + travel > VARIANT + 0.2
+      const end = stops ? (spotX - x) / w : 1
+      const pos = Math.min(go, end)
+      const over = go - end
+      const fade = over > 0 ? 1 - clamp(over / 0.22) : 1
+      const px = x + pos * w
+      // 자라는 단백질 사슬
+      const n = Math.round(pos * (P.narrow ? 6 : 8))
+      pen.fillStyle = rgba(color, stops ? 0.75 * fade : over > 0 ? 0 : 0.95)
+      const drop = stops && over > 0 ? 16 * (1 - fade) : 0
+      for (let i = 0; i < n; i++) {
+        pen.beginPath()
+        pen.arc(px + 2.6 * Math.sin(i * 1.7), top + 11 + 3.6 * i + drop, 2.2, 0, 7)
+        pen.fill()
+      }
+      pen.globalAlpha = born * fade * clamp(go * 6)
+      pen.fillStyle = '#c9b98f'
+      pen.strokeStyle = 'rgba(110,92,50,0.75)'
+      pen.lineWidth = 0.9
+      const s = P.narrow ? 0.8 : 1
+      pen.beginPath()
+      pen.ellipse(px, top - 6 * s, 10 * s, 7.4 * s, 0, 0, 7)
+      pen.fill()
+      pen.stroke()
+      pen.beginPath()
+      pen.ellipse(px, top + 4.4 * s, 8 * s, 4.4 * s, 0, 0, 7)
+      pen.fill()
+      pen.stroke()
+      pen.globalAlpha = born
+    }
+    pen.restore()
+  }
+
+  function cell(pen, time, view, index) {
+    const { L } = view
+    const { narrow, pitch, floor } = P
+    const c = P.cells[index]
+    // 유전자 이름표
+    const title = index ? [L('두 복사본이 모두', 'Gene that needs'), L('필요한 유전자', 'both copies')] : [L('한 복사본으로', 'Gene for which'), L('충분한 유전자', 'one copy is enough')]
+    const mid = c.x + c.w / 2
+    if (narrow) title.forEach((text, i) => label(pen, text, mid, 20 + 17 * i, { size: 13.5, weight: 600, align: 'center' }, view))
+    else label(pen, title.join(' '), mid, 22, { size: 14.5, weight: 600, align: 'center' }, view)
+    // 세포와 핵
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.18)'
+    pen.shadowBlur = 14
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(c.x, c.y, c.w, c.h, narrow ? 22 : 34)
+    pen.fill()
+    pen.restore()
+    pen.strokeStyle = rgba(DEEP, 0.4)
+    pen.lineWidth = 2.4
+    pen.stroke()
+    const ny = c.y + 10
+    const nh = narrow ? 74 : 82
+    pen.fillStyle = '#eaf0f1'
+    pen.beginPath()
+    pen.roundRect(c.x + 9, ny, c.w - 18, nh, narrow ? 16 : 26)
+    pen.fill()
+    pen.setLineDash([9, 4])
+    pen.strokeStyle = rgba(INK, 0.28)
+    pen.lineWidth = 1.2
+    pen.stroke()
+    pen.setLineDash([])
+
+    const gap = narrow ? 8 : 24
+    const hy = ny + (narrow ? 45 : 50)
+    const change = phase(time, VARIANT - 0.2, VARIANT + 0.5)
+    const lineY = hy + (narrow ? 66 : 70)
+    const xs = [mid - gap / 2 - P.helix, mid + gap / 2]
+    xs.forEach((x, copy) => {
+      const glow = copy === 1 ? motion.flash(time, VARIANT, 2.2) : 0
+      const spot = x + Math.round((P.helix * 0.45) / (narrow ? 4.4 : 5.2)) * (narrow ? 4.4 : 5.2)
+      if (glow > 0.01) {
+        pen.fillStyle = rgba(MARK, 0.9 * glow)
+        pen.beginPath()
+        pen.arc(spot, hy, 14, 0, 7)
+        pen.fill()
+      }
+      helix(pen, x, hy, P.helix, COPY[copy], copy ? change : 0)
+      label(pen, L(`복사본 ${copy + 1}`, `Copy ${copy + 1}`), x + P.helix / 2, hy - (narrow ? 18 : 22), { size: 12, align: 'center', color: rgba(COPY[copy].map((v) => v * 0.7)), weight: 600 }, view)
+      factory(pen, time, x, lineY, P.helix, copy, spot)
+    })
+
+    // 쌓인 단백질
+    const px = c.x + P.pileX
+    const wide = COLS * pitch
+    pen.strokeStyle = rgba(INK, 0.35)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.moveTo(px - 4, floor + 1)
+    pen.lineTo(px + wide + 4, floor + 1)
+    pen.stroke()
+    pen.globalAlpha = phase(time, 3.8, 4.6)
+    label(pen, L('단백질', 'Protein'), narrow ? c.x + c.w - 6 : px + wide + 12, floor - 3, { size: narrow ? 11.5 : 12.5, align: narrow ? 'right' : 'left' }, view)
+    pen.globalAlpha = 1
+    const rank = Array(COLS).fill(0)
+    for (const p of proteins) {
+      if (p.at > time) break
+      const stay = left(p, time)
+      if (stay <= 0) continue
+      const tx = px + (p.col + 0.5) * pitch
+      const ty = floor - (rank[p.col] + 0.5 * stay) * pitch
+      const go = phase(time, p.at, p.at + FLY)
+      const sx = xs[p.copy] + P.helix
+      const x = mix(sx, tx, go)
+      const y = mix(lineY + 14, ty, go * go)
+      protein(pen, x, y, pitch * 0.47 * mix(0.6, 1, go) * stay, COPY[p.copy], clamp(stay * 1.6))
+      rank[p.col] += stay
+    }
+
+    // 필요한 양
+    const show = phase(time, 5, 6)
+    if (show > 0) {
+      const y = floor - NEED[index] * pitch
+      const right = c.x + c.w - (narrow ? 6 : 16)
+      pen.globalAlpha = show
+      pen.strokeStyle = rgba(INK, 0.95)
+      pen.lineWidth = 1.8
+      pen.setLineDash([6, 4])
+      pen.beginPath()
+      pen.moveTo(px - (narrow ? 5 : 26), y)
+      pen.lineTo(mix(px, right, 1), y)
+      pen.stroke()
+      pen.setLineDash([])
+      const tx = narrow ? right : px + wide + 12
+      const align = narrow ? 'right' : 'left'
+      label(pen, L('필요한 양', narrow ? 'Needed' : 'Amount needed'), tx, y - 6, { size: narrow ? 11 : 12.5, weight: 600, align }, view)
+      // 두 복사본일 때와 한 복사본일 때의 판정
+      const full = phase(time, 11.6, 12.4) * (1 - phase(time, VARIANT + 0.2, VARIANT + 0.9))
+      const half = phase(time, 24, 24.8)
+      const enough = L('충분하다', 'Enough')
+      const short = L('모자란다', 'Not enough')
+      if (full > 0) {
+        pen.globalAlpha = full
+        label(pen, enough, tx, y + 17, { size: narrow ? 12 : 14, weight: 600, align, color: rgba(DEEP) }, view)
+      }
+      if (half > 0) {
+        pen.globalAlpha = half
+        label(pen, index ? short : enough, tx, y + 17, { size: narrow ? 12 : 14, weight: 600, align, color: rgba(index ? [178, 78, 56] : DEEP) }, view)
+      }
+      pen.globalAlpha = 1
+    }
+  }
+
+  function paint(pen, time, view) {
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    pen.textBaseline = 'alphabetic'
+    cell(pen, time, view, 0)
+    cell(pen, time, view, 1)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 408] : [722, 428]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 3.6) return L('우리는 유전자마다 두 복사본을 가진다. 하나는 아버지에게서, 하나는 어머니에게서 받았고, 두 복사본이 모두 단백질을 만든다.', 'We carry two copies of each gene, one from each parent. Both copies make protein.')
+      if (time < 6.8) return L('갈색 리보솜이 복사본에서 나온 가닥(mRNA)을 읽으며 지나갈 때마다 단백질이 하나씩 만들어진다.', 'Each time a ribosome (brown) reads along the mRNA strand from a copy, one protein is made.')
+      if (time < 10.4) return L('쌓인 높이가 세포 안에 있는 단백질의 양이다. 필요한 양은 유전자마다 다르다.', 'The height of the pile is the amount of protein in the cell. The amount needed differs from gene to gene.')
+      if (time < VARIANT - 0.2) return L('오래된 단백질이 분해되는 만큼 새로 만들어져 양이 일정하게 유지된다. 두 복사본이 모두 작동하면 두 유전자 모두 충분하다.', 'New protein replaces old protein, so the amount stays steady. With both copies working, both genes make enough.')
+      if (time < 19) return L('두 유전자에서 복사본 2의 글자 하나가 바뀌었다. 단백질을 만들다가 중간에 멈추고, 짧은 조각은 곧 사라진다.', 'In both genes, one letter of copy 2 has changed. Protein making stops partway, and the short piece soon disappears.')
+      if (time < 24) return L('복사본 1은 전과 같은 속도로 만든다. 단백질의 양은 절반으로 내려간다.', 'Copy 1 keeps making protein at the same pace. The amount falls to half.')
+      return L('왼쪽 유전자는 절반으로도 필요한 양을 채운다. 오른쪽 유전자는 절반으로는 모자라며, 이런 상태를 반수 불충분이라 한다.', 'For the gene on the left, half is still enough. For the gene on the right, half is too little. This is called haploinsufficiency.')
+    },
+    alt: ({ L }) => L('두 유전자에서 복사본 하나가 멈추어 단백질이 절반으로 줄어드는 애니메이션. 왼쪽 유전자는 절반으로도 필요한 양을 채우고, 오른쪽 유전자는 채우지 못한다.', 'Animation of two genes in which one copy stops and the protein falls to half. The left gene still has enough protein and the right gene does not.'),
+  })
+})()
+</script>
+</body>
+</html>

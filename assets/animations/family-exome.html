@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>네 식구의 엑솜을 견주어 신생변이를 찾는 과정</title>
+</head>
+<body>
+<noscript><img src="family-exome.png" alt="네 식구의 SCN2A 서열을 견주어 자녀에게만 있는 글자 하나를 찾은 모습" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 11장 '2012년, 네 편의 동시 발표'. 4인 가족의 엑솜 비교.
+ *
+ * 서열은 SCN2A의 실제 코딩 서열(NM_021007.3, 아미노산 1005~1017번)이다. 1013번 GGA가 TGA로 바뀌는
+ * 넌센스 신생변이(p.G1013X)는 Sanders et al. (2012)에서 보고된 두 변이 중 하나다.
+ * 아버지에게서 물려받은 1007번의 글자(GTG에서 GTA, 아미노산은 그대로 발린)와 읽은 조각의 배치는
+ * 설명을 위해 만든 것이다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  const SEQ = 'ATTGCTGTGGGAAGGATGCAGAAAGGAATCGATTTTGTT' // 1005~1017번 아미노산의 39글자
+  const CODE = { ATT: 'I', GCT: 'A', GTG: 'V', GGA: 'G', AGG: 'R', ATG: 'M', CAG: 'Q', AAA: 'K', ATC: 'I', GAT: 'D', TTT: 'F', GTT: 'V', TGA: null }
+  const OLD = 8 // 물려받은 글자의 자리(1007번 코돈의 셋째 글자, G에서 A)
+  const NEW = 24 // 신생변이의 자리(1013번 코돈의 첫째 글자, G에서 T)
+  const ROWS = 6
+  const ALIGN = [1.2, 7] // 조각이 제자리를 찾는 때
+  const SCAN = 8.4
+  const AT_OLD = [10.2, 15.2] // 물려받은 자리에 머무는 때
+  const AT_NEW = [17.4, 22.6]
+  const CHAIN = 24 // 두 복사본의 단백질을 보여 주는 때
+  const END = 32
+
+  const PEOPLE = [
+    { name: ['아버지', 'Father'], has: { [OLD]: 'A' } },
+    { name: ['어머니', 'Mother'], has: {} },
+    { name: ['자폐 진단을', 'Child with'], more: ['받은 자녀', 'autism'], short: ['자녀', 'Child'], shortMore: ['(자폐 진단)', '(autism)'], has: { [OLD]: 'A', [NEW]: 'T' }, focus: true },
+    { name: ['진단을 받지', 'Sibling'], more: ['않은 형제', 'without autism'], short: ['형제', 'Sibling'], shortMore: ['(진단 없음)', '(no autism)'], has: { [OLD]: 'A' } },
+  ]
+
+  // 사람마다 여섯 줄. 한 줄에는 조각 하나나 둘이 놓인다. 글자가 두 가지인 자리에서는 세 줄씩 나뉜다.
+  const reads = []
+  PEOPLE.forEach((person, who) => {
+    const random = seeded(11 + who * 7)
+    const variantRows = { [OLD]: [0, 2, 5], [NEW]: [1, 2, 4] }
+    if (who === 0) variantRows[OLD] = [1, 3, 4]
+    if (who === 3) variantRows[OLD] = [0, 3, 5]
+    for (let row = 0; row < ROWS; row++) {
+      // 두 조각의 경계는 살펴보는 두 자리를 피한다.
+      const cuts = [null, 12, 32, 18, null, 14]
+      const cut = cuts[(row + who * 2) % 6]
+      const spans = cut ? [[-3, cut - 1], [cut + 1, 42]] : [[-3, 42]]
+      for (const [a, b] of spans) {
+        const letters = {}
+        for (const at of [OLD, NEW]) if (person.has[at] && variantRows[at].includes(row) && at >= a && at <= b) letters[at] = person.has[at]
+        reads.push({ who, row, a, b, letters, at: mix(ALIGN[0], ALIGN[1] - 1.2, random()), dx: (random() - 0.5) * 190, dy: (random() - 0.5) * 90, turn: (random() - 0.5) * 0.9 })
+      }
+    }
+  })
+
+  let P
+  function setup({ narrow }) {
+    const W = narrow ? 350 : 722
+    const first = narrow ? 6 : 0 // 좁은 화면은 1007~1014번 코돈만 보인다
+    const count = narrow ? 24 : 39
+    const left = narrow ? 68 : 128
+    const u = narrow ? 11.5 : 15
+    const rowH = narrow ? 12.4 : 12.6
+    const top = narrow ? 66 : 62
+    const block = ROWS * rowH + (narrow ? 13 : 11)
+    const chainY = top + 4 * block + (narrow ? 34 : 26)
+    P = { W, H: chainY + (narrow ? 76 : 66), narrow, first, count, left, u, rowH, top, block, chainY }
+  }
+  const X = (i) => P.left + (i - P.first) * P.u
+
+  function text(pen, view, s, x, y, size, { weight = 400, color = rgba(INK), align = 'left' } = {}) {
+    pen.font = `${weight} ${size}px ${view.font}`
+    pen.textAlign = align
+    pen.fillStyle = color
+    pen.fillText(s, x, y)
+  }
+
+  function person(pen, x, y, s, color) {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.arc(x, y - 9 * s, 5.4 * s, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 8.5 * s, y - 2 * s, 17 * s, 15 * s, [8 * s, 8 * s, 2 * s, 2 * s])
+    pen.fill()
+  }
+
+  function tile(pen, view, letter, x, y, h, size) {
+    pen.fillStyle = rgba(BASE[letter])
+    pen.fillRect(x + 0.4, y, P.u - 0.8, h)
+    text(pen, view, letter, x + P.u / 2, y + h / 2 + size * 0.36, size, { weight: 600, color: '#fff', align: 'center' })
+  }
+
+  /** 살펴보는 자리. 두 번 멈추며 왼쪽에서 오른쪽으로 간다. */
+  function scanAt(time) {
+    const from = P.first
+    const to = P.first + P.count - 1
+    if (time < AT_OLD[0]) return mix(from, OLD, phase(time, SCAN, AT_OLD[0]))
+    if (time < AT_NEW[0]) return mix(OLD, NEW, phase(time, AT_OLD[1], AT_NEW[0]))
+    return NEW + 0 * to
+  }
+
+  /** 단백질 사슬. 읽은 코돈마다 아미노산 하나가 붙고, 멈춤 신호에서 끝난다. */
+  function chain(pen, time, view, y, copy, start) {
+    const { L } = view
+    const codons = []
+    for (let i = P.first; i < P.first + P.count; i += 3) {
+      const word = copy && i === NEW ? 'T' + SEQ.slice(i + 1, i + 3) : SEQ.slice(i, i + 3)
+      codons.push({ i, word, amino: CODE[word] })
+    }
+    const go = ((time - start) / 4.2) * codons.length
+    const r = P.narrow ? 11 : 11.5
+    let prev = null
+    for (let k = 0; k < codons.length && k < go; k++) {
+      const c = codons[k]
+      const x = X(c.i) + 1.5 * P.u
+      const grow = phase(go, k, k + 0.9)
+      if (prev !== null || k === 0) {
+        pen.strokeStyle = rgba(DEEP, 0.55)
+        pen.lineWidth = 3
+        pen.beginPath()
+        pen.moveTo(prev ?? X(P.first) - 6, y)
+        pen.lineTo(mix(prev ?? X(P.first) - 6, x, grow), y)
+        pen.stroke()
+      }
+      if (c.amino === null) {
+        // 멈춤 신호. 여기서 사슬이 끝난다.
+        pen.globalAlpha = grow
+        pen.fillStyle = rgba(BASE.T)
+        pen.fillRect(x - 2, y - 13, 4, 26)
+        text(pen, view, P.narrow ? L('멈춤', 'Stop') : L('여기서 멈춘다', 'Stops here'), x + 9, y + 4.5, P.narrow ? 11.5 : 13, { weight: 600, color: rgba([178, 78, 56]) })
+        pen.globalAlpha = 1
+        return
+      }
+      pen.fillStyle = '#fff'
+      pen.strokeStyle = rgba(DEEP)
+      pen.lineWidth = 1.6
+      pen.beginPath()
+      pen.arc(x, y, r * grow, 0, 7)
+      pen.fill()
+      pen.stroke()
+      if (grow > 0.6) text(pen, view, c.amino, x, y + 4.2, 12, { weight: 600, align: 'center' })
+      prev = x
+    }
+    if (go > codons.length) {
+      pen.strokeStyle = rgba(DEEP, 0.55)
+      pen.lineWidth = 3
+      pen.beginPath()
+      pen.moveTo(prev + r, y)
+      pen.lineTo(prev + r + 8, y)
+      pen.stroke()
+    }
+  }
+
+  function paint(pen, time, view) {
+    const { L } = view
+    const { W, H, narrow, left, u, rowH, top, block, count, first } = P
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    pen.textBaseline = 'alphabetic'
+    const right = left + count * u
+
+    // 사람과 흰 바탕
+    PEOPLE.forEach((p, who) => {
+      const y = top + who * block
+      pen.fillStyle = '#fff'
+      pen.beginPath()
+      pen.roundRect(left - 4, y - 3, right - left + 8, ROWS * rowH + 5, 4)
+      pen.fill()
+      const color = p.focus ? rgba(DEEP) : rgba(INK, 0.5)
+      const ink = p.focus ? rgba(DEEP) : rgba(INK)
+      const mid = y + (ROWS * rowH) / 2
+      if (narrow) {
+        person(pen, 32, y + 17, 0.95, color)
+        text(pen, view, L(...(p.short || p.name)), 32, y + 47, 12, { weight: 600, color: ink, align: 'center' })
+        if (p.shortMore) text(pen, view, L(...p.shortMore), 32, y + 61, 11, { color: ink, align: 'center' })
+      } else {
+        person(pen, 22, mid, 1.15, color)
+        text(pen, view, L(...p.name), 40, mid + (p.more ? -3 : 4), 12, { weight: 600, color: ink })
+        if (p.more) text(pen, view, L(...p.more), 40, mid + 12, 12, { weight: 600, color: ink })
+      }
+    })
+
+    // 견주는 자리의 노란 기둥
+    const scan = phase(time, SCAN - 0.4, SCAN)
+    const pos = scanAt(time)
+    if (scan > 0) {
+      pen.fillStyle = rgba(MARK, 0.62 * scan)
+      pen.fillRect(X(pos) - 1.5, top - 23, u + 3, 4 * block + 14)
+    }
+
+    // 기준 서열
+    const refY = top - 21
+    text(pen, view, L('SCN2A 유전자의 글자', 'Letters of the SCN2A gene'), left, refY - 9, 12.5, { weight: 600 })
+    for (let i = first; i < first + count; i++) {
+      text(pen, view, SEQ[i], X(i) + u / 2, refY + 11, narrow ? 12 : 13, { weight: 600, color: rgba(BASE[SEQ[i]]), align: 'center' })
+    }
+
+    // 읽은 조각
+    pen.save()
+    for (const r of reads) {
+      const go = phase(time, r.at, r.at + 1.2)
+      if (go <= 0) continue
+      const a = Math.max(r.a, first)
+      const b = Math.min(r.b, first + count - 1)
+      if (b < a) continue
+      const y = top + r.who * block + r.row * rowH
+      const x0 = X(a)
+      const w = (b - a + 1) * u
+      pen.save()
+      pen.globalAlpha = clamp(go * 1.6)
+      pen.translate(x0 + w / 2 + r.dx * (1 - go), y + r.dy * (1 - go))
+      pen.rotate(r.turn * (1 - go) * 0.4)
+      pen.translate(-x0 - w / 2, 0)
+      pen.fillStyle = 'rgba(214,224,226,0.72)'
+      pen.beginPath()
+      pen.roundRect(x0 + 0.5, 0.6, w - 1, rowH - 1.4, 2.5)
+      pen.fill()
+      for (let i = a; i <= b; i++) {
+        if (r.letters[i]) tile(pen, view, r.letters[i], X(i), 0.4, rowH - 1, 11)
+        else text(pen, view, SEQ[i], X(i) + u / 2, rowH - 2.6, 11, { color: rgba(INK, i === Math.round(pos) && scan > 0.5 ? 0.95 : 0.42), align: 'center' })
+      }
+      pen.restore()
+    }
+    pen.restore()
+
+    // 판정
+    const verdict = (from, to, at, lines) => {
+      const show = phase(time, from, from + 0.5) * (1 - phase(time, to, to + 0.4))
+      if (show <= 0) return
+      pen.globalAlpha = show
+      const size = narrow ? 12 : 13
+      pen.font = `600 ${size}px ${view.font}`
+      const w = Math.max(...lines.map(([s]) => pen.measureText(s).width)) + 20
+      const h = 10 + 17 * lines.length
+      const x = Math.max(4, Math.min(W - w - 4, X(at) + u / 2 - w / 2))
+      const y = P.chainY - 14
+      pen.fillStyle = '#fff'
+      pen.beginPath()
+      pen.roundRect(x, y, w, h, 5)
+      pen.fill()
+      lines.forEach(([s, color], i) => text(pen, view, s, x + w / 2, y + 18 + 17 * i, size, { weight: 600, align: 'center', color }))
+      pen.globalAlpha = 1
+    }
+    verdict(AT_OLD[0] + 0.6, AT_OLD[1] - 0.2, OLD, [[L('아버지에게도 있다', 'Also in the father'), rgba(INK)], [L('물려받은 변이', 'Inherited variant'), rgba(INK)]])
+    verdict(AT_NEW[0] + 0.6, AT_NEW[1] + 0.4, NEW, [[L('부모와 형제에게는 없다', 'Not in parents or sibling'), rgba(INK)], [L('신생변이', 'De novo variant'), rgba(DEEP)]])
+
+    // 두 복사본에서 만들어지는 단백질
+    const show = phase(time, CHAIN - 0.6, CHAIN)
+    if (show > 0) {
+      const y = P.chainY
+      const gap = narrow ? 40 : 34
+      pen.globalAlpha = show
+      const name = [L('G 복사본의 단백질', 'Protein, copy G'), L('T 복사본의 단백질', 'Protein, copy T')]
+      const small = [L('G 복사본', 'Copy G'), L('T 복사본', 'Copy T')]
+      const rest = [L('단백질', 'protein'), L('단백질', 'protein')]
+      for (const c of [0, 1]) {
+        if (narrow) {
+          text(pen, view, small[c], 4, y + gap * c - 2, 11.5, { weight: 600 })
+          text(pen, view, rest[c], 4, y + gap * c + 12, 11.5, { weight: 600 })
+        } else text(pen, view, name[c], 14, y + gap * c + 4.5, 12.5, { weight: 600 })
+        chain(pen, time, view, y + gap * c, c, CHAIN)
+      }
+      pen.globalAlpha = 1
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size(view) {
+      setup(view)
+      return [P.W, P.H]
+    },
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SCAN) return L('네 식구의 엑솜을 짧은 조각으로 읽어 같은 자리끼리 맞춘다. 한 자리를 여러 번 읽으므로 두 복사본의 글자가 모두 나온다.', 'The exomes of four family members are read as short pieces and lined up. Each position is read many times, so letters from both copies appear.')
+      if (time < AT_OLD[1]) return L('자녀의 조각 절반이 A다. 아버지에게도 같은 글자가 있으므로 물려받은 변이이고, 형제도 함께 받았다.', 'Half of the child’s pieces show A. The father has the same letter, so this variant is inherited, and the sibling inherited it too.')
+      if (time < CHAIN - 0.6) return L('이 자리의 T는 자녀에게만 있다. 부모에게 없던 글자가 새로 생긴 신생변이다.', 'The T at this position is in one child only. Neither parent has it. It is a new, de novo variant.')
+      return L('글자 하나가 T로 바뀌어 단백질을 끝내라는 신호(TGA)가 되었다. 신생변이는 형제에게도 다른 자리에 생기므로, 여러 가족을 모아 같은 유전자에 거듭 나타나는지 살핀다.', 'The change to T makes a stop signal (TGA). Siblings also have de novo variants at other places, so researchers check whether the same gene is hit again in other families.')
+    },
+    alt: ({ L }) => L('네 식구의 SCN2A 서열을 견주는 애니메이션. 한 자리의 글자는 아버지에게서 물려받은 것이고, 다른 한 자리의 T는 자폐 진단을 받은 자녀에게만 있는 신생변이이며 단백질을 중간에 멈추게 한다.', 'Animation comparing SCN2A sequence in four family members. One variant is inherited from the father. A T at another position is found only in the child with an autism diagnosis and stops the protein early.'),
+  })
+})()
+</script>
+</body>
+</html>
