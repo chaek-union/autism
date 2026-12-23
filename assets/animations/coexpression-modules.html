@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>함께 오르내리는 유전자가 모듈로 묶이는 과정</title>
+</head>
+<body>
+<noscript><img src="coexpression-modules.png" alt="여러 뇌 조직 시료에서 발현이 함께 오르내리는 유전자들이 두 모듈로 묶인다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 27장. 공발현과 모듈.
+ *
+ * 뇌 조직 시료 12개에서 유전자 A, B, C의 mRNA를 센다. A와 B는 함께 오르내리고 A와 C는 엇갈린다.
+ * 유전자 18개의 모든 쌍을 같은 방법으로 견주고(피어슨 상관), 닮은 것끼리 묶는다(평균 연결 군집).
+ * 발현값은 모의 데이터이고 상관과 묶음은 아래 코드가 실제로 계산한다. 기능은 묶은 뒤에 붙인다.
+ */
+(() => {
+  const { mix, phase, seeded, clamp } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const BLUE = [92, 126, 178]
+  const PURPLE = [150, 112, 168]
+  const GREY = [128, 146, 148]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const tint = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+
+  /* ---- 모의 발현값 ---- */
+  const N = 12
+  const G = 18
+  const random = seeded(27)
+  const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
+  // 두 무늬는 서로 거의 무관하게 골랐다.
+  const WAVE = [
+    [0.3, 1.2, -0.7, 0.6, -1.4, -0.3, 1.5, 0.2, -1.1, 0.9, -0.9, 0.4],
+    [-1.1, 0.5, 1.3, -0.6, -0.4, 1.4, 0.1, -1.3, 0.7, 0.9, -0.2, -1.2],
+  ]
+  // 0과 1은 무늬를 따르는 유전자, 2는 저마다 따로 움직이는 유전자
+  const KIND = [0, 0, 1, 2, 1, 0, 1, 0, 2, 0, 1, 2, 0, 1, 2, 1, 0, 2]
+  const LEVEL = KIND.map((k) =>
+    Array.from({ length: N }, (_, s) => {
+      const z = k === 2 ? 1.05 * normal() : WAVE[k][s] + 0.36 * normal()
+      return Math.max(1, Math.min(7, Math.round((4 + 1.95 * z) * 1) || 1))
+    })
+  )
+  const NAME = Array.from({ length: G }, (_, i) => String.fromCharCode(65 + i))
+  function pearson(a, b) {
+    const m = (v) => v.reduce((x, y) => x + y) / v.length
+    const [ma, mb] = [m(a), m(b)]
+    let ab = 0, aa = 0, bb = 0
+    a.forEach((v, i) => {
+      ab += (v - ma) * (b[i] - mb)
+      aa += (v - ma) ** 2
+      bb += (b[i] - mb) ** 2
+    })
+    return ab / Math.sqrt(aa * bb)
+  }
+  const R = LEVEL.map((a) => LEVEL.map((b) => pearson(a, b)))
+  /** 평균 연결 군집. 평균 상관이 CUT보다 낮으면 더 합치지 않는다. */
+  const CUT = 0.55
+  let sets = LEVEL.map((_, i) => [i])
+  for (;;) {
+    let best = [CUT, -1, -1]
+    for (let i = 0; i < sets.length; i++)
+      for (let j = i + 1; j < sets.length; j++) {
+        let s = 0
+        for (const a of sets[i]) for (const b of sets[j]) s += R[a][b]
+        s /= sets[i].length * sets[j].length
+        if (s > best[0]) best = [s, i, j]
+      }
+    if (best[1] < 0) break
+    sets[best[1]] = [...sets[best[1]], ...sets[best[2]]].sort((a, b) => a - b)
+    sets.splice(best[2], 1)
+  }
+  const MODULE = sets.filter((s) => s.length >= 4).sort((a, b) => a[0] - b[0])
+  const LOOSE = LEVEL.map((_, i) => i).filter((i) => !MODULE.some((m) => m.includes(i)))
+  const HUE = [BLUE, PURPLE]
+  const colorOf = (i) => HUE[MODULE.findIndex((m) => m.includes(i))] ?? GREY
+  const PAIRS = []
+  for (let i = 0; i < G; i++) for (let j = i + 1; j < G; j++) PAIRS.push([i, j])
+
+  /* ---- 시각(초) ---- */
+  const COUNT = [0.6, 3.6] // A, B의 mRNA를 세는 때
+  const LINE = [6.6, 7.6]
+  const OVER = 8 // B가 A 위로
+  const THIRD = 10.8 // C
+  const OVER2 = 13.4
+  const SHRINK = 17
+  const SWEEP = [19.4, 23.6]
+  const GROUP = 24.2
+  const NAMED = 28.6
+  const END = 32
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 560, card: [{ x: 10, y: 34, w: 330, h: 206 }, { x: 10, y: 268, w: 330, h: 206 }], pad: 14, tissue: 512, grid: { x: 10, y: 36, cols: 3, w: 104, h: 72, px: 113, py: 85 },
+          panel: [{ x: 10, y: 34, w: 330, h: 168 }, { x: 10, y: 242, w: 330, h: 168 }], loose: { x: 10, y: 472, w: 75, h: 66, px: 255 / (LOOSE.length - 1) }, narrow, font }
+      : { W: 722, H: 446, card: [{ x: 18, y: 34, w: 686, h: 158 }, { x: 18, y: 222, w: 686, h: 158 }], pad: 30, tissue: 414, grid: { x: 18, y: 38, cols: 6, w: 106, h: 112, px: 116, py: 134 },
+          panel: [{ x: 18, y: 38, w: 334, h: 244 }, { x: 370, y: 38, w: 334, h: 244 }], loose: { x: 18, y: 338, w: 162, h: 86, px: (686 - 162) / (LOOSE.length - 1) }, narrow, font }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function paper(pen, b, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(b.x, b.y, b.w, b.h, 4)
+    pen.fill()
+    pen.restore()
+  }
+  /** mRNA 한 가닥 */
+  function strand(pen, x, y, w, color, alpha) {
+    if (alpha <= 0) return
+    pen.strokeStyle = rgba(color, alpha)
+    pen.lineWidth = 2.6
+    pen.lineCap = 'round'
+    pen.beginPath()
+    for (let i = 0; i <= 12; i++) {
+      const px = x - w / 2 + (w * i) / 12
+      const py = y + 1.9 * Math.sin((i / 12) * Math.PI * 4)
+      i ? pen.lineTo(px, py) : pen.moveTo(px, py)
+    }
+    pen.stroke()
+  }
+  /** 뇌 조직 조각 */
+  function tissue(pen, x, y, s, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.fillStyle = 'rgb(222,184,172)'
+    pen.strokeStyle = 'rgb(176,128,116)'
+    pen.lineWidth = 1.1
+    pen.beginPath()
+    pen.moveTo(-10, 7)
+    pen.bezierCurveTo(-13, 1, -11, -8, -5, -7)
+    pen.bezierCurveTo(-3, -10, 3, -10, 4, -6)
+    pen.bezierCurveTo(10, -8, 13, 0, 10, 7)
+    pen.closePath()
+    pen.fill()
+    pen.stroke()
+    pen.beginPath()
+    pen.moveTo(-5, -7)
+    pen.quadraticCurveTo(-3, -2, -5, 1)
+    pen.moveTo(4, -6)
+    pen.quadraticCurveTo(3, -2, 5, 1)
+    pen.stroke()
+    pen.restore()
+  }
+
+  // 상자 b 안에서 시료 s의 가로 자리, 발현 v의 세로 자리
+  const sx = (b, s, pad) => b.x + pad + ((b.w - 2 * pad) * (s + 0.5)) / N
+  const sy = (b, v, top, low) => b.y + b.h - low - ((b.h - top - low) * v) / 7
+
+  function line(pen, b, gene, color, alpha, { pad, top, low, grown = 1, width = 2.2, dot = 0 }) {
+    if (alpha <= 0 || grown <= 0) return
+    const at = (s) => [sx(b, s, pad), sy(b, LEVEL[gene][s], top, low)]
+    const last = (N - 1) * grown
+    pen.strokeStyle = rgba(color, alpha)
+    pen.lineWidth = width
+    pen.lineJoin = 'round'
+    pen.lineCap = 'round'
+    pen.beginPath()
+    pen.moveTo(...at(0))
+    for (let s = 1; s < N; s++) {
+      if (s <= last) pen.lineTo(...at(s))
+      else {
+        const f = last - (s - 1)
+        if (f > 0) pen.lineTo(mix(at(s - 1)[0], at(s)[0], f), mix(at(s - 1)[1], at(s)[1], f))
+        break
+      }
+    }
+    pen.stroke()
+    if (dot > 0)
+      for (let s = 0; s <= last + 0.01; s++) {
+        pen.fillStyle = rgba(color, alpha)
+        pen.beginPath()
+        pen.arc(...at(s), dot, 0, Math.PI * 2)
+        pen.fill()
+      }
+  }
+  const big = () => ({ pad: P.pad, top: 34, low: 10 })
+
+  /** 큰 카드에 쌓이는 mRNA */
+  function pile(pen, b, gene, color, time, from, alpha) {
+    const o = big()
+    for (let s = 0; s < N; s++) {
+      const t = from + 0.2 * s
+      for (let k = 1; k <= LEVEL[gene][s]; k++) {
+        const go = phase(time, t + 0.05 * k, t + 0.05 * k + 0.35)
+        strand(pen, sx(b, s, o.pad), sy(b, k, o.top, o.low) + 2 - 12 * (1 - go), P.narrow ? 16 : 30, color, go * alpha)
+      }
+    }
+  }
+  /** 두 유전자의 차이 */
+  function gaps(pen, b, g1, g2, grown) {
+    if (grown <= 0) return
+    const o = big()
+    const w = P.narrow ? 12 : 20
+    for (let s = 0; s < N; s++) {
+      const a = sy(b, LEVEL[g1][s], o.top, o.low)
+      const c = sy(b, LEVEL[g2][s], o.top, o.low)
+      const show = clamp(grown * N - s)
+      if (a === c || !show) continue
+      pen.fillStyle = rgba(MARK, 0.85 * show)
+      pen.fillRect(sx(b, s, o.pad) - w / 2, Math.min(a, c), w, Math.abs(a - c))
+    }
+  }
+
+  const cell = (i) => {
+    const g = P.grid
+    return { x: g.x + (i % g.cols) * g.px, y: g.y + Math.floor(i / g.cols) * g.py, w: g.w, h: g.h }
+  }
+  const blend = (a, b, t) => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), w: mix(a.w, b.w, t), h: mix(a.h, b.h, t) })
+
+  function opening(pen, time, L) {
+    const away = 1 - phase(time, SHRINK, SHRINK + 0.7)
+    if (away <= 0) return
+    const [top, low] = P.card
+    const o = big()
+    pen.save()
+    pen.globalAlpha = away
+    const swap = phase(time, THIRD - 0.5, THIRD)
+    const lines = phase(time, ...LINE)
+    const over = phase(time, OVER, OVER + 1.2)
+    const third = phase(time, THIRD + 3 - 0.7, THIRD + 3)
+    const over2 = phase(time, OVER2 + 0.5, OVER2 + 1.5)
+    paper(pen, top, phase(time, 0, 0.5))
+    paper(pen, low, phase(time, 0.2, 0.7))
+    const thin = 1 - 0.8 * phase(time, LINE[0], LINE[1])
+    pile(pen, top, 0, TEAL, time, COUNT[0], mix(thin, 0, over))
+    gaps(pen, top, 0, 1, phase(time, OVER + 1.2, OVER + 2.2))
+    line(pen, top, 0, TEAL, 1, { ...o, grown: lines, dot: 3 })
+    // B는 아래 카드에서 세고, 선이 되어 위로 올라간다.
+    pile(pen, low, 1, BLUE, time, COUNT[1] - 0.6, thin * (1 - over))
+    const bBox = blend(low, top, over)
+    line(pen, bBox, 1, BLUE, 1, { ...o, grown: lines, dot: 3 })
+    // C
+    if (swap > 0) {
+      pile(pen, low, 2, PURPLE, time, THIRD - 0.2, mix(1, 0.2, third) * (1 - over2))
+      gaps(pen, low, 0, 2, phase(time, OVER2 + 1.5, OVER2 + 2.5))
+      line(pen, low, 2, PURPLE, 1, { ...o, grown: third, dot: 3 })
+      if (over2 > 0) line(pen, blend(top, low, over2), 0, TEAL, 1, { ...o, dot: 3 })
+    }
+    const ty = 22
+    const named = phase(time, 0.2, 0.7)
+    const A = L('유전자 A', 'Gene A')
+    text(pen, top.x + 12, top.y + ty, A, named, { size: 13.5, color: TEAL })
+    pen.font = `600 13.5px ${P.font}`
+    const step = pen.measureText(A).width + 14
+    const label = (b, i, x, a, c) => text(pen, b.x + 12 + x, b.y + ty, L(`유전자 ${NAME[i]}`, `Gene ${NAME[i]}`), a, { size: 13.5, color: c })
+    label(blend(low, top, over), 1, step * over, named, [66, 98, 150])
+    label(low, 0, 0, over2, TEAL)
+    label(low, 2, step * over2, swap, [118, 80, 138])
+    const right = (b, str, a) => text(pen, b.x + b.w - 12, b.y + ty, str, a, { size: 13.5, align: 'right' })
+    right(top, L('함께 오르내림', 'Rise and fall together'), phase(time, OVER + 2, OVER + 2.5))
+    right(low, L('따로 움직임', 'Move separately'), phase(time, OVER2 + 2.3, OVER2 + 2.8))
+    text(pen, top.x + 2, top.y - 11, L('mRNA의 양', 'Amount of mRNA'), named, { size: 12, weight: 400 })
+    text(pen, top.x + top.w, top.y - 11, L('모의 데이터', 'Simulated data'), named, { size: 11.5, weight: 400, align: 'right' })
+    for (let s = 0; s < N; s++) {
+      const lit = Math.max(...[COUNT[0], COUNT[1] - 0.6, THIRD - 0.2].map((f) => phase(time, f + 0.2 * s - 0.05, f + 0.2 * s) * (1 - phase(time, f + 0.2 * s + 0.3, f + 0.2 * s + 0.5))))
+      const x = sx(low, s, P.pad)
+      if (lit > 0) {
+        pen.fillStyle = rgba(MARK, 0.8 * lit)
+        pen.beginPath()
+        pen.arc(x, P.tissue - 14, P.narrow ? 13 : 17, 0, Math.PI * 2)
+        pen.fill()
+      }
+      tissue(pen, x, P.tissue - 14, P.narrow ? 0.95 : 1.25, phase(time, 0.05 * s, 0.05 * s + 0.4))
+    }
+    text(pen, P.W / 2, P.tissue + 19, L('뇌 조직 시료 12개', '12 brain tissue samples'), named, { align: 'center' })
+    pen.restore()
+  }
+
+  function many(pen, time, L) {
+    const start = phase(time, SHRINK + 0.2, SHRINK + 1.4)
+    if (start <= 0) return
+    const { panel, loose, narrow } = P
+    const group = phase(time, GROUP, GROUP + 0.8)
+    const near = narrow ? 7 : 10
+    const small = { pad: near, top: narrow ? 22 : 28, low: narrow ? 6 : 10 }
+    const wide = { pad: narrow ? 12 : 14, top: 34, low: narrow ? 28 : 36 }
+
+    // 묶일 자리
+    MODULE.forEach((m, n) => {
+      const b = panel[n]
+      paper(pen, b, group)
+      const full = phase(time, GROUP + 2.6, GROUP + 3.2)
+      for (let s = 0; s < N; s++) tissue(pen, sx(b, s, wide.pad), b.y + b.h - (narrow ? 14 : 18), narrow ? 0.7 : 0.8, group)
+      const tag = phase(time, NAMED, NAMED + 0.6)
+      const c = tint(HUE[n], INK, 0.3)
+      text(pen, b.x + 2, b.y - 11, L(`모듈 ${n + 1}`, `Module ${n + 1}`), group, { size: 14, color: c })
+      const job = n ? L('면역 관련 유전자가 많다', 'Many immune genes') : L('시냅스 관련 유전자가 많다', 'Many synapse genes')
+      text(pen, b.x + b.w, b.y - 11, job, tag, { size: 13, align: 'right', color: c })
+      text(pen, b.x + 12, b.y + 21, L('유전자 ', 'Genes ') + m.map((i) => NAME[i]).join(' '), full, { size: 12, color: c })
+    })
+    text(pen, loose.x + 2, loose.y - 12, L('어느 모듈에도 들지 않은 유전자', 'Genes in neither module'), phase(time, GROUP + 1.6, GROUP + 2.2), { size: 12.5, color: [92, 108, 110] })
+    text(pen, P.W - P.grid.x - 2, loose.y - 12, L('모의 데이터', 'Simulated data'), phase(time, GROUP + 1.6, GROUP + 2.2), { size: 11.5, weight: 400, align: 'right' })
+
+    // 견주는 두 장
+    const sweep = clamp((time - SWEEP[0]) / (SWEEP[1] - SWEEP[0]))
+    const seen = Math.min(PAIRS.length, Math.floor(PAIRS.length * sweep ** 1.7) + (sweep > 0 ? 1 : 0))
+    const now = sweep > 0 && sweep < 1 ? PAIRS[seen - 1] : []
+    const count = phase(time, SWEEP[0] - 0.4, SWEEP[0]) * (1 - phase(time, GROUP - 0.2, GROUP + 0.2))
+    const before = phase(time, SHRINK + 1, SHRINK + 1.6) * (1 - group)
+    text(pen, P.grid.x + 2, P.grid.y - 13, L(`유전자 ${G}개`, `${G} genes`), before, { size: 13.5 })
+    text(pen, P.W - P.grid.x, P.grid.y - 13, L(`견준 쌍 ${seen}개`, `${seen} pairs compared`), count, { size: 13.5, align: 'right', color: TEAL })
+
+    for (let i = 0; i < G; i++) {
+      const mod = MODULE.findIndex((m) => m.includes(i))
+      const order = mod < 0 ? LOOSE.indexOf(i) : MODULE[mod].indexOf(i)
+      const t0 = GROUP + 0.5 + (mod < 0 ? 1 : mod * 0.6) + 0.16 * order
+      const go = phase(time, t0, t0 + 1.1)
+      const home = cell(i)
+      const goal = mod < 0 ? { x: loose.x + loose.px * order, y: loose.y, w: loose.w, h: loose.h } : panel[mod]
+      const early = i < 3
+      const come = early ? start : phase(time, SHRINK + 0.8 + 0.05 * i, SHRINK + 1.3 + 0.05 * i)
+      const from = early ? P.card[i === 2 ? 1 : 0] : home
+      const b = blend(blend(from, home, early ? start : 1), goal, go)
+      const inside = mod < 0 ? small : { pad: mix(small.pad, wide.pad, go), top: mix(small.top, wide.top, go), low: mix(small.low, wide.low, go) }
+      const o = early ? { pad: mix(P.pad, inside.pad, start), top: mix(34, inside.top, start), low: mix(10, inside.low, start) } : inside
+      const gone = mod < 0 ? 0 : phase(time, t0 + 0.5, t0 + 1.1)
+      paper(pen, b, (early ? phase(time, SHRINK + 0.3, SHRINK + 0.8) : come) * (1 - gone))
+      if (now.includes(i)) {
+        pen.strokeStyle = rgba(MARK, 1)
+        pen.lineWidth = 4
+        pen.beginPath()
+        pen.roundRect(b.x, b.y, b.w, b.h, 4)
+        pen.stroke()
+      }
+      const plain = early ? tint([TEAL, BLUE, PURPLE][i], INK, 0.75 * start) : tint(GREY, INK, 0.5)
+      line(pen, b, i, tint(plain, colorOf(i), go), mod < 0 ? come : mix(come, 0.85, go), { ...o, width: narrow ? 1.8 : 2 })
+      text(pen, b.x + 8, b.y + (narrow ? 15 : 19), NAME[i], come * (1 - gone), { size: 12.5 })
+    }
+  }
+
+  function paint(pen, time, { L }) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    opening(pen, time, L)
+    many(pen, time, L)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 560] : [722, 446]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < LINE[0]) return L('뇌 조직 시료마다 유전자의 mRNA가 얼마나 있는지 센다. mRNA가 많으면 그 유전자의 발현이 높다.', 'The mRNA of each gene is counted in every brain tissue sample. More mRNA means higher expression.')
+      if (time < THIRD - 0.4) return L('유전자 A가 높은 시료에서는 B도 높고, A가 낮은 시료에서는 B도 낮다. 두 유전자는 공발현한다.', 'Where gene A is high, B is high too. Where A is low, so is B. The two genes are co-expressed.')
+      if (time < SHRINK) return L('유전자 C는 A와 다른 시료에서 높다. 노란 칸은 두 유전자가 어긋난 정도다.', 'Gene C is high in different samples from A. The yellow bars show how far apart the two genes are.')
+      if (time < GROUP) return L('유전자 18개를 둘씩 모두 견주어, 함께 오르내리는 정도를 쌍마다 계산한다.', 'All 18 genes are compared two at a time, and how closely each pair moves together is calculated.')
+      if (time < NAMED) return L('오르내림이 닮은 유전자끼리 한 묶음이 된다. 이 묶음이 모듈이다.', 'Genes that rise and fall alike gather into one group. This group is a module.')
+      return L('기능을 모른 채 오르내림만 보고 묶었는데, 묶고 나서 기능을 찾아보면 한 모듈에 비슷한 일을 하는 유전자가 많다.', 'The genes were grouped only by how they rise and fall. Looking up their functions afterwards shows that a module often holds genes with similar roles.')
+    },
+    alt: ({ L }) =>
+      L(
+        '뇌 조직 시료 12개에서 유전자 18개의 발현을 견준다. 발현이 함께 오르내리는 유전자들이 두 모듈로 묶이고, 한 모듈에는 시냅스 관련 유전자가, 다른 모듈에는 면역 관련 유전자가 많다. 나머지 유전자는 어느 모듈에도 들지 않는다.',
+        'The expression of 18 genes is compared across 12 brain tissue samples. Genes that rise and fall together form two modules, one with many synapse genes and one with many immune genes. The remaining genes belong to neither.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

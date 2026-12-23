@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>두 모듈의 발현이 집단 사이에서 반대 방향으로 다른 모습</title>
+</head>
+<body>
+<noscript><img src="module-directions.png" alt="자폐 진단군의 평균은 뉴런-시냅스 모듈에서 낮고 면역-교세포 모듈에서 높으며, 두 집단의 사람들은 서로 겹친다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 27장. 자폐 진단군과 대조군의 두 모듈(Voineagu et al. 2011).
+ *
+ * 한 사람의 뇌 조직에서 모듈에 든 유전자들의 발현을 재고 평균을 내어 그 사람의 높이로 삼는다.
+ * 대조군과 자폐 진단군이 두 모듈에 저마다 선다. 피질 시료가 품질 기준을 통과한 사람은 두 집단에서 16명씩이다. 집단의 평균은 반대 방향으로 다르지만 사람들은 겹친다.
+ * 차이의 방향은 본문의 연구를 따르고, 사람마다의 값은 모의 데이터다. 평균은 아래 코드에서 계산한다.
+ */
+(() => {
+  const { mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const BLUE = [92, 126, 178]
+  const PURPLE = [150, 112, 168]
+  const AUT = [58, 142, 128]
+  const CON = [140, 156, 158]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const tint = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+  const avg = (v) => v.reduce((a, b) => a + b, 0) / v.length
+
+  /* ---- 모의 값. 0은 낮음, 1은 높음 ---- */
+  const random = seeded(2011)
+  const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
+  const COUNT = [16, 16] // 대조군, 자폐 진단군
+  const GENES = 8
+  const CENTER = [[0.6, 0.44], [0.4, 0.56]] // 모듈마다 두 집단
+  // 집단마다 고른 분위에 흔들림을 조금 더해, 우연히 한쪽으로 쏠린 모양이 되지 않게 한다.
+  const quant = (p) => {
+    let lo = -4, hi = 4
+    const cdf = (x) => 1 / (1 + Math.exp(-1.702 * x))
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; cdf(m) < p ? (lo = m) : (hi = m) }
+    return lo
+  }
+  const VALUE = CENTER.map((pair) =>
+    pair.map((c, g) => {
+      const v = Array.from({ length: COUNT[g] }, (_, i) => c + 0.125 * quant((i + 0.5) / COUNT[g]) + 0.012 * normal())
+      for (let i = v.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1))
+        ;[v[i], v[j]] = [v[j], v[i]]
+      }
+      return v
+    })
+  )
+  const MEAN = VALUE.map((m) => m.map(avg))
+  // 첫 사람의 유전자별 발현. 평균이 그 사람의 값이 되게 맞춘다.
+  const FIRST = VALUE.map((m) => {
+    const raw = Array.from({ length: GENES }, () => 0.1 * normal())
+    const c = avg(raw)
+    return raw.map((r) => m[0][0] + r - c)
+  })
+
+  /* ---- 시각(초) ---- */
+  const BARS = 1
+  const AVG = 4.2
+  const STAND = 6.4
+  const REST = [8.4, 11.2] // 대조군, 자폐 진단군
+  const MEANS = 14.8
+  const DIFF = [17, 19.6]
+  const MIX = 22.6
+  const LAST = 27
+  const END = 32
+
+  let P
+  function setup({ narrow, font }) {
+    const h = narrow ? 252 : 318
+    P = narrow
+      ? { W: 350, H: 636, box: [{ x: 10, y: 48, w: 330, h }, { x: 10, y: 360, w: 330, h }], size: 23, narrow, font }
+      : { W: 722, H: 420, box: [{ x: 18, y: 58, w: 334, h }, { x: 370, y: 58, w: 334, h }], size: 27, narrow, font }
+    // 겹치지 않게 옆으로 비켜 선다.
+    P.spot = VALUE.map((m, n) =>
+      m.map((list, g) => {
+        const b = P.box[n]
+        const cx = b.x + b.w * (g ? 0.76 : 0.33)
+        const put = []
+        const spot = []
+        list.map((v, i) => [v, i]).sort((a, c) => a[0] - c[0]).forEach(([v, i]) => {
+          const y = high(b, v)
+          for (let k = 0; ; k++) {
+            const x = cx + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (P.size * 0.3)
+            if (put.every((q) => Math.abs(q.x - x) > P.size * 0.56 || Math.abs(q.y - y) > P.size * 1.02)) {
+              put.push({ x, y })
+              spot[i] = { x, y }
+              break
+            }
+          }
+        })
+        return spot
+      })
+    )
+  }
+  const high = (b, v) => b.y + b.h - 34 - (b.h - 46) * v
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  /** 사람 하나. y가 몸의 가운데다 */
+  function person(pen, x, y, h, color, alpha, glow = 0) {
+    if (alpha <= 0) return
+    const body = () => {
+      pen.beginPath()
+      pen.arc(x, y - h * 0.32, h * 0.17, 0, Math.PI * 2)
+      pen.roundRect(x - h * 0.23, y - h * 0.1, h * 0.46, h * 0.6, [h * 0.2, h * 0.2, h * 0.05, h * 0.05])
+    }
+    body()
+    if (glow > 0) {
+      pen.strokeStyle = rgba(MARK, glow * alpha)
+      pen.lineWidth = 7
+      pen.lineJoin = 'round'
+      pen.stroke()
+    }
+    pen.strokeStyle = rgba([255, 255, 255], alpha)
+    pen.lineWidth = 1.6
+    if (!glow) pen.stroke()
+    pen.fillStyle = rgba(color, alpha)
+    pen.fill()
+  }
+
+  /** 두 뉴런이 시냅스로 맞닿은 모습 */
+  function neurons(pen, x, y) {
+    pen.strokeStyle = pen.fillStyle = rgba(BLUE, 1)
+    pen.lineCap = 'round'
+    pen.lineWidth = 1.8
+    const soma = (sx, dir) => {
+      pen.beginPath()
+      pen.arc(sx, y, 5.5, 0, Math.PI * 2)
+      pen.fill()
+      pen.beginPath()
+      for (const [dx, dy] of [[-10, -8], [-12, 1], [-9, 8]]) {
+        pen.moveTo(sx, y)
+        pen.lineTo(sx + dx * dir, y + dy)
+      }
+      pen.stroke()
+    }
+    soma(x + 13, 1)
+    soma(x + 55, -1)
+    pen.beginPath()
+    pen.moveTo(x + 13, y)
+    pen.lineTo(x + 32, y)
+    pen.stroke()
+    pen.beginPath()
+    pen.arc(x + 33, y, 3.6, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.arc(x + 42.5, y, 5, Math.PI * 0.62, Math.PI * 1.38)
+    pen.stroke()
+    pen.beginPath()
+    pen.moveTo(x + 38, y)
+    pen.lineTo(x + 52, y)
+    pen.stroke()
+  }
+  /** 미세아교세포와 성상세포 */
+  function glia(pen, x, y) {
+    pen.strokeStyle = pen.fillStyle = rgba(PURPLE, 1)
+    pen.lineCap = 'round'
+    pen.lineWidth = 1.5
+    const arms = (cx, n, r, fork, turn) => {
+      for (let i = 0; i < n; i++) {
+        const a = turn + (i / n) * Math.PI * 2
+        const [ex, ey] = [cx + r * Math.cos(a), y + r * Math.sin(a)]
+        pen.beginPath()
+        pen.moveTo(cx, y)
+        pen.lineTo(ex, ey)
+        if (fork)
+          for (const d of [-0.6, 0.6]) {
+            pen.moveTo(ex, ey)
+            pen.lineTo(ex + 4 * Math.cos(a + d), ey + 4 * Math.sin(a + d))
+          }
+        pen.stroke()
+      }
+    }
+    arms(x + 13, 6, 8, true, 0.3)
+    pen.beginPath()
+    pen.ellipse(x + 13, y, 5, 4, 0.4, 0, Math.PI * 2)
+    pen.fill()
+    arms(x + 45, 10, 11.5, false, 0.1)
+    pen.beginPath()
+    pen.arc(x + 45, y, 4.2, 0, Math.PI * 2)
+    pen.fill()
+  }
+
+  function panel(pen, n, time, L) {
+    const b = P.box[n]
+    const hue = [BLUE, PURPLE][n]
+    const dark = tint(hue, INK, 0.35)
+    const iy = b.y - (P.narrow ? 18 : 22)
+    ;[neurons, glia][n](pen, b.x + 2, iy)
+    text(pen, b.x + (n ? 66 : 76), iy + 5, n ? L('면역-교세포 모듈', 'Immune-glial module') : L('뉴런-시냅스 모듈', 'Neuron-synapse module'), 1, { size: 14.5, color: dark })
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(b.x, b.y, b.w, b.h, 4)
+    pen.fill()
+    pen.restore()
+
+    const floor = b.y + b.h - 26
+    pen.strokeStyle = rgba(INK, 0.45)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.moveTo(b.x + 14, b.y + 34)
+    pen.lineTo(b.x + 14, floor)
+    pen.lineTo(b.x + b.w - 12, floor)
+    pen.stroke()
+    pen.fillStyle = rgba(INK, 0.45)
+    pen.beginPath()
+    pen.moveTo(b.x + 14, b.y + 27)
+    pen.lineTo(b.x + 9.5, b.y + 35)
+    pen.lineTo(b.x + 18.5, b.y + 35)
+    pen.fill()
+    text(pen, b.x + 9, b.y + 19, L('발현 높음', 'High expression'), 1, { size: 11.5, weight: 400 })
+
+    const mid = [b.x + b.w * 0.33, b.x + b.w * 0.76]
+
+    // 첫 사람: 모듈에 든 유전자들의 발현과 그 평균
+    const fade = 1 - phase(time, STAND, STAND + 0.8)
+    if (fade > 0) {
+      const w = P.narrow ? 17 : 18
+      FIRST[n].forEach((v, i) => {
+        const up = phase(time, BARS + 0.16 * i, BARS + 0.16 * i + 0.7)
+        const top = mix(floor, high(b, v), up)
+        const x = b.x + 72 + i * ((b.w - 136) / (GENES - 1)) - w / 2
+        pen.fillStyle = rgba(hue, 0.8 * fade)
+        pen.fillRect(x, top, w, floor - top)
+      })
+      text(pen, b.x + b.w / 2 + 4, floor + 17, L('모듈에 든 유전자들', 'Genes in the module'), phase(time, BARS, BARS + 0.6) * fade, { align: 'center', size: 12.5 })
+    }
+    const y1 = high(b, VALUE[n][0][0])
+    const lay = phase(time, AVG, AVG + 1)
+    if (lay > 0 && fade > 0) {
+      pen.strokeStyle = rgba(MARK, fade)
+      pen.lineWidth = 5
+      pen.beginPath()
+      pen.moveTo(b.x + 26, y1)
+      pen.lineTo(mix(b.x + 26, b.x + b.w - 14, lay), y1)
+      pen.stroke()
+      text(pen, b.x + b.w - 14, y1 - 10, L('평균', 'Average'), phase(time, AVG + 0.7, AVG + 1.1) * fade, { align: 'right', size: 13 })
+    }
+
+    // 집단 이름
+    const named = phase(time, STAND + 0.4, STAND + 1)
+    text(pen, mid[0], floor + 17, L('대조군', 'Controls'), named, { align: 'center', color: [92, 108, 110] })
+    text(pen, mid[1], floor + 17, L('자폐 진단군', 'Autism group'), phase(time, REST[1] - 0.4, REST[1] + 0.2), { align: 'center', color: tint(AUT, INK, 0.3) })
+
+    // 평균의 차이
+    const at = MEAN[n].map((v) => high(b, v))
+    const d = phase(time, DIFF[n], DIFF[n] + 1)
+    if (d > 0) {
+      pen.fillStyle = rgba(MARK, 0.6)
+      pen.fillRect(mid[1] - 62, Math.min(at[0], mix(at[0], at[1], d)), 124, Math.abs(at[1] - at[0]) * d)
+    }
+
+    // 사람들
+    const share = phase(time, MIX, MIX + 0.6) * (1 - phase(time, LAST - 0.5, LAST + 0.1))
+    const cut = avg(MEAN[n])
+    VALUE[n].forEach((list, g) =>
+      list.forEach((v, i) => {
+        const s = P.spot[n][g][i]
+        const color = g ? AUT : CON
+        // 두 평균의 가운데를 넘어 다른 집단 쪽에 선 사람
+        const cross = (MEAN[n][g] - cut) * (v - cut) < 0 ? share : 0
+        if (!g && !i) {
+          const go = phase(time, STAND, STAND + 1)
+          person(pen, mix(b.x + 34, s.x, go), s.y, mix(P.size * 1.7, P.size, go), color, phase(time, AVG + 0.6, AVG + 1.2), cross)
+          return
+        }
+        const t = REST[g] + 0.13 * i
+        const go = phase(time, t, t + 0.5)
+        person(pen, s.x, s.y - 10 * (1 - go), P.size, color, go, cross)
+      })
+    )
+
+    // 집단의 평균
+    ;[0, 1].forEach((g) => {
+      const go = phase(time, MEANS + 0.6 * g, MEANS + 0.8 + 0.6 * g)
+      if (go <= 0) return
+      pen.strokeStyle = rgba(g ? tint(AUT, INK, 0.45) : tint(CON, INK, 0.6), go)
+      pen.lineWidth = 3
+      pen.beginPath()
+      pen.moveTo(mid[g] - 62 * go, at[g])
+      pen.lineTo(mid[g] + 62 * go, at[g])
+      pen.stroke()
+    })
+    const reach = phase(time, DIFF[n] - 0.6, DIFF[n])
+    if (reach > 0) {
+      pen.strokeStyle = rgba(tint(CON, INK, 0.6), 1)
+      pen.lineWidth = 1.6
+      pen.setLineDash([5, 4])
+      pen.beginPath()
+      pen.moveTo(mid[0] + 62, at[0])
+      pen.lineTo(mix(mid[0] + 62, mid[1] + 62, reach), at[0])
+      pen.stroke()
+      pen.setLineDash([])
+    }
+    const word = phase(time, DIFF[n] + 0.8, DIFF[n] + 1.3)
+    text(pen, b.x + b.w - 12, b.y + 19, n ? L('자폐 진단군의 평균이 높다', 'Higher average in autism') : L('자폐 진단군의 평균이 낮다', 'Lower average in autism'), word, { size: 13, align: 'right' })
+  }
+
+  function paint(pen, time, { L }) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    panel(pen, 0, time, L)
+    panel(pen, 1, time, L)
+    text(pen, P.W - (P.narrow ? 12 : 20), P.H - (P.narrow ? 9 : 16), L('사람마다의 값은 모의 데이터', 'Individual values are simulated'), 1, { size: 11.5, weight: 400, align: 'right' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 636] : [722, 420]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < AVG) return L('한 사람의 뇌 조직에서 두 모듈에 든 유전자들의 발현을 잰다.', 'In brain tissue from one person, the expression of the genes in each module is measured.')
+      if (time < REST[0]) return L('유전자들의 평균을 내면 그 사람의 모듈 발현이 된다. 사람은 그 높이에 선다.', 'Averaging the genes gives that person’s module expression. The person stands at that height.')
+      if (time < DIFF[0] - 0.6) return L('기증된 뇌 조직에서 대조군과 자폐 진단군의 다른 사람들도 같은 방법으로 잰다. 가로줄은 집단의 평균이다.', 'Donated brain tissue from the other people in the control and autism groups is measured the same way. The horizontal lines are the group averages.')
+      if (time < MIX) return L('자폐 진단군의 평균은 뉴런-시냅스 모듈에서 낮고 면역-교세포 모듈에서 높다.', 'The average of the autism group is lower in the neuron-synapse module and higher in the immune-glial module.')
+      if (time < LAST) return L('노란 테두리의 사람들은 다른 집단의 평균에 더 가깝다. 평균이 달라도 사람들은 겹칠 수 있다.', 'The people outlined in yellow are closer to the average of the other group. Groups can overlap even when their averages differ.')
+      return L('그래서 모듈의 발현으로 한 사람의 진단을 알 수는 없다. 이 차이가 원인인지 결과인지도 이 자료만으로는 가릴 수 없다.', 'So module expression cannot tell one person’s diagnosis. Nor can these data alone show whether the difference is a cause or a result.')
+    },
+    alt: ({ L }) =>
+      L(
+        '대조군과 자폐 진단군의 사람들이 모듈 발현의 높이에 서 있다. 자폐 진단군의 평균은 뉴런-시냅스 모듈에서 낮고 면역-교세포 모듈에서 높다. 사람마다의 값은 모의 데이터이고, 두 집단의 사람들은 서로 겹친다.',
+        'People in the control and autism groups stand at the height of their module expression. The autism average is lower in the neuron-synapse module and higher in the immune-glial module. Individual values are simulated, and the two groups overlap.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
