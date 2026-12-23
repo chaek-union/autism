@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>성별로 역치가 다르다고 놓은 여성 보호 효과 모형</title>
+</head>
+<body>
+<noscript><img src="sex-thresholds.png" alt="남성 300명과 여성 300명의 유전적 부담 분포. 여성의 역치가 더 높으면 진단받는 수는 12명과 3명이 되고 진단받은 여성의 평균 부담이 더 크다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 20장. 여성 보호 효과를 역치 두 개로 그린 모형.
+ *
+ * 유전 변이가 똑같은 남성과 여성이 유전적 부담 축에서 같은 자리까지 걸어간다. 이어 남성 300명과 여성 300명이
+ * 같은 종 모양 분포로 선다. 역치가 같을 때는 진단받는 수와 그들의 평균 부담이 같다. 여성 쪽 역치만 오른쪽으로
+ * 옮기면 진단받는 여성은 줄고, 남은 여성의 평균 부담은 커진다.
+ *
+ * 모의 데이터: 두 집단의 부담은 모두 표준 정규 분포의 분위수에 놓는다. 역치의 자리는 진단받는 비율에서 계산한다.
+ *   남성 12/300 = 4%, 여성 3/300 = 1%. 비율은 본문의 약 4:1이고, 합치면 40명 가운데 1명이다.
+ *   역치는 1.751과 2.326 표준편차, 진단받은 사람의 평균 부담은 2.15와 2.64 표준편차가 된다.
+ * 사람의 수와 평균은 모두 아래에서 센 값이다. 본문이 든 다른 원인(남성 쪽의 위험 요인 등)은 넣지 않았다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const DX = [46, 134, 120]
+  const SOFT = [160, 180, 182]
+  const MARK = [255, 205, 72]
+  const VAR = [150, 112, 168]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, t) => a.map((v, i) => Math.round(mix(v, b[i], t)))
+
+  const N = 300
+  const RATE = [12 / N, 3 / N] // 남성, 여성. 4:1
+
+  // 시각(초)
+  const SCAN = [1.3, 6]
+  const FOLD = [6.8, 7.8]
+  const CROWD = [7.6, 11.4]
+  const LINE = [12.4, 13.4]
+  const LIT = [13.4, 14]
+  const MEAN = [15, 16]
+  const SLIDE = [18.6, 24]
+  const GAP = [25, 26.4]
+  const END = 32
+
+  /** 표준 정규 분포의 분위수. 이분법으로 구한다 */
+  const cdf = (z) => {
+    const t = 1 / (1 + 0.2316419 * Math.abs(z))
+    const d = 0.3989422804 * Math.exp((-z * z) / 2)
+    const p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
+    return z > 0 ? 1 - p : p
+  }
+  const quantile = (p) => {
+    let [a, b] = [-6, 6]
+    for (let i = 0; i < 50; i++) cdf((a + b) / 2) < p ? (a = (a + b) / 2) : (b = (a + b) / 2)
+    return (a + b) / 2
+  }
+  const CUT = RATE.map((r) => quantile(1 - r))
+  const BURDEN = Array.from({ length: N }, (_, i) => quantile((i + 0.5) / N))
+  const PAIR = 292 // 두 역치 사이에 오는 사람. 남성과 여성의 부담이 같다.
+
+  // 두 사람의 상염색체 22쌍과 자폐와 관련된 유전 변이의 자리. 두 사람이 같은 것을 쓴다.
+  const MB = [248, 242, 198, 190, 182, 171, 159, 145, 138, 134, 135, 133, 114, 107, 102, 90, 83, 80, 59, 64, 47, 51]
+  const VARIANTS = (() => {
+    const random = seeded(20)
+    const all = MB.reduce((a, b) => a + b) * 2
+    return Array.from({ length: 64 }, () => {
+      let at = random() * all
+      let c = 0
+      while (at > MB[Math.floor(c / 2)]) at -= MB[Math.floor(c++ / 2)]
+      return { c, at: clamp(at / MB[Math.floor(c / 2)]) * 0.88 + 0.06, w: 0.4 + random() }
+    }).sort((a, b) => a.c - b.c || a.at - b.at)
+  })()
+  const WEIGHT = VARIANTS.reduce((s, v) => s + v.w, 0)
+
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 540 : 476
+    const x0 = narrow ? 10 : 24
+    const x1 = W - x0
+    const [low, high] = narrow ? [-3.1, 3.65] : [-3.2, 3.25] // 축의 양 끝(표준편차)
+    const X = (z) => mix(x0, x1, (z - low) / (high - low))
+    const steps = narrow ? 5 : 7 // 두 역치 사이의 칸 수. 역치가 늘 칸의 경계에 온다
+    const bw = (CUT[1] - CUT[0]) / steps
+    const cell = X(bw) - X(0)
+    const ph = narrow ? 11.4 : 14.4
+    const rise = ph + (narrow ? 0.5 : 0.6)
+    const base = narrow ? [212, 464] : [204, 410]
+    const groups = base.map((y, g) => {
+      const random = seeded(3 + g)
+      const filled = {}
+      return BURDEN.map((z, i) => ({ z, i, r: i === PAIR ? -1 : random() }))
+        .sort((a, b) => a.r - b.r)
+        .map((p, k) => {
+          const col = Math.floor((p.z - CUT[0]) / bw + 1e-6)
+          const n = (filled[col] = (filled[col] ?? -1) + 1)
+          return { ...p, x: X(CUT[0] + (col + 0.5) * bw), y: y - rise * n, t: mix(CROWD[0], CROWD[1], k / N) }
+        })
+    })
+    const strip = narrow ? { x: 64, w: 276, h: 78, up: 160 } : { x: 128, w: 470, h: 82, up: 156 }
+    P = { W, H, x0, x1, X, cell, ph, base, groups, strip, narrow, font: view.font }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, color = INK, align = 'left' } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.lineWidth = 4
+    pen.lineJoin = 'round'
+    pen.strokeStyle = `rgba(233,238,238,${0.9 * alpha})`
+    pen.strokeText(str, x, y)
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 발이 (x, y)에 닿는 사람 */
+  function person(pen, x, y, h, color, alpha = 1) {
+    if (alpha <= 0) return
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - h * 0.21, y - h * 0.63, h * 0.42, h * 0.63, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
+    pen.fill()
+  }
+
+  /** 읽은 변이까지 더한 부담의 비율 */
+  function read(time) {
+    const n = VARIANTS.length * clamp((time - SCAN[0]) / (SCAN[1] - SCAN[0]))
+    let sum = 0
+    VARIANTS.forEach((v, i) => (sum += v.w * clamp(n - i)))
+    return { n, part: sum / WEIGHT }
+  }
+
+  /** 한 사람의 상염색체 22쌍. 읽는 자리에 노란 불이 켜진다 */
+  function genome(pen, g, time, alpha) {
+    if (alpha <= 0) return
+    const { x, w, h, up } = P.strip
+    const top = P.base[g] - up
+    const pitch = w / 22
+    const bar = pitch * 0.3
+    const { n } = read(time)
+    pen.save()
+    pen.globalAlpha = alpha
+    const place = (c) => [x + pitch * (Math.floor(c / 2) + 0.5) + (c % 2 ? 1 : -1) * pitch * 0.2, (h * MB[Math.floor(c / 2)]) / MB[0]]
+    for (let c = 0; c < 44; c++) {
+      const [cx, len] = place(c)
+      pen.fillStyle = '#c3d0d1'
+      pen.beginPath()
+      pen.roundRect(cx - bar / 2, top, bar, len, bar / 2)
+      pen.fill()
+    }
+    VARIANTS.forEach((v, i) => {
+      const [cx, len] = place(v.c)
+      const now = n < VARIANTS.length ? clamp(1 - Math.abs(n - i - 0.6) / 1.6) : 0
+      if (now > 0) {
+        pen.fillStyle = rgba(MARK, now)
+        pen.beginPath()
+        pen.arc(cx, top + len * v.at, bar * 1.3, 0, 7)
+        pen.fill()
+      }
+      pen.fillStyle = rgba(VAR, n > i ? 1 : 0.55)
+      pen.fillRect(cx - bar / 2 - 0.8, top + len * v.at - 1.3, bar + 1.6, 2.6)
+    })
+    pen.restore()
+  }
+
+  function dashed(pen, x, y0, y1, color, width = 1.7, dash = [4, 3]) {
+    pen.strokeStyle = color
+    pen.lineWidth = width
+    pen.setLineDash(dash)
+    pen.beginPath()
+    pen.moveTo(x, y0)
+    pen.lineTo(x, y1)
+    pen.stroke()
+    pen.setLineDash([])
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, X, x0, x1, ph, base, groups, narrow, strip, cell } = P
+    const { L } = view
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    const slide = phase(time, ...SLIDE)
+    const cut = [CUT[0], mix(CUT[0], CUT[1], slide)]
+    const line = phase(time, ...LINE)
+    const lit = phase(time, ...LIT)
+    const show = phase(time, ...MEAN)
+    const gap = phase(time, ...GAP)
+    const crowd = phase(time, CROWD[0], CROWD[0] + 0.8)
+    const fold = phase(time, ...FOLD)
+    const { part, n } = read(time)
+
+    // 역치를 넘은 정도. 선이 지나가는 동안 부드럽게 바뀐다.
+    const over = groups.map((list, g) => list.map((p) => phase(p.z - cut[g], -0.03, 0.03)))
+    const count = groups.map((list, g) => list.filter((p) => p.z > cut[g]).length)
+    const mean = groups.map((list, g) => {
+      const w = over[g].reduce((a, b) => a + b)
+      return list.reduce((s, p, i) => s + p.z * over[g][i], 0) / w
+    })
+
+    // 남성의 평균에서 내린 선. 글자보다 먼저 그려 글자를 가리지 않는다
+    if (gap > 0) dashed(pen, X(mean[0]), base[0] + 34, mix(base[0] + 34, base[1] + 14, gap), rgba(INK, 0.7), 1.2, [2, 3])
+
+    groups.forEach((list, g) => {
+      const y = base[g]
+      // 축
+      pen.fillStyle = rgba(INK, 0.55)
+      pen.fillRect(x0, y + 1.5, x1 - x0, 1.2)
+
+      // 역치를 넘은 쪽의 바탕
+      const cx = X(cut[g])
+      const top = y - (narrow ? 104 : 108)
+      if (line > 0) {
+        pen.fillStyle = rgba(DX, 0.1 * lit)
+        pen.fillRect(cx, top, x1 - cx, y - top + 1.5)
+      }
+
+      genome(pen, g, time, phase(time, 0.2, 0.8) * (1 - phase(time, FOLD[0] - 0.2, FOLD[0] + 0.6)))
+
+      // 사람들
+      list.forEach((p, k) => {
+        if (!k) return
+        const e = phase(time, p.t, p.t + 0.6)
+        if (e > 0) person(pen, p.x, p.y - 12 * (1 - e), ph, blend(SOFT, DX, over[g][k] * lit), e)
+      })
+
+      // 유전 변이가 똑같은 두 사람
+      const me = list[0]
+      const h = mix(narrow ? 40 : 46, ph, fold)
+      const px = n > 0 ? mix(mix(x0 + 12, X(me.z), part), me.x, fold) : x0 + 12
+      if (time < FOLD[1]) {
+        pen.fillStyle = rgba(MARK, 0.75 * (1 - fold))
+        pen.fillRect(x0, y - 2.5, px - x0, 4)
+      }
+      const own = blend(SOFT, DX, over[g][0] * lit)
+      person(pen, px, mix(y, me.y, fold), h, blend(INK, own, phase(time, LIT[0] - 0.4, LIT[1])), phase(time, 0.1, 0.6))
+      const ring = phase(time, FOLD[1] - 0.3, FOLD[1] + 0.3)
+      if (ring > 0) {
+        pen.strokeStyle = rgba(INK, 0.85 * ring)
+        pen.lineWidth = 1.4
+        pen.beginPath()
+        pen.arc(px, me.y - ph * 0.5, ph * 0.72, 0, 7)
+        pen.stroke()
+      }
+
+      // 역치
+      if (line > 0) {
+        dashed(pen, cx, y + 1, mix(y, top, line), rgba(TEAL), 1.8)
+        const str = g ? L('여성의 역치', 'Female threshold') : L('남성의 역치', 'Male threshold')
+        pen.font = `600 12px ${P.font}`
+        text(pen, Math.min(cx - 1, x1 - pen.measureText(str).width), top - 7, str, phase(line, 0.6, 1), { size: 12, color: TEAL })
+      }
+
+      // 이름과 수
+      const name = g ? L('여성', 'Female') : L('남성', 'Male')
+      const ny = y - (narrow ? 172 : 142)
+      text(pen, x0, narrow ? ny : y - 142, name, 1, { size: 15 })
+      text(pen, x0 + (view.lang === 'ko' ? 34 : g ? 58 : 42), narrow ? ny : y - 142, L('300명', '300 people'), crowd, { size: 13, weight: 400 })
+      const at = narrow ? x1 : x1 - 4
+      text(pen, at, top + (narrow ? 26 : 28), L(`진단 ${count[g]}명`, `${count[g]} diagnosed`), lit, { size: view.lang === 'ko' ? (narrow ? 14.5 : 17) : narrow ? 11 : 14.5, color: DX.map((v) => v * 0.8), align: 'right' })
+
+      // 진단받은 사람의 평균 부담
+      if (show > 0) {
+        const mx = X(mean[g])
+        pen.fillStyle = rgba(INK, show)
+        pen.beginPath()
+        pen.moveTo(mx, y + 4)
+        pen.lineTo(mx - 6, y + 14)
+        pen.lineTo(mx + 6, y + 14)
+        pen.fill()
+        const str = L(`진단받은 ${g ? '여성' : '남성'}의 평균 부담`, `Mean burden, diagnosed ${g ? 'females' : 'males'}`)
+        text(pen, narrow ? x1 : Math.min(mx + 66, x1), y + 28, str, show, { size: 12, align: 'right' })
+      }
+    })
+
+    // 두 평균의 차이
+    if (gap > 0) {
+      const [a, b] = mean.map(X)
+      pen.fillStyle = rgba(MARK)
+      pen.fillRect(a, base[1] + 5.5, (b - 7 - a) * phase(gap, 0.5, 1), 7)
+    }
+
+    // 원의 뜻
+    const key = phase(time, FOLD[1], FOLD[1] + 0.6)
+    if (key > 0) {
+      pen.strokeStyle = rgba(INK, 0.85 * key)
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      pen.arc(x0 + 7, base[0] + 24, 6, 0, 7)
+      pen.stroke()
+      text(pen, x0 + 19, base[0] + 28, L('유전적 부담이 같은 두 사람', narrow ? 'Pair with equal burden' : 'Two people with the same burden'), key, { size: 12, weight: 400 })
+    }
+
+    // 두 사람의 변이가 같다는 표시와 축 이름
+    const early = phase(time, 0.4, 1) * (1 - phase(time, FOLD[0] - 0.2, FOLD[0] + 0.5))
+    if (early > 0) {
+      const ly = base[0] - strip.up + strip.h + (narrow ? 16 : 6)
+      const lx = narrow ? strip.x + 20 : strip.x + strip.w * 0.52
+      pen.fillStyle = rgba(VAR, early)
+      pen.fillRect(lx, ly - 5.5, 10, 3.4)
+      text(pen, lx + 16, ly, L('자폐와 관련된 유전 변이', 'Variants linked to autism'), early, { size: 12, weight: 400 })
+      text(pen, lx + 16, ly + base[1] - base[0], L('똑같은 유전 변이', 'The same variants'), early, { size: 12, weight: 400 })
+      pen.fillStyle = rgba(VAR, early)
+      pen.fillRect(lx, ly - 5.5 + base[1] - base[0], 10, 3.4)
+    }
+    const ay = H - 14
+    const axis = { size: 12, weight: 400 }
+    text(pen, x0, ay, L('적음', 'Less'), 1, axis)
+    text(pen, x1, ay, L('많음', 'More'), 1, { ...axis, align: 'right' })
+    text(pen, W / 2, ay, L('유전적 부담', 'Genetic burden'), 1, { size: 13, align: 'center' })
+    text(pen, x1, narrow ? 18 : 22, L('모의 데이터', 'Simulated data'), crowd * 0.75, { size: 11.5, weight: 400, align: 'right' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 540] : [722, 476]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < FOLD[0]) return L('남성 한 명과 여성 한 명이 똑같은 유전 변이를 가졌다. 변이를 하나씩 더하면 두 사람의 유전적 부담은 같은 자리에 온다.', 'A male and a female carry exactly the same variants. Adding them up one by one brings both to the same genetic burden.')
+      if (time < LINE[0]) return L('남성 300명과 여성 300명을 유전적 부담에 따라 세운다. 이 모형에서는 두 집단의 분포가 같다.', 'Now 300 males and 300 females stand in order of genetic burden. In this model, both groups have the same distribution.')
+      if (time < SLIDE[0] - 0.4) return L('유전적 부담이 역치를 넘으면 자폐 진단을 받는다고 하자. 역치가 같으면 진단받는 사람의 수도, 그들의 평균 부담도 같다.', 'Suppose people above a threshold are diagnosed with autism. With equal thresholds, the number diagnosed and their mean burden are equal too.')
+      if (time < GAP[0] - 0.4) return L('이제 여성의 역치만 높인다. 진단받는 여성은 줄어들고, 진단받은 여성의 평균 부담은 점점 커진다.', 'Now only the female threshold is raised. Fewer females are diagnosed, and the mean burden of those who are keeps growing.')
+      return L('원 안의 두 사람은 유전적 부담이 같지만 남성만 진단을 받는다. 진단받은 사람의 비율은 4대 1이 되고, 평균 부담은 여성이 더 크다. 이것은 여성 보호 효과를 그린 모형이며 확인된 기전은 아니다.', 'The two circled people have the same burden, but only the male is diagnosed. The ratio becomes 4 to 1, and diagnosed females have the higher mean burden. This is a model of the female protective effect, not a confirmed mechanism.')
+    },
+    alt: ({ L }) =>
+      L(
+        '유전적 부담의 분포가 같은 남성 300명과 여성 300명이 위아래로 서 있다. 역치가 같을 때는 12명씩 진단을 받는다. 여성의 역치를 높이면 진단받는 여성은 3명으로 줄고 그들의 평균 부담은 남성보다 커진다.',
+        'Three hundred males and 300 females stand in two rows with the same distribution of genetic burden. With equal thresholds, 12 in each group are diagnosed. When the female threshold is raised, only 3 females are diagnosed and their mean burden is higher than that of the diagnosed males.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

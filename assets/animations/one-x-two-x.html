@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X 염색체가 하나인 세포와 둘인 세포</title>
+</head>
+<body>
+<noscript><img src="one-x-two-x.png" alt="남성의 세포 16개는 모두 변이가 있는 X 염색체를 쓰고, 여성의 세포 16개 가운데 8개는 변이가 없는 X 염색체를 쓴다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 20장. X 염색체에 있는 같은 변이가 남성과 여성의 세포에서 다르게 쓰이는 까닭.
+ *
+ * 남성의 세포에는 X와 Y가 하나씩, 여성의 세포에는 X가 둘 있다. 두 사람 모두 X 하나에 같은 변이를 가졌다.
+ * 세포가 나뉘어 여덟 개가 되었을 때 여성의 세포는 저마다 X 하나를 뭉쳐 쉬게 하고(X 염색체 비활성화), 그 선택은
+ * 다음 분열에서도 이어진다. 남성은 모든 세포가 변이가 있는 X를 쓰고, 여성은 절반쯤이 다른 X를 쓴다.
+ *
+ * 실제로는 세포가 훨씬 많을 때 비활성화가 일어난다. 그림에서는 세포 수를 줄였다. X의 일부 유전자는 쉬는 쪽에서도
+ * 쓰이지만 그리지 않았다. 염색체의 길이는 GRCh38의 비율이다(X 156, Y 57 Mb). 변이의 자리는 예시다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const VAR = [150, 112, 168]
+  const XX = [104, 134, 140]
+  const YY = [176, 160, 128]
+  const PLAIN = { fill: [250, 251, 250], line: [140, 158, 160] }
+  const WITH = { fill: [234, 224, 241], line: [150, 112, 168] } // 변이가 있는 X를 쓰는 세포
+  const OTHER = { fill: [214, 234, 230], line: [58, 142, 128] } // 다른 X를 쓰는 세포
+  const TAU = Math.PI * 2
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, t) => a.map((v, i) => Math.round(mix(v, b[i], t)))
+
+  // 시각(초)
+  const SPLIT = [4.4, 6.2, 8, 15.4] // 1→2, 2→4, 4→8, 8→16
+  const SPAN = 1.2
+  const REST = [10, 13] // 여덟 세포가 차례로 X 하나를 쉬게 하는 때
+  const TELL = 18.4
+  const END = 26
+
+  /* 세포의 자리. 반지름 1인 원 안에서 서로 밀어내게 하여 정한다. */
+  const SIZE = [0.7, 0.48, 0.41, 0.3, 0.216]
+  const STAGE = [[{ x: 0, y: 0, from: 0 }]]
+  const random = seeded(12)
+  for (let s = 1; s <= 4; s++) {
+    const r = SIZE[s]
+    const cells = STAGE[s - 1].flatMap((c, i) => {
+      const a = [0, 1.571, 0.7, 2.2][s - 1] + (s > 2 ? random() * TAU : 0)
+      return [1, -1].map((d) => ({ x: c.x + d * 0.1 * Math.cos(a), y: c.y + d * 0.1 * Math.sin(a), from: i }))
+    })
+    for (let k = 0; k < 3000; k++) {
+      for (let i = 0; i < cells.length; i++) {
+        const p = cells[i]
+        for (let j = 0; j < i; j++) {
+          const q = cells[j]
+          const [dx, dy] = [p.x - q.x, p.y - q.y]
+          const d = Math.hypot(dx, dy) || 0.001
+          const push = Math.max(0, 2.02 * r - d) * 0.25
+          p.x += (dx / d) * push
+          p.y += (dy / d) * push
+          q.x -= (dx / d) * push
+          q.y -= (dy / d) * push
+        }
+      }
+      for (const p of cells) {
+        const d = Math.hypot(p.x, p.y)
+        if (d > 1 - r) {
+          p.x *= (1 - r) / d
+          p.y *= (1 - r) / d
+        }
+      }
+    }
+    STAGE.push(cells)
+  }
+  // 여덟 세포가 저마다 쉬게 한 X. true이면 변이가 있는 X가 쉰다. 순서는 난수로 섞었고 넷씩이다.
+  const RESTING = [true, false, false, true, false, true, true, false]
+  const ORDER = [2, 6, 0, 5, 3, 7, 1, 4]
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 616, R: 104, c: [[212, 142], [212, 414]], label: [[14, 30], [14, 302]], key: 576 }
+      : { W: 722, H: 440, R: 142, c: [[186, 208], [536, 208]], label: [[186, 36], [536, 36]], key: 408 }
+    P.narrow = narrow
+    P.font = font
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, h, color) {
+    pen.fillStyle = rgba(color)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.83, h * 0.165, 0, TAU)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - h * 0.21, y - h * 0.63, h * 0.42, h * 0.63, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
+    pen.fill()
+  }
+
+  /**
+   * 염색체 하나. h는 X의 길이다. rest가 1이면 세포 가장자리에서 작게 뭉친 덩어리가 된다.
+   * use는 지금 쓰는 X를 가리키는 노란 빛이다.
+   */
+  function chrom(pen, x, y, h, { mark, y: isY, rest = 0, use = 0, side = 0, r }) {
+    const w = h * 0.24
+    const len = isY ? h * 0.37 : h
+    const ball = h * 0.2
+    const H = mix(len, ball * 1.7, rest)
+    const D = mix(w, ball * 1.7, rest)
+    const cx = mix(x, x + side * r * 0.2, rest)
+    const cy = mix(y, y + r * 0.3, rest)
+    if (use > 0) {
+      pen.fillStyle = rgba(MARK, 0.9 * use)
+      pen.beginPath()
+      pen.roundRect(cx - D / 2 - h * 0.09, cy - H / 2 - h * 0.09, D + h * 0.18, H + h * 0.18, D / 2 + h * 0.09)
+      pen.fill()
+    }
+    pen.fillStyle = rgba(isY ? YY : blend(XX, [150, 164, 166], rest))
+    pen.beginPath()
+    if (rest < 0.5) {
+      const waist = cy - H * (isY ? 0.2 : 0.11)
+      pen.roundRect(cx - D / 2, cy - H / 2, D, waist - cy + H / 2 + D * 0.12, D / 2)
+      pen.roundRect(cx - D / 2, waist - D * 0.12, D, cy + H / 2 - waist + D * 0.12, D / 2)
+    } else pen.roundRect(cx - D / 2, cy - H / 2, D, H, D / 2)
+    pen.fill()
+    if (mark) {
+      const b = mix(Math.max(h * 0.13, 2.6), h * 0.1, rest)
+      const over = mix(1.5, -D * 0.06, rest)
+      pen.fillStyle = rgba(VAR)
+      pen.fillRect(cx - D / 2 - over, cy + H * 0.16 * (1 - rest) - (b / 2) * rest, D + 2 * over, b)
+    }
+  }
+
+  const stageAt = (time) => SPLIT.filter((t) => time >= t).length
+  /** 세포 i가 X 하나를 쉬게 한 정도(0~1). 나뉜 뒤에는 어미 세포의 것을 물려받는다 */
+  function restOf(s, i, time) {
+    if (s < 3) return [0, null]
+    const k = s === 4 ? STAGE[4][i].from : i
+    const at = mix(REST[0], REST[1] - 0.8, ORDER.indexOf(k) / 7)
+    return [phase(time, at, at + 0.8), RESTING[k]]
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, R, narrow } = P
+    const { L } = view
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const s = stageAt(time)
+    const e = s ? phase(time, SPLIT[s - 1], SPLIT[s - 1] + SPAN) : 1
+    const tell = phase(time, TELL, TELL + 0.8)
+    const first = phase(time, 0.4, 1) * (1 - phase(time, SPLIT[0] - 0.4, SPLIT[0]))
+
+    ;[0, 1].forEach((g) => {
+      const [cx, cy] = P.c[g]
+      const [lx, ly] = P.label[g]
+      const name = g ? L('여성', 'Female') : L('남성', 'Male')
+      const what = g ? L('X 염색체 둘', 'two X chromosomes') : L('X 염색체 하나', 'one X chromosome')
+      if (narrow) {
+        person(pen, lx + 12, ly + 32, 44, INK)
+        text(pen, lx, ly + 54, name, 1, { size: 15, weight: 600 })
+        text(pen, lx, ly + 73, L(what, g ? 'two X' : 'one X'), 1, { size: 12.5 })
+        if (view.lang === 'en') text(pen, lx, ly + 89, g ? 'chromosomes' : 'chromosome', 1, { size: 12.5 })
+      } else {
+        pen.font = `600 16px ${P.font}`
+        const a = pen.measureText(name).width
+        pen.font = `400 13px ${P.font}`
+        const b = pen.measureText(what).width
+        const x = lx - (a + b + 36) / 2
+        person(pen, x + 8, ly + 6, 30, INK)
+        text(pen, x + 26, ly, name, 1, { size: 16, weight: 600 })
+        text(pen, x + 36 + a, ly, what, 1, { size: 13 })
+      }
+
+      let other = 0 // 다른 X를 쓰는 세포의 수
+      STAGE[s].forEach((c, i) => {
+        const from = s ? STAGE[s - 1][c.from] : c
+        const x = cx + R * mix(from.x, c.x, e)
+        const y = cy + R * mix(from.y, c.y, e)
+        const r = R * mix(SIZE[Math.max(0, s - 1)], SIZE[s], phase(e, 0, 0.8)) * 0.985
+        const [rest, marked] = restOf(s, i, time)
+        const uses = g && marked ? OTHER : WITH // 쓰는 X에 변이가 있는가
+        if (uses === OTHER) other++
+        pen.fillStyle = rgba(blend(PLAIN.fill, uses.fill, rest))
+        pen.strokeStyle = rgba(blend(PLAIN.line, uses.line, rest))
+        pen.lineWidth = Math.max(1.4, r * 0.03)
+        pen.beginPath()
+        pen.arc(x, y, r, 0, TAU)
+        pen.fill()
+        pen.stroke()
+        const h = Math.min(r * 1.12, narrow ? 62 : 82)
+        const gap = h * 0.27
+        const glow = rest * (1 - phase(time, SPLIT[3] - 1.4, SPLIT[3] - 0.6))
+        chrom(pen, x - gap, y, h, { mark: true, rest: g && marked ? rest : 0, use: g && marked ? 0 : glow, side: -1, r })
+        if (g) chrom(pen, x + gap, y, h, { rest: marked ? 0 : rest, use: marked ? glow : 0, side: 1, r })
+        else chrom(pen, x + gap, y + h * 0.31, h, { y: true, r })
+        if (first > 0 && !s) {
+          text(pen, x - gap, y - h / 2 - 7, 'X', first, { size: 14, weight: 600, align: 'center' })
+          text(pen, x + gap, (g ? y - h / 2 : y + h * 0.125) - 7, g ? 'X' : 'Y', first, { size: 14, weight: 600, align: 'center' })
+          const my = y + h * 0.16 + h * 0.065
+          const mx = x - r - 8
+          pen.fillStyle = rgba(VAR, first)
+          pen.fillRect(mx, my - 0.6, x - gap - h * 0.12 - 5 - mx, 1.2)
+          text(pen, mx - 5, my + 4, L('유전 변이', 'variant'), first, { size: 12.5, weight: 600, align: 'right', color: VAR.map((v) => v * 0.8) })
+        }
+      })
+
+      // 센 결과
+      if (tell > 0) {
+        const y = cy + R + (narrow ? 22 : 26)
+        const str = g
+          ? L(`세포 16개 가운데 ${other}개는 다른 X를 쓴다`, `${other} of 16 cells use the other X`)
+          : L('세포 16개가 모두 변이가 있는 X를 쓴다', narrow ? 'All 16 use the X with the variant' : 'All 16 cells use the X with the variant')
+        text(pen, narrow ? W / 2 : cx, y, str, tell, { size: 13.5, weight: 600, align: 'center', color: (g ? OTHER : WITH).line.map((v) => v * 0.72) })
+      }
+    })
+
+    // 색과 모양의 뜻
+    const key = phase(time, REST[0] + 0.4, REST[0] + 1.2)
+    if (key > 0) {
+      const ko = view.lang === 'ko'
+      const items = [
+        [WITH, L('변이가 있는 X를 쓰는 세포', 'uses the X with the variant')],
+        [OTHER, L('다른 X를 쓰는 세포', 'uses the other X')],
+        [null, L('뭉쳐서 쉬는 X', 'resting X, packed tight')],
+      ]
+      const at = narrow ? [[16, 0], [16, 20], [190, 20]] : ko ? [[142, 0], [346, 0], [508, 0]] : [[104, 0], [322, 0], [478, 0]]
+      if (narrow && !ko) at[2] = [178, 20]
+      items.forEach(([look, str], i) => {
+        const x = at[i][0]
+        const y = P.key + at[i][1]
+        pen.globalAlpha = key
+        if (look) {
+          pen.fillStyle = rgba(look.fill)
+          pen.strokeStyle = rgba(look.line)
+          pen.lineWidth = 1.5
+          pen.beginPath()
+          pen.arc(x + 6, y - 4.5, 6, 0, TAU)
+          pen.fill()
+          pen.stroke()
+        } else {
+          pen.fillStyle = 'rgb(150,164,166)'
+          pen.beginPath()
+          pen.arc(x + 6, y - 4.5, 4.8, 0, TAU)
+          pen.fill()
+        }
+        text(pen, x + 18, y, str, key, { size: 12.5 })
+        pen.globalAlpha = 1
+      })
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 616] : [722, 440]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SPLIT[0]) return L('남성의 세포에는 X 염색체가 하나, 여성의 세포에는 둘 있다. 두 사람 모두 X 염색체 하나에 같은 유전 변이를 가졌다.', 'A male cell has one X chromosome and a female cell has two. Both people carry the same variant on one X.')
+      if (time < REST[0] - 0.4) return L('세포가 나뉠 때마다 염색체도 복제되어 모든 세포에 똑같이 들어간다. 그림에서는 세포 수를 줄였다.', 'Each time the cells divide, the chromosomes are copied into every new cell. Far fewer cells are drawn than in reality.')
+      if (time < SPLIT[3] - 0.4) return L('발생 초기에 여성의 세포는 저마다 X 하나를 뭉쳐서 쉬게 하고 나머지 하나를 쓴다. 어느 X가 쉴지는 세포마다 우연히 정해진다.', 'Early in development, each female cell packs one X away and uses the other. Which one rests is a matter of chance in each cell.')
+      if (time < TELL) return L('세포가 다시 나뉘어도 쉬는 X는 그대로 이어진다.', 'When the cells divide again, the same X stays at rest.')
+      return L('남성에게는 대신 쓸 X가 없어서 변이의 영향이 모든 세포에 미친다. 여성은 절반쯤의 세포가 다른 X를 쓴다. 다만 X 염색체만으로 4대 1의 비율을 설명하기에는 부족하다.', 'A male has no other X to use, so the variant can affect every cell. In a female, about half the cells use the other X. Even so, the X chromosome alone is not enough to explain the 4 to 1 ratio.')
+    },
+    alt: ({ L }) =>
+      L(
+        '남성의 세포와 여성의 세포가 하나에서 16개로 나뉜다. 여성의 세포는 저마다 X 염색체 두 개 가운데 하나를 쉬게 한다. 끝에는 남성의 세포 16개가 모두 변이가 있는 X를 쓰고, 여성의 세포 16개 가운데 8개는 다른 X를 쓴다.',
+        'A male cell and a female cell each divide into 16. Every female cell puts one of its two X chromosomes to rest. At the end, all 16 male cells use the X with the variant, while 8 of the 16 female cells use the other X.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
