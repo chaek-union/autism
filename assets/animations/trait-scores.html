@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>설문 점수로 본 자폐적 특성의 분포</title>
+</head>
+<body>
+<noscript><img src="trait-scores.png" alt="일반 인구 100명과 자폐 진단을 받은 자녀의 부모 100명의 설문 점수 분포" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 3장. 설문 점수와 연속 분포.
+ *
+ * 한 사람이 36문항 설문지에 답한다. 답 하나마다 점수가 조금씩 더해져 그 사람이 점수 축에서 걸어간다.
+ * 이어 100명의 설문지가 저마다의 점수 자리로 가서 사람이 되고, 종 모양으로 쌓인다. 위쪽에는 자폐
+ * 진단을 받은 자녀의 부모 100명이 같은 축에 쌓인다.
+ *
+ * 점수의 자리는 Sasson et al. (2013)의 총점 평균과 표준편차(남녀 평균)로 정규 분포를 만들어 정했다.
+ *   비교 집단 2.605, 0.49 / 부모 2.82, 0.585 / 기준은 비교 집단의 평균 + 1.5 표준편차
+ * 그 결과 기준을 넘는 사람이 100명 중 7명과 19명이 되어 논문의 5~9%, 14~23%와 맞는다.
+ * 설문 문항의 글은 저작물이므로 회색 줄로만 그린다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const SOFT = [150, 172, 174]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, t) => a.map((v, i) => Math.round(mix(v, b[i], t)))
+
+  const GENERAL = { mean: 2.605, sd: 0.49 }
+  const PARENTS = { mean: 2.82, sd: 0.585 }
+  const CUT = GENERAL.mean + 1.5 * GENERAL.sd
+  const LOW = 1
+  const HIGH = 4.62
+
+  // 시각(초)
+  const ASK = [1.2, 7.2] // 첫 사람이 답하는 때
+  const FOLD = [7.6, 8.5]
+  const CROWD = [8.6, 14.2]
+  const LINE = [15, 16]
+  const SECOND = [19, 24.4]
+  const COUNT2 = 25.2
+  const OVER = [28, 29.4]
+  const END = 33
+
+  /** 표준 정규 분포의 분위수. 이분법으로 구한다 */
+  const cdf = (z) => {
+    const t = 1 / (1 + 0.2316419 * Math.abs(z))
+    const d = 0.3989422804 * Math.exp((-z * z) / 2)
+    const p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
+    return z > 0 ? 1 - p : p
+  }
+  const quantile = (p) => {
+    let [a, b] = [-6, 6]
+    for (let i = 0; i < 50; i++) cdf((a + b) / 2) < p ? (a = (a + b) / 2) : (b = (a + b) / 2)
+    return (a + b) / 2
+  }
+
+  // 첫 사람의 답 36개. 1부터 6까지이고 평균은 약 2.6이다.
+  const ANSWERS = (() => {
+    const random = seeded(8)
+    const pick = [1, 2, 2, 2, 3, 3, 3, 4, 5]
+    return Array.from({ length: 36 }, () => pick[Math.floor(random() * pick.length)])
+  })()
+  const FIRST = ANSWERS.reduce((a, b) => a + b, 0) / 36
+
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 516 : 446
+    const x0 = narrow ? 12 : 26
+    const x1 = W - x0
+    const X = (s) => mix(x0, x1, (s - LOW) / (HIGH - LOW))
+    const bw = narrow ? 0.19 : 0.137 // 칸의 폭(점수)
+    const cell = (X(bw) - X(0)) / 2 // 한 칸에 두 사람이 나란히 선다
+    const ph = narrow ? 18.5 : 24
+    const rise = ph + 1.5
+
+    const place = (group, seed, base, span, first) => {
+      const scores = Array.from({ length: 100 }, (_, i) => group.mean + group.sd * quantile((i + 0.5) / 100))
+      if (first !== undefined) {
+        const near = scores.reduce((b, s, i) => (Math.abs(s - first) < Math.abs(scores[b] - first) ? i : b), 0)
+        scores[near] = first
+      }
+      const random = seeded(seed)
+      const order = scores.map((s) => ({ s, r: s === first ? -1 : random() })).sort((a, b) => a.r - b.r)
+      const filled = {}
+      return order.map(({ s }, i) => {
+        const k = Math.floor((s - CUT) / bw)
+        const n = (filled[k] = (filled[k] ?? -1) + 1)
+        return { s, over: s > CUT, x: X(CUT + k * bw) + cell * (0.5 + (n % 2)), y: base - rise * Math.floor(n / 2), t: mix(span[0], span[1], i / 99) }
+      })
+    }
+    const baseG = narrow ? 482 : 412
+    const baseP = narrow ? 262 : 216
+    const people = place(GENERAL, 5, baseG, CROWD, FIRST)
+    const parents = place(PARENTS, 9, baseP, SECOND)
+    const curve = (group, base) => {
+      const points = []
+      for (let s = LOW + 0.15; s <= HIGH - 0.1; s += 0.04) {
+        const n = (100 * bw * Math.exp(-(((s - group.mean) / group.sd) ** 2) / 2)) / (group.sd * Math.sqrt(2 * Math.PI))
+        points.push([X(s), base - (n / 2) * rise])
+      }
+      return points
+    }
+    const sheet = narrow ? { x: 25, y: 34, w: 300, h: 226 } : { x: 196, y: 26, w: 330, h: 236 }
+    P = { W, H, X, x0, x1, ph, cell, baseG, baseP, people, parents, sheet, curve: curve(GENERAL, 0), narrow, font: view.font }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, color = INK, align = 'left', halo = true } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    if (halo) {
+      pen.lineWidth = 4
+      pen.lineJoin = 'round'
+      pen.strokeStyle = `rgba(233,238,238,${0.9 * alpha})`
+      pen.strokeText(str, x, y)
+    }
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 발이 (x, y)에 닿는 사람 */
+  function person(pen, x, y, h, color, alpha) {
+    if (alpha <= 0) return
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - h * 0.21, y - h * 0.63, h * 0.42, h * 0.63, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
+    pen.fill()
+  }
+
+  function page(pen, x, y, w, h, alpha) {
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = w > 60 ? 16 : 4
+    pen.shadowOffsetY = w > 60 ? 4 : 1
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 2)
+    pen.fill()
+    pen.restore()
+  }
+
+  /** 답한 문항 수. 처음 몇 문항은 천천히, 뒤로 갈수록 빠르게 답한다 */
+  const answered = (time) => 36 * clamp((time - ASK[0]) / (ASK[1] - ASK[0])) ** 1.5
+
+  function questionnaire(pen, time, view) {
+    const { x, y, w, h } = P.sheet
+    const come = phase(time, 0.1, 0.8)
+    const go = phase(time, ...FOLD)
+    if (go >= 1) return
+    const spot = P.people[0]
+    pen.save()
+    // 다 쓴 설문지는 작아지며 답한 사람에게 간다.
+    const s = mix(1, 0.05, go)
+    pen.translate(mix(x + w / 2, spot.x, go), mix(y + h / 2, spot.y - P.ph / 2, go) + 12 * (1 - come))
+    pen.scale(s, s)
+    pen.translate(-w / 2, -h / 2)
+    pen.globalAlpha = come * (1 - phase(go, 0.75, 1))
+    page(pen, 0, 0, w, h, pen.globalAlpha)
+    text(pen, 16, 23, view.L('설문지 (36문항)', 'Questionnaire (36 items)'), 1, { size: 13, halo: false })
+    const n = answered(time)
+    const col = (w - 32) / 2
+    const step = (h - 46) / 18
+    const random = seeded(4)
+    for (let i = 0; i < 36; i++) {
+      const cx = 16 + (i < 18 ? 0 : col + 6)
+      const cy = 39 + step * (i % 18)
+      const now = n > i && n < i + 1.6 && n < 36
+      if (now) {
+        pen.fillStyle = rgba(MARK, 0.55)
+        pen.fillRect(cx - 4, cy - step / 2, col - 1, step)
+      }
+      pen.fillStyle = rgba(INK, 0.26)
+      const bar = col - 78
+      pen.fillRect(cx, cy - 1.4, bar * (0.62 + 0.36 * random()), 2.8)
+      for (let k = 0; k < 6; k++) {
+        const ox = cx + col - 66 + 10.4 * k
+        const on = ANSWERS[i] === k + 1 ? clamp((n - i) * 1.4) : 0
+        pen.strokeStyle = rgba(INK, 0.36)
+        pen.lineWidth = 0.8
+        pen.beginPath()
+        pen.arc(ox, cy, 3.1, 0, Math.PI * 2)
+        pen.stroke()
+        if (on > 0) {
+          pen.fillStyle = rgba(TEAL, 1)
+          pen.beginPath()
+          pen.arc(ox, cy, 3.5 * on, 0, Math.PI * 2)
+          pen.fill()
+        }
+      }
+    }
+    pen.restore()
+  }
+
+  /** 설문지 한 장이 날아와 점수 자리에서 사람이 된다 */
+  function arrive(pen, p, time, from, lit) {
+    const e = phase(time, p.t, p.t + 0.85)
+    if (e <= 0) return
+    const w = P.ph * 0.62
+    const h = P.ph * 0.82
+    const turn = phase(e, 0.72, 1)
+    const x = mix(from[0], p.x, e)
+    const y = mix(from[1], p.y, e * e)
+    if (turn < 1) {
+      page(pen, x - w / 2, y - h, w, h, clamp(e * 6) * (1 - turn))
+      pen.fillStyle = rgba(INK, 0.4 * clamp(e * 6) * (1 - turn))
+      for (let i = 0; i < 4; i++) pen.fillRect(x - w * 0.32, y - h * (0.8 - 0.18 * i), w * 0.64, 1.1)
+    }
+    person(pen, p.x, p.y, P.ph, p.over ? blend(SOFT, TEAL, lit) : SOFT, turn)
+  }
+
+  function outline(pen, base, alpha, dash) {
+    if (alpha <= 0) return
+    pen.strokeStyle = rgba(INK, 0.75 * alpha)
+    pen.lineWidth = 1.6
+    pen.setLineDash(dash ? [5, 4] : [])
+    pen.beginPath()
+    P.curve.forEach(([x, y], i) => pen[i ? 'lineTo' : 'moveTo'](x, base + y))
+    pen.stroke()
+    pen.setLineDash([])
+  }
+
+  function axis(pen, base, alpha) {
+    pen.fillStyle = rgba(INK, 0.55 * alpha)
+    pen.fillRect(P.x0, base + 1.5, P.x1 - P.x0, 1.2)
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, X, x0, x1, ph, baseG, baseP, people, parents, narrow } = P
+    const { L } = view
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    axis(pen, baseG, 1)
+    const small = { size: 12, weight: 400, halo: false }
+    text(pen, x0, baseG + 20, L('특성이 적음', 'Fewer traits'), 1, small)
+    text(pen, x1, baseG + 20, L('특성이 많음', 'More traits'), 1, { ...small, align: 'right' })
+    text(pen, (x0 + x1) / 2, baseG + 20, L('설문 점수', 'Score'), 1, { size: 12.5, align: 'center', halo: false })
+
+    const show2 = phase(time, SECOND[0] - 0.9, SECOND[0] - 0.2)
+    axis(pen, baseP, show2)
+
+    // 기준선
+    const line = phase(time, ...LINE)
+    const cx = X(CUT)
+    if (line > 0) {
+      const top = mix(baseG - 150, narrow ? 76 : 44, show2)
+      pen.strokeStyle = rgba(TEAL, 0.9)
+      pen.lineWidth = 1.5
+      pen.setLineDash([3, 3])
+      pen.beginPath()
+      pen.moveTo(cx, baseG + 2)
+      pen.lineTo(cx, mix(baseG, top, line))
+      pen.stroke()
+      pen.setLineDash([])
+      text(pen, cx + 6, top + 9, L('넓은 자폐 표현형 기준', 'BAP cutoff'), phase(line, 0.7, 1), { size: 12, color: TEAL })
+    }
+
+    const from = [W / 2, narrow ? 60 : 40]
+    const lit1 = phase(time, LINE[1], LINE[1] + 0.8)
+    const lit2 = phase(time, COUNT2, COUNT2 + 0.8)
+    people.forEach((p, i) => i && arrive(pen, p, time, from, lit1))
+    parents.forEach((p) => arrive(pen, p, time, [W / 2, -10], lit2))
+
+    // 첫 사람은 답할 때마다 점수 축에서 조금씩 걸어간다.
+    const n = answered(time)
+    let score = LOW
+    ANSWERS.forEach((v, i) => (score += ((v - 1) / 36) * clamp(n - i)))
+    const walk = phase(time, ...FOLD)
+    const me = people[0]
+    const big = mix(narrow ? 34 : 44, ph, walk)
+    const px = mix(Math.max(X(score), x0 + 9), me.x, walk)
+    if (time < FOLD[1] && n > 0 && time < ASK[1] + 0.4) {
+      pen.fillStyle = rgba(MARK, 0.6)
+      pen.fillRect(x0, baseG - 3.5, px - x0, 4.5)
+    }
+    person(pen, px, me.y, big, blend(TEAL, SOFT, phase(time, CROWD[0], CROWD[0] + 1.5)), phase(time, 0.3, 0.9))
+    questionnaire(pen, time, view)
+
+    // 이름과 수
+    const nameG = phase(time, CROWD[0], CROWD[0] + 0.8)
+    const nameP = show2
+    const ly = narrow ? 170 : 138
+    const label = (base, a, name) => text(pen, x0, base - ly, name, a, { size: 13.5 })
+    label(baseG, nameG, L('일반 인구 100명', 'General population (100)'))
+    if (narrow) label(baseP + 4, nameP, L('자폐 진단을 받은 자녀의 부모 100명', 'Parents of autistic children (100)'))
+    else if (view.lang === 'ko') {
+      label(baseP - 22, nameP, '자폐 진단을 받은 자녀의')
+      label(baseP - 4, nameP, '부모 100명')
+    } else label(baseP - 10, nameP, 'Parents of autistic children (100)')
+    const count = (base, a, list, rate) => {
+      const y = base - (narrow ? 88 : 92)
+      const x = narrow ? x1 : x1 - 6
+      text(pen, x, y, L(`100명 중 ${list.filter((p) => p.over).length}명`, `${list.filter((p) => p.over).length} of 100`), a, { size: 14.5, color: TEAL, align: 'right' })
+      text(pen, x, y + 16, L(`연구 결과 ${rate}`, `Study: ${rate}`), a, { size: 11.5, weight: 400, align: 'right' })
+    }
+    count(baseG, lit1, people, '5~9%'.replace('~', view.lang === 'en' ? '–' : '~'))
+    count(baseP, lit2, parents, '14~23%'.replace('~', view.lang === 'en' ? '–' : '~'))
+
+    // 일반 인구의 윤곽을 부모 쪽에 겹쳐 본다.
+    const draw = phase(time, OVER[0] - 0.9, OVER[0] - 0.2)
+    outline(pen, baseG, draw, false)
+    const up = phase(time, ...OVER)
+    if (up > 0) outline(pen, mix(baseG, baseP, up), 1, true)
+    text(pen, narrow ? x0 : X(1.62), baseP - (narrow ? 88 : 66), L('일반 인구의 윤곽', narrow ? 'General pop.' : 'General population'), phase(time, OVER[1], OVER[1] + 0.6), { size: 11.5, weight: 400, align: narrow ? 'left' : 'center' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 516] : [722, 446]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < FOLD[0]) return L('한 사람이 넓은 자폐 표현형 설문지에 답한다. 답이 하나씩 더해져 그 사람의 점수가 정해진다.', 'One person fills in a broad autism phenotype questionnaire. Each answer adds a little to the score.')
+      if (time < LINE[0]) return L('일반 인구 100명의 점수를 같은 축에 세우면 가운데가 높고 양쪽으로 낮아지는 종 모양이 된다.', 'When 100 people from the general population stand on the same scale, they form a bell shape: many in the middle, fewer at each side.')
+      if (time < SECOND[0] - 0.9) return L('연구자가 점수 축의 한 자리에 기준을 긋는다. 일반 인구에서도 5~9%는 이 기준을 넘는다.', 'Researchers draw a cutoff at one point on the scale. Even in the general population, 5–9% score above it.')
+      if (time < COUNT2) return L('자폐 진단을 받은 자녀를 둔 부모 100명도 같은 설문에 답한다.', 'Now 100 parents of autistic children answer the same questionnaire.')
+      if (time < OVER[0] - 0.9) return L('기준을 넘는 부모는 14~23%로 일반 인구보다 많다. 나머지 부모는 기준 아래에 있다.', 'Among these parents, 14–23% score above the cutoff, more than in the general population. The rest score below it.')
+      return L('두 집단의 점수는 대부분 겹치고 그 사이에 끊어지는 곳이 없다. 부모 집단은 특성이 많은 쪽으로 조금 옮겨 가 있다. 사람의 자리는 논문의 평균과 표준편차로 만든 모의 데이터다.', 'The two groups largely overlap, with no gap between them. The parents as a group sit slightly toward more traits. Positions are simulated from the published means and standard deviations.')
+    },
+    alt: ({ L }) =>
+      L(
+        '설문 점수 축 위에 일반 인구 100명과 자폐 진단을 받은 자녀의 부모 100명이 각각 종 모양으로 쌓인다. 기준을 넘는 사람은 100명 중 7명과 19명이고, 두 분포는 대부분 겹친다.',
+        'On one score axis, 100 people from the general population and 100 parents of autistic children each pile up in a bell shape. Seven and nineteen of them score above the cutoff, and the two distributions largely overlap.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

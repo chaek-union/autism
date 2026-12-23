@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>작은 변이를 물려받은 가족과 신생변이가 생긴 가족</title>
+</head>
+<body>
+<noscript><img src="two-family-paths.png" alt="작은 변이를 여럿 물려받은 자녀와 신생변이가 생긴 자녀, 그리고 두 가족 부모의 자폐적 특성" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 3장. 연속 분포와 효과가 큰 신생변이의 공존.
+ *
+ * 두 가족의 염색체 한 쌍을 그린다. 염색체의 줄 하나가 효과가 작은 유전변이 하나다. 변이를 셀 때마다
+ * 그 사람이 특성의 축에서 한 걸음 나아간다. 첫 가족은 부모가 작은 변이를 조금 많이 가졌고 자녀가 우연히
+ * 더 많이 물려받는다. 둘째 가족은 부모가 일반 인구의 가운데에 있고, 자녀에게 효과가 큰 변이가 새로 생긴다.
+ *
+ * 줄의 수와 걸음은 모의 데이터다. 자녀의 줄은 부모의 염색체를 이은 자리에서 그대로 온 것이고, 사람의
+ * 자리는 줄의 수를 세어 정한다. 신생변이 하나는 작은 변이 9개의 효과로 두었다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded, flash } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const SOFT = [150, 172, 174]
+  const MARK = [255, 205, 72]
+  const CORAL = [214, 106, 84]
+  const BLUE = [92, 126, 178]
+  const BODY = [[214, 224, 225], [184, 202, 205]] // 부모의 두 염색체. 자녀의 염색체가 이어 붙인 것임을 보여 준다
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const NEW = 9 // 신생변이의 효과(작은 변이의 수로 나타낸 것)
+  const LOW = 1
+  const HIGH = 21
+  const MEAN = 10
+  const SD = 2.8
+
+  /**
+   * 부모 한 사람. give는 자녀에게 가는 줄의 수 [이은 자리의 위, 아래], keep은 가지 않는 줄의 수.
+   * 첫 염색체의 위쪽과 둘째 염색체의 아래쪽이 이어져 자녀에게 간다.
+   */
+  const parent = (seed, at, give, keep) => {
+    const random = seeded(seed)
+    const spread = (n, from, to) => Array.from({ length: n }, (_, i) => mix(from, to, (i + 0.5 + 0.5 * (random() - 0.5)) / n))
+    const first = [...spread(give[0], 0.05, at - 0.02), ...spread(keep[1], at + 0.03, 0.95)]
+    const second = [...spread(keep[0], 0.05, at - 0.02), ...spread(give[1], at + 0.03, 0.95)]
+    return { at, two: [first, second], gives: [...first.filter((v) => v < at), ...second.filter((v) => v > at)] }
+  }
+  const FAMILY = [
+    { start: 0, dad: parent(3, 0.55, [4, 4], [2, 2]), mom: parent(5, 0.46, [5, 5], [2, 2]) },
+    { start: 11.6, ...second() },
+  ]
+  /** 둘째 가족. 신생변이의 자리에 부모의 작은 변이가 하나도 없는 경우를 찾는다. */
+  function second() {
+    let best = { room: 0 }
+    for (let seed = 1; seed < 400 && best.room < 0.062; seed++) {
+      const dad = parent(seed, 0.42, [2, 2], [2, 2])
+      const mom = parent(seed + 1000, 0.6, [3, 2], [3, 3])
+      const all = [...dad.two.flat(), ...mom.two.flat()]
+      for (let v = 0.5; v < 0.8; v += 0.01) {
+        const room = Math.min(...all.map((u) => Math.abs(u - v)))
+        if (room > best.room) best = { room, dad, mom, fresh: { k: 0, v } }
+      }
+    }
+    return best
+  }
+  const count = (who) => who.two[0].length + who.two[1].length
+
+  // 가족이 나온 뒤의 시각(초)
+  const TALLY = [1.7, 4]
+  const PICK = 4.9
+  const FALL = [5.6, 7]
+  const KID = [7.4, 9.6]
+  const FRESH = 10.6
+  const STEP = [11.2, 12.4]
+  const LOOK = 13.2
+  const END = 31.5
+
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    P = {
+      W: narrow ? 350 : 722,
+      H: narrow ? 626 : 466,
+      narrow,
+      font: view.font,
+      w: narrow ? 350 : 361,
+      at: narrow ? [[0, 0], [0, 313]] : [[0, 0], [361, 0]],
+      dad: narrow ? 66 : 74,
+      mom: narrow ? 246 : 250,
+      kid: narrow ? 156 : 162,
+      top: narrow ? 50 : 62,
+      low: narrow ? 150 : 218,
+      len: narrow ? 66 : 104,
+      base: narrow ? 286 : 430,
+      bell: narrow ? 46 : 62,
+      wide: narrow ? 11 : 13,
+      ph: narrow ? 21 : 25,
+    }
+    P.X = (v) => mix(22, P.w - 22, (v - LOW) / (HIGH - LOW))
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, color = INK, align = 'left', halo } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    if (halo) {
+      pen.lineWidth = 3.5
+      pen.lineJoin = 'round'
+      pen.strokeStyle = `rgba(233,238,238,${0.9 * alpha})`
+      pen.strokeText(str, x, y)
+    }
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, h, color, alpha) {
+    if (alpha <= 0) return
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - h * 0.21, y - h * 0.63, h * 0.42, h * 0.63, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
+    pen.fill()
+  }
+
+  /** 염색체 하나. body는 [끝나는 자리, 색] 조각, marks는 작은 변이의 자리, lit(i)는 지금 세는 정도 */
+  function chromosome(pen, x, y, body, marks, alpha, lit) {
+    if (alpha <= 0) return
+    const { len, wide } = P
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.beginPath()
+    pen.roundRect(x - wide / 2, y, wide, len, wide / 2)
+    pen.save()
+    pen.clip()
+    let from = 0
+    for (const [to, color] of body) {
+      pen.fillStyle = rgba(color, 1)
+      pen.fillRect(x - wide / 2, y + from * len, wide, (to - from) * len + 0.5)
+      from = to
+    }
+    pen.restore()
+    pen.strokeStyle = rgba(INK, 0.35)
+    pen.lineWidth = 0.8
+    pen.stroke()
+    marks.forEach((v, i) => {
+      const g = lit ? lit(i) : 0
+      if (g > 0) {
+        pen.fillStyle = rgba(MARK, g)
+        pen.beginPath()
+        pen.roundRect(x - wide / 2 - 4, y + v * len - 3.6, wide + 8, 7.2, 3)
+        pen.fill()
+      }
+      pen.fillStyle = rgba(TEAL, 1)
+      pen.fillRect(x - wide / 2, y + v * len - 1.1, wide, 2.2)
+    })
+    pen.restore()
+  }
+
+  const bodyOf = (k) => [[1, BODY[k]]]
+  const slot = (x, k) => x + 6 + (P.wide + 6) * k
+
+  function family(pen, time, n, view) {
+    const { L } = view
+    const F = FAMILY[n]
+    const t = time - F.start
+    const { w, X, top, low, len, wide, base, bell, ph, narrow } = P
+    const come = phase(t, 0.2, 0.9)
+
+    // 특성의 축과 일반 인구의 분포
+    const dim = n && t < 0.2 ? 0.45 : 1
+    pen.fillStyle = rgba([196, 210, 212], 0.8 * dim)
+    pen.beginPath()
+    pen.moveTo(X(LOW), base)
+    for (let v = LOW; v <= HIGH; v += 0.25) pen.lineTo(X(v), base - bell * Math.exp(-(((v - MEAN) / SD) ** 2) / 2))
+    pen.lineTo(X(HIGH), base)
+    pen.fill()
+    pen.fillStyle = rgba(INK, 0.55 * dim)
+    pen.fillRect(X(LOW), base, X(HIGH) - X(LOW), 1.2)
+    text(pen, X(LOW), base + 16, L('특성이 적음', 'Fewer traits'), dim, { size: 11.5, weight: 400 })
+    text(pen, X(HIGH), base + 16, L('특성이 많음', 'More traits'), dim, { size: 11.5, weight: 400, align: 'right' })
+    text(pen, X(MEAN), base + 16, L('일반 인구', 'General population'), dim, { size: 11.5, weight: 400, align: 'center' })
+    if (come <= 0) return
+
+    text(pen, w / 2, narrow ? 19 : 25, n ? L('신생변이가 생긴 가족', 'A new variant appears') : L('작은 변이를 물려받은 가족', 'Small variants are inherited'), come, { size: 14, align: 'center' })
+
+    // 부모와 자녀를 잇는 선
+    const h = narrow ? 32 : 42
+    const born = phase(t, PICK - 0.4, PICK + 0.2)
+    const c = (x) => slot(x, 0.5)
+    pen.strokeStyle = rgba(INK, 0.28 * come)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.moveTo(c(P.dad), top + len + 8)
+    pen.lineTo(c(P.mom), top + len + 8)
+    pen.stroke()
+    pen.strokeStyle = rgba(INK, 0.28 * born)
+    pen.beginPath()
+    pen.moveTo((c(P.dad) + c(P.mom)) / 2, top + len + 8)
+    pen.lineTo((c(P.dad) + c(P.mom)) / 2, low - 26)
+    pen.stroke()
+
+    // 부모
+    const pickup = phase(t, PICK, PICK + 0.5) * (1 - phase(t, FALL[1] - 0.4, FALL[1] + 0.2))
+    const walked = []
+    for (const [who, x, name] of [[F.dad, P.dad, L('아버지', 'Father')], [F.mom, P.mom, L('어머니', 'Mother')]]) {
+      const all = count(who)
+      const seen = clamp((t - TALLY[0]) / (TALLY[1] - TALLY[0])) * all
+      let i0 = 0
+      person(pen, x - 17, top + len / 2 + h / 2, h, SOFT, come)
+      text(pen, slot(x, 0.5) - 8, top - 9, name, come, { size: 12.5, align: 'center' })
+      for (const k of [0, 1]) {
+        // 자녀에게 갈 조각
+        if (pickup > 0) {
+          pen.fillStyle = rgba(MARK, 0.9 * pickup)
+          pen.beginPath()
+          const [f, e] = k ? [who.at, 1] : [0, who.at]
+          pen.roundRect(slot(x, k) - wide / 2 - 4, top + f * len - 1, wide + 8, (e - f) * len + 2, 4)
+          pen.fill()
+        }
+        const start = i0
+        chromosome(pen, slot(x, k), top, bodyOf(k), who.two[k], come, (i) => 0.95 * clamp(1.2 - Math.abs(seen - (start + i) - 0.5)) * (seen > 0 && seen < all ? 1 : 0))
+        i0 += who.two[k].length
+      }
+      walked.push(seen)
+    }
+
+    // 자녀: 두 부모의 염색체에서 이은 하나씩
+    const fall = phase(t, ...FALL)
+    const kidMarks = [F.dad, F.mom].map((who) => who.gives)
+    const total = kidMarks[0].length + kidMarks[1].length
+    const seen = clamp((t - KID[0]) / (KID[1] - KID[0])) * total
+    person(pen, P.kid - 17, low + len / 2 + h / 2, h, BLUE, born)
+    text(pen, slot(P.kid, 0.5) - 8, low - 9, L('자폐 진단을 받은 자녀', 'Autistic child'), born, { size: 12.5, align: 'center', halo: true })
+    if (fall > 0) {
+      let i0 = 0
+      ;[[F.dad, P.dad], [F.mom, P.mom]].forEach(([who, x], k) => {
+        const start = i0
+        chromosome(pen, mix(slot(x, 0.5), slot(P.kid, k), fall), mix(top, low, fall), [[who.at, BODY[0]], [1, BODY[1]]], who.gives, clamp(fall * 5), (i) => 0.95 * clamp(1.2 - Math.abs(seen - (start + i) - 0.5)) * (seen > 0 && seen < total ? 1 : 0))
+        i0 += who.gives.length
+      })
+    }
+
+    // 줄 하나의 뜻
+    if (!n) {
+      const a = phase(t, 0.9, 1.5)
+      const x = narrow ? 14 : 16
+      const y = low + (narrow ? 14 : 20)
+      pen.fillStyle = rgba(TEAL, a)
+      pen.fillRect(x, y - 5, wide, 2.2)
+      text(pen, x + wide + 6, y, L('효과가 작은', 'One small-'), a, { size: 11.5, weight: 400 })
+      text(pen, x + wide + 6, y + 15, L('유전변이 하나', 'effect variant'), a, { size: 11.5, weight: 400 })
+    }
+
+    // 신생변이: 부모의 같은 자리에는 없고 자녀에게만 있다.
+    let jump = 0
+    if (F.fresh) {
+      const { k, v } = F.fresh
+      const a = phase(t, FRESH, FRESH + 0.35)
+      const x = slot(P.kid, k)
+      const y = low + v * len
+      if (a > 0) {
+        const f = flash(t, FRESH, 2.6)
+        pen.fillStyle = rgba(MARK, 0.9 * f)
+        pen.beginPath()
+        pen.roundRect(x - wide / 2 - 8, y - 11, wide + 16, 22, 7)
+        pen.fill()
+        pen.fillStyle = rgba(CORAL, a)
+        pen.beginPath()
+        pen.roundRect(x - wide / 2 - 2.5 * a, y - 4.5, wide + 5 * a, 9, 2.5)
+        pen.fill()
+        const tx = slot(P.kid, 1) + wide / 2 + 11
+        pen.strokeStyle = rgba(CORAL, 0.8 * a)
+        pen.lineWidth = 1.1
+        pen.beginPath()
+        pen.moveTo(x + wide / 2 + 3, y)
+        pen.lineTo(tx - 3, y)
+        pen.stroke()
+        text(pen, tx, y + 1, L('효과가 큰', 'New variant with'), a, { size: 12, color: CORAL.map((c) => c * 0.86) })
+        text(pen, tx, y + 16, L('신생변이', 'a large effect'), a, { size: 12, color: CORAL.map((c) => c * 0.86) })
+      }
+      const look = phase(t, LOOK, LOOK + 0.6)
+      if (look > 0) {
+        pen.strokeStyle = rgba(CORAL, 0.95 * look)
+        pen.lineWidth = 1.4
+        pen.setLineDash([3, 2.5])
+        for (const [px, j] of [[P.dad, 0], [P.dad, 1], [P.mom, 0], [P.mom, 1]]) {
+          pen.beginPath()
+          pen.roundRect(slot(px, j) - wide / 2 - 2.5, top + v * len - 5, wide + 5, 10, 3)
+          pen.stroke()
+        }
+        pen.setLineDash([])
+        text(pen, slot(P.dad, 1) + wide / 2 + 8, top + v * len + 4, L('부모에게는 없음', 'Not in parents'), look, { size: 11.5, color: CORAL.map((c) => c * 0.86) })
+      }
+      jump = NEW * phase(t, ...STEP)
+    }
+
+    // 축 위의 세 사람
+    const stand = phase(t, TALLY[0] - 0.7, TALLY[0] - 0.1)
+    const xs = walked.map((v) => X(Math.max(LOW, v)))
+    xs.forEach((x) => person(pen, x, base, ph, [112, 138, 141], stand))
+    const named = phase(t, TALLY[1], TALLY[1] + 0.5)
+    text(pen, xs[0] + 7, base - ph - 6, L('아버지', 'Father'), named, { size: 11.5, align: 'right', halo: true })
+    text(pen, xs[1] - 7, base - ph - 6, L('어머니', 'Mother'), named, { size: 11.5, halo: true })
+    const kidUp = phase(t, KID[0] - 0.6, KID[0] - 0.1)
+    if (kidUp > 0) {
+      const x = X(Math.max(LOW, seen + jump))
+      if (jump > 0) {
+        pen.fillStyle = rgba(CORAL, 0.85)
+        pen.fillRect(X(total), base - 2.5, x - X(total), 3.5)
+      }
+      person(pen, x, base, ph, BLUE, kidUp)
+      const name = phase(t, KID[1], KID[1] + 0.4)
+      const clear = n ? phase(t, STEP[1] - 0.3, STEP[1] + 0.2) : 1 // 부모의 이름과 겹치지 않는 자리에 온 뒤에 적는다
+      text(pen, x, base - ph - 6, L('자녀', 'Child'), name * clear, { size: 11.5, align: 'center', color: BLUE.map((c) => c * 0.8), halo: true })
+    }
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, at, narrow, w } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    pen.fillStyle = rgba(INK, 0.14)
+    if (narrow) pen.fillRect(14, at[1][1] - 3, W - 28, 1)
+    else pen.fillRect(w - 0.5, 18, 1, H - 36)
+    FAMILY.forEach((_, n) => {
+      pen.save()
+      pen.translate(...at[n])
+      family(pen, time, n, view)
+      pen.restore()
+    })
+  }
+
+  const T2 = FAMILY[1].start
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 626] : [722, 466]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < PICK - 0.3) return L('누구나 효과가 작은 유전변이를 많이 가지고 있다. 이 부모는 일반 인구의 가운데보다 조금 더 가졌고, 특성도 조금 더 보인다.', 'Everyone carries many variants of small effect. These parents carry a few more than average and show slightly more traits.')
+      if (time < T2) return L('자녀는 부모의 변이 가운데 일부를 물려받는다. 어느 조각이 올지는 우연으로 정해진다. 이 자녀에게는 작은 변이가 많이 모였다.', 'A child inherits some of each parent’s variants. Which segments arrive is a matter of chance. Many small variants came together in this child.')
+      if (time < T2 + FRESH - 0.3) return L('다른 가족이 있다. 이 부모는 일반 인구의 가운데에 있고, 자녀가 물려받은 작은 변이도 보통 수준이다.', 'In another family, the parents sit in the middle of the general population, and the child inherits an ordinary number of small variants.')
+      if (time < T2 + LOOK + 2.6) return L('그런데 자녀에게 부모에게 없던 변이가 새로 생겼다. CHD8이나 SHANK3 같은 유전자에 생기면 하나만으로도 효과가 매우 크다.', 'Then a variant that neither parent has appears in the child. In genes such as CHD8 or SHANK3, a single new variant can have a very large effect.')
+      return L('두 자녀는 비슷한 자리에 있지만 그 자리에 온 길은 다르다. 그래서 부모의 특성이 높은 가족도 있고 그렇지 않은 가족도 있다. 변이의 수와 자리는 모의 데이터다.', 'The two children stand at a similar place but came by different paths. That is why parents show more traits in some families and not in others. Variant numbers and positions are simulated.')
+    },
+    alt: ({ L }) =>
+      L(
+        '두 가족의 염색체와 자폐적 특성의 축을 나란히 보여 준다. 첫 가족은 부모가 작은 변이를 조금 많이 가졌고 자녀가 그 변이를 많이 물려받았다. 둘째 가족은 부모가 일반 인구의 가운데에 있고 자녀에게 효과가 큰 신생변이가 생겼다. 두 자녀는 축에서 비슷한 자리에 있다.',
+        'Two families are shown side by side with their chromosomes and a trait axis. In the first, the parents carry slightly more small variants and the child inherits many of them. In the second, the parents are average and a new variant of large effect appears in the child. Both children end at a similar place on the axis.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
