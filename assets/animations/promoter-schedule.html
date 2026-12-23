@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유전자 안의 변이와 프로모터의 변이가 바꾸는 것</title>
+</head>
+<body>
+<noscript><img src="promoter-schedule.png" alt="변이가 없을 때, 유전자 안에 변이가 있을 때, 프로모터에 변이가 있을 때 만들어진 단백질을 시간에 따라 견준 그림" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 15장. 표본이 커지자 보이기 시작한 프로모터 신호.
+ *
+ * 같은 유전자를 세 경우로 나란히 읽는다. 전사인자가 프로모터에 붙으면 RNA 중합효소가 유전자를 읽어
+ * mRNA를 만들고, 리보솜이 세 글자씩 아미노산으로 옮긴다. 유전자 안의 글자가 바뀌면 아미노산 하나가
+ * 바뀌고 만드는 때와 수는 같다. 프로모터의 글자가 바뀌면 단백질은 같고 만드는 때와 수가 달라진다.
+ *
+ * 전사인자 자리는 CREB의 결합 서열(TGACGTCA)이고 아미노산은 코돈표에서 계산한다. 유전자의 서열, 만드는
+ * 때와 수는 설명을 위한 예다. 프로모터 변이가 양을 줄이기만 하는 것은 아니다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const TF = [92, 126, 178]
+  const RNA = [214, 150, 20]
+  const POL = [92, 112, 116]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const PROMOTER = 'TGACGTCA'
+  const GENE = 'ATGGCTCTTGAAAAG'
+  const CODON = { ATG: 'Met', GCT: 'Ala', CTT: 'Leu', CCT: 'Pro', GAA: 'Glu', AAG: 'Lys' }
+  const HUE = { Met: [120, 138, 140], Ala: [58, 142, 128], Leu: [92, 126, 178], Pro: [214, 106, 84], Glu: [150, 112, 168], Lys: [150, 160, 90] }
+  const change = (s, i, c) => s.slice(0, i) + c + s.slice(i + 1)
+  const amino = (s) => s.match(/.../g).map((c) => CODON[c])
+
+  // 접힌 단백질에서 아미노산이 놓이는 자리. 가운데 하나가 바뀌면 접힌 모양도 달라진다
+  const FOLD_A = [[-9, 7], [-9, -5], [1, -10], [10, -3], [4, 6]]
+  const FOLD_B = [[-11, 8], [-9, -3], [0, -9], [3, 2], [11, 8]]
+
+  // 시각(초). 단백질 하나가 나오기까지 걸리는 시간의 구간
+  const T = { bind: 0.7, read: 2, leave: 0.7, make: 1.5, drop: 0.7 }
+  const LIFE = T.bind + T.read + T.leave + T.make + T.drop
+  const DEMO = 1.6
+  const SLOW = 1.35 // 첫 한 번은 천천히 보여 준다
+  const SPLIT = 9.7 // 세 경우가 나란히 놓인다
+  const FLIP = 11.2
+  const START = 13
+  const EVERY = 1.8
+  const LEAD = LIFE - 1 // 시간 띠는 첫 단백질이 나오기 조금 전부터 잰다
+  const SPAN = 11 // 시간 띠의 길이
+  const END = START + LEAD + SPAN + 1.2
+  const RUNS = [0, 1, 2, 3, 4, 5].map((i) => i * EVERY)
+  const ROWS = [
+    { promoter: PROMOTER, gene: GENE, fold: FOLD_A, runs: RUNS },
+    { promoter: PROMOTER, gene: change(GENE, 7, 'C'), spot: ['gene', 7], fold: FOLD_B, runs: RUNS },
+    { promoter: change(PROMOTER, 3, 'A'), gene: GENE, spot: ['promoter', 3], fold: FOLD_A, runs: [4.2, 8.1] },
+  ]
+  ROWS.forEach((r) => (r.amino = amino(r.gene)))
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 612, step: 11.6, size: 13, x0: 12, gap: 26, top: 62, row: 194, ribo: [262, 50], strip: [14, 336], stripY: 96, bead: 5.6 }
+      : { W: 722, H: 446, step: 14.6, size: 15, x0: 22, gap: 30, top: 74, row: 140, ribo: [446, 14], strip: [496, 702], stripY: 4, bead: 5.6 }
+    Object.assign(P, { narrow, font: view.font })
+    P.px = (i) => P.x0 + (i + 0.5) * P.step
+    P.gx = (i) => P.x0 + PROMOTER.length * P.step + P.gap + (i + 0.5) * P.step
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** DNA 한 줄: 프로모터 여덟 글자, 사이의 생략, 유전자 열다섯 글자 */
+  function strand(pen, row, time, alpha, view) {
+    const { step, size, px, gx, x0, gap } = P
+    const h = 24
+    const pw = PROMOTER.length * step
+    const gw = GENE.length * step
+    const on = alpha
+    pen.fillStyle = `rgba(255,255,255,${on})`
+    pen.shadowColor = `rgba(28,52,56,${0.2 * on})`
+    pen.shadowBlur = 6
+    pen.shadowOffsetY = 2
+    pen.beginPath()
+    pen.roundRect(x0 - 4, -h / 2, pw + gw + gap + 8, h, 4)
+    pen.fill()
+    pen.shadowColor = 'transparent'
+    pen.fillStyle = rgba([126, 196, 178], 0.34 * on)
+    pen.fillRect(x0 - 1, -h / 2, pw + 2, h)
+    pen.fillStyle = rgba(TEAL, 0.14 * on)
+    pen.fillRect(x0 + pw + gap - 1, -h / 2, gw + 2, h)
+    // 두 구간 사이는 줄여서 그렸다
+    text(pen, x0 + pw + gap / 2, 4, '···', 0.6 * on, { align: 'center', size: 13 })
+    const flip = phase(time, FLIP, FLIP + 0.7)
+    for (const [kind, now, was, at] of [['promoter', row.promoter, PROMOTER, px], ['gene', row.gene, GENE, gx]])
+      for (let i = 0; i < now.length; i++) {
+        const mine = row.spot && row.spot[0] === kind && row.spot[1] === i
+        if (mine) {
+          pen.fillStyle = rgba(MARK, phase(time, FLIP - 0.6, FLIP) * on)
+          pen.beginPath()
+          pen.roundRect(at(i) - step / 2, -h / 2 - 2, step, h + 4, 3)
+          pen.fill()
+        }
+        const ch = mine && flip > 0.5 ? now[i] : was[i]
+        pen.save()
+        pen.translate(at(i), 0)
+        pen.scale(1, mine ? Math.max(0.05, Math.abs(1 - 2 * flip)) : 1)
+        text(pen, 0, size * 0.36, ch, on, { align: 'center', size, weight: 700, color: BASE[ch] })
+        pen.restore()
+      }
+  }
+
+  function bead(pen, x, y, r, aa, alpha) {
+    pen.fillStyle = rgba(HUE[aa], alpha)
+    pen.strokeStyle = `rgba(255,255,255,${0.9 * alpha})`
+    pen.lineWidth = 1
+    pen.beginPath()
+    pen.arc(x, y, r, 0, 2 * Math.PI)
+    pen.fill()
+    pen.stroke()
+  }
+  /** 사슬 n개까지. fold가 1이면 접힌 모양 */
+  function chain(pen, x, y, row, n, fold, alpha) {
+    const pts = row.amino.map((_, i) => {
+      const away = 27 + 10.5 * (n - 1 - i) // 새 아미노산이 리보솜 쪽에 붙는다
+      const line = P.narrow ? [-away, -14] : [0, -away]
+      return [x + mix(line[0], row.fold[i][0], fold), y + mix(line[1], row.fold[i][1], fold)]
+    })
+    const last = Math.min(5, Math.ceil(n))
+    if (last < 1) return
+    pen.strokeStyle = rgba(INK, 0.45 * alpha)
+    pen.lineWidth = 2.4
+    pen.lineJoin = 'round'
+    pen.beginPath()
+    for (let i = 0; i < last; i++) pen[i ? 'lineTo' : 'moveTo'](...pts[i])
+    pen.stroke()
+    if (row.spot && row.spot[0] === 'gene' && last > 2) {
+      pen.fillStyle = rgba(MARK, 0.85 * alpha)
+      pen.beginPath()
+      pen.arc(...pts[2], (P.bead + 3.4) * clamp(n - 2), 0, 2 * Math.PI)
+      pen.fill()
+    }
+    for (let i = 0; i < last; i++) bead(pen, ...pts[i], P.bead * (i === last - 1 ? clamp(n - i) : 1), row.amino[i], alpha)
+  }
+  function mrna(pen, x, y, len, time, alpha) {
+    if (len <= 2) return
+    pen.strokeStyle = rgba(RNA, alpha)
+    pen.lineWidth = 3
+    pen.lineCap = 'round'
+    pen.beginPath()
+    for (let k = 0; k <= 26; k++) {
+      const s = (k / 26) * len
+      pen[k ? 'lineTo' : 'moveTo'](x - s, y + 3 * Math.sin(s / 7 + 2 * time) * Math.min(1, s / 14))
+    }
+    pen.stroke()
+    pen.lineCap = 'butt'
+  }
+  function factor(pen, x, y, alpha, tilt = 0) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(tilt)
+    pen.fillStyle = rgba(TF, 0.92 * alpha)
+    pen.strokeStyle = `rgba(255,255,255,${0.9 * alpha})`
+    pen.lineWidth = 1.2
+    const w = P.step * 1.9
+    for (const s of [-1, 1]) {
+      pen.beginPath()
+      pen.ellipse((s * w) / 1.9, 0, w * 0.72, 11, s * 0.25, 0, 2 * Math.PI)
+      pen.fill()
+      pen.stroke()
+    }
+    pen.restore()
+  }
+  function ribosome(pen, x, y, alpha) {
+    pen.fillStyle = rgba([172, 186, 188], alpha)
+    pen.strokeStyle = `rgba(255,255,255,${alpha})`
+    pen.lineWidth = 1.4
+    pen.beginPath()
+    pen.ellipse(x, y - 9, 20, 14, 0, 0, 2 * Math.PI)
+    pen.fill()
+    pen.stroke()
+    pen.fillStyle = rgba([146, 164, 166], alpha)
+    pen.beginPath()
+    pen.ellipse(x, y + 7, 17, 7.5, 0, 0, 2 * Math.PI)
+    pen.fill()
+    pen.stroke()
+  }
+
+  /** 시작한 지 s초가 된 읽기 한 번. 단백질이 놓일 자리는 to */
+  function run(pen, row, s, to, time, alpha, say = () => {}) {
+    if (s <= 0) return
+    const { px, gx, ribo, step, narrow } = P
+    const a = T.bind
+    const b = a + T.read
+    const c = b + T.leave
+    const d = c + T.make
+    const mid = px(3.5)
+    // 전사인자
+    const hold = phase(s, 0, a * 0.8) * (1 - phase(s, a + 0.9, a + 1.5))
+    factor(pen, mid, -mix(34, 17, phase(s, 0, a * 0.8)) - 14 * phase(s, a + 0.9, a + 1.5), hold * alpha)
+    say(mid, -36, '전사인자', 'Transcription factor', hold)
+    // 중합효소와 mRNA
+    const go = clamp((s - a * 0.7) / (b - a * 0.7))
+    const x = mix(px(7) + 4, gx(14.6), go)
+    const full = narrow ? 62 : 74
+    const [rx, ry] = ribo
+    if (s > a * 0.5 && s < b + 0.3) {
+      const f = phase(s, a * 0.5, a) * (1 - phase(s, b, b + 0.3)) * alpha
+      const made = clamp((x - gx(-0.5)) / (15 * step))
+      mrna(pen, x - 4, 18, made * full, time, f && alpha)
+      pen.fillStyle = rgba(POL, 0.88 * f)
+      pen.strokeStyle = `rgba(255,255,255,${f})`
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      pen.ellipse(x, 3, 14, 17, 0, 0, 2 * Math.PI)
+      pen.fill()
+      pen.stroke()
+      say(x, -20, 'RNA 중합효소', 'RNA polymerase', f * phase(s, a + 0.7, a + 1.1))
+      say(x - 4 - made * full * 0.5, 38, 'mRNA', 'mRNA', f * phase(made, 0.45, 0.6) * (narrow ? 1 - phase(made, 0.72, 0.85) : 1))
+    }
+    // mRNA가 리보솜으로 가서 세 글자씩 읽힌다
+    if (s >= b && s < d + 0.25) {
+      const t = phase(s, b, c)
+      const eat = clamp((s - c) / T.make)
+      const head = mix(gx(14.6) - 4, rx + 12, t) + eat * full * 0.8
+      const y = mix(18, ry + 1, t)
+      const fade = 1 - phase(s, d - 0.2, d + 0.25)
+      mrna(pen, head, y, full, time, fade * alpha)
+      say(head - full * 0.5, y + 20, 'mRNA', 'mRNA', 1 - phase(s, c - 0.4, c))
+    }
+    // 단백질
+    if (s > c) {
+      const n = 5 * clamp((s - c) / T.make)
+      const f = phase(s, d - 0.1, d + 0.45)
+      const go2 = phase(s, d, d + T.drop)
+      chain(pen, mix(rx, to, go2), mix(ry, P.stripY, go2) - 34 * Math.sin(Math.PI * go2) * (narrow ? 0 : 1), row, n, f, alpha)
+    }
+  }
+
+  function strip(pen, time, alpha, view) {
+    const { strip: [a, b], stripY } = P
+    pen.fillStyle = `rgba(255,255,255,${0.75 * alpha})`
+    pen.beginPath()
+    pen.roundRect(a, stripY - 19, b - a, 38, 5)
+    pen.fill()
+    const now = clamp((time - START - LEAD) / SPAN)
+    if (now > 0 && now < 1) {
+      const x = mix(a, b, now)
+      pen.fillStyle = rgba(MARK, 0.55 * alpha)
+      pen.fillRect(x - 5, stripY - 19, 10, 38)
+      pen.fillStyle = rgba([214, 150, 20], alpha)
+      pen.fillRect(x - 1, stripY - 21, 2, 42)
+    }
+  }
+  /** 만들어진 때를 시간 띠의 자리로 옮긴다 */
+  const slot = (r) => {
+    const [a, b] = P.strip
+    return mix(a, b, clamp((r + LIFE - LEAD) / SPAN))
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, top, row, x0, px, gx, step, gap, ribo, strip: st, stripY, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const split = phase(time, SPLIT, SPLIT + 1.2)
+    const names = [view.L('변이가 없을 때', 'No variant'), view.L('유전자 안에 변이가 있을 때', 'Variant inside the gene'), view.L('프로모터에 변이가 있을 때', 'Variant in the promoter')]
+    const demo = narrow ? [170] : [545]
+    // 처음 한 번은 가까이에서 따라간다
+    const zoom = mix(narrow ? 1.5 : 1.62, 1, split)
+    const seen = W / zoom / 2
+    const now = (time - DEMO) / SLOW
+    const follow = mix(seen, narrow ? 232 : 480, phase(now, T.bind + (narrow ? 0.2 : 0.9), T.bind + T.read + (narrow ? 0 : 0.6))) + (narrow ? -32 * phase(now, LIFE - 1.4, LIFE - 0.3) : 0)
+    pen.save()
+    pen.translate(W / 2, H / 2)
+    pen.scale(zoom, zoom)
+    pen.translate(-mix(Math.max(seen, follow), W / 2, split), -H / 2)
+    for (let r = 2; r >= 0; r--) {
+      const come = r ? phase(time, SPLIT + 0.3 * r, SPLIT + 0.9 + 0.3 * r) : phase(time, 0, 0.8)
+      if (come <= 0) continue
+      // 처음에는 한 줄만 가운데에 놓고 보여 준다
+      const y = mix(narrow ? 264 : 224, top + row * r + 8, r ? 1 : split)
+      pen.save()
+      pen.translate(0, y)
+      const R = ROWS[r]
+      strand(pen, R, time, come, view)
+      ribosome(pen, ...ribo, come)
+      strip(pen, time, come * split, view)
+      text(pen, x0 - 4, narrow ? -40 : -44, names[r], come * split, { size: 14 })
+      if (r === 0) {
+        const lab = 1 - phase(time, SPLIT - 0.4, SPLIT + 0.2)
+        const at = (time - DEMO) / SLOW
+        const say = (x, yy, ko, en, a) => text(pen, x, yy, view.L(ko, en), lab * a, { align: 'center', size: 12 })
+        run(pen, R, at, demo[0], time, 1 - phase(time, SPLIT - 0.2, SPLIT + 0.4), say)
+        text(pen, x0, 34, view.L('프로모터', 'Promoter'), come, { size: 12, color: [36, 112, 98] })
+        text(pen, gx(-0.4), 34, view.L('유전자', 'Gene'), come * (1 - phase(at, 1, 1.4) * lab), { size: 12, color: TEAL })
+        say(ribo[0], ribo[1] + 30, '리보솜', 'Ribosome', phase(at, T.bind + T.read, T.bind + T.read + 0.4))
+        say(demo[0], stripY + 28, '단백질', 'Protein', phase(at, LIFE - 0.3, LIFE))
+      }
+      if (time > START) R.runs.forEach((t0) => run(pen, R, time - START - t0, slot(t0), time, 1))
+      pen.restore()
+    }
+    pen.restore()
+    const ax = phase(time, SPLIT + 0.8, SPLIT + 1.6)
+    const foot = top + row * 2 + 8 + stripY + 38
+    text(pen, st[0], foot, view.L('만들어진 단백질', 'Proteins made'), ax, { size: 12 })
+    text(pen, st[1], foot, view.L('시간 →', 'time →'), ax, { size: 12, align: 'right' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 612] : [722, 446]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SPLIT + 0.2) return L('프로모터는 유전자 앞의 시작 스위치다. 여기에 전사인자가 붙으면 유전자가 mRNA로 읽히고, 리보솜이 세 글자를 아미노산 하나로 옮겨 단백질을 만든다.', 'The promoter is the start switch in front of a gene. When a transcription factor lands there, the gene is read into mRNA, and the ribosome turns every three letters into one amino acid of a protein.')
+      if (time < START + 0.6) return L('글자 하나가 바뀐 자리만 다른 세 경우를 같은 시간 동안 견준다.', 'Three cases differ only in where one letter has changed. They are compared over the same span of time.')
+      if (time < START + 8) return L('유전자 안의 글자가 바뀌면 설계도가 달라진다. 단백질의 아미노산 하나가 바뀌고, 만드는 때와 수는 그대로다.', 'A changed letter inside the gene changes the blueprint. One amino acid in the protein differs, while its timing and number stay the same.')
+      return L('프로모터의 글자가 바뀌면 단백질은 같지만 만들어지는 시기나 양이 달라진다. 이 그림은 늦게, 적게 만들어지는 예다.', 'A changed letter in the promoter leaves the protein the same but can shift when, or how much, it is made. This example shows it made later and in smaller amounts.')
+    },
+    alt: ({ L }) =>
+      L(
+        '같은 유전자를 세 경우로 견준다. 변이가 없으면 단백질 여섯 개가 고르게 만들어진다. 유전자 안에 변이가 있으면 같은 때에 여섯 개가 만들어지지만 아미노산 하나가 다르다. 프로모터에 변이가 있으면 같은 단백질이 늦게 두 개만 만들어진다.',
+        'The same gene in three cases. Without a variant, six proteins are made at an even pace. With a variant inside the gene, six are made at the same times but one amino acid differs. With a variant in the promoter, the same protein is made later and only twice.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

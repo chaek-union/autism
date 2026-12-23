@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>멀리 있는 인핸서가 유전자의 프로모터에 닿는 과정</title>
+</head>
+<body>
+<noscript><img src="chromatin-loop.png" alt="DNA가 고리를 이루어 멀리 떨어진 인핸서와 유전자 B의 프로모터가 맞닿은 모습" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 15장. 3차원 크로마틴과 비코딩 변이.
+ *
+ * 인핸서에서 신생변이를 하나 찾았다. 펼친 지도에서는 유전자 A가 가장 가깝지만, 세포핵 안에서 DNA가
+ * 고리를 이루면 인핸서는 유전자 B의 프로모터에 닿는다. 접촉을 지도에 옮기면 변이가 영향을 줄 수 있는
+ * 후보가 B로 바뀐다. 실의 길이는 접히는 동안 변하지 않는다(방향각만 바꾸어 적분한다).
+ *
+ * 유전자 A, B와 서열은 설명을 위한 예다. 실제 유전자나 논문의 변이가 아니다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const ENH = [214, 106, 84]
+  const PROM = [58, 142, 128]
+  const GENE_A = [150, 112, 168]
+  const TF = [92, 126, 178]
+  const RNA = [214, 150, 20]
+  const CORD = [150, 166, 168]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const PAIR = { A: 'T', T: 'A', C: 'G', G: 'C' }
+  const SEQ = 'CTGACTAATTGCA' // 인핸서의 한 부분
+  const SPOT = 6
+  const NEW = 'G' // A가 G로 바뀐다
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  // 시각(초)
+  const LENS = [1.4, 2.4]
+  const FLIP = 3.6
+  const ASK = 6.4
+  const FOLD = [10.6, 16.6]
+  const READ = 17.4
+  const ARC = [22, 23.6]
+  const END = 28
+
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 560 : 500
+    const pts = narrow
+      ? [[8, 352], [50, 360], [100, 350], [136, 332], [150, 294], [132, 254], [76, 216], [44, 150], [82, 84], [172, 58], [258, 84], [296, 150], [262, 218], [190, 254], [172, 294], [186, 334], [224, 352], [280, 344], [342, 350]]
+      : [[22, 334], [90, 344], [160, 334], [226, 342], [274, 322], [292, 282], [274, 238], [206, 196], [160, 126], [204, 58], [306, 34], [408, 60], [452, 128], [406, 198], [336, 238], [316, 282], [334, 322], [396, 338], [470, 330], [556, 340], [636, 330], [702, 336]]
+    const shape = resample(spline(pts), 480)
+    const { ds, turn } = shape
+    const near = (p) => shape.xy.reduce((b, q, i) => (Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(shape.xy[b][0] - p[0], shape.xy[b][1] - p[1]) ? i : b), 0)
+    const enh = near(narrow ? pts[4] : pts[5])
+    const prom = near(narrow ? pts[14] : pts[15])
+    const S = shape.xy.length - 1
+    const u = (len) => Math.round(len / ds) // 길이를 칸 수로
+    const at = {
+      enh: [enh - u(15), enh + u(15)],
+      a: narrow ? [enh + u(88), enh + u(182)] : [enh + u(98), enh + u(196)],
+      prom: [prom - u(14), prom + u(14)],
+      b: narrow ? [prom + u(26), S - u(8)] : [prom + u(34), S - u(70)],
+    }
+    const pad = narrow ? 14 : 26
+    P = { W, H, narrow, pad, S, ds, turn, shape, enh, prom, at, font: view.font, mapY: narrow ? 474 : 430 }
+    P.mx = (i) => pad + (i / S) * (W - 2 * pad)
+    const [x0, y0] = shape.xy[0]
+    P.home = [x0, y0]
+  }
+
+  function spline(p) {
+    const out = []
+    for (let i = 0; i + 1 < p.length; i++) {
+      const q = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]]
+      for (let k = 0; k < 40; k++) {
+        const t = k / 40
+        out.push([0, 1].map((a) => 0.5 * (2 * q[1][a] + (q[2][a] - q[0][a]) * t + (2 * q[0][a] - 5 * q[1][a] + 4 * q[2][a] - q[3][a]) * t * t + (3 * q[1][a] - q[0][a] - 3 * q[2][a] + q[3][a]) * t ** 3)))
+      }
+    }
+    out.push(p[p.length - 1])
+    return out
+  }
+  /** 같은 간격의 점으로 다시 나누고 구간마다 방향각을 구한다 */
+  function resample(xy, n) {
+    const d = [0]
+    for (let i = 1; i < xy.length; i++) d.push(d[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]))
+    const total = d[d.length - 1]
+    const out = []
+    let j = 0
+    for (let i = 0; i <= n; i++) {
+      const s = (total * i) / n
+      while (j + 2 < d.length && d[j + 1] < s) j++
+      const t = clamp((s - d[j]) / (d[j + 1] - d[j]))
+      out.push([mix(xy[j][0], xy[j + 1][0], t), mix(xy[j][1], xy[j + 1][1], t)])
+    }
+    const turn = []
+    for (let i = 0; i < n; i++) {
+      let a = Math.atan2(out[i + 1][1] - out[i][1], out[i + 1][0] - out[i][0])
+      if (i) {
+        while (a - turn[i - 1] > Math.PI) a -= 2 * Math.PI
+        while (a - turn[i - 1] < -Math.PI) a += 2 * Math.PI
+      }
+      turn.push(a)
+    }
+    return { xy: out, turn, ds: total / n }
+  }
+
+  /** 접힌 정도 e(0~1)의 실. 길이는 그대로이고 방향각만 커진다 */
+  function thread(e) {
+    const { S, ds, turn, home, pad, mapY, W } = P
+    const raw = [[0, 0]]
+    for (let i = 0; i < S; i++) raw.push([raw[i][0] + ds * Math.cos(e * turn[i]), raw[i][1] + ds * Math.sin(e * turn[i])])
+    let [lo, hi, low] = [1e9, -1e9, -1e9]
+    for (const [x, y] of raw) (lo = Math.min(lo, x)), (hi = Math.max(hi, x)), (low = Math.max(low, y))
+    // 화면에 다 들어오게 배율을 맞춘다. 접힐수록 폭이 줄어 가까이에서 보게 된다
+    const k = Math.min(1, mix(W - 2 * pad, P.shape.xy[S][0] - home[0], e) / (hi - lo))
+    const xy = raw.map(([x, y]) => [k * x, k * y])
+    lo *= k
+    hi *= k
+    low *= k
+    const dx = W / 2 - (lo + hi) / 2
+    // 바닥이 지도 줄에서 떠올라 제자리로 간다
+    const floor = Math.max(...P.shape.xy.map((p) => p[1]))
+    const dy = mix(mapY, floor, phase(e, 0, 0.55)) - low
+    return xy.map(([x, y]) => [x + mix(dx, home[0], phase(e, 0.6, 1)), y + dy])
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 600, align = 'center', color = INK, halo = true } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    if (halo) {
+      pen.lineWidth = 4
+      pen.lineJoin = 'round'
+      pen.strokeStyle = `rgba(233,238,238,${0.92 * alpha})`
+      pen.strokeText(str, x, y)
+    }
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  function stretch(pen, xy, [a, b], color, width, cap = 'butt') {
+    pen.strokeStyle = color
+    pen.lineWidth = width
+    pen.lineCap = cap
+    pen.lineJoin = 'round'
+    pen.beginPath()
+    for (let i = a; i <= b; i++) pen[i === a ? 'moveTo' : 'lineTo'](...xy[i])
+    pen.stroke()
+    pen.lineCap = 'butt'
+  }
+  const normal = (xy, i) => {
+    const [p, q] = [xy[Math.max(0, i - 2)], xy[Math.min(xy.length - 1, i + 2)]]
+    const d = Math.hypot(q[0] - p[0], q[1] - p[1])
+    return [(q[1] - p[1]) / d, -(q[0] - p[0]) / d] // 진행 방향의 왼쪽(위)
+  }
+
+  /** 꼬인 실 하나와 그 위의 인핸서, 프로모터, 유전자 */
+  function dna(pen, xy, alpha, shadow) {
+    const { S, at } = P
+    pen.save()
+    pen.globalAlpha = alpha
+    if (shadow > 0) {
+      pen.shadowColor = `rgba(28,52,56,${0.28 * shadow})`
+      pen.shadowBlur = 8
+      pen.shadowOffsetY = 4
+    }
+    stretch(pen, xy, [0, S], rgba(CORD, 1), 6, 'round')
+    pen.shadowColor = 'transparent'
+    // 이중나선의 꼬임
+    pen.strokeStyle = 'rgba(255,255,255,0.75)'
+    pen.lineWidth = 1.1
+    pen.beginPath()
+    let run = 0
+    for (let i = 1; i <= S; i++) {
+      run += Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1])
+      if (run < 5) continue
+      run = 0
+      const [nx, ny] = normal(xy, i)
+      pen.moveTo(xy[i][0] + 2.6 * nx + 1.2 * ny, xy[i][1] + 2.6 * ny - 1.2 * nx)
+      pen.lineTo(xy[i][0] - 2.6 * nx - 1.2 * ny, xy[i][1] - 2.6 * ny + 1.2 * nx)
+    }
+    pen.stroke()
+    stretch(pen, xy, at.a, rgba(GENE_A, 1), 11)
+    stretch(pen, xy, at.b, rgba(TEAL, 1), 11)
+    stretch(pen, xy, at.prom, rgba([126, 196, 178], 1), 11)
+    stretch(pen, xy, at.enh, rgba(ENH, 1), 11)
+    pen.restore()
+  }
+  /** 변이의 자리 표시 */
+  function badge(pen, x, y, alpha, size = 8) {
+    if (alpha <= 0) return
+    pen.fillStyle = rgba(MARK, alpha)
+    pen.strokeStyle = rgba([150, 104, 0], alpha)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.arc(x, y, size * alpha, 0, 2 * Math.PI)
+    pen.fill()
+    pen.stroke()
+    text(pen, x, y + 4.2, NEW, alpha, { size: 12, weight: 700, halo: false })
+  }
+
+  /* 인핸서의 서열을 크게 본 모습 */
+  function lens(pen, time, view) {
+    const { narrow, mx, enh, mapY, at } = P
+    const on = phase(time, ...LENS) * (1 - phase(time, ASK - 0.7, ASK))
+    if (on <= 0) return
+    const step = narrow ? 22 : 34
+    const w = step * SEQ.length + (narrow ? 22 : 40)
+    const h = narrow ? 104 : 142
+    const x = narrow ? 175 - w / 2 : 60
+    const y = narrow ? 190 : 130
+    const g = phase(on, 0, 1)
+    pen.save()
+    pen.globalAlpha = g
+    pen.fillStyle = rgba(ENH, 0.2)
+    pen.beginPath()
+    pen.moveTo(mx(at.enh[0]), mapY - 6)
+    pen.lineTo(x + 6, y + h)
+    pen.lineTo(x + w - 6, y + h)
+    pen.lineTo(mx(at.enh[1]), mapY - 6)
+    pen.fill()
+    pen.shadowColor = 'rgba(28,52,56,0.25)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 8)
+    pen.fill()
+    pen.shadowColor = 'transparent'
+    const cy = y + h / 2
+    const gap = narrow ? 17 : 24
+    const size = narrow ? 17 : 24
+    pen.fillStyle = rgba(CORD, 0.6)
+    pen.fillRect(x + 8, cy - gap - size * 0.78, w - 16, 3)
+    pen.fillRect(x + 8, cy + gap + size * 0.78 - 3, w - 16, 3)
+    const flip = phase(time, FLIP, FLIP + 0.7)
+    for (let i = 0; i < SEQ.length; i++) {
+      const lx = x + (narrow ? 11 : 20) + step * (i + 0.5)
+      const letter = i === SPOT && flip > 0.5 ? NEW : SEQ[i]
+      if (i === SPOT) {
+        const lit = phase(time, FLIP - 0.7, FLIP - 0.2)
+        pen.fillStyle = rgba(MARK, 0.85 * lit)
+        pen.beginPath()
+        pen.roundRect(lx - step / 2 + 1, y + 7, step - 2, h - 14, 5)
+        pen.fill()
+      }
+      pen.strokeStyle = rgba(CORD, 0.9)
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      pen.moveTo(lx, cy - (narrow ? 5 : 7))
+      pen.lineTo(lx, cy + (narrow ? 5 : 7))
+      pen.stroke()
+      const sy = i === SPOT ? Math.max(0.05, Math.abs(1 - 2 * flip)) : 1
+      for (const [ch, ly] of [[letter, cy - gap + size * 0.36], [PAIR[letter], cy + gap + size * 0.36]]) {
+        pen.save()
+        pen.translate(lx, ly - size * 0.36)
+        pen.scale(1, sy)
+        text(pen, 0, size * 0.36, ch, 1, { size, weight: 700, color: BASE[ch], halo: false })
+        pen.restore()
+      }
+    }
+    pen.restore()
+    text(pen, narrow ? 175 : x + w / 2, y - 12, view.L('인핸서의 서열', 'Sequence of the enhancer'), g, { size: 13 })
+    const said = phase(time, FLIP + 0.6, FLIP + 1.1) * g
+    const lx = x + (narrow ? 11 : 20) + step * (SPOT + 0.5)
+    text(pen, lx, y + h + 18, view.L('신생변이: A가 G로', 'De novo variant: A to G'), said, { size: 13, color: [140, 94, 0] })
+  }
+
+  /* 펼친 지도 */
+  function map(pen, time, view) {
+    const { mx, mapY, at, S, narrow, enh, prom } = P
+    const come = phase(time, 0, 0.9)
+    const flat = Array.from({ length: S + 1 }, (_, i) => [mx(i), mapY])
+    dna(pen, flat, come * mix(1, 0.62, phase(time, FOLD[0], FOLD[0] + 2)), 0)
+    const y = mapY + 24
+    const mid = ([a, b]) => mx((a + b) / 2)
+    text(pen, mid(at.enh) + (narrow ? 14 : 0), y, view.L('인핸서', 'Enhancer'), come, { align: narrow ? 'right' : 'center', color: [178, 78, 58] })
+    text(pen, narrow ? mx(at.a[0]) : mid(at.a), y, view.L('유전자 A', 'Gene A'), come, { align: narrow ? 'left' : 'center', color: [118, 82, 138] })
+    text(pen, mid(at.b), y, view.L('유전자 B', 'Gene B'), come, { color: TEAL })
+    text(pen, mid(at.prom), y, view.L('프로모터', 'Promoter'), come * (narrow ? 0 : 1), { color: [36, 112, 98] })
+
+    // 어느 유전자인지 묻는다
+    const ask = phase(time, ASK, ASK + 0.6) * (1 - phase(time, FOLD[0] - 0.2, FOLD[0] + 0.6))
+    if (ask > 0) {
+      const x0 = mx(enh)
+      const near = phase(time, ASK, ASK + 0.8)
+      const far = phase(time, ASK + 1.4, ASK + 2.8)
+      const rows = [[mx(at.a[0]), 40, near, GENE_A], [mx(prom), 78, far, TEAL]]
+      for (const [x1, up, g, color] of rows) {
+        if (g <= 0) continue
+        const yy = mapY - up
+        const xe = mix(x0, x1, g)
+        pen.strokeStyle = rgba(color, ask)
+        pen.lineWidth = 2
+        pen.beginPath()
+        pen.moveTo(x0, yy + 5)
+        pen.lineTo(x0, yy - 5)
+        pen.moveTo(x0, yy)
+        pen.lineTo(xe, yy)
+        pen.moveTo(xe, yy + 5)
+        pen.lineTo(xe, yy - 5)
+        pen.stroke()
+      }
+      text(pen, mx(at.a[0]) + 8, mapY - 36, view.L('가장 가까운 유전자?', 'the nearest gene?'), ask * phase(time, ASK + 0.5, ASK + 1), { align: 'left', size: 13, color: [118, 82, 138] })
+      text(pen, (x0 + mx(prom)) / 2, mapY - 87, view.L('수십만 글자 떨어진 유전자?', 'a gene hundreds of thousands of letters away?'), ask * phase(time, ASK + 2.2, ASK + 2.8), { size: 13, color: TEAL })
+    }
+
+    // 접촉을 지도에 옮긴다
+    const g = phase(time, ...ARC)
+    if (g > 0) {
+      const [a, b] = [mx(enh), mx(prom)]
+      const top = narrow ? 42 : 46
+      const q = (t) => [mix(a, b, t), mapY - 9 - 4 * top * t * (1 - t)]
+      pen.strokeStyle = rgba(ENH, 0.95)
+      pen.lineWidth = 2.6
+      pen.beginPath()
+      for (let i = 0; i <= 60; i++) pen[i ? 'lineTo' : 'moveTo'](...q((g * i) / 60))
+      pen.stroke()
+      if (g >= 0.98) {
+        const [x, yy] = q(1)
+        const [px, py] = q(0.95)
+        const an = Math.atan2(yy - py, x - px)
+        pen.fillStyle = rgba(ENH, 1)
+        pen.beginPath()
+        pen.moveTo(x + 3 * Math.cos(an), yy + 3 * Math.sin(an))
+        pen.lineTo(x - 9 * Math.cos(an - 0.5), yy - 9 * Math.sin(an - 0.5))
+        pen.lineTo(x - 9 * Math.cos(an + 0.5), yy - 9 * Math.sin(an + 0.5))
+        pen.fill()
+      }
+      text(pen, (a + b) / 2, mapY - top - 1, view.L('접촉', 'contact'), phase(time, ARC[1] - 0.2, ARC[1] + 0.3), { size: 13, color: [178, 78, 58] })
+    }
+    badge(pen, mx(enh), mapY, phase(time, FLIP + 1, FLIP + 1.6), narrow ? 7.5 : 8.5)
+    text(pen, P.pad, mapY + 46, view.L('펼친 지도', 'Unfolded map'), phase(time, FOLD[0], FOLD[0] + 1), { align: 'left', weight: 400 })
+  }
+
+  /** 전사인자. 인핸서에 붙어 함께 움직인다 */
+  function factors(pen, xy, alpha) {
+    const { enh, ds } = P
+    if (alpha <= 0) return
+    for (const [off, r, side] of [[-10, 8.5, 1], [10, 7.5, 1], [0, 7, -1]]) {
+      const i = enh + Math.round(off / ds)
+      const [nx, ny] = normal(xy, i)
+      pen.fillStyle = rgba(TF, 0.92 * alpha)
+      pen.strokeStyle = rgba([60, 90, 140], alpha)
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.ellipse(xy[i][0] + side * nx * (6 + r * 0.7), xy[i][1] + side * ny * (6 + r * 0.7), r * 1.1, r * 0.9, Math.atan2(ny, nx), 0, 2 * Math.PI)
+      pen.fill()
+      pen.stroke()
+    }
+  }
+
+  /** RNA 중합효소가 유전자 B를 읽으며 RNA를 만든다 */
+  function reading(pen, xy, time) {
+    const { at, narrow } = P
+    const [a, b] = [at.prom[1], at.b[1]]
+    const trip = narrow ? 4.4 : 5.2
+    const gap = 1.7
+    for (let n = 0; n < 12; n++) {
+      const t0 = READ + 0.4 + gap * n
+      const u = (time - t0) / trip
+      if (u <= 0 || u >= 1.12) continue
+      const go = clamp(u)
+      const fade = (1 - phase(u, 1, 1.12)) * phase(u, 0, 0.05)
+      const i = Math.round(mix(a, b, go))
+      const [x, y] = xy[i]
+      const len = go * (narrow ? 46 : 74)
+      // RNA 가닥
+      pen.strokeStyle = rgba(RNA, fade)
+      pen.lineWidth = 2.6
+      pen.lineCap = 'round'
+      pen.beginPath()
+      pen.moveTo(x, y - 8)
+      for (let k = 1; k <= 24; k++) {
+        const s = (k / 24) * len
+        pen.lineTo(x - 0.35 * s + 4 * Math.sin(s / 6 + 1.2 * time) * Math.min(1, s / 12), y - 8 - s * 0.86)
+      }
+      pen.stroke()
+      pen.lineCap = 'butt'
+      pen.fillStyle = rgba([92, 112, 116], fade)
+      pen.strokeStyle = `rgba(255,255,255,${0.9 * fade})`
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      pen.ellipse(x, y - 1, 12, 9.5, 0, 0, 2 * Math.PI)
+      pen.fill()
+      pen.stroke()
+    }
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, at, narrow, enh, prom } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    map(pen, time, view)
+    lens(pen, time, view)
+    if (time <= FOLD[0]) return
+    const e = phase(time, ...FOLD)
+    const xy = thread(e)
+    // 고리가 살짝 흔들린다
+    const sway = phase(time, FOLD[1], FOLD[1] + 1)
+    for (let i = enh; i <= prom; i++) {
+      const w = Math.sin((Math.PI * (i - enh)) / (prom - enh)) ** 2 * sway
+      xy[i][0] += 3 * w * Math.sin(0.9 * time)
+      xy[i][1] += 2 * w * Math.cos(0.7 * time)
+    }
+    const on = phase(time, FOLD[0], FOLD[0] + 0.5)
+    const touch = phase(time, FOLD[1] - 0.3, FOLD[1] + 0.5)
+    const [ex, ey] = xy[enh]
+    const [px, py] = xy[prom]
+    if (touch > 0) {
+      const r = (narrow ? 34 : 40) * (1 + 0.05 * Math.sin(3 * time))
+      pen.fillStyle = rgba(MARK, 0.5 * touch)
+      pen.beginPath()
+      pen.arc((ex + px) / 2, (ey + py) / 2, r, 0, 2 * Math.PI)
+      pen.fill()
+    }
+    dna(pen, xy, on, e)
+    factors(pen, xy, phase(time, FOLD[0] + 0.6, FOLD[0] + 1.6))
+    if (time > READ) reading(pen, xy, time)
+    badge(pen, ex, ey, on)
+
+    const name = phase(time, FOLD[1] - 0.6, FOLD[1] + 0.2)
+    const [ax, ay] = xy[Math.round((at.a[0] + at.a[1]) / 2)]
+    text(pen, ex - (narrow ? 20 : 24), ey + 6, view.L('인핸서', 'Enhancer'), name, { align: 'right', size: 13, color: [178, 78, 58] })
+    text(pen, px + (narrow ? 15 : 18), py - (narrow ? 8 : 4), view.L('프로모터', 'Promoter'), name, { align: 'left', size: 13, color: [36, 112, 98] })
+    text(pen, ax + 16, ay + 2, view.L('유전자 A', 'Gene A'), name, { align: 'left', size: 13, color: [118, 82, 138] })
+    const bi = Math.round(mix(at.b[0], at.b[1], 0.55))
+    text(pen, xy[bi][0], xy[bi][1] + 24, view.L('유전자 B', 'Gene B'), name, { size: 13, color: TEAL })
+    const made = phase(time, READ + 2.6, READ + 3.4)
+    text(pen, xy[at.b[1]][0] - (narrow ? 2 : 6), xy[at.b[1]][1] - (narrow ? 66 : 82), 'RNA', made, { size: 13, color: [150, 100, 0], align: 'right' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 560] : [722, 500]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < ASK - 0.4) return L('유전자가 아닌 곳, 인핸서에서 부모에게 없던 글자 하나를 찾았다. 인핸서는 유전자의 발현을 강화하는 원격 조절 장치다.', 'A letter that neither parent has turns up outside the genes, in an enhancer. An enhancer is a remote switch that strengthens the expression of a gene.')
+      if (time < FOLD[0]) return L('이 변이는 어느 유전자에 영향을 줄까? 펼친 지도에서는 유전자 A가 가장 가깝지만, 가까운 유전자라고 단정할 수 없다.', 'Which gene could this variant affect? Gene A is the nearest on the unfolded map, but the nearest gene is not always the one.')
+      if (time < FOLD[1] + 0.3) return L('세포핵 안에서 DNA는 접히고 고리를 만든다. 멀리 있던 인핸서와 유전자 B의 프로모터가 가까워진다.', 'Inside the nucleus DNA folds and forms loops. The distant enhancer and the promoter of gene B come close.')
+      if (time < ARC[0] - 0.2) return L('두 곳이 맞닿으면 유전자 B가 활발히 읽혀 RNA가 만들어진다. 유전자 A는 고리에 놓인 채 지나친다.', 'Once the two touch, gene B is read actively and RNA is made. Gene A is passed over, out on the loop.')
+      return L('Hi-C는 이런 접촉을 측정한다. 접촉을 지도에 옮기면 변이가 영향을 줄 수 있는 후보로 유전자 B가 나온다. 실제로 영향을 주는지는 실험으로 확인해야 한다.', 'Hi-C measures such contacts. Placed on the map, the contact makes gene B the candidate that the variant could affect. Whether it does must be tested by experiment.')
+    },
+    alt: ({ L }) =>
+      L(
+        '인핸서에서 신생변이 하나를 찾는다. 펼친 지도에서는 유전자 A가 가깝지만, DNA가 고리를 이루자 인핸서가 멀리 있던 유전자 B의 프로모터에 닿고 유전자 B에서 RNA가 만들어진다. 이 접촉을 지도에 옮기면 유전자 B가 후보로 나온다.',
+        'A de novo variant is found in an enhancer. Gene A is nearest on the unfolded map, but when the DNA forms a loop the enhancer touches the promoter of the distant gene B, and RNA is made from gene B. Placed on the map, the contact points to gene B as the candidate.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
