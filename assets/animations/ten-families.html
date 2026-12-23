@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>흩어져 있던 열 가족의 기록이 모여 다음 가족의 설명이 되는 과정</title>
+</head>
+<body>
+<noscript><img src="ten-families.png" alt="SHANK2 유전자에 변이가 있는 열 명의 기록이 모여 특징마다 몇 명에게 나타나는지 알 수 있고, 다음 가족이 그 기록으로 설명을 듣는다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 36장. 같은 유전자에 변이가 있는 가족이 모이면 기록이 쌓이고 다음 가족의 설명이 나아진다.
+ *
+ * 수는 Silver et al. 2025(doi:10.1186/s11689-025-09600-0)의 값이다. SHANK2 재단과 연구 기관이 알렸고,
+ * 여러 나라의 열 명이 화상 면담과 설문으로 참여했다. 언어 발달 지연 10, 자폐 진단 9, 낮은 근긴장도 7,
+ * ADHD 진단 5, 수면 문제 4, 뇌전증 0. 누가 어떤 특징을 가졌는지는 섞어서 그렸다.
+ * 병원 둘레의 사람 수는 설명을 위해 정했다.
+ */
+(() => {
+  const { mix, phase, seeded, clamp } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const PLAIN = [150, 164, 166]
+  const KID = [150, 112, 168]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const END = 33
+  const N = 10
+
+  const ROWS = [
+    { n: 10, ko: '언어 발달이 늦음', en: 'Language delay' },
+    { n: 9, ko: '자폐 진단', en: 'Autism diagnosis' },
+    { n: 7, ko: '근육의 긴장이 낮음', en: 'Low muscle tone' },
+    { n: 5, ko: 'ADHD 진단', en: 'ADHD diagnosis' },
+    { n: 4, ko: '잠의 어려움', en: 'Sleep difficulty' },
+    { n: 0, ko: '뇌전증', en: 'Epilepsy' },
+  ]
+
+  // 시각(초)
+  const FIND = 2.6
+  const CALL = 6
+  const SHEET = 9.2
+  const FIRST = 10.4
+  const REST = 14.8
+  const GAP = 0.72
+  const SORT = 22.2
+  const NEXT = 25.6
+  const joined = (i) => (i === 0 ? FIRST : REST + GAP * (i - 1))
+
+  let P
+  function setup({ narrow }) {
+    const W = narrow ? 350 : 722
+    const H = narrow ? 742 : 452
+    const random = seeded(5)
+    const towns = []
+    for (let i = 0; i < N; i++) {
+      const c = narrow ? i % 2 : i % 5
+      const r = narrow ? Math.floor(i / 2) : Math.floor(i / 5)
+      const x = (narrow ? 92 + 168 * c : 78 + 142 * c) + (narrow ? 22 : 20) * (random() - 0.5)
+      const y = (narrow ? 70 + 145 * r : 112 + 216 * r) + 34 * (random() - 0.5)
+      const people = []
+      for (let k = 0; k < 14; k++) {
+        const q = k % 7
+        people.push([-51 + 17 * q + 5 * (random() - 0.5), 28 + 25 * Math.floor(k / 7) + 5 * (random() - 0.5)])
+      }
+      const pick = 1 + Math.floor(random() * 5) + (random() < 0.5 ? 7 : 0)
+      towns.push({ x, y, people, pick })
+    }
+    // 줄마다 누가 그 특징을 가졌는지 섞는다. 수는 ROWS의 값이다.
+    const mark = ROWS.map(({ n }) => {
+      const order = [...Array(N).keys()]
+      for (let i = N - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1))
+        ;[order[i], order[j]] = [order[j], order[i]]
+      }
+      const has = order.map((v) => v < n)
+      let a = 0
+      let b = n
+      return has.map((on) => ({ on, to: on ? a++ : b++ }))
+    })
+    const screen = narrow ? [8, 8, 334, 152] : [12, 12, 244, 196]
+    const sheet = narrow ? [8, 184, 334, 392] : [272, 12, 438, 428]
+    const desk = narrow ? [175, 692] : [134, 390]
+    P = { W, H, narrow, towns, mark, screen, sheet, desk }
+  }
+
+  /* ---- 그리는 도구 ---- */
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, s, color, alpha, { halo = 0, hollow = false } = {}) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    const body = (grow) => {
+      pen.beginPath()
+      pen.arc(0, -20, 9.5 + grow, 0, Math.PI * 2)
+      pen.closePath()
+      pen.roundRect(-14 - grow, -7 - grow, 28 + 2 * grow, 36 + 2 * grow, [12 + grow, 12 + grow, 6 + grow, 6 + grow])
+    }
+    if (halo > 0) {
+      body(2 / s)
+      pen.fillStyle = rgba(MARK, halo)
+      pen.fill()
+    }
+    body(hollow ? -1 : 0)
+    pen.fillStyle = hollow ? '#fff' : rgba(color, 1)
+    pen.fill()
+    if (hollow) {
+      pen.strokeStyle = rgba(PLAIN, 0.95)
+      pen.lineWidth = 1.1 / s
+      pen.stroke()
+    }
+    pen.restore()
+  }
+  /** 어른 한 명과 아이 한 명. y는 발이 닿는 높이 */
+  function family(pen, x, y, s, alpha, halo = 0) {
+    person(pen, x - 8 * s, y - 29 * s, s, PLAIN, alpha)
+    person(pen, x + 16 * s, y - 29 * 0.7 * s, 0.7 * s, KID, alpha, { halo })
+  }
+  function hospital(pen, x, y, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 5
+    pen.shadowOffsetY = 1.5
+    pen.fillStyle = '#fff'
+    pen.fillRect(x - 25, y - 36, 50, 42)
+    pen.shadowColor = 'transparent'
+    pen.fillStyle = rgba(TEAL, 1)
+    pen.fillRect(x - 25, y - 36, 50, 4)
+    pen.fillRect(x - 2.2, y - 29, 4.4, 13)
+    pen.fillRect(x - 6.5, y - 24.7, 13, 4.4)
+    pen.fillStyle = rgba(PLAIN, 0.5)
+    for (const c of [-19, 12]) for (const r of [-26, -15]) pen.fillRect(x + c, y + r, 7, 6)
+    pen.fillRect(x - 5, y - 8, 10, 14)
+    pen.restore()
+  }
+
+  const tile = (i) => {
+    const [x, y, w, h] = P.screen
+    const tw = (w - 22) / 5
+    const th = (h - 44) / 2
+    return [x + 11 + tw * (i % 5), y + 11 + th * Math.floor(i / 5), tw, th]
+  }
+
+  function laptop(pen, time, view) {
+    const { L } = view
+    const on = phase(time, CALL - 0.4, CALL + 0.4)
+    if (on <= 0) return
+    const [x, y, w, h] = P.screen
+    pen.save()
+    pen.globalAlpha = on
+    pen.shadowColor = 'rgba(28,52,56,0.25)'
+    pen.shadowBlur = 8
+    pen.shadowOffsetY = 2
+    pen.fillStyle = 'rgb(58,74,78)'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h - 12, 8)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 4, y + h - 13, w + 8, 9, [1, 1, 7, 7])
+    pen.fillStyle = 'rgb(120,136,140)'
+    pen.fill()
+    pen.shadowColor = 'transparent'
+    for (let i = 0; i < N; i++) {
+      const [tx, ty, tw, th] = tile(i)
+      const talk = phase(time, joined(i) - 0.15, joined(i) + 0.1) * (1 - phase(time, i ? joined(i) + GAP - 0.15 : FIRST + 1.6, i ? joined(i) + GAP + 0.15 : FIRST + 2.1))
+      pen.fillStyle = '#eef3f3'
+      pen.beginPath()
+      pen.roundRect(tx + 1.5, ty + 1.5, tw - 3, th - 3, 4)
+      pen.fill()
+      if (talk > 0) {
+        pen.strokeStyle = rgba(MARK, talk)
+        pen.lineWidth = 3
+        pen.stroke()
+      }
+    }
+    text(pen, x + w / 2, y + h - 18, L('여러 나라의 열 가족, 화상 면담', 'Ten families in several countries, by video'), 1, { size: 11.5, color: [255, 255, 255] })
+    pen.restore()
+  }
+
+  function towns(pen, time) {
+    const gone = phase(time, CALL, CALL + 1)
+    const found = phase(time, FIND, FIND + 0.8)
+    P.towns.forEach(({ x, y, people, pick }, i) => {
+      const come = phase(time, 0.05 + 0.08 * i, 0.6 + 0.08 * i)
+      hospital(pen, x, y, come * (1 - gone))
+      people.forEach(([dx, dy], k) => {
+        if (k === pick || k === pick - 1) return
+        person(pen, x + dx, y + dy, 0.33, PLAIN, come * (1 - gone) * mix(1, 0.6, found))
+      })
+      // 이 유전자에 변이가 있는 가족
+      const [dx, dy] = people[pick]
+      const e = phase(time, CALL + 0.3 + 0.14 * i, CALL + 1.5 + 0.14 * i)
+      const [tx, ty, tw, th] = tile(i)
+      const s = P.narrow ? 0.62 : 0.66
+      const fx = mix(x + dx - 7, tx + tw / 2 - 1.9 * s, e)
+      const fy = mix(y + dy + 9.6, ty + th - 1.5, e) - 14 * Math.sin(Math.PI * e)
+      family(pen, fx, fy, mix(0.36, s, e), come, found * (1 - e))
+    })
+  }
+
+  function record(pen, time, view) {
+    const { L } = view
+    const on = phase(time, SHEET, SHEET + 0.8)
+    if (on <= 0) return
+    const [x, y, w, h] = P.sheet
+    const { narrow } = P
+    pen.save()
+    pen.globalAlpha = on
+    pen.translate(0, 16 * (1 - on))
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2.5
+    pen.fillStyle = '#fff'
+    pen.fillRect(x, y, w, h)
+    pen.shadowColor = 'transparent'
+    let known = 0
+    for (let i = 0; i < N; i++) if (time >= joined(i) + 0.3) known = i + 1
+    text(pen, x + 16, y + 28, L('SHANK2 유전자에 변이가 있는 사람들의 기록', narrow ? 'People with a SHANK2 variant' : 'Records of people with a SHANK2 variant'), 1, { size: narrow ? 13 : 14.5, weight: 600, align: 'left', color: TEAL })
+    const top = narrow ? 48 : 56
+    const pitch = (h - top - 14) / ROWS.length
+    const cell = narrow ? 26 : 22
+    const x0 = x + (narrow ? 30 : 134)
+    const sorted = phase(time, SORT, SORT + 1.4)
+    ROWS.forEach((row, r) => {
+      const ry = y + top + pitch * r
+      pen.fillStyle = 'rgba(38,56,58,0.12)'
+      pen.fillRect(x + 16, ry, w - 32, 1)
+      const mid = ry + (narrow ? 38 : pitch / 2 + 2)
+      text(pen, x + 16, narrow ? ry + 17 : mid + 4, L(row.ko, row.en), 1, { size: narrow ? 12 : 12.5, weight: 600, align: 'left' })
+      let count = 0
+      P.mark[r].forEach(({ on: has, to }, i) => {
+        const px = x0 + cell * mix(i, to, sorted)
+        const e = phase(time, joined(i) + 0.05 * r, joined(i) + 0.35 + 0.05 * r)
+        if (i < known && has) count++
+        if (e < 1) {
+          pen.fillStyle = rgba(INK, 0.16 * (1 - e))
+          pen.beginPath()
+          pen.arc(px, mid, 2, 0, Math.PI * 2)
+          pen.fill()
+        }
+        const fresh = has ? (1 - phase(time, joined(i) + 0.5, joined(i) + 1.1)) * e : 0
+        person(pen, px, mid - 2, narrow ? 0.4 : 0.52, KID, e, { hollow: !has, halo: fresh })
+      })
+      if (known) {
+        const str = L(`${known}명 중 ${count}명`, `${count} of ${known}`)
+        text(pen, x + w - 16, narrow ? ry + 17 : mid + 4, str, 1, { size: narrow ? 12 : 12.5, weight: 600, align: 'right', color: KID.map((v) => v * 0.78) })
+      }
+    })
+    pen.restore()
+  }
+
+  /** 다음 가족이 유전 상담에서 열 명의 기록을 함께 본다. */
+  function nextFamily(pen, time, view) {
+    const { L } = view
+    const on = phase(time, NEXT, NEXT + 0.8)
+    if (on <= 0) return
+    const [cx, cy] = P.desk
+    pen.save()
+    pen.globalAlpha = on
+    text(pen, cx, cy - (P.narrow ? 74 : 84), L('다음 가족의 유전 상담', 'The next family’s genetic counseling'), 1, { size: 13, weight: 600 })
+    const s = P.narrow ? 0.95 : 1.15
+    const foot = cy + 32
+    person(pen, cx + 74, foot - 29 * s, s, TEAL, 1)
+    person(pen, cx - 84, foot - 29 * s, s, PLAIN, 1)
+    person(pen, cx - 52, foot - 29 * 0.7 * s, 0.7 * s, KID, 1)
+    // 탁자
+    pen.fillStyle = 'rgb(190,166,134)'
+    pen.beginPath()
+    pen.roundRect(cx - 32, foot - 24, 82, 6, 2)
+    pen.fill()
+    pen.fillRect(cx - 24, foot - 18, 4, 18)
+    pen.fillRect(cx + 38, foot - 18, 4, 18)
+    pen.restore()
+    // 기록의 사본이 탁자 위로 간다.
+    const e = phase(time, NEXT + 0.7, NEXT + 2.1)
+    if (e <= 0) return
+    const [sx, sy, sw, sh] = P.sheet
+    const w = mix(sw, 46, e)
+    const h = mix(sh, 54, e)
+    const x = mix(sx, cx - 14, e)
+    const y = mix(sy, foot - 80, e) - 22 * Math.sin(Math.PI * e)
+    pen.save()
+    pen.globalAlpha = Math.min(1, e * 3)
+    pen.shadowColor = 'rgba(28,52,56,0.3)'
+    pen.shadowBlur = 5
+    pen.shadowOffsetY = 1.5
+    pen.fillStyle = '#fff'
+    pen.fillRect(x, y, w, h)
+    pen.shadowColor = 'transparent'
+    pen.fillStyle = rgba(TEAL, 0.9)
+    pen.fillRect(x + w * 0.09, y + h * 0.09, w * 0.6, h * 0.045)
+    ROWS.forEach(({ n }, r) => {
+      const ry = y + h * (0.24 + 0.125 * r)
+      pen.fillStyle = rgba(PLAIN, 0.4)
+      pen.fillRect(x + w * 0.09, ry, w * 0.82, h * 0.055)
+      pen.fillStyle = rgba(KID, 1)
+      pen.fillRect(x + w * 0.09, ry, w * 0.082 * n, h * 0.055)
+    })
+    const glow = phase(time, NEXT + 2.1, NEXT + 2.6) * (1 - phase(time, NEXT + 4.6, NEXT + 5.6))
+    if (glow > 0) {
+      pen.strokeStyle = rgba(MARK, glow)
+      pen.lineWidth = 3
+      pen.strokeRect(x - 2, y - 2, w + 4, h + 4)
+    }
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    laptop(pen, time, view)
+    towns(pen, time)
+    record(pen, time, view)
+    nextFamily(pen, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < FIND) return L('병원 열 곳에 저마다 다른 까닭으로 찾아온 가족들이 있다.', 'Ten hospitals, each visited by families for many different reasons.')
+    if (time < CALL) return L('SHANK2 유전자의 변이는 드물다. 병원 한 곳에서는 이 변이가 있는 사람(보라색)을 여러 명 만나기 어렵다.', 'SHANK2 variants are rare. A single hospital seldom meets more than one person who has one (purple).')
+    if (time < SHEET + 0.6) return L('SHANK2 재단과 연구 기관이 소식을 알리자, 여러 나라의 열 가족이 화상 면담과 설문으로 한 연구에 모였다.', 'After the SHANK2 Foundation and a research center spread the word, ten families from several countries joined one study by video and questionnaire.')
+    if (time < REST - 0.3) return L('한 명의 기록만으로는 그 특징이 유전자와 함께 나타나는 것인지, 그 사람에게만 있는 것인지 알 수 없다.', 'One record cannot tell which traits go with the gene and which belong only to that person.')
+    if (time < SORT) return L('가족이 하나씩 더해질 때마다 특징마다 몇 명에게 나타나는지 셀 수 있게 된다.', 'With each family added, it becomes possible to count how many people show each trait.')
+    if (time < NEXT) return L('언어 발달은 열 명 모두 늦었고 아홉 명이 자폐 진단을 받았다. 뇌전증이 있는 사람은 없었다.', 'All ten had language delay and nine had an autism diagnosis. None had epilepsy.')
+    return L('다음 가족은 이 기록으로 무엇을 살펴야 하는지 듣는다. 열 명도 서로 달랐으므로 한 아이의 앞날을 정해 주지는 않는다.', 'The next family can hear what to watch for. The ten differed from one another, so the record does not decide any one child’s future.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => (view.narrow ? [350, 742] : [722, 452]),
+    setup(view) { setup(view); P.font = view.font },
+    paint,
+    caption,
+    alt: ({ L }) => L('병원마다 한 명씩 흩어져 있던 SHANK2 변이가 있는 열 명의 가족이 화상 면담으로 모이고, 특징마다 몇 명에게 나타나는지 센 기록이 다음 가족의 유전 상담에 쓰이는 과정', 'Ten families with SHANK2 variants, scattered one per hospital, gather by video. Their records show how many people have each trait and are used in the next family’s genetic counseling.'),
+  })
+})()
+</script>
+</body>
+</html>

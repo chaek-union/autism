@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같은 유전자 안에서도 변이의 자리에 따라 특징이 달라지는 모습</title>
+</head>
+<body>
+<noscript><img src="place-in-the-gene.png" alt="MACF1 단백질에서 뇌 영상의 모양이 같은 아홉 명의 변이는 모두 미세소관을 붙잡는 끝부분에 모여 있고, 그 모양이 보이지 않은 사람들의 변이는 다른 자리에 흩어져 있다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 36장. 같은 유전자라도 변이의 자리에 따라 특징이 달라진다. 사람이 모여야 그 관계가 보인다.
+ *
+ * Dekker et al. 2025(doi:10.1016/j.ajhg.2025.08.010)의 두 벌 중 한 벌에 변이가 있는 사람들이다.
+ * 자리는 부록 표 S10, S12~S14의 변이를 NM_001394062.1(7,555 아미노산)의 번호로 적은 것이다.
+ * 스플라이싱 변이는 그 엑손 경계의 번호로 옮겼다. 긴 결실과 이 전사체에 없는 변이는 그리지 않았다.
+ * SAME은 뇌 영상에서 같은 모양(LISDD)이 보인 아홉 명, OTHER는 다른 자리의 변이 열일곱 개다.
+ * 영역은 표 S7의 번호(ENST00000372915.8)를 같은 전사체의 번호로 옮겼다.
+ */
+(() => {
+  const { mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const PLAIN = [150, 164, 166]
+  const SAMEC = [58, 142, 128]
+  const GRIP = [92, 126, 178]
+  const ROD = [186, 198, 214]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const END = 33
+  const LENGTH = 7555
+
+  const SAME = [7148, 7199, 7234, 7234, 7236, 7236, 7251, 7293, 7295]
+  const OTHER = [176, 383, 685, 851, 1315, 1316, 1368, 1468, 3606, 4594, 4981, 5060, 5572, 5642, 5981, 6436, 6876]
+  const PEOPLE = [...OTHER.map((at) => ({ at, same: false })), ...SAME.map((at) => ({ at, same: true }))]
+
+  // 영역: 액틴에 붙는 곳, 가운데, 미세소관에 붙는 곳
+  const shift = (r) => (r < 5200 ? r - 5 : r + 104)
+  const span = (list) => list.map(([a, b]) => [shift(a), shift(b)])
+  const ACTIN = span([[78, 181], [194, 298]])
+  const MIDDLE = span([[583, 680], [683, 783], [868, 925], [958, 1035], [1278, 1407], [1425, 1533], [1530, 1919], [2290, 2441], [2462, 2614], [2686, 2761], [3883, 3957], [4000, 4108], [4466, 4574], [4800, 4904], [4909, 5012], [5236, 5341], [5348, 5450], [5455, 5557], [5783, 5885], [6002, 6107], [6113, 6216], [6222, 6325], [6330, 6436], [6440, 6544], [6549, 6655], [6662, 6763], [6769, 6871]])
+  const TUBE = [[7125, 7212], [7215, 7306]]
+
+  // 시각(초)
+  const FEW = [4.4, 5.1, 5.8, 6.5, 7.2]
+  const MANY = [11, 17]
+  const LENS = 18.4
+  const REST = 23.6
+  const LAST = 28.6
+
+  let P
+  function setup({ narrow }) {
+    const W = narrow ? 350 : 722
+    const H = narrow ? 640 : 430
+    const x0 = narrow ? 34 : 62
+    const x1 = narrow ? 306 : 652
+    const py = narrow ? 262 : 206
+    const X = (r) => mix(x0, x1, r / LENGTH)
+    const spot = (i) => (narrow ? [16 + 12.7 * i, i % 2 ? 112 : 62] : [24 + 26.95 * i, 72])
+    // 모이는 순서. 처음 다섯 명 가운데 같은 모양이 보인 사람은 한 명이다.
+    const random = seeded(12)
+    const rest = PEOPLE.map((_, i) => i).filter((i) => ![19, 3, 10, 16, 7].includes(i))
+    for (let i = rest.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[rest[i], rest[j]] = [rest[j], rest[i]]
+    }
+    const when = []
+    ;[19, 3, 10, 16, 7].forEach((who, k) => { when[who] = FEW[k] })
+    rest.forEach((who, k) => { when[who] = mix(MANY[0], MANY[1], k / (rest.length - 1)) })
+    P = { W, H, narrow, X, py, spot, when, lens: narrow ? [8, 338, 334, 176] : [388, 268, 322, 150], key: narrow ? [18, 552] : [20, 318] }
+  }
+
+  /* ---- 그리는 도구 ---- */
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, s, color, alpha, halo = 0) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    const body = (grow, fill) => {
+      pen.fillStyle = fill
+      pen.beginPath()
+      pen.arc(0, -20, 9.5 + grow, 0, Math.PI * 2)
+      pen.fill()
+      pen.beginPath()
+      pen.roundRect(-14 - grow, -7 - grow, 28 + 2 * grow, 36 + 2 * grow, [12 + grow, 12 + grow, 6 + grow, 6 + grow])
+      pen.fill()
+    }
+    if (halo > 0) body(2 / s, rgba(MARK, halo))
+    body(0, rgba(color, 1))
+    pen.restore()
+  }
+  function bead(pen, x, y, w, h, color) {
+    pen.fillStyle = rgba(color, 1)
+    pen.beginPath()
+    pen.roundRect(x, y - h / 2, w, h, Math.min(w, h) / 2.2)
+    pen.fill()
+  }
+  /** 액틴 섬유. 구슬 두 줄이 꼬인 모양 */
+  function actin(pen, x, y0, y1, r) {
+    for (let y = y0, k = 0; y <= y1; y += r * 1.15, k++) {
+      const s = Math.sin(k * 0.55)
+      const pair = [[x + r * 0.8 * s, s > 0], [x - r * 0.8 * s, s <= 0]]
+      pair.forEach(([px], i) => {
+        pen.fillStyle = i ? 'rgb(214,178,140)' : 'rgb(198,156,114)'
+        pen.beginPath()
+        pen.arc(px, y, r, 0, Math.PI * 2)
+        pen.fill()
+      })
+    }
+  }
+  /** 미세소관. 벽돌처럼 쌓인 관 */
+  function microtubule(pen, x, y0, y1, w, r) {
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(x, y0, w, y1 - y0, 3)
+    pen.clip()
+    pen.fillStyle = 'rgb(168,152,190)'
+    pen.fillRect(x, y0, w, y1 - y0)
+    const n = Math.round(w / (r * 1.9))
+    for (let c = 0; c < n; c++) for (let y = y0, k = 0; y < y1 + r * 2; y += r * 1.9, k++) {
+      pen.fillStyle = (k + (c >> 1)) % 2 ? 'rgb(196,182,214)' : 'rgb(180,164,202)'
+      pen.beginPath()
+      pen.arc(x + (w / n) * (c + 0.5), y + c * 1.4, r, 0, Math.PI * 2)
+      pen.fill()
+    }
+    pen.restore()
+  }
+
+  function protein(pen, time) {
+    const { X, py, narrow } = P
+    const come = phase(time, 0.1, 1)
+    const h = narrow ? 20 : 24
+    pen.save()
+    pen.globalAlpha = come
+    const reach = narrow ? 42 : 46
+    const ax = X(0) - (narrow ? 12 : 16)
+    actin(pen, ax, py - reach, py + reach, narrow ? 4 : 5)
+    const mx = X(7306) + (narrow ? 1.5 : 2)
+    microtubule(pen, mx, py - reach, py + reach, narrow ? 26 : 34, narrow ? 3.4 : 4.4)
+    pen.strokeStyle = 'rgb(160,174,194)'
+    pen.lineWidth = 3
+    pen.beginPath()
+    pen.moveTo(X(40), py)
+    pen.lineTo(X(7306), py)
+    pen.stroke()
+    MIDDLE.forEach(([a, b]) => bead(pen, X(a), py, X(b) - X(a) - 0.8, h * 0.72, ROD))
+    ACTIN.concat(TUBE).forEach(([a, b]) => bead(pen, X(a) - 0.6, py, X(b) - X(a) + 0.4, h, GRIP))
+    pen.restore()
+  }
+
+  function names(pen, time, view) {
+    const { L } = view
+    const { X, py, narrow } = P
+    const reach = narrow ? 42 : 46
+    const ax = X(0) - (narrow ? 12 : 16)
+    const say = phase(time, 0.1, 1)
+    const ly = py + reach + 16
+    text(pen, narrow ? 8 : ax - 14, ly, L('액틴 섬유', 'Actin filament'), say, { size: 12, align: 'left' })
+    text(pen, narrow ? 342 : P.W - 12, ly, L('미세소관', 'Microtubule'), say, { size: 12, align: 'right' })
+    text(pen, (X(0) + X(LENGTH)) / 2, py + 34, L('MACF1 단백질', 'MACF1 protein'), say, { size: 13, weight: 600, color: TEAL })
+  }
+
+  function people(pen, time) {
+    const { X, py, spot, when, narrow, W } = P
+    const s = narrow ? 0.44 : 0.62
+    const dimOther = phase(time, LENS, LENS + 0.6) * (1 - phase(time, REST - 0.4, REST + 0.2))
+    const dimSame = phase(time, REST, REST + 0.6) * (1 - phase(time, LAST - 0.4, LAST + 0.2))
+    PEOPLE.forEach(({ at, same }, i) => {
+      const e = phase(time, when[i], when[i] + 0.9)
+      if (e <= 0) return
+      const [px, y] = spot(i)
+      const bright = 1 - 0.68 * (same ? dimSame : dimOther)
+      const color = same ? SAMEC : PLAIN
+      const foot = y + 29 * s + 3
+      const pin = phase(time, when[i] + 0.7, when[i] + 1.3)
+      const elbow = narrow ? 178 : 128
+      const top = py - (narrow ? 11 : 13)
+      const tx = X(at)
+      if (pin > 0) {
+        pen.strokeStyle = rgba(same ? SAMEC : [120, 136, 140], 0.85 * bright)
+        pen.lineWidth = narrow ? 0.9 : 1.2
+        pen.beginPath()
+        pen.moveTo(px, foot)
+        const a = narrow ? 132 : foot + 6
+        const path = [[px, a], [tx, elbow], [tx, top]]
+        const lens = [a - foot, Math.hypot(tx - px, elbow - a), top - elbow]
+        let left = pin * (lens[0] + lens[1] + lens[2])
+        let [qx, qy] = [px, foot]
+        path.forEach(([nx, ny], k) => {
+          if (left <= 0) return
+          const f = Math.min(1, left / Math.max(0.01, lens[k]))
+          pen.lineTo(mix(qx, nx, f), mix(qy, ny, f))
+          left -= lens[k]
+          ;[qx, qy] = [nx, ny]
+        })
+        pen.stroke()
+        if (pin >= 1) {
+          pen.fillStyle = rgba(color, bright)
+          pen.fillRect(tx - (narrow ? 0.9 : 1.3), top, narrow ? 1.8 : 2.6, narrow ? 22 : 26)
+        }
+      }
+      const fresh = (1 - phase(time, when[i] + 1, when[i] + 1.7)) * phase(time, when[i], when[i] + 0.3)
+      person(pen, px, y - 26 * (1 - e), s, color, e * bright, fresh)
+    })
+  }
+
+  /** 미세소관을 붙잡는 끝부분을 크게 본 모습 */
+  function lens(pen, time, view) {
+    const { L } = view
+    const on = phase(time, LENS, LENS + 0.9)
+    if (on <= 0) return
+    const [x, y, w, h] = P.lens
+    const { X, py, narrow } = P
+    const later = 1 - 0.5 * phase(time, REST, REST + 0.6) * (1 - phase(time, LAST - 0.4, LAST + 0.2))
+    // 확대한 자리
+    const ex = X(7110)
+    const ew = X(7306) - ex + 3
+    pen.fillStyle = rgba(MARK, 0.32 * on)
+    pen.beginPath()
+    pen.moveTo(ex - 3, py + 16)
+    pen.lineTo(ex + ew, py + 16)
+    pen.lineTo(x + w - 8, y)
+    pen.lineTo(x + 8, y)
+    pen.fill()
+    pen.strokeStyle = rgba([226, 164, 24], on)
+    pen.lineWidth = 1.8
+    pen.strokeRect(ex - 3, py - 16, ew + 3, 32)
+    pen.save()
+    pen.globalAlpha = on
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 8
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 10)
+    pen.fill()
+    pen.shadowColor = 'transparent'
+    pen.clip()
+    text(pen, x + 14, y + 24, L('미세소관을 붙잡는 끝부분', 'The end that holds the microtubule'), 1, { size: 12.5, weight: 600, align: 'left' })
+    const cy = y + (narrow ? 122 : 106)
+    const mw = 52
+    const Z = (r) => mix(x + 34, x + w - mw - 6, (r - 7125) / (7306 - 7125))
+    microtubule(pen, x + w - mw - 4, y - 6, y + h + 6, mw, 7)
+    pen.strokeStyle = 'rgb(160,174,194)'
+    pen.lineWidth = 6
+    pen.beginPath()
+    pen.moveTo(x, cy)
+    pen.lineTo(x + w - mw - 6, cy)
+    pen.stroke()
+    TUBE.forEach(([a, b]) => bead(pen, Z(a), cy, Z(b) - Z(a), 40, GRIP))
+    pen.globalAlpha = on * later
+    const seen = {}
+    SAME.forEach((at, i) => {
+      const e = phase(time, LENS + 0.9 + 0.2 * i, LENS + 1.4 + 0.2 * i)
+      if (e <= 0) return
+      // 자리가 거의 같은 사람은 옆으로 벌려 세운다.
+      const place = [0, 0, -22.5, -7.5, 7.5, 22.5, 26, -13, 2.5][i]
+      const px = Z(at) + place * (narrow ? 1.02 : 1)
+      pen.strokeStyle = rgba(SAMEC, e)
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      pen.moveTo(px, cy - 33)
+      pen.lineTo(Z(at), cy - 20)
+      pen.stroke()
+      pen.strokeStyle = rgba(MARK, e)
+      pen.lineWidth = 2
+      pen.beginPath()
+      pen.moveTo(Z(at), cy - 20)
+      pen.lineTo(Z(at), cy + 20)
+      pen.stroke()
+      person(pen, px, cy - 49 - 8 * (1 - e), 0.47, SAMEC, e)
+    })
+    pen.restore()
+  }
+
+  function key(pen, time, view) {
+    const { L } = view
+    const [x, y] = P.key
+    const on = phase(time, FEW[0] - 0.6, FEW[0])
+    const count = (same) => PEOPLE.reduce((n, p, i) => n + (p.same === same && time >= P.when[i] + 0.5 ? 1 : 0), 0)
+    ;[true, false].forEach((same, k) => {
+      const cy = y + (P.narrow ? 40 : 50) * k
+      person(pen, x + 8, cy, 0.62, same ? SAMEC : PLAIN, on)
+      const n = count(same)
+      text(pen, x + 26, cy + 5, same ? L('뇌 영상에서 같은 모양이 보인 사람', 'Same pattern on brain imaging') : L('그 모양이 보이지 않은 사람', 'Pattern not seen'), on, { size: 12.5, align: 'left' })
+      text(pen, P.narrow ? 334 : 352, cy + 5, L(`${n}명`, `${n}`), on, { size: 15, weight: 600, align: 'right', color: same ? TEAL : INK })
+    })
+  }
+
+  function paint(pen, time, view) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    const said = phase(time, FEW[0] - 0.8, FEW[0] - 0.2)
+    text(pen, P.narrow ? 12 : 16, 26, view.L('MACF1 유전자에 변이가 있는 사람들', 'People with a MACF1 variant'), said, { size: 13, weight: 600, align: 'left' })
+    protein(pen, time)
+    lens(pen, time, view)
+    names(pen, time, view)
+    people(pen, time)
+    key(pen, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < FEW[0] - 0.4) return L('MACF1 단백질은 한쪽 끝으로 액틴 섬유를, 다른 쪽 끝으로 미세소관을 붙잡는다. 둘 다 세포의 뼈대다.', 'The MACF1 protein holds an actin filament with one end and a microtubule with the other. Both are parts of the cell’s skeleton.')
+    if (time < MANY[0] - 0.4) return L('이 유전자에 변이가 있는 사람이 다섯 명 모였다. 다섯 명으로는 변이의 자리와 특징이 관계가 있는지 알 수 없다.', 'Five people with a variant in this gene are found. Five are too few to tell whether position and traits are linked.')
+    if (time < LENS) return L('사람이 더 모이면서 변이의 자리가 하나씩 채워진다.', 'As more people join, the positions of their variants fill in one by one.')
+    if (time < REST) return L('뇌 영상에서 같은 모양이 보인 아홉 명의 변이는 모두 미세소관을 붙잡는 끝부분에 모여 있다.', 'In the nine people who share a brain-imaging pattern, every variant lies in the end that holds the microtubule.')
+    if (time < LAST) return L('다른 자리에 변이가 있는 사람들은 특징이 저마다 달랐다. 변이가 원인인지도 아직 확실하지 않다.', 'People with variants elsewhere had varied traits, and it is still unclear whether their variants are a cause.')
+    return L('같은 유전자라도 변이의 자리에 따라 설명이 달라진다. 유전자 이름만 검색해서는 결과를 해석하기 어렵다.', 'Within one gene, the explanation depends on where the variant is. Looking up the gene name alone is not enough.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => (view.narrow ? [350, 640] : [722, 430]),
+    setup(view) { setup(view); P.font = view.font },
+    paint,
+    caption,
+    alt: ({ L }) => L('MACF1 유전자에 변이가 있는 사람들이 모이면서, 뇌 영상의 모양이 같은 아홉 명의 변이가 모두 미세소관을 붙잡는 끝부분에 있다는 것이 드러나는 과정', 'As people with MACF1 variants are gathered, it becomes clear that all nine who share a brain-imaging pattern have variants in the end of the protein that holds the microtubule.'),
+  })
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNA 글자는 그대로인데 결과지의 변이 분류가 자료와 함께 바뀌는 과정</title>
+</head>
+<body>
+<noscript><img src="variant-reclassified.png" alt="처음에 의미 불명이던 두 변이가 자료가 쌓인 뒤 하나는 병원성, 하나는 양성으로 다시 분류된다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 36장. 결과지의 변이 분류가 자료와 함께 바뀌는 과정.
+ *
+ * 두 변이는 모두 '의미 불명'에서 시작한다. 분류는 ACMG/AMP의 다섯 단계(Richards et al. 2015)이고,
+ * 단계가 바뀌는 시점은 점수 체계(Tavtigian et al. 2020)로 계산한다.
+ *   병원성 10점 이상, 병원성 추정 6~9, 의미 불명 0~5, 양성 추정 -1~-6, 양성 -7 이하
+ * 신생변이가 확인된 가족의 수에 따른 근거의 세기는 ClinGen SVI 권고를 따른다(한 가족에 1점,
+ * 1점이면 중간 2, 2점이면 강함 4, 4점이면 매우 강함 8). 가족과 변이는 설명을 위해 만든 예시다.
+ */
+(() => {
+  const { mix, phase, flash, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const PLAIN = [150, 164, 166]
+  const KID = [150, 112, 168]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const END = 32
+
+  /* ---- 근거와 점수 ---- */
+  const DENOVO = { 0: 0, 1: 2, 2: 4, 4: 8 } // 신생변이가 확인된 가족의 수 -> 점수
+  // 변이 1: 일반 인구 자료에 없음 1, 예측 프로그램 1, 신생변이
+  // 변이 2: 예측 프로그램 1, 처음에는 인구 자료에 없음 1, 나중에는 예상보다 흔함 -4, 기능 실험 정상 -4
+  const STEPS = [
+    [{ at: 0, points: 1 + 1 + DENOVO[1] }, { at: 11.2, points: 1 + 1 + DENOVO[2] }, { at: 20.6, points: 1 + 1 + DENOVO[4] }],
+    [{ at: 0, points: 1 + 1 }, { at: 16, points: 1 - 4 }, { at: 25.2, points: 1 - 4 - 4 }],
+  ]
+  const tier = (p) => (p >= 10 ? 4 : p >= 6 ? 3 : p >= 0 ? 2 : p >= -6 ? 1 : 0)
+
+  const FAMILY = [2.2, 8.2, 17.6, 18.8] // 가족이 나타나는 시각
+  const GROW = [12.8, 15] // 일반 인구 자료가 늘어나는 시각
+  const LAB = 22.2
+  const SAME = 26.4
+
+  const SEQ = [
+    { common: 'GACTTCGGA', at: 5, to: 'T' },
+    { common: 'CTGATACGT', at: 4, to: 'C' },
+  ]
+
+  let P
+  function setup({ narrow }) {
+    const W = narrow ? 350 : 722
+    const H = narrow ? 772 : 398
+    P = { W, H, narrow, at: narrow ? [[6, 8], [6, 392]] : [[12, 10], [372, 10]] }
+    const random = seeded(8)
+    // 일반 인구 자료: 32열 9행. 안쪽 40명이 처음부터 있던 사람이다.
+    const crowd = []
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 32; c++) crowd.push({ c, r, first: r < 2 && c < 20, when: random() })
+    ;[[23, 1], [6, 4], [27, 5]].forEach(([c, r]) => { crowd[r * 32 + c].same = true })
+    P.crowd = crowd
+  }
+
+  /* ---- 그리는 도구 ---- */
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, s, color, alpha, halo = 0) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    const body = (grow, fill) => {
+      pen.fillStyle = fill
+      pen.beginPath()
+      pen.arc(0, -20, 9.5 + grow, 0, Math.PI * 2)
+      pen.fill()
+      pen.beginPath()
+      pen.roundRect(-14 - grow, -7 - grow, 28 + 2 * grow, 36 + 2 * grow, [12 + grow, 12 + grow, 6 + grow, 6 + grow])
+      pen.fill()
+    }
+    if (halo > 0) body(1.8 / s, rgba(MARK, halo))
+    body(0, rgba(color, 1))
+    pen.restore()
+  }
+  function letter(pen, x, y, ch, size, alpha, halo = 0) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    if (halo > 0) {
+      pen.fillStyle = rgba(MARK, halo)
+      pen.beginPath()
+      pen.roundRect(x - size / 2 - 3, y - size / 2 - 3, size + 6, size + 6, 5)
+      pen.fill()
+    }
+    pen.fillStyle = rgba(BASE[ch], 1)
+    pen.beginPath()
+    pen.roundRect(x - size / 2, y - size / 2, size, size, 3)
+    pen.fill()
+    text(pen, x, y + size * 0.27, ch, 1, { size: size * 0.74, weight: 600, color: [255, 255, 255] })
+    pen.restore()
+  }
+
+  /** 결과지. 글자 두 줄과 다섯 단계의 분류 */
+  function report(pen, k, time, view) {
+    const { L } = view
+    const [x, y] = P.at[k]
+    const come = phase(time, 0.1 + 0.4 * k, 1.1 + 0.4 * k)
+    if (come <= 0) return
+    pen.save()
+    pen.globalAlpha = come
+    pen.translate(x, y + 14 * (1 - come))
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2.5
+    pen.fillStyle = '#fff'
+    pen.fillRect(0, 0, 338, 190)
+    pen.restore()
+    text(pen, 14, 24, L('유전자 검사 결과', 'Genetic test result'), 1, { size: 13.5, weight: 600, align: 'left', color: TEAL })
+    text(pen, 324, 24, L(`아이 ${k + 1}`, `Child ${k + 1}`), 1, { size: 12.5, weight: 600, align: 'right' })
+    pen.fillStyle = 'rgba(38,56,58,0.14)'
+    pen.fillRect(14, 33, 310, 1)
+
+    const { common, at, to } = SEQ[k]
+    const step = 24
+    const left = 108
+    text(pen, 14, 54, L('대부분의 사람', 'Most people'), 1, { size: 11.5, align: 'left' })
+    text(pen, 14, 81, L(`아이 ${k + 1}`, `Child ${k + 1}`), 1, { size: 11.5, align: 'left' })
+    const glow = Math.max(0.9 * phase(time, 1.4, 2) * (1 - 0.55 * phase(time, 4, 5)), phase(time, SAME, SAME + 0.6))
+    ;[...common].forEach((ch, i) => {
+      letter(pen, left + step * i, 50, ch, 18, i === at ? 1 : 0.6)
+      letter(pen, left + step * i, 77, i === at ? to : ch, 18, i === at ? 1 : 0.6, i === at ? glow : 0)
+    })
+
+    // 다섯 단계
+    const names = [L(['양성'], ['Benign']), L(['양성', '추정'], ['Likely', 'benign']), L(['의미', '불명'], ['Uncertain', 'significance']), L(['병원성', '추정'], ['Likely', 'pathogenic']), L(['병원성'], ['Pathogenic'])]
+    const cw = 62
+    const gy = 112
+    const steps = STEPS[k]
+    let pos = tier(steps[0].points)
+    let now = pos
+    let hit = 0
+    for (const { at: t, points } of steps.slice(1)) {
+      pos = mix(pos, tier(points), phase(time, t, t + 0.9))
+      if (time >= t + 0.45) now = tier(points)
+      hit = Math.max(hit, flash(time, t + 0.7, 2.2))
+    }
+    const shown = phase(time, 1.8 + 0.3 * k, 2.6 + 0.3 * k)
+    names.forEach((lines, i) => {
+      const cx = 14 + cw * i
+      pen.fillStyle = 'rgba(38,56,58,0.07)'
+      pen.beginPath()
+      pen.roundRect(cx + 1.5, gy, cw - 3, 38, 4)
+      pen.fill()
+    })
+    if (shown > 0) {
+      pen.fillStyle = rgba(MARK, shown)
+      pen.beginPath()
+      pen.roundRect(14 + cw * pos + 1.5, gy, cw - 3, 38, 4)
+      pen.fill()
+      pen.strokeStyle = rgba(INK, shown * (0.55 + 0.45 * hit))
+      pen.lineWidth = 1.4 + hit
+      pen.stroke()
+    }
+    names.forEach((lines, i) => {
+      const on = i === now && shown > 0.5
+      const size = view.lang === 'en' ? 11 : 12
+      lines.forEach((s, j) => text(pen, 14 + cw * (i + 0.5), gy + 23.5 - 7 * (lines.length - 1) + 14 * j, s, on ? 1 : 0.62, { size, weight: on && (view.lang === 'ko' || lines.length === 1) ? 600 : 400 }))
+    })
+    text(pen, 15, gy + 56, L('원인이 아니라고 본다', 'judged not a cause'), 0.85, { size: 11, align: 'left' })
+    text(pen, 14 + cw * 2.5, gy + 56, L('아직 모른다', 'not known yet'), 0.85, { size: 11 })
+    text(pen, 323, gy + 56, L('원인이라고 본다', 'judged a cause'), 0.85, { size: 11, align: 'right' })
+    pen.restore()
+  }
+
+  /** 같은 변이가 새로 생긴 가족들 */
+  function families(pen, time, view) {
+    const { L } = view
+    const [x, y0] = P.at[0]
+    const y = y0 + 190
+    const on = phase(time, 1.8, 2.6)
+    text(pen, x + 2, y + 28, L('부모에게 없던 T가 아이에게 새로 생긴 가족', 'Families where T is new in the child'), on, { size: 12.5, weight: 600, align: 'left' })
+    const { common, at, to } = SEQ[0]
+    FAMILY.forEach((t, i) => {
+      const e = phase(time, t, t + 0.9)
+      const cx = x + 42 + 84.6 * i
+      const cy = y + 88
+      pen.strokeStyle = rgba(INK, 0.2 * on * (1 - e))
+      pen.setLineDash([3, 3])
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.roundRect(cx - 38, y + 42, 76, 118, 7)
+      pen.stroke()
+      pen.setLineDash([])
+      if (e <= 0) return
+      pen.save()
+      pen.globalAlpha = e
+      pen.translate(0, 12 * (1 - e))
+      pen.fillStyle = 'rgba(255,255,255,0.75)'
+      pen.beginPath()
+      pen.roundRect(cx - 38, y + 42, 76, 118, 7)
+      pen.fill()
+      person(pen, cx - 23, cy, 0.72, PLAIN, 1)
+      person(pen, cx + 23, cy, 0.72, PLAIN, 1)
+      person(pen, cx, cy + 9, 0.5, KID, 1)
+      const read = phase(time, t + 0.9, t + 1.4)
+      const bright = 0.55 + 0.45 * flash(time, t + 1.4, 3)
+      letter(pen, cx - 23, cy + 37, common[at], 15, read)
+      letter(pen, cx + 23, cy + 37, common[at], 15, read)
+      letter(pen, cx, cy + 37, to, 15, read, bright)
+      text(pen, cx, y + 154, i ? L(`다른 가족 ${i}`, `Family ${i + 1}`) : L('아이 1의 가족', 'Child 1'), 1, { size: 11.5 })
+      pen.restore()
+    })
+  }
+
+  /** 일반 인구 자료와 기능 실험 */
+  function population(pen, time, view) {
+    const { L } = view
+    const [x, y0] = P.at[1]
+    const y = y0 + 190
+    const on = phase(time, 2, 2.8)
+    if (on <= 0) return
+    const more = phase(time, GROW[0], GROW[1])
+    text(pen, x + 2, y + 28, L('일반 인구 자료', 'General population data'), on, { size: 12.5, weight: 600, align: 'left' })
+    const found = phase(time, GROW[1] - 0.2, GROW[1] + 0.4)
+    text(pen, x + 336, y + 28, L('C를 가진 사람은 없다', 'no one has C'), on * (1 - phase(time, GROW[0], GROW[0] + 0.4)), { size: 11.5, align: 'right' })
+    text(pen, x + 336, y + 28, L('C를 가진 사람이 있다', 'some people have C'), found, { size: 11.5, align: 'right' })
+    P.crowd.forEach((p) => {
+      const e = p.first ? on : phase(time, GROW[0] + 1.4 * p.when, GROW[0] + 1.4 * p.when + 0.4)
+      if (e <= 0) return
+      person(pen, x + 9 + 10.32 * p.c, y + 47 + 13.2 * p.r, p.same ? 0.23 : 0.19, p.same && found > 0.5 ? KID : PLAIN, e, p.same ? found : 0)
+    })
+    // 기능 실험: 두 단백질이 하는 일의 양이 같다
+    const lab = phase(time, LAB, LAB + 0.7)
+    const wait = on * (1 - lab)
+    pen.strokeStyle = rgba(INK, 0.2 * wait)
+    pen.setLineDash([3, 3])
+    pen.lineWidth = 1
+    pen.beginPath()
+    pen.roundRect(x + 2, y + 140, 334, 36, 7)
+    pen.stroke()
+    pen.setLineDash([])
+    if (lab > 0) {
+      pen.save()
+      pen.globalAlpha = lab
+      pen.fillStyle = 'rgba(255,255,255,0.75)'
+      pen.beginPath()
+      pen.roundRect(x + 2, y + 140, 334, 36, 7)
+      pen.fill()
+      text(pen, x + 11, y + 162.5, L('실험: 단백질이 하는 일의 양', 'Lab test: protein activity'), 1, { size: 12, weight: 600, align: 'left' })
+      const fill = phase(time, LAB + 0.8, LAB + 2.2)
+      ;[SEQ[1].common[SEQ[1].at], SEQ[1].to].forEach((ch, i) => {
+        const tx = x + 220 + 66 * i
+        letter(pen, tx, y + 158, ch, 15, 1)
+        // 시험관
+        pen.save()
+        pen.beginPath()
+        pen.roundRect(tx + 16, y + 144, 13, 28, [2, 2, 6.5, 6.5])
+        pen.fillStyle = '#f5f8f8'
+        pen.fill()
+        pen.clip()
+        pen.fillStyle = rgba([58, 142, 128], 0.85)
+        pen.fillRect(tx + 16, y + 172 - 20 * fill, 13, 20)
+        pen.restore()
+        pen.strokeStyle = rgba(INK, 0.55)
+        pen.lineWidth = 1.2
+        pen.beginPath()
+        pen.roundRect(tx + 16, y + 144, 13, 28, [2, 2, 6.5, 6.5])
+        pen.stroke()
+      })
+      text(pen, x + 263.5, y + 163, '=', fill, { size: 15, weight: 600 })
+      pen.restore()
+    }
+  }
+
+  function paint(pen, time, view) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    report(pen, 0, time, view)
+    report(pen, 1, time, view)
+    families(pen, time, view)
+    population(pen, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < 4.4) return L('두 아이의 결과지에 저마다 한 글자 변이가 적혔다. 두 변이의 분류는 모두 의미 불명이다.', 'Each child’s report lists a one-letter variant. Both are classified as uncertain significance.')
+    if (time < 7.6) return L('의미 불명은 원인이라는 뜻도, 원인이 아니라는 뜻도 아니다. 판단할 자료가 아직 모자란다는 뜻이다.', 'Uncertain significance does not mean cause, and it does not mean harmless. It means there is not enough data to judge.')
+    if (time < 12.4) return L('몇 해 뒤, 첫째 변이가 다른 가족의 아이에게서도 새로 생긴 것이 확인된다. 분류가 병원성 추정으로 바뀐다.', 'Years later, the first variant is found to have newly arisen in a child of another family. It becomes likely pathogenic.')
+    if (time < 17) return L('둘째 변이는 다르다. 일반 인구 자료가 커지자 같은 글자를 가진 사람들이 나온다. 분류가 양성 추정으로 바뀐다.', 'The second variant goes the other way. As population data grow, people with the same letter turn up. It becomes likely benign.')
+    if (time < 21.8) return L('첫째 변이가 새로 생긴 가족이 넷으로 늘었다. 우연으로 보기 어려워져 병원성으로 분류된다.', 'Now four families have the first variant as a new change. Chance is an unlikely explanation, and it is classified as pathogenic.')
+    if (time < SAME) return L('둘째 변이는 실험에서도 단백질이 하는 일을 바꾸지 않았다. 양성, 곧 원인이 아니라고 보는 변이로 분류된다.', 'In a lab test the second variant does not change what the protein does. It is classified as benign, meaning not a cause.')
+    return L('두 아이의 DNA 글자는 처음과 똑같다. 바뀐 것은 쌓인 자료와 결과지의 분류다. 두 변이는 설명을 위해 만든 예시다.', 'The children’s DNA letters have not changed. The data and the classification have. Both variants are made-up examples.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => (view.narrow ? [350, 772] : [722, 398]),
+    setup(view) { setup(view); P.font = view.font },
+    paint,
+    caption,
+    alt: ({ L }) => L('의미 불명으로 분류된 두 변이 가운데 하나는 같은 변이가 새로 생긴 가족이 모이며 병원성으로, 하나는 일반 인구 자료와 실험이 쌓이며 양성으로 다시 분류되는 과정', 'Two variants start as uncertain significance. One becomes pathogenic as more families with the same new variant are found. The other becomes benign as population data and a lab test accumulate.'),
+  })
+})()
+</script>
+</body>
+</html>
