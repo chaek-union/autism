@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아버지의 나이와 새로 생기는 변이</title>
+</head>
+<body>
+<noscript><img src="paternal-age-variants.png" alt="아버지가 20대일 때와 50세 이상일 때 정자에 담기는 새 변이의 수와 자녀 100명 중 자폐 진단을 받는 수" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 5장. 부모의 나이라는 변수.
+ *
+ * 정자를 만드는 세포는 평생 나뉘며 DNA를 베낀다. 드물게 한 글자가 다르게 적히고, 그 변화가 나이와 함께
+ * 쌓인다. 마지막에는 새 변이의 수와 자녀 100명 중 몇 명인지를 나란히 놓아 위험의 절대 크기를 보여 준다.
+ *
+ * 수의 근거
+ *   새 변이: Kong et al. (2012). 78가족의 평균 63.2개(아버지 평균 29.7세), 해마다 2.01개, 어머니 쪽 14.2개.
+ *            아버지 쪽 = 63.2 + 2.01 * (나이 - 29.7) - 14.2. 20세 29.5개, 50세 89.8개.
+ *   유전자에서 단백질을 적은 자리: 같은 논문의 4,933개 중 73개(1.5%).
+ *   위험: Sandin et al. (2016). 50세 이상이 20대의 1.66배. 본문의 유병률 36명당 1명에 곱했다.
+ *   염색체 길이와 동원체 위치: GRCh38(백만 염기쌍).
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  let P
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function box(pen, x, y, w, h, r) {
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+  }
+  function paper(pen, x, y, w, h, r, blur = 9) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = blur
+    pen.shadowOffsetY = 2.5
+    pen.fillStyle = '#fff'
+    box(pen, x, y, w, h, r)
+    pen.fill()
+    pen.restore()
+    pen.strokeStyle = 'rgba(38,56,58,0.18)'
+    pen.lineWidth = 0.7
+    box(pen, x, y, w, h, r)
+    pen.stroke()
+  }
+  /** 모든 사람은 같은 모양이다. (x, y)는 발밑, on은 색이 칠해진 정도 */
+  function person(pen, x, y, h, color, on = 1) {
+    const r = h * 0.17
+    const w = h * 0.42
+    pen.beginPath()
+    pen.roundRect(x - w / 2, y - h * 0.6, w, h * 0.6, [w * 0.46, w * 0.46, h * 0.07, h * 0.07])
+    pen.moveTo(x + r, y - h * 0.81)
+    pen.arc(x, y - h * 0.81, r, 0, Math.PI * 2)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    if (on > 0 && color) {
+      pen.fillStyle = rgba(color, on)
+      pen.fill()
+    }
+    pen.strokeStyle = color ? rgba(color.map((v, i) => mix(INK[i], v, on)), mix(0.5, 1, on)) : rgba(INK, 0.5)
+    pen.lineWidth = 1
+    pen.stroke()
+  }
+  const VARIANT = [150, 112, 168]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const PAIR = { A: 'T', T: 'A', C: 'G', G: 'C' }
+  const STRAND = 'ACTGATCCGTAGC'
+  const ODD = 8 // 이 자리의 G 맞은편에 C가 아니라 T가 적힌다
+  const SIZE = [249, 242.2, 198.3, 190.2, 181.5, 170.8, 159.3, 145.1, 138.4, 133.8, 135.1, 133.3, 114.4, 107, 102, 90.3, 83.3, 80.4, 58.6, 64.4, 46.7, 50.8, 156]
+  const CENTER = [123.4, 93.9, 90.9, 50, 48.8, 59.8, 60.1, 45.2, 43, 39.8, 53.4, 35.5, 17.7, 17.2, 19, 36.8, 25.1, 18.5, 26.2, 28.1, 12, 15, 61]
+  const paternal = (age) => 63.2 + 2.01 * (age - 29.7) - 14.2
+  const YOUNG = Math.round(paternal(20))
+  const OLD = Math.round(paternal(50))
+  const RATE = 100 / 36 // 100명 중 몇 명
+  const FEW = Math.round(RATE)
+  const MORE = Math.round(RATE * 1.66)
+  const CODING = 61 // 단백질을 적은 자리에 놓인 변이의 순서. 1.5%이므로 90개 중 한두 개다
+
+  // 시각(초)
+  const COPY = [1.4, 5.2]
+  const SPLIT = 5.6
+  const GROW = [9.6, 19.6]
+  const GENE = 20.6
+  const RISK = 25.6
+  const END = 33
+
+  function setup(view) {
+    const { narrow } = view
+    const random = seeded(12)
+    const total = SIZE.reduce((a, b) => a + b)
+    const marks = Array.from({ length: OLD }, () => {
+      let at = random() * total
+      let c = 0
+      while (at > SIZE[c]) at -= SIZE[c++]
+      return { c, at: mix(0.03, 0.97, at / SIZE[c]) }
+    })
+    P = {
+      narrow, font: view.font, marks,
+      W: narrow ? 350 : 722, H: narrow ? 468 : 414,
+      mid: narrow ? 175 : 361, gap: narrow ? 21 : 25,
+      wall: narrow ? { x: 20, y: 90, dx: 1, dy: 0, len: 268 } : { x: 116, y: 350, dx: 0, dy: -1, len: 270 },
+      map: narrow ? { x: 20, y: 236, w: 310, h: 130 } : { x: 262, y: 128, w: 432, h: 170 },
+    }
+  }
+
+  /* ---- 1. DNA를 베끼는 세포 ---- */
+
+  function base(pen, x, y, letter, alpha, lit = 0) {
+    if (alpha <= 0) return
+    const w = P.gap - 5
+    if (lit > 0) {
+      pen.fillStyle = rgba(MARK, lit * alpha)
+      box(pen, x - w / 2 - 3.5, y - 13, w + 7, 26, 6)
+      pen.fill()
+    }
+    pen.fillStyle = rgba(BASE[letter], alpha)
+    box(pen, x - w / 2, y - 9.5, w, 19, 3)
+    pen.fill()
+    text(pen, x, y + 4.5, letter, alpha, { size: 12.5, weight: 600, align: 'center', color: [255, 255, 255] })
+  }
+  function backbone(pen, y, alpha, ys) {
+    pen.strokeStyle = rgba(INK, 0.5 * alpha)
+    pen.lineWidth = 2.2
+    pen.beginPath()
+    ys.forEach((d, i) => pen[i ? 'lineTo' : 'moveTo'](P.mid + (i - (STRAND.length - 1) / 2) * P.gap, y + d))
+    pen.stroke()
+  }
+
+  function copying(pen, time, view) {
+    const out = 1 - phase(time, 9, 9.6)
+    if (out <= 0) return
+    const { L } = view
+    const { mid, gap, H, narrow } = P
+    const n = STRAND.length
+    const cy = H / 2 - 4
+    const apart = phase(time, SPLIT, SPLIT + 1.8)
+    pen.save()
+    pen.globalAlpha = out
+    // 세포. 나뉘면 위의 세포는 정자가 되러 가고 아래 세포는 그 자리에 남는다.
+    const rx = narrow ? 158 : 200
+    const ry = mix(135, 86, apart)
+    const off = 97 * apart
+    pen.save()
+    pen.beginPath()
+    pen.ellipse(mid, cy - off, rx, ry, 0, 0, Math.PI * 2)
+    pen.ellipse(mid, cy + off, rx, ry, 0, 0, Math.PI * 2)
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 12
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.restore()
+    for (const side of apart > 0.55 ? [-1, 1] : [0]) {
+      pen.fillStyle = rgba(TEAL, 0.08)
+      pen.beginPath()
+      pen.ellipse(mid, cy + side * off, rx * 0.93, side ? ry * 0.72 : ry * 0.8, 0, 0, Math.PI * 2)
+      pen.fill()
+    }
+    // 두 가닥이 왼쪽부터 벌어지고, 벌어진 자리마다 짝이 되는 글자가 새로 적힌다.
+    const go = clamp((time - COPY[0]) / (COPY[1] - COPY[0]))
+    const open = (i) => phase(go * (n + 3), i, i + 2.4)
+    const lit = phase(time, COPY[0] + 2.7, COPY[0] + 3) * (1 - 0.35 * phase(time, 8, 8.6))
+    for (const side of [-1, 1]) {
+      const rows = [...STRAND].map((_, i) => side * mix(12.5 + 40 * open(i), 109.5, apart))
+      const fresh = rows.map((d) => d - side * 25)
+      backbone(pen, cy + side * 12, 1, rows)
+      if (go > 0.08) backbone(pen, cy - side * 12, clamp(go * 2 - 0.2), fresh.slice(0, Math.max(2, Math.ceil(go * n))))
+      for (let i = 0; i < n; i++) {
+        const x = mid + (i - (n - 1) / 2) * gap
+        const top = STRAND[i]
+        base(pen, x, cy + rows[i], side < 0 ? top : PAIR[top], 1)
+        const wrong = side < 0 && i === ODD
+        const write = phase(go * (n + 3), i + 1.6, i + 2.6)
+        base(pen, x, cy + fresh[i], side < 0 ? (wrong ? 'T' : PAIR[top]) : top, write, wrong ? lit : 0)
+        if (wrong && lit > 0) {
+          const ty = cy + fresh[i] + 31.5
+          text(pen, x, ty, L('한 글자가 다르게 적혔다', 'One letter copied differently'), lit * out, { size: 12, weight: 600, align: 'center' })
+        }
+      }
+    }
+    text(pen, mid, 20, L('정자를 만드는 세포가 DNA를 베끼는 순간', 'A sperm-forming cell copying its DNA'), 1, { size: 13, weight: 600, align: 'center' })
+    if (apart > 0) {
+      text(pen, mid, cy - off - ry * 0.5, L('정자가 될 세포', 'Will become sperm'), apart, { size: 12, align: 'center' })
+      text(pen, mid, cy + off + ry * 0.56, L('남아서 다시 나뉠 세포', 'Stays and divides again'), apart, { size: 12, align: 'center' })
+    }
+    pen.restore()
+  }
+
+  /* ---- 2. 나이와 함께 쌓이는 변이 ---- */
+
+  function chromosomes(pen, { x, y, w, h }, count, { time = 0, quiet = 0, names = true, dot = 2.4 } = {}) {
+    const step = w / SIZE.length
+    const cw = step * 0.56
+    SIZE.forEach((mb, c) => {
+      const cx = x + step * (c + 0.5)
+      const len = (h * mb) / SIZE[0]
+      const cen = (len * CENTER[c]) / mb
+      pen.fillStyle = '#fff'
+      pen.strokeStyle = rgba(INK, 0.5)
+      pen.lineWidth = 0.9
+      pen.beginPath()
+      const r = cw / 2
+      pen.roundRect(cx - r, y, cw, cen, r)
+      pen.roundRect(cx - r, y + cen, cw, len - cen, r)
+      pen.fill()
+      pen.stroke()
+      if (names) text(pen, cx, y - 6, c === 22 ? 'X' : String(c + 1), 0.75, { size: 11, align: 'center' })
+    })
+    P.marks.forEach((m, i) => {
+      if (i >= count) return
+      const fresh = clamp(1 - (count - i) / 4) * (time ? 1 : 0)
+      const gene = i === CODING
+      const cx = x + step * (m.c + 0.5)
+      const my = y + ((h * SIZE[m.c]) / SIZE[0]) * m.at
+      const half = cw / 2 + 1.2
+      if (fresh > 0 || (gene && quiet > 0)) {
+        pen.fillStyle = rgba(MARK, gene && quiet > 0 ? quiet : fresh)
+        box(pen, cx - half - 3, my - 5, 2 * half + 6, 10, 4)
+        pen.fill()
+      }
+      pen.fillStyle = rgba(gene ? VARIANT : VARIANT.map((v, k) => mix(v, [178, 188, 189][k], quiet)), 1)
+      pen.fillRect(cx - half, my - dot / 2, 2 * half, dot)
+    })
+  }
+
+  function sperm(pen, x, y, s, angle, wave) {
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(angle)
+    pen.scale(s, s)
+    pen.strokeStyle = rgba(INK, 0.6)
+    pen.lineWidth = 1.6
+    pen.beginPath()
+    for (let i = 0; i <= 20; i++) pen[i ? 'lineTo' : 'moveTo'](-7 - 1.8 * i, 3 * Math.sin(i * 0.55 - wave) * (i / 20))
+    pen.stroke()
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.ellipse(0, 0, 9, 6, 0, 0, Math.PI * 2)
+    pen.fill()
+    pen.fillStyle = rgba(TEAL, 0.35)
+    pen.fill()
+    pen.stroke()
+    pen.restore()
+  }
+  function cell(pen, x, y, r) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 6
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fill()
+    pen.restore()
+    pen.strokeStyle = rgba(INK, 0.4)
+    pen.lineWidth = 1
+    pen.stroke()
+    pen.fillStyle = rgba(TEAL, 0.35)
+    pen.beginPath()
+    pen.arc(x, y, r * 0.55, 0, Math.PI * 2)
+    pen.fill()
+  }
+
+  function growing(pen, time, view) {
+    const show = phase(time, 9.2, 9.9) * (1 - phase(time, RISK - 0.6, RISK))
+    if (show <= 0) return
+    const { L } = view
+    const { narrow, wall, map } = P
+    pen.save()
+    pen.globalAlpha = show
+
+    // 고환 안의 관. 벽에 붙은 세포는 그 자리에 남아 거듭 나뉘고, 갈라져 나온 세포가 안쪽으로 가며 정자가 된다.
+    const at = (d, side = 0) => [wall.x + wall.dx * d + wall.dy * side, wall.y + wall.dy * d + wall.dx * side]
+    pen.strokeStyle = rgba(TEAL, 0.55)
+    pen.lineWidth = 5
+    pen.lineCap = 'round'
+    pen.beginPath()
+    pen.moveTo(...at(-4, narrow ? -42 : -78))
+    pen.lineTo(...at(-4, narrow ? 42 : 78))
+    pen.stroke()
+    const beat = 1.25 // 한 번 나뉘는 데 걸리는 화면 속 시간
+    const walk = [22, 96, 172, 250].map((d) => (d * wall.len) / 290)
+    const ran = clamp((time - 9.6) / 10.4) * 10.4
+    for (const [side, late] of narrow ? [[0, 0]] : [[-54, 0.8], [54, 0.4], [0, 0]]) {
+      pen.save()
+      pen.globalAlpha *= side ? 0.45 : 1
+      const run = ran + late
+      const k = Math.floor(run / beat)
+      const f = run / beat - k
+      for (let j = 2; j >= 0; j--) {
+        if (k - j < 0) continue
+        const d = mix(walk[j], walk[j + 1], phase(f, 0.15, 0.85))
+        const [x, y] = at(d, side)
+        const turn = clamp((d - walk[2] + 26) / 46)
+        const gone = j === 2 ? 1 - phase(f, 0.86, 1) : 1
+        if (turn < 1) {
+          pen.save()
+          pen.globalAlpha *= 1 - turn
+          cell(pen, x, y, mix(17, 11, clamp(d / walk[2])))
+          pen.restore()
+        }
+        if (turn > 0) {
+          pen.save()
+          pen.globalAlpha *= turn * gone
+          sperm(pen, x, y, 1.05, Math.atan2(wall.dy, wall.dx), time * 7)
+          pen.restore()
+        }
+      }
+      cell(pen, ...at(walk[0], side), 19 * (1 + 0.1 * Math.sin(Math.PI * clamp(f / 0.3)) * (ran < 10.4 ? 1 : 0)))
+      pen.restore()
+    }
+    if (narrow) {
+      text(pen, 34, 34, L('정자를 만드는 세포', 'Sperm-forming cell'), 1, { size: 12, weight: 600 })
+      text(pen, 34, 152, L('제자리에서 평생 나뉜다', 'Keeps dividing for life'), 0.85, { size: 11.5 })
+      text(pen, 330, 34, L('정자', 'Sperm'), 1, { size: 12, weight: 600, align: 'right' })
+    } else {
+      text(pen, wall.x, 378, L('정자를 만드는 세포', 'Sperm-forming cell'), 1, { size: 12.5, weight: 600, align: 'center' })
+      text(pen, wall.x, 395, L('제자리에서 평생 나뉜다', 'Keeps dividing for life'), 0.85, { size: 11.5, align: 'center' })
+      text(pen, wall.x, 84, L('정자', 'Sperm'), 1, { size: 12.5, weight: 600, align: 'center' })
+    }
+
+    // 나이 눈금
+    const age = mix(20, 50, clamp((time - GROW[0]) / (GROW[1] - GROW[0])))
+    const ax = map.x + 8
+    const aw = map.w - 16
+    const ay = narrow ? 194 : 72
+    text(pen, ax - 4, ay - 18, L(`아버지 나이 ${Math.round(age)}세`, `Father aged ${Math.round(age)}`), 1, { size: 14, weight: 600 })
+    pen.fillStyle = rgba(INK, 0.2)
+    pen.fillRect(ax, ay - 1, aw, 2)
+    pen.fillStyle = rgba(TEAL, 1)
+    pen.fillRect(ax, ay - 1, (aw * (age - 20)) / 30, 2)
+    for (const a of [20, 30, 40, 50]) {
+      const x = ax + (aw * (a - 20)) / 30
+      pen.fillStyle = rgba(INK, 0.5)
+      pen.fillRect(x - 0.5, ay - 4, 1, 8)
+      text(pen, x, ay + 17, String(a), 0.75, { size: 11, align: 'center' })
+    }
+    pen.fillStyle = rgba(TEAL, 1)
+    pen.beginPath()
+    pen.arc(ax + (aw * (age - 20)) / 30, ay, 5, 0, Math.PI * 2)
+    pen.fill()
+
+    const count = Math.round(paternal(age))
+    const quiet = phase(time, GENE, GENE + 1)
+    chromosomes(pen, map, count, { time: time < GROW[1] + 0.5 ? time : 0, quiet, dot: narrow ? 2 : 2.4 })
+    const ty = map.y + map.h + 27
+    text(pen, map.x + 4, ty, L(`정자에 담긴 새 변이 약 ${count}개`, `About ${count} new variants in a sperm`), 1, { size: 15, weight: 600 })
+    text(pen, map.x + 4, ty + 20, L('정자 하나의 DNA 약 30억 글자 가운데', 'Out of about 3 billion letters of DNA'), 0.85, { size: 12 })
+    if (quiet > 0) {
+      pen.fillStyle = rgba(MARK, quiet)
+      box(pen, map.x + 4, ty + 32, 15, 10, 4)
+      pen.fill()
+      pen.fillStyle = rgba(VARIANT, quiet)
+      pen.fillRect(map.x + 6, ty + 36, 11, 2.4)
+      text(pen, map.x + 25, ty + 41, L('단백질 정보가 적힌 자리에 놓인 변이: 한두 개', 'In protein-coding DNA: one or two'), quiet, { size: 12, weight: 600 })
+      pen.fillStyle = rgba([178, 188, 189], quiet)
+      pen.fillRect(map.x + 6, ty + 55, 11, 2.4)
+      text(pen, map.x + 25, ty + 61, L('그 밖의 자리에 놓인 변이: 대부분 형질에 영향이 없다', 'Elsewhere: most have no effect on traits'), quiet, { size: 12 })
+    }
+    pen.restore()
+  }
+
+  /* ---- 3. 위험의 절대 크기 ---- */
+
+  function risk(pen, time, view) {
+    const show = phase(time, RISK, RISK + 0.7)
+    if (show <= 0) return
+    const { L } = view
+    const { narrow } = P
+    const pw = narrow ? 159 : 341
+    const ph = narrow ? 398 : 344
+    const cols = narrow ? 10 : 20
+    pen.save()
+    pen.globalAlpha = show
+    for (const old of [0, 1]) {
+      const x = narrow ? 11 + 169 * old : 13 + 355 * old
+      const y = 12
+      paper(pen, x, y, pw, ph, 5)
+      const pad = narrow ? 11 : 16
+      text(pen, x + pad, y + 24, old ? L('아버지 50세 이상', 'Father 50 or older') : L('아버지 20대', 'Father in his 20s'), 1, { size: 14, weight: 600 })
+      text(pen, x + pad, y + 46, old ? L(`새 변이 약 ${OLD}개 (50세)`, `~${OLD} new variants (age 50)`) : L(`새 변이 약 ${YOUNG}개 (20세)`, `~${YOUNG} new variants (age 20)`), 1, { size: narrow ? 11.5 : 12.5 })
+      chromosomes(pen, { x: x + pad - 2, y: y + 58, w: pw - 2 * pad + 4, h: narrow ? 66 : 84 }, old ? OLD : YOUNG, { names: false, dot: narrow ? 1.5 : 1.9 })
+      const top = y + (narrow ? 146 : 168)
+      const n = old ? MORE : FEW
+      const cw = (pw - 2 * pad) / cols
+      const rh = narrow ? 21.4 : 26.5
+      const size = narrow ? 17.5 : 22
+      const got = phase(time, RISK + 1.2, RISK + 1.8)
+      const extra = phase(time, RISK + 2.8, RISK + 3.6)
+      text(pen, x + pad, top, L('이 나이대 아버지의 자녀 100명', 'Of 100 children'), 1, { size: narrow ? 11.5 : 12.5 })
+      for (let i = 0; i < 100; i++) {
+        const on = i < FEW ? got : i < n ? extra : 0
+        person(pen, x + pad + cw * ((i % cols) + 0.5), top + 8 + rh * (Math.floor(i / cols) + 1) - 2, size, i < n ? TEAL : null, on)
+      }
+      text(pen, x + pad, y + ph - 13, L(`자폐 진단 약 ${n}명`, `About ${n} with autism`), old ? extra : got, { size: 15, weight: 600, color: TEAL })
+    }
+    const lines = L(['36명당 1명에 위험의 배수(1.66배)를 곱한 계산이다.', '두 그림의 차이를 새 변이만으로 다 설명할 수는 없다.'], ['Calculated as 1 in 36 times the reported relative risk (1.66).', 'New variants alone cannot explain the whole difference.'])
+    lines.forEach((s, i) => text(pen, P.W / 2, 12 + ph + (narrow ? 26 : 27) + 19 * i, s, 0.95, { size: narrow ? 11.5 : 12.5, align: 'center' }))
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    copying(pen, time, view)
+    growing(pen, time, view)
+    risk(pen, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < SPLIT) return L('정자를 만드는 세포는 나뉠 때마다 DNA를 처음부터 끝까지 베낀다. 아주 드물게 한 글자가 다르게 적힌다.', 'Each time a sperm-forming cell divides, it copies its DNA from end to end. Very rarely, one letter is written differently.')
+    if (time < 9.4) return L('갈라진 세포 하나는 정자가 되고, 하나는 남아 다시 나뉜다. 남성이면 누구에게나 일어나는 일이다.', 'One of the two cells goes on to become sperm. The other stays and divides again. This happens in every man.')
+    if (time < GENE) return L('이런 변화는 아버지의 나이가 한 살 늘 때마다 약 2개씩 쌓인다. 스무 살에 약 30개이던 새 변이는 쉰 살이면 약 90개가 된다.', `About two such changes add up with each year of the father's age, from about 30 at age 20 to about 90 at age 50.`)
+    if (time < RISK) return L('단백질 정보가 적힌 자리는 전체 DNA의 약 1.5%다. 새 변이 90개 가운데 그 자리에 놓이는 것은 한두 개이고, 나머지는 대부분 형질에 영향이 없다.', 'Protein-coding DNA is about 1.5% of the whole. Of 90 new variants, one or two land there. Most of the rest have no effect on traits.')
+    return L('아버지가 50세 이상이면 자녀의 자폐 위험은 20대 아버지의 1.66배로 보고되었다. 100명 중 약 3명이 약 5명이 되는 정도이고, 약 95명은 자폐 진단을 받지 않는다.', 'Fathers aged 50 or older were reported to have 1.66 times the risk of fathers in their 20s. That is about 5 children in 100 instead of about 3. About 95 are not diagnosed with autism.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 468] : [722, 414]),
+    setup, paint, caption,
+    alt: ({ L }) => L('정자를 만드는 세포가 나뉘며 DNA를 베끼고, 드물게 생기는 새 변이가 아버지의 나이와 함께 약 30개에서 약 90개로 쌓인다. 자녀 100명 중 자폐 진단은 약 3명에서 약 5명이 되는 정도다.', "Sperm-forming cells copy their DNA as they divide, and rare new variants add up with the father's age, from about 30 to about 90. Of 100 children, about 5 instead of about 3 are diagnosed with autism."),
+  })
+})()
+</script>
+</body>
+</html>

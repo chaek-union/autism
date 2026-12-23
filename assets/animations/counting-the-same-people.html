@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같은 사람들을 세는데 자폐 진단이 늘어나는 과정</title>
+</head>
+<body>
+<noscript><img src="counting-the-same-people.png" alt="같은 84명을 예전 기준과 지금 기준으로 센 두 그림. 자폐 진단은 2명에서 14명이 된다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 5장. 유병률이 늘어난 까닭 가운데 세는 방식의 변화.
+ *
+ * 왼쪽과 오른쪽에 같은 84명이 같은 자리에 서 있다. 오른쪽에서만 진단 기준이 넓어지고, 진료를 받는
+ * 사람이 늘고, 지적장애나 다른 진단을 받았던 사람의 진단명이 바뀐다. 사람은 한 명도 늘지 않는다.
+ * 사람 수는 설명을 위해 정한 값이고 연구 결과가 아니다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  let P
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function box(pen, x, y, w, h, r) {
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+  }
+  function paper(pen, x, y, w, h, r, blur = 9) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = blur
+    pen.shadowOffsetY = 2.5
+    pen.fillStyle = '#fff'
+    box(pen, x, y, w, h, r)
+    pen.fill()
+    pen.restore()
+    pen.strokeStyle = 'rgba(38,56,58,0.18)'
+    pen.lineWidth = 0.7
+    box(pen, x, y, w, h, r)
+    pen.stroke()
+  }
+  /** 모든 사람은 같은 모양이다. (x, y)는 발밑, on은 색이 칠해진 정도 */
+  function person(pen, x, y, h, color, on = 1) {
+    const r = h * 0.17
+    const w = h * 0.42
+    pen.beginPath()
+    pen.roundRect(x - w / 2, y - h * 0.6, w, h * 0.6, [w * 0.46, w * 0.46, h * 0.07, h * 0.07])
+    pen.moveTo(x + r, y - h * 0.81)
+    pen.arc(x, y - h * 0.81, r, 0, Math.PI * 2)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    if (on > 0 && color) {
+      pen.fillStyle = rgba(color, on)
+      pen.fill()
+    }
+    pen.strokeStyle = color ? rgba(color.map((v, i) => mix(INK[i], v, on)), mix(0.5, 1, on)) : rgba(INK, 0.5)
+    pen.lineWidth = 1
+    pen.stroke()
+  }
+  const BLUE = [92, 126, 178] // 지적장애 진단
+  const PLUM = [150, 112, 168] // 불안, 우울 등 다른 진단
+  const COLS = 14
+  const ROWS = 6
+  const STRICT = 13 // 예전 기준에 드는 첫 열
+  const BROAD = 11 // 지금 기준에 드는 첫 열
+
+  // 시각(초)
+  const FIRST = 3
+  const COPY = 5
+  const STEP = [7.6, 13, 18.4, 23.6]
+  const SUM = 28
+  const END = 33
+
+  // [열, 줄]. 단계마다 첫 사람의 진료 기록을 펼쳐 보인다.
+  const EARLY = [[13, 1], [13, 4]]
+  const JOIN = [
+    [[12, 2], [12, 5], [11, 0]],
+    [[13, 3], [13, 0], [12, 3], [11, 2]],
+    [[12, 4], [13, 2], [11, 1]],
+    [[11, 4], [12, 1]],
+  ]
+  const BLUES = [[12, 4], [13, 2], [11, 1], [8, 3], [5, 1]]
+  const PLUMS = [[11, 4], [12, 1], [9, 0], [4, 4], [7, 5]]
+  const key = ([c, r]) => c * 10 + r
+
+  function setup(view) {
+    const { narrow } = view
+    const random = seeded(5)
+    const pw = narrow ? 326 : 339
+    const ph = narrow ? 303 : 345
+    const dy = narrow ? 32 : 38
+    const people = []
+    for (let c = 0; c < COLS; c++)
+      for (let r = 0; r < ROWS; r++) {
+        const k = key([c, r])
+        const has = (list) => list.some((p) => key(p) === k)
+        let at = has(EARLY) ? FIRST : Infinity
+        JOIN.forEach((list, s) => {
+          const n = list.findIndex((p) => key(p) === k)
+          if (n >= 0) at = STEP[s] + (n ? 2.9 + 0.35 * n : 2)
+        })
+        people.push({
+          c, r, at, early: has(EARLY),
+          was: has(BLUES) ? BLUE : has(PLUMS) ? PLUM : null,
+          x: 18 + ((c + 0.5) * (pw - 36)) / COLS + 2 * (random() - 0.5),
+          y: 56 + dy * (r + 0.86) + 5 * (random() - 0.5),
+        })
+      }
+    P = {
+      W: narrow ? 350 : 722, H: narrow ? 642 : 369, pw, ph, dy, people, narrow, font: view.font, size: narrow ? 25 : 29,
+      spots: narrow ? [[12, 12], [12, 327]] : [[13, 12], [370, 12]],
+      edge: (c) => 18 + (c * (pw - 36)) / COLS - 1,
+    }
+  }
+
+  /** 지금 진료 기록을 펼친 단계 */
+  const opened = (time) => STEP.findIndex((s) => time >= s && time < s + 5)
+
+  function panel(pen, now, time, view) {
+    const { pw, ph, dy, people, spots, edge, size } = P
+    const { L } = view
+    const come = now ? phase(time, COPY, COPY + 1.4) : 1
+    if (come <= 0) return
+    const [ox, oy] = [0, 1].map((i) => mix(spots[0][i], spots[+now][i], come))
+    pen.save()
+    pen.globalAlpha = now ? clamp(come * 3) : 1
+    pen.translate(ox, oy)
+    paper(pen, 0, 0, pw, ph, 5)
+    text(pen, 16, 25, now ? L('지금 셀 때', 'Counted today') : L('예전에 셀 때', 'Counted in the past'), 1, { size: 14, weight: 600 })
+
+    // 진단 기준. 사람은 그대로 있고 이 범위만 넓어진다.
+    const show = phase(time, 1.6, 2.4)
+    const wide = now ? phase(time, STEP[0] + 0.4, STEP[0] + 1.7) : 0
+    const left = mix(edge(STRICT), edge(BROAD), wide)
+    const bottom = 56 + dy * ROWS + 6
+    if (show > 0) {
+      pen.fillStyle = rgba(TEAL, 0.12 * show)
+      box(pen, left, 44, pw - 13 - left, bottom - 44, 6)
+      pen.fill()
+      pen.strokeStyle = rgba(TEAL, 0.85 * show)
+      pen.lineWidth = 1.4
+      pen.stroke()
+      text(pen, pw - 14, 36, L('진단 기준', 'Diagnostic criteria'), show, { size: 12, weight: 600, align: 'right', color: TEAL })
+    }
+
+    const s = opened(time)
+    const focus = s >= 0 ? key(JOIN[s][0]) : -1
+    const look = s >= 0 ? phase(time, STEP[s] + 0.5, STEP[s] + 0.9) * (1 - phase(time, STEP[s] + 4.4, STEP[s] + 4.9)) : 0
+    const tally = { asd: 0, blue: 0, plum: 0 }
+    let pick
+    for (const p of people) {
+      const at = now ? p.at : p.early ? FIRST : Infinity
+      const on = at < Infinity ? phase(time, at, at + 0.4) : 0
+      if (on > 0.5) tally.asd++
+      else if (p.was) tally[p.was === BLUE ? 'blue' : 'plum']++
+      if (key([p.c, p.r]) === focus) {
+        pick = p
+        pen.fillStyle = rgba(MARK, 0.9 * look)
+        box(pen, p.x - 10, p.y - size - 3, 20, size + 6, 7)
+        pen.fill()
+      }
+      const flash = at < Infinity && time > at ? Math.exp(-(time - at) * 2) : 0
+      if (p.was && on < 1) person(pen, p.x, p.y, size, p.was)
+      if (!p.was || on > 0) {
+        pen.save()
+        if (p.was) pen.globalAlpha *= on
+        person(pen, p.x, p.y, size * (1 + 0.16 * flash), at < Infinity ? TEAL : null, on)
+        pen.restore()
+      }
+    }
+
+    // 가로축. 오른쪽에 설수록 특성이 뚜렷하다.
+    const ay = bottom + 15
+    text(pen, 16, ay + 4, L('자폐 특성이 뚜렷한 정도', 'How marked autistic traits are'), 0.8, { size: 11 })
+    const from = 24 + pen.measureText(L('자폐 특성이 뚜렷한 정도', 'How marked autistic traits are')).width
+    pen.strokeStyle = rgba(INK, 0.45)
+    pen.lineWidth = 1
+    pen.beginPath()
+    pen.moveTo(from, ay)
+    pen.lineTo(pw - 16, ay)
+    pen.moveTo(pw - 21, ay - 3.5)
+    pen.lineTo(pw - 16, ay)
+    pen.lineTo(pw - 21, ay + 3.5)
+    pen.stroke()
+
+    // 진단 이름마다 센 사람 수
+    const cy = ph - 11
+    const bits = [[TEAL, L('자폐', 'Autism'), tally.asd], [BLUE, L('지적장애', 'Intellectual disability'), tally.blue], [PLUM, L('불안, 우울 등', 'Anxiety, etc.'), tally.plum]]
+    let x = view.lang === 'en' ? 19 : 22
+    bits.forEach(([color, name, n], i) => {
+      person(pen, x, cy + 2, 17, color)
+      const str = L(`${name} ${n}명`, `${name} ${n}`)
+      text(pen, x + 9, cy - 1, str, 1, { size: i ? (view.lang === 'en' ? 11 : 11.5) : 14, weight: i ? 400 : 600, color: i ? INK : TEAL })
+      x += pen.measureText(str).width + (view.lang === 'en' ? 19 : 30)
+    })
+
+    if (now && pick && look > 0) record(pen, pick, s, time, look, view)
+    pen.restore()
+  }
+
+  /** 한 사람의 진료 기록. 적힌 진단만 바뀐다. */
+  function record(pen, p, s, time, alpha, { L }) {
+    const old = [L('진단 없음', 'No diagnosis'), L('진단 없음', 'No diagnosis'), L('지적장애', 'Intellectual disability'), L('불안장애, 우울장애', 'Anxiety, depression')][s]
+    const w = 158
+    const h = 74
+    const x = p.x - 15 - w
+    const y = clamp((p.y - 50 - 48) / (P.dy * ROWS - h)) * (P.dy * ROWS - h) + 50
+    pen.save()
+    pen.globalAlpha *= alpha
+    paper(pen, x, y, w, h, 4, 14)
+    text(pen, x + 11, y + 17, L('진료 기록', 'Medical record'), 0.7, { size: 11 })
+    pen.fillStyle = rgba(INK, 0.2)
+    pen.fillRect(x + 11, y + 23, w - 22, 0.8)
+    text(pen, x + 11, y + 41, old, 0.95, { size: 12.5 })
+    const cross = phase(time, STEP[s] + 1.5, STEP[s] + 1.8)
+    const wide = pen.measureText(old).width
+    pen.fillStyle = rgba(INK, 0.9)
+    pen.fillRect(x + 11, y + 36.5, wide * cross, 1.2)
+    const write = phase(time, STEP[s] + 1.9, STEP[s] + 2.4)
+    if (write > 0) {
+      const name = L('자폐스펙트럼장애', 'Autism spectrum disorder')
+      pen.font = `600 11.5px ${P.font}`
+      pen.fillStyle = rgba(MARK, 0.6 * write)
+      pen.fillRect(x + 9, y + 49, (pen.measureText(name).width + 5) * write, 17)
+      text(pen, x + 11, y + 62, name, write, { size: 11.5, weight: 600, color: TEAL })
+    }
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    if (time > COPY) panel(pen, true, time, view)
+    panel(pen, false, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < COPY) return L('84명이 있다. 오른쪽에 선 사람일수록 자폐 특성이 뚜렷하다. 예전의 좁은 기준으로는 2명이 자폐 진단을 받았다. (사람 수는 설명을 위한 값이다.)', 'Here are 84 people. Those further right have more marked autistic traits. Under the older, narrower criteria, two have an autism diagnosis. (The numbers are for illustration.)')
+    if (time < STEP[0]) return L('같은 84명을 그대로 옮겨 놓고, 지금의 방식으로 다시 세어 본다.', 'Now take the same 84 people and count them again the way we do today.')
+    if (time < STEP[1]) return L('진단 기준이 넓어지면 전에는 기준 밖에 있던 사람이 안에 들어온다. 사람은 제자리에 있고 기준이 움직인다.', 'When the criteria broaden, people who used to fall outside them are now inside. The people stay put. The criteria move.')
+    if (time < STEP[2]) return L('부모, 교사, 의사가 자폐를 더 잘 알아보고 선별 검사가 늘면, 진료를 받은 적이 없던 사람도 진단을 받는다.', 'As parents, teachers and doctors recognize autism more often and screening spreads, people who were never assessed receive a diagnosis.')
+    if (time < STEP[3]) return L('지적장애 진단을 받았던 사람 가운데 일부는 진단명이 자폐로 바뀐다. 자폐가 늘어난 만큼 지적장애는 줄어든다.', 'Some people once diagnosed with intellectual disability are now diagnosed with autism. One count rises as the other falls.')
+    if (time < SUM) return L('불안이나 우울로 진료를 받다가 어른이 되어서야 자폐를 확인받는 사람도 있다.', 'Some people are treated for anxiety or depression for years, and their autism is recognized only in adulthood.')
+    return L('같은 84명인데 자폐 진단은 2명에서 14명이 되었다. 실제 유병률 증가도 상당 부분이 이렇게 설명되지만, 전부 설명되는지는 아직 모른다.', 'The same 84 people, yet autism diagnoses went from 2 to 14. Much of the real rise in prevalence is explained this way. Whether all of it is remains unknown.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 642] : [722, 369]),
+    setup, paint, caption,
+    alt: ({ L }) => L('같은 84명을 예전과 지금의 방식으로 센다. 진단 기준이 넓어지고, 진료가 늘고, 진단명이 바뀌면서 사람은 그대로인데 자폐 진단이 2명에서 14명으로 늘어난다.', 'The same 84 people are counted in the past and today. As criteria broaden, assessment spreads and diagnoses change, autism diagnoses rise from 2 to 14 although no one is added.'),
+  })
+})()
+</script>
+</body>
+</html>

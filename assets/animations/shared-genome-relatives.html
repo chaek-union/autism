@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>친척이 나누어 가진 유전체와 자폐 진단의 재발 위험</title>
+</head>
+<body>
+<noscript><img src="shared-genome-relatives.png" alt="일란성 쌍둥이, 형제, 부모 한쪽이 같은 형제, 사촌이 나누어 가진 유전체의 비율과 재발 위험의 배수" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 5장. 유전율과 가족 내 재발.
+ *
+ * 부모의 염색체 두 벌이 섞여 한 벌이 되고, 아이마다 다시 섞인다. 두 아이가 같은 부모에게서 같은 조각을
+ * 받은 곳만 색이 남는다. 조부모부터 유전자 전달을 코드로 흉내 내므로 같은 부분의 비율은 계산한 값이다.
+ * 네 쌍만 그리면 비율이 크게 흔들려서, 평균(1/2, 1/4, 1/8)에 가까운 씨앗을 골라 쓴다.
+ *
+ * 위험의 배수: Sandin et al. (2014), 스웨덴 아동 약 200만 명. 일란성 쌍둥이 153, 형제 10.3,
+ * 어머니가 같은 형제 3.3, 아버지가 같은 형제 2.9, 사촌 2.0. 형제가 20세까지 진단받을 확률은 13%다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  let P
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function box(pen, x, y, w, h, r) {
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+  }
+  function paper(pen, x, y, w, h, r, blur = 9) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = blur
+    pen.shadowOffsetY = 2.5
+    pen.fillStyle = '#fff'
+    box(pen, x, y, w, h, r)
+    pen.fill()
+    pen.restore()
+    pen.strokeStyle = 'rgba(38,56,58,0.18)'
+    pen.lineWidth = 0.7
+    box(pen, x, y, w, h, r)
+    pen.stroke()
+  }
+  /** 모든 사람은 같은 모양이다. (x, y)는 발밑, on은 색이 칠해진 정도 */
+  function person(pen, x, y, h, color, on = 1) {
+    const r = h * 0.17
+    const w = h * 0.42
+    pen.beginPath()
+    pen.roundRect(x - w / 2, y - h * 0.6, w, h * 0.6, [w * 0.46, w * 0.46, h * 0.07, h * 0.07])
+    pen.moveTo(x + r, y - h * 0.81)
+    pen.arc(x, y - h * 0.81, r, 0, Math.PI * 2)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    if (on > 0 && color) {
+      pen.fillStyle = rgba(color, on)
+      pen.fill()
+    }
+    pen.strokeStyle = color ? rgba(color.map((v, i) => mix(INK[i], v, on)), mix(0.5, 1, on)) : rgba(INK, 0.5)
+    pen.lineWidth = 1
+    pen.stroke()
+  }
+  const HUE = [[214, 106, 84], [214, 150, 20], [92, 126, 178], [58, 142, 128]] // 아버지의 두 벌, 어머니의 두 벌
+  const PALE = [214, 221, 221]
+  const LONG = [249, 181.5, 133.8, 83.3] // 1, 5, 10, 17번 염색체(백만 염기쌍)
+  const BINS = 60
+  const RISK = [153, 10.3, 3.1, 2] // 부모 한쪽이 같은 형제는 3.3과 2.9의 가운데
+
+  // 시각(초)
+  const GIVE = [2.2, 7.4]
+  const MATCH = 12
+  const TABLE = 16.4
+  const SHOW = [17.4, 19.2, 21, 22.8]
+  const BARS = 25.6
+  const END = 33
+
+  /** 두 벌이 섞여 한 벌이 된다. 염색체마다 교차가 한두 번 일어난다. */
+  function gamete(pair, random) {
+    return LONG.map((mb, c) => {
+      const cuts = Array.from({ length: mb > 150 ? 2 : 1 }, () => Math.floor(BINS * (0.12 + 0.76 * random()))).sort((a, b) => a - b)
+      let from = random() < 0.5 ? 0 : 1
+      return Array.from({ length: BINS }, (_, i) => {
+        while (cuts.length && i >= cuts[0]) {
+          cuts.shift()
+          from = 1 - from
+        }
+        return pair[from][c][i]
+      })
+    })
+  }
+  const pure = (id) => LONG.map(() => Array(BINS).fill(id))
+  /** 두 사람이 같은 조상에게서 같은 조각을 받은 비율 */
+  function shared(a, b) {
+    let same = 0
+    let all = 0
+    for (let k = 0; k < 2; k++) LONG.forEach((mb, c) => a[k][c].forEach((v, i) => {
+      same += v === b[k][c][i] ? mb : 0
+      all += mb
+    }))
+    return same / all
+  }
+  /** 조부모 세대부터 전달을 흉내 낸다. 0~3은 친조부모의 네 벌, 4~7은 외조부모의 네 벌이다. */
+  function family(seed) {
+    const random = seeded(seed)
+    const child = (dad, mom) => [gamete(dad, random), gamete(mom, random)]
+    const grand = [0, 2, 4, 6].map((id) => [pure(id), pure(id + 1)])
+    const father = child(grand[0], grand[1])
+    const uncle = child(grand[0], grand[1])
+    const mother = child(grand[2], grand[3])
+    const other = () => [pure(90), pure(91)]
+    // 어느 벌에서 왔는지 함께 적어 두면 부모의 네 색으로 칠할 수 있다.
+    const tag = (person, base) => person.map((set, k) => set.map((chrom) => chrom.map((id) => ({ id, hue: base + k }))))
+    const strip = (person) => person.map((set) => set.map((chrom) => chrom.map((v) => v.id ?? v)))
+    const f = tag(father, 0)
+    const m = tag(mother, 2)
+    const me = child(f, m)
+    const sib = child(f, m)
+    const half = child(f, other())
+    const cousin = child(uncle, other())
+    return { me, sib, half, cousin, ids: { me: strip(me), sib: strip(sib), half: strip(half), cousin: strip(cousin) } }
+  }
+  let kin
+  for (let seed = 1560; !kin && seed < 60000; seed++) {
+    const t = family(seed)
+    const near = (who, want) => Math.abs(shared(t.ids.me, t.ids[who]) - want) < 0.012
+    // 한 염색체가 통째로 같거나 다르면 조각이 섞인 모습이 드러나지 않는다.
+    const mixed = t.me.every((set) => set.filter((c) => new Set(c.map((v) => v.hue)).size > 1).length >= 3)
+    if (mixed && near('sib', 0.5) && near('half', 0.25) && near('cousin', 0.125)) kin = t
+  }
+  const same = {
+    twin: () => true,
+    sib: (k, c, i) => kin.ids.me[k][c][i] === kin.ids.sib[k][c][i],
+    half: (k, c, i) => kin.ids.me[k][c][i] === kin.ids.half[k][c][i],
+    cousin: (k, c, i) => kin.ids.me[k][c][i] === kin.ids.cousin[k][c][i],
+  }
+
+  function setup(view) {
+    const { narrow } = view
+    P = {
+      narrow, font: view.font, W: narrow ? 350 : 722, H: narrow ? 634 : 474,
+      // 염색체 묶음의 왼쪽 위
+      dad: narrow ? [24, 66] : [170, 60], mom: narrow ? [200, 66] : [428, 60],
+      kids: narrow ? [[24, 372], [200, 372]] : [[170, 288], [428, 288]],
+      big: narrow ? { w: 126, h: 130 } : { w: 126, h: 122 },
+    }
+  }
+
+  /* ---- 염색체 ---- */
+
+  const slot = (box4, c, k) => [box4.x + (box4.w / 4) * (c + 0.5) + (k ? 1.6 : -1.6 - (box4.w / 126) * 9), box4.y, (box4.w / 126) * 9, (box4.h * LONG[c]) / LONG[0]]
+  function bar(pen, x, y, w, h, color, grown = 1) {
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, w / 2)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.clip()
+    const each = h / BINS
+    for (let i = 0; i < BINS * grown; i++) {
+      pen.fillStyle = color(i)
+      pen.fillRect(x, y + each * i, w, each + 0.6)
+    }
+    pen.restore()
+    pen.strokeStyle = rgba(INK, 0.42)
+    pen.lineWidth = 0.8
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, w / 2)
+    pen.stroke()
+  }
+  /** 한 사람의 염색체 네 쌍. keep(k, c, i)가 거짓인 곳은 dim만큼 회색이 된다. */
+  function genome(pen, place, who, keep, dim) {
+    for (let k = 0; k < 2; k++) for (let c = 0; c < 4; c++) {
+      const hue = kin.me
+      bar(pen, ...slot(place, c, k), (i) => {
+        const color = HUE[(who === 'sib' ? kin.sib : hue)[k][c][i].hue]
+        return keep(k, c, i) ? rgba(color, 1) : rgba(color.map((v, n) => mix(v, PALE[n], dim)), 1)
+      })
+    }
+  }
+
+  /* ---- 1. 부모에게서 아이에게 ---- */
+
+  function giving(pen, time, view) {
+    const out = 1 - phase(time, TABLE - 0.6, TABLE)
+    if (out <= 0) return
+    const { L } = view
+    const { big, dad, mom, kids, narrow } = P
+    pen.save()
+    pen.globalAlpha = out
+    const parents = [[dad, 0, L('아버지', 'Father')], [mom, 2, L('어머니', 'Mother')]]
+    for (const [[x, y], base, name] of parents) {
+      person(pen, x + 14, y - 11, 34, INK, 0.28)
+      text(pen, x + 30, y - 20, name, 1, { size: 13.5, weight: 600 })
+      for (let c = 0; c < 4; c++) for (let k = 0; k < 2; k++) bar(pen, ...slot({ x, y, ...big }, c, k), () => rgba(HUE[base + k], 1))
+    }
+    ;['me', 'sib'].forEach((who, n) => {
+      const [x, y] = kids[n]
+      const t0 = GIVE[n]
+      const come = phase(time, t0 - 0.5, t0)
+      if (come <= 0) return
+      pen.save()
+      pen.globalAlpha *= come
+      person(pen, x + 14, y - 11, 34, INK, 0)
+      text(pen, x + 30, y - 20, n ? L('둘째 아이', 'Second child') : L('첫째 아이', 'First child'), 1, { size: 13.5, weight: 600 })
+      pen.restore()
+      const dim = phase(time, MATCH + 0.4, MATCH + 1.6)
+      for (let c = 0; c < 4; c++) for (let k = 0; k < 2; k++) {
+        const s = t0 + 0.3 + 0.45 * c + 0.1 * k
+        // 부모의 두 벌 위를 훑으며 쓰일 조각이 이어지고, 다 이어지면 아이에게 내려온다.
+        const read = clamp((time - s) / 1.1)
+        const fall = phase(time, s + 1.2, s + 2.3)
+        if (read <= 0) continue
+        const [px, py] = parents[k][0]
+        const place = { x: px, y: py, ...big }
+        const chrom = kin[who][k][c]
+        if (read > 0 && fall < 0.5) for (let i = 0; i < BINS * read; i++) {
+          const [bx, by, bw, bh] = slot(place, c, chrom[i].hue % 2)
+          pen.fillStyle = rgba(MARK, 0.95 * (1 - fall * 2))
+          for (const side of [bx - 3.2, bx + bw + 0.6]) pen.fillRect(side, by + (bh * i) / BINS, 2.6, bh / BINS + 0.6)
+        }
+        const [ax, ay, w, h] = slot(place, c, 0)
+        const [tx, ty] = slot({ x, y, ...big }, c, k)
+        if (fall > 0) bar(pen, mix(ax + 6, tx, fall), mix(ay, ty, fall), w, h, (i) => {
+          const color = HUE[chrom[i].hue]
+          return rgba(same.sib(k, c, i) ? color : color.map((v, n2) => mix(v, PALE[n2], dim)), 1)
+        })
+      }
+    })
+    if (time > MATCH) {
+      const a = phase(time, MATCH + 0.8, MATCH + 1.6)
+      const [x1, y1] = kids[0]
+      text(pen, narrow ? 175 : 361, y1 + big.h + 25, L('색이 남은 곳이 두 아이가 함께 물려받은 부분이다', 'Color remains where both inherited the same piece'), a, { size: 13, weight: 600, align: 'center' })
+    }
+    pen.restore()
+  }
+
+  /* ---- 2. 친척마다 ---- */
+
+  function table(pen, time, view) {
+    const show = phase(time, TABLE, TABLE + 0.6)
+    if (show <= 0) return
+    const { L } = view
+    const { narrow } = P
+    pen.save()
+    pen.globalAlpha = show
+    const kinds = [
+      [L('일란성 쌍둥이', 'Identical twin'), L('전부', 'All of it'), 'twin'],
+      [L('형제', 'Full sibling'), L('평균 1/2', '1/2 on average'), 'sib'],
+      [L('부모 한쪽이 같은 형제', 'Half sibling'), L('평균 1/4', '1/4 on average'), 'half'],
+      [L('사촌', 'First cousin'), L('평균 1/8', '1/8 on average'), 'cousin'],
+    ]
+    const label = [L('153배', '153×'), L('10.3배', '10.3×'), L('약 3배', 'about 3×'), L('2배', '2×')]
+    // 기준이 되는 사람
+    const ref = narrow ? { x: 196, y: 14, w: 126, h: 66 } : { x: 366, y: 14, w: 126, h: 74 }
+    const nx = narrow ? 22 : 204
+    person(pen, nx + 8, narrow ? 62 : 68, 38, TEAL)
+    const who = L(['자폐 진단을', '받은 사람'], ['A person with', 'an autism diagnosis'])
+    who.forEach((s, i) => text(pen, nx + 26, (narrow ? 40 : 45) + 17 * i, s, 1, { size: 13, weight: 600 }))
+    genome(pen, ref, 'me', () => true, 0)
+
+    const rise = phase(time, BARS, BARS + 2.2)
+    const lines = narrow
+      ? L(['막대: 자폐 진단을 받을 위험이', '그런 친척이 없는 사람의 몇 배인지'], ['Bars: chance of an autism diagnosis,', 'compared with people without such a relative'])
+      : L(['막대: 자폐 진단을 받을 위험이 그런 친척이 없는 사람의 몇 배인지'], ['Bars: chance of an autism diagnosis, compared with people without such a relative'])
+    lines.forEach((line, i) => text(pen, P.W / 2, (narrow ? 602 : 461) + 18 * i, line, rise, { size: narrow ? 12 : 12.5, align: 'center' }))
+    kinds.forEach(([name, part, id], n) => {
+      const on = phase(time, SHOW[n], SHOW[n] + 0.7)
+      if (on <= 0) return
+      const dim = phase(time, SHOW[n] + 0.5, SHOW[n] + 1.4)
+      pen.save()
+      pen.globalAlpha *= on
+      if (narrow) {
+        const y = 96 + 122 * n
+        paper(pen, 12, y, 326, 114, 5)
+        text(pen, 24, y + 22, name, 1, { size: 13.5, weight: 600 })
+        genome(pen, { x: 196, y: y + 12, w: 126, h: 66 }, id, same[id], dim)
+        text(pen, 24, y + 44, L('함께 물려받은 유전체', 'Shared DNA'), 0.8, { size: 11.5 })
+        text(pen, 24, y + 62, part, 1, { size: 13, weight: 600 })
+        if (rise > 0) {
+          const w = (212 * RISK[n] * rise) / RISK[0]
+          pen.fillStyle = rgba(TEAL, 1)
+          pen.fillRect(24, y + 90, w, 11)
+          text(pen, 24 + w + 7, y + 100.5, label[n], rise, { size: 14.5, weight: 600, color: TEAL })
+        }
+      } else {
+        const x = 13 + 176 * n
+        paper(pen, x, 104, 168, 336, 5)
+        text(pen, x + 84, 126, name, 1, { size: 13.5, weight: 600, align: 'center' })
+        genome(pen, { x: x + 21, y: 138, w: 126, h: 74 }, id, same[id], dim)
+        text(pen, x + 84, 232, L(`함께 물려받은 유전체 ${part}`, part === 'All of it' ? 'Shared DNA: all' : `Shared DNA: ${part.slice(0, 3)} avg.`), 1, { size: 11.5, align: 'center' })
+        pen.fillStyle = rgba(INK, 0.3)
+        pen.fillRect(x + 24, 426, 120, 1)
+        if (rise > 0) {
+          const h = (154 * RISK[n] * rise) / RISK[0]
+          pen.fillStyle = rgba(TEAL, 1)
+          pen.fillRect(x + 62, 426 - h, 44, h)
+          text(pen, x + 84, 426 - h - 8, label[n], rise, { size: 16, weight: 600, align: 'center', color: TEAL })
+        }
+      }
+      pen.restore()
+    })
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    giving(pen, time, view)
+    table(pen, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < GIVE[1] - 0.4) return L('부모는 저마다 염색체를 두 벌씩 가진다. 두 벌의 조각이 섞여 한 벌이 되고, 아이는 부모에게서 한 벌씩 받는다. (염색체 23쌍 가운데 네 쌍만 그렸다.)', 'Each parent carries two copies of every chromosome. Pieces of the two are shuffled into one, and the child receives one from each parent. (Four of the 23 pairs are shown.)')
+    if (time < MATCH) return L('다음 아이에게 갈 때는 처음부터 다시 섞인다. 어떤 조각이 전해질지는 부모가 고르거나 조절할 수 없다.', 'For the next child, everything is shuffled again. Parents cannot choose or control which pieces are passed on.')
+    if (time < TABLE) return L('두 아이를 견주어, 서로 다른 조각을 받은 곳을 회색으로 바꾼다. 형제가 함께 물려받은 부분은 평균 절반이다.', 'Compare the two and turn gray wherever they received different pieces. On average, siblings share half of their DNA.')
+    if (time < BARS) return L('일란성 쌍둥이는 유전체 전부를 함께 물려받는다. 부모 한쪽만 같은 형제는 평균 4분의 1, 사촌은 평균 8분의 1을 함께 물려받는다.', 'Identical twins share all of it. Half siblings share a quarter on average, and first cousins an eighth.')
+    return L('막대는 친척이 자폐 진단을 받을 위험이 그런 친척이 없는 사람의 몇 배인지를 나타낸다. 함께 물려받은 부분이 적을수록 배수도 작다. 형제는 10.3배이고, 스무 살까지 100명 중 약 13명이 진단을 받는다.', 'Bars show how many times higher the chance of an autism diagnosis is than without such a relative. The less DNA is shared, the smaller the number. For siblings it is 10.3 times, or about 13 in 100 by age 20.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 634] : [722, 474]),
+    setup, paint, caption,
+    alt: ({ L }) => L('부모의 염색체 두 벌이 아이마다 새로 섞여 전해진다. 함께 물려받은 유전체가 많은 순서인 일란성 쌍둥이, 형제, 부모 한쪽이 같은 형제, 사촌의 순서로 자폐 진단의 재발 위험이 153배, 10.3배, 약 3배, 2배로 작아진다.', 'Parental chromosomes are shuffled anew for each child. As shared DNA falls from identical twins to siblings, half siblings and cousins, the recurrence risk of an autism diagnosis falls from 153 to 10.3, about 3 and 2 times.'),
+  })
+  window.shares = ['sib', 'half', 'cousin'].map((w) => shared(kin.ids.me, kin.ids[w]))
+})()
+</script>
+</body>
+</html>
