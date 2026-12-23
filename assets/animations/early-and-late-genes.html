@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이른 단계의 유전자와 늦은 단계의 유전자</title>
+</head>
+<body>
+<noscript><img src="early-and-late-genes.png" alt="전구세포가 늘고, 뉴런이 되고, 뉴런이 자라 연결되는 세 단계. 발달 지연 우세 유전자는 이른 쪽에서, 자폐 우세 유전자는 늦은 쪽에서 상대적으로 더 많이 쓰인다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 26장. 발달 시점과 표현형의 관계.
+ *
+ * 같은 세포들을 세 시야에서 이어서 본다. 전구세포 하나가 나뉘어 여덟이 되고, 돌기를 내어 뉴런이 되고, 자라서
+ * 시냅스로 이어진다. 아래 언덕은 두 유전자 묶음이 상대적으로 더 많이 쓰이는 단계를 보인다.
+ *
+ * Fu et al. 2022: 발달 지연 우세 82개는 덜 분화한 세포(중간 전구세포, 새로 생긴 뉴런)에서, 자폐 우세 36개는
+ * 성숙하는 흥분성 뉴런에서 발현이 높다. 두 묶음 모두 여러 단계에서 쓰이므로 언덕을 넓게 겹쳤다.
+ * 언덕의 높이와 너비, 세포의 수와 자리는 설명을 위한 모의 값이다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const GLIA = [150, 112, 168]
+  const NEURON = [62, 92, 128]
+  const DD = [214, 150, 20]
+  const ASD = [45, 106, 106]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const blend = (p, q, t) => p.map((v, i) => Math.round(mix(v, q[i], t)))
+
+  // 시각(초)
+  const SPLITS = [1.4, 3.3, 5.2]
+  const MOVE = [7.6, 13.4]
+  const GROWN = 19.6
+  const EARLY = 20.6
+  const LATE = 25.4
+  const LAST = 30
+  const END = 33.5
+  const LINKS = [[0, 5], [5, 2], [2, 7], [7, 3], [3, 6], [6, 1], [1, 4], [4, 0]]
+  const HILL = [
+    { mid: 0.36, sd: 0.2, color: DD },
+    { mid: 0.9, sd: 0.2, color: ASD },
+  ]
+  const rise = (h, u) => 0.12 + 0.88 * Math.exp(-(((u - h.mid) / h.sd) ** 2) / 2)
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 578, fields: [0, 1, 2].map((i) => [10, 10 + 188 * i, 206, 180]), hill: [222, 10, 566, 82], bars: [310, 329] }
+      : { W: 722, H: 452, fields: [0, 1, 2].map((i) => [14 + 236 * i, 14, 222, 196]), hill: [352, 14, 708, 104], bars: [374, 402] }
+    Object.assign(P, { narrow, font })
+    const random = seeded(19)
+    const [, , w, h] = P.fields[0]
+    // 시야 안의 자리: 여덟 세포
+    P.spot = Array.from({ length: 8 }, (_, i) => [
+      w * (0.15 + 0.233 * (i % 4)) + 8 * (random() - 0.5),
+      h * (i < 4 ? 0.4 : 0.76) + (i % 2 ? 9 : -7) + 5 * (random() - 0.5),
+    ])
+    P.trees = P.spot.map((_, i) =>
+      Array.from({ length: 5 }, (_, k) => ({
+        // 0번과 1번은 새 뉴런의 앞뒤로 먼저 나는 긴 돌기다
+        a: (k < 2 ? k * 2.5 : k * 1.35 - 5.5) + 0.4 * (random() - 0.5) + i,
+        len: (k < 2 ? 25 : 16) + 5 * random(),
+        fork: 0.42 + 0.2 * random(),
+        bend: 0.5 * (random() - 0.5),
+      }))
+    )
+  }
+  const at = (u, v) => {
+    const [base, a, b, tall] = P.hill
+    return P.narrow ? [base + v * tall, mix(a, b, u)] : [mix(a, b, u), base - v * tall]
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 지금 살피는 단계의 자리(0~1) */
+  const now = (time) =>
+    time < MOVE[0] ? mix(0.02, 0.32, clamp((time - 0.6) / (MOVE[0] - 0.6)))
+      : time < MOVE[1] ? mix(0.32, 0.66, (time - MOVE[0]) / (MOVE[1] - MOVE[0]))
+        : mix(0.66, 1, clamp((time - MOVE[1]) / (GROWN - MOVE[1])))
+
+  /** 전구세포: 하나가 둘, 넷, 여덟이 된다 */
+  function progenitors(pen, time) {
+    const { spot } = P
+    const mean = (ids) => [0, 1].map((d) => ids.reduce((s, i) => s + spot[i][d], 0) / ids.length)
+    const pairs = [[0, 1], [4, 5], [2, 3], [6, 7]]
+    const levels = [
+      [mean([0, 1, 2, 3, 4, 5, 6, 7])],
+      [mean([0, 1, 4, 5]), mean([2, 3, 6, 7])],
+      pairs.map(mean),
+      pairs.flat().map((i) => spot[i]),
+    ]
+    let cells = levels[0].map((p) => ({ p, stretch: 0 }))
+    let r = 17
+    SPLITS.forEach((s, g) => {
+      const t = phase(time, s, s + 1.3)
+      if (t <= 0) return
+      cells = levels[g + 1].map((q, i) => {
+        const o = levels[g][i >> 1]
+        return { p: [mix(o[0], q[0], t), mix(o[1], q[1], t)] }
+      })
+      r = mix([17, 15.5, 14][g], [15.5, 14, 12.5][g], t)
+    })
+    for (const pass of [0, 1, 2]) {
+      for (const { p } of cells) {
+        pen.beginPath()
+        pen.arc(...p, pass === 0 ? r + 1.4 : pass === 1 ? r : r * 0.46, 0, 2 * Math.PI)
+        pen.fillStyle = pass === 0 ? rgba(GLIA, 1) : pass === 1 ? '#e4d8ea' : rgba(GLIA, 0.9)
+        pen.fill()
+      }
+    }
+  }
+
+  /** 돌기 하나. g는 자란 정도, full은 다 자란 가지까지 */
+  function branch(pen, x, y, b, g, size) {
+    const len = b.len * size * g
+    const mx = x + len * b.fork * Math.cos(b.a)
+    const my = y + len * b.fork * Math.sin(b.a)
+    pen.moveTo(x, y)
+    pen.lineTo(mx, my)
+    for (const s of [-1, 1]) {
+      const a = b.a + b.bend + s * 0.42 * clamp((g - 0.45) * 2.4)
+      pen.lineTo(mx + len * (1 - b.fork) * Math.cos(a), my + len * (1 - b.fork) * Math.sin(a))
+      pen.moveTo(mx, my)
+    }
+  }
+  const curve = (p, q, s) => {
+    const dx = q[0] - p[0]
+    const dy = q[1] - p[1]
+    const c = [(p[0] + q[0]) / 2 - dy * s, (p[1] + q[1]) / 2 + dx * s]
+    return { c, on: (t) => [0, 1].map((d) => (1 - t) ** 2 * p[d] + 2 * t * (1 - t) * c[d] + t * t * q[d]) }
+  }
+
+  /** 여덟 세포를 시야 좌표에 그린다. sprout는 돌기, tree는 가지, link는 축삭 */
+  function neurons(pen, time, turn, sprout, tree, link) {
+    const { spot, trees } = P
+    const color = blend(GLIA, NEURON, turn)
+    if (link > 0) {
+      LINKS.forEach(([i, j], n) => {
+        const go = clamp(link * 1.5 - 0.5 * (n / LINKS.length))
+        if (go <= 0) return
+        const p = spot[i]
+        const d = Math.hypot(spot[j][0] - p[0], spot[j][1] - p[1])
+        const q = [mix(spot[j][0], p[0], 13 / d), mix(spot[j][1], p[1], 13 / d)]
+        const line = curve(p, q, n % 2 ? 0.16 : -0.16)
+        pen.strokeStyle = rgba([120, 148, 178], 0.95)
+        pen.lineWidth = 1.7
+        pen.beginPath()
+        pen.moveTo(...p)
+        for (let k = 1; k <= 16; k++) pen.lineTo(...line.on((go * k) / 16))
+        pen.stroke()
+        const end = line.on(go)
+        if (go >= 1) {
+          // 시냅스와 그곳으로 가는 신호
+          const beat = ((time - MOVE[1]) * 0.55 + n * 0.37) % 1.6
+          if (beat < 1) {
+            const s = line.on(beat)
+            pen.fillStyle = rgba(MARK, 1)
+            pen.strokeStyle = rgba([190, 140, 20], 0.9)
+            pen.lineWidth = 0.8
+            pen.beginPath()
+            pen.arc(...s, 3.2, 0, 2 * Math.PI)
+            pen.fill()
+            pen.stroke()
+          }
+        }
+        pen.fillStyle = rgba([58, 142, 128], 1)
+        pen.beginPath()
+        pen.arc(...end, go >= 1 ? 3.4 : 2, 0, 2 * Math.PI)
+        pen.fill()
+      })
+    }
+    spot.forEach(([x, y], i) => {
+      pen.strokeStyle = rgba(color, 1)
+      pen.lineWidth = mix(1.6, 2, tree)
+      pen.lineCap = pen.lineJoin = 'round'
+      pen.beginPath()
+      trees[i].forEach((b, k) => {
+        const g = k < 2 ? 0.8 * sprout + 0.2 * tree : tree
+        if (g > 0) branch(pen, x, y, b, g, 1)
+      })
+      pen.stroke()
+      const r = mix(12.5, mix(8.5, 8, tree), Math.max(turn, sprout))
+      pen.fillStyle = rgba(color, 1)
+      pen.beginPath()
+      pen.arc(x, y, r, 0, 2 * Math.PI)
+      pen.fill()
+      pen.fillStyle = rgba(blend([228, 216, 234], [214, 226, 238], turn), 1)
+      pen.beginPath()
+      pen.arc(x, y, mix(r - 1.4, r * 0.48, turn), 0, 2 * Math.PI)
+      pen.fill()
+      if (turn < 1) {
+        pen.fillStyle = rgba(GLIA, 0.9 * (1 - turn))
+        pen.beginPath()
+        pen.arc(x, y, r * 0.46, 0, 2 * Math.PI)
+        pen.fill()
+      }
+    })
+    pen.lineCap = 'butt'
+  }
+
+  function field(pen, i, open, title, light) {
+    const [x, y, w, h] = P.fields[i]
+    pen.fillStyle = rgba([255, 255, 255], mix(0.4, 1, open))
+    pen.shadowColor = `rgba(28,52,56,${0.18 * open})`
+    pen.shadowBlur = 8
+    pen.shadowOffsetY = 2
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 8)
+    pen.fill()
+    pen.shadowColor = 'transparent'
+    pen.shadowBlur = pen.shadowOffsetY = 0
+    for (const [color, a] of light) {
+      if (a <= 0) continue
+      pen.strokeStyle = rgba(color, a)
+      pen.lineWidth = 3
+      pen.beginPath()
+      pen.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, 7)
+      pen.stroke()
+    }
+    text(pen, x + 12, y + 22, title, mix(0.45, 1, open), { size: 13 })
+  }
+
+  function hills(pen, time, view) {
+    const { narrow, W, H } = P
+    const u1 = now(time)
+    HILL.forEach((h) => {
+      pen.beginPath()
+      pen.moveTo(...at(0, 0))
+      const n = 70
+      for (let k = 0; k <= n; k++) pen.lineTo(...at((u1 * k) / n, rise(h, (u1 * k) / n)))
+      pen.lineTo(...at(u1, 0))
+      pen.closePath()
+      pen.fillStyle = rgba(h.color, 0.26)
+      pen.fill()
+      pen.beginPath()
+      for (let k = 0; k <= n; k++) pen[k ? 'lineTo' : 'moveTo'](...at((u1 * k) / n, rise(h, (u1 * k) / n)))
+      pen.strokeStyle = rgba(h.color, 1)
+      pen.lineWidth = 2.4
+      pen.stroke()
+    })
+    pen.strokeStyle = rgba(INK, 0.45)
+    pen.lineWidth = 1
+    pen.beginPath()
+    pen.moveTo(...at(0, 0))
+    pen.lineTo(...at(1, 0))
+    pen.stroke()
+    if (time < GROWN + 0.6) {
+      const a = 1 - phase(time, GROWN, GROWN + 0.6)
+      pen.strokeStyle = rgba(INK, 0.6 * a)
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      pen.moveTo(...at(u1, 0))
+      pen.lineTo(...at(u1, 1.04))
+      pen.stroke()
+    }
+    const a0 = phase(time, 5.4, 6.4)
+    const a1 = phase(time, 15.6, 16.6)
+    const NAMES = narrow
+      ? [view.L(['발달 지연', '우세 유전자', '82개'], ['82 DD-', 'predominant', 'genes']), view.L(['자폐 우세', '유전자', '36개'], ['36 ASD-', 'predominant', 'genes'])]
+      : [view.L(['발달 지연 우세 유전자 82개'], ['82 genes predominant in developmental delay']), view.L(['자폐 우세 유전자 36개'], ['36 genes predominant in autism'])]
+    const DARK = [[150, 100, 0], ASD]
+    HILL.forEach((h, i) => {
+      const lines = NAMES[i]
+      const alpha = [a0, a1][i]
+      lines.forEach((s, k) => {
+        if (narrow) {
+          const [x, y] = at(i ? 0.85 : h.mid, 0)
+          text(pen, x + view.L(18, 14), y + 4 + 15 * (k - 1), s, alpha, { size: 11, color: DARK[i] })
+        } else {
+          const [x, y] = at(i ? 1 : 0.02, 0)
+          text(pen, i ? x : mix(x, at(h.mid, 0)[0], 1), y - 118, s, alpha, { align: i ? 'right' : 'center', size: 13, color: DARK[i] })
+        }
+      })
+    })
+    if (!narrow) text(pen, at(0, 0)[0], 230, view.L('쓰이는 정도(모의)', 'Activity (simulated)'), phase(time, 0.4, 1.2) , { weight: 400, size: 11.5 })
+  }
+
+  /** 유전자가 달라질 때 영향을 받는 단계 */
+  function reach(pen, time, view) {
+    const { bars, narrow } = P
+    const rows = [
+      { from: 0.03, start: EARLY + 0.4, color: DD, ink: [82, 54, 0], name: view.L('이른 단계의 유전자가 달라질 때 영향을 받는 단계', 'Stages affected when an early gene changes') },
+      { from: 0.68, start: LATE + 0.4, color: ASD, ink: [255, 255, 255], name: view.L('늦은 단계의 유전자가 달라질 때', 'When a late gene changes') },
+    ]
+    rows.forEach((r, i) => {
+      const go = phase(time, r.start, r.start + (i ? 1.2 : 2.4))
+      if (go <= 0) return
+      const [, a, b] = P.hill
+      const p = mix(a, b, r.from)
+      const len = (b - p) * go
+      pen.save()
+      pen.beginPath()
+      if (narrow) pen.roundRect(bars[i], p, 17, len, 4)
+      else pen.roundRect(p, bars[i], len, 22, 4)
+      pen.fillStyle = rgba(r.color, i ? 0.95 : 0.8)
+      pen.fill()
+      pen.clip()
+      if (narrow) {
+        pen.translate(bars[i] + 8.5, p + 8)
+        pen.rotate(Math.PI / 2)
+        text(pen, 0, 4, r.name, 1, { size: 11, color: r.ink })
+      } else text(pen, p + 10, bars[i] + 15.5, r.name, 1, { size: 12, color: r.ink })
+      pen.restore()
+    })
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, fields } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const TITLES = [view.L('전구세포가 늘어난다', 'Progenitors multiply'), view.L('뉴런이 된다', 'They become neurons'), view.L('뉴런이 자라 이어진다', 'Neurons grow and connect')]
+    const e = (i) => phase(time, EARLY + 0.4 + 0.75 * i, EARLY + 1.1 + 0.75 * i) * (1 - phase(time, LATE - 0.4, LATE))
+    const l = phase(time, LATE + 0.4, LATE + 1.2) * (1 - phase(time, LAST - 0.4, LAST))
+    const open = [1, phase(time, MOVE[0], MOVE[0] + 0.7), phase(time, MOVE[1], MOVE[1] + 0.7)]
+    fields.forEach((_, i) => field(pen, i, open[i], TITLES[i], [[DD, e(i)], [ASD, i === 2 ? l : 0]]))
+
+    pen.save()
+    pen.translate(fields[0][0], fields[0][1])
+    progenitors(pen, time)
+    pen.restore()
+    // 같은 세포들이 다음 시야로 옮겨 간다
+    for (const i of [1, 2]) {
+      const go = phase(time, MOVE[i - 1], MOVE[i - 1] + 1.3)
+      if (go <= 0) continue
+      pen.save()
+      pen.translate(mix(fields[i - 1][0], fields[i][0], go), mix(fields[i - 1][1], fields[i][1], go))
+      if (i === 1) neurons(pen, time, phase(time, MOVE[0] + 1, MOVE[0] + 2.6), phase(time, MOVE[0] + 1.6, MOVE[1] - 1), 0, 0)
+      else neurons(pen, time, 1, 1, phase(time, MOVE[1] + 1.1, MOVE[1] + 3.6), clamp((time - MOVE[1] - 2) / 3.4))
+      pen.restore()
+    }
+    hills(pen, time, view)
+    reach(pen, time, view)
+    if (!P.narrow) {
+      const a = phase(time, 0.4, 1.2) * (1 - phase(time, EARLY - 0.4, EARLY + 0.3))
+      text(pen, at(0, 0)[0], 372, view.L('이른 단계', 'Earlier'), a)
+      text(pen, at(1, 0)[0], 372, view.L('늦은 단계', 'Later'), a, { align: 'right' })
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 578] : [722, 440]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < MOVE[0]) return L('뇌 발달의 이른 단계에서는 전구세포가 나뉘어 수가 늘어난다. 아래 언덕은 두 유전자 묶음이 상대적으로 많이 쓰이는 단계다(모의 데이터).', 'Early in brain development, progenitor cells divide and multiply. The hills show the stages at which two groups of genes are relatively more active (simulated data).')
+      if (time < MOVE[1]) return L('늘어난 세포가 돌기를 내며 뉴런이 된다. 발달 지연 우세 유전자는 전구세포와 갓 생긴 뉴런에서 많이 쓰인다.', 'The cells put out processes and become neurons. Genes predominant in developmental delay are more active in progenitors and newly formed neurons.')
+      if (time < EARLY) return L('뉴런이 자라 가지를 뻗고 시냅스로 이어져 신호를 주고받는다. 자폐 우세 유전자는 이렇게 성숙하는 뉴런에서 많이 쓰인다.', 'Neurons grow branches, connect through synapses and exchange signals. Genes predominant in autism are more active in these maturing neurons.')
+      if (time < LATE) return L('이른 단계의 유전자가 달라지면 뉴런이 만들어지는 과정부터 영향을 받는다. 전반적인 발달 지연과 지적장애가 함께 나타나는 경향이 있다.', 'When an early gene changes, the effect begins with how neurons are made. Global developmental delay and intellectual disability tend to occur together.')
+      if (time < LAST) return L('늦은 단계의 유전자가 달라지면 뉴런은 만들어지고 뉴런 사이의 연결이 영향을 받는다. 사회적 의사소통에 어려움이 나타나는 경향이 있다.', 'When a late gene changes, neurons are made and the connections between them are affected. Difficulties in social communication tend to appear.')
+      return L('시점만으로 한 사람의 특징을 알 수는 없다. 이른 단계에 작동하는 CHD8에 변이가 있어도 지적장애가 없는 사람이 상당수 있다.', 'Timing alone cannot tell what one person will be like. Many people with a variant in CHD8, which acts early, do not have intellectual disability.')
+    },
+    alt: ({ L }) =>
+      L(
+        '전구세포 하나가 여덟으로 늘고, 뉴런이 되고, 자라서 시냅스로 이어지는 세 단계. 발달 지연 우세 유전자 82개는 이른 단계에서, 자폐 우세 유전자 36개는 늦은 단계에서 상대적으로 많이 쓰인다. 이른 단계의 유전자가 달라지면 그 뒤의 단계까지, 늦은 단계의 유전자가 달라지면 연결되는 단계가 영향을 받는다.',
+        'Three stages: one progenitor becomes eight, the cells become neurons, and the neurons grow and connect through synapses. Eighty-two genes predominant in developmental delay are relatively more active early, and 36 genes predominant in autism are relatively more active late. A change in an early gene affects that stage and those after it; a change in a late gene affects the stage of connection.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
