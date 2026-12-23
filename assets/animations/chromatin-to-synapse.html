@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 뉴런 안에서 크로마틴, 전사 조절, 시냅스가 이어지는 과정</title>
+</head>
+<body>
+<noscript><img src="chromatin-to-synapse.png" alt="한 뉴런의 핵에서 크로마틴이 열리고 유전자가 읽혀, 만들어진 단백질이 시냅스에 놓인 모습" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 24장. 세 경로가 한 세포 안에서 이어지는 흐름.
+ *
+ * 뉴런 하나의 핵으로 들어가 유전자 하나를 따라간다. 히스톤에 감긴 동안에는 전사 조절 인자가 붙지 못한다.
+ * 크로마틴 리모델러가 히스톤을 밀어 유전자가 드러나면 전사 조절 인자가 붙고, RNA가 만들어져 핵 밖으로 나가고,
+ * 리보솜이 만든 단백질이 돌기를 따라 시냅스로 가서 수용체 아래에 놓인다.
+ *
+ * 크기, 거리와 개수는 실제 비율이 아니다. DNA의 길이는 그대로 두고 히스톤만 실을 따라 밀린다.
+ */
+(() => {
+  const { clamp, mix, phase, flash } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const GENE = [58, 142, 128] // 유전자, RNA, 단백질은 같은 색으로 잇는다
+  const REMODEL = [150, 112, 168]
+  const FACTOR = [92, 126, 178]
+  const RECEPTOR = [214, 106, 84]
+  const CORD = [138, 156, 159]
+  const HISTONE = [226, 208, 168]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const dark = (c, k = 0.7) => c.map((v) => v * k)
+
+  // 시각(초)
+  const IN = [2.4, 4] // 핵으로 들어간다
+  const TRY = [4.4, 5.7] // 전사 조절 인자가 다가갔다가 붙지 못한다
+  const PUSH = [7.3, 10] // 히스톤을 민다
+  const BIND = [10.6, 11.6]
+  const READ = 12.2
+  const EACH = 1.5 // RNA가 하나씩 시작되는 간격
+  const READING = 2
+  const LEAVING = 1.9
+  const STAY = 2.9 // RNA가 핵 밖에서 단백질을 만드는 동안
+  const TRIP = 2.5 // 단백질이 시냅스까지 가는 시간
+  const OUT = [15.2, 16.8]
+  const ALONG = [19.4, 21]
+  const SIGNAL = 23.4
+  const BACK = [26.2, 28]
+  const END = 31
+  const SLOTS = 9
+  const FIRST = 3 // 처음부터 놓여 있던 단백질
+
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    const N = narrow ? { x: 175, y: 190, rx: 134, ry: 114 } : { x: 200, y: 262, rx: 130, ry: 113 }
+    const rel = [[45, -78], [-15, -88], [-72, -64], [-100, -24], [-84, 4], [-50, 6], [0, 2], [48, 4], [88, 14], [96, 46], [58, 72], [0, 82], [-52, 72], [-84, 46]]
+    const line = resample(spline(rel.map(([x, y]) => [N.x + x, N.y + y])), 1)
+    const near = (x, y) => line.reduce((b, p, i) => (Math.hypot(p[0] - N.x - x, p[1] - N.y - y) < Math.hypot(line[b][0] - N.x - x, line[b][1] - N.y - y) ? i : b), 0)
+    const g0 = near(-50, 6)
+    const g1 = near(56, 5)
+    // 히스톤의 자리. 유전자 위에는 촘촘하고 뒤쪽에는 밀려날 여유가 있다
+    const beads = []
+    for (let s = g0 - 24; s > 6; s -= 27) beads.unshift({ s, rank: -1 })
+    const inside = 5
+    for (let i = 0; i < inside; i++) beads.push({ s: g0 + 10 + (i * (g1 - g0 - 18)) / (inside - 1), rank: i })
+    for (let i = 0, s = g1 + 22; s < line.length - 6; i++, s += 32) beads.push({ s, rank: inside + i })
+
+    const cell = narrow
+      ? {
+          soma: { x: 175, y: 190, rx: 163, ry: 150 },
+          limbs: [
+            [[[150, 235], [118, 370], [104, 470], [100, 730]], 200, 52],
+            [[[205, 235], [268, 336], [326, 392], [400, 430]], 130, 16],
+            [[[130, 160], [48, 66], [-20, -20]], 160, 34],
+            [[[220, 160], [302, 66], [370, -20]], 160, 34],
+          ],
+          base: [104, 520], d: [1, 0], v: [0, 1], reach: 116,
+          axon: [[322, 520], [346, 500], [380, 440]],
+        }
+      : {
+          soma: { x: 200, y: 262, rx: 168, ry: 150 },
+          limbs: [
+            [[[240, 266], [400, 304], [540, 318], [770, 322]], 230, 54],
+            [[[150, 210], [66, 110], [6, -20]], 190, 34],
+            [[[240, 210], [312, 96], [340, -20]], 190, 32],
+            [[[150, 310], [60, 414], [-20, 500]], 190, 34],
+            [[[210, 320], [244, 430], [256, 530]], 150, 14],
+          ],
+          base: [574, 318], d: [0, -1], v: [1, 0], reach: 138,
+          axon: [[574, 60], [600, 26], [650, -20]],
+        }
+    const at = (u, w) => [cell.base[0] + u * cell.d[0] + w * cell.v[0], cell.base[1] + u * cell.d[1] + w * cell.v[1]]
+    // 시냅스 단백질이 놓이는 자리: 막 바로 아래 두 줄
+    const slots = []
+    for (let i = 0; i < 5; i++) slots.push([15, (i - 2) * 16.5])
+    for (let i = 0; i < 4; i++) slots.push([1, (i - 1.5) * 16.5])
+    const order = [2, 0, 6, 4, 7, 1, 3, 5, 8]
+    const sites = narrow ? [[110, 366], [106, 410]] : [[404, 288], [452, 326]]
+    const tilt = narrow ? [Math.PI / 2 + 0.12, Math.PI / 2 + 0.06] : [0.12, 0.05]
+    const exit = narrow ? [[222, 232], [168, 270], [138, 306]] : [[286, 266], [318, 268], [348, 274]]
+    P = {
+      W: narrow ? 350 : 722, H: narrow ? 640 : 480, narrow, N, line, g0, g1, beads, inside, cell, at, sites, tilt, exit,
+      slots: order.map((i) => at(cell.reach + slots[i][0], slots[i][1])),
+      head: cell.reach, font: view.font,
+      cams: narrow
+        ? { all: [175, 320, 1], nucleus: [175, 226, 1.28], site: [150, 372, 1.9], spine: [196, 505, 1.72] }
+        : { all: [361, 240, 1], nucleus: [200, 258, 1.95], site: [402, 286, 2.1], spine: [566, 212, 2.05] },
+    }
+  }
+
+  function spline(p) {
+    const out = []
+    for (let i = 0; i + 1 < p.length; i++) {
+      const q = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]]
+      for (let k = 0; k < 30; k++) {
+        const t = k / 30
+        out.push([0, 1].map((a) => 0.5 * (2 * q[1][a] + (q[2][a] - q[0][a]) * t + (2 * q[0][a] - 5 * q[1][a] + 4 * q[2][a] - q[3][a]) * t * t + (3 * q[1][a] - q[0][a] - 3 * q[2][a] + q[3][a]) * t ** 3)))
+      }
+    }
+    out.push(p[p.length - 1])
+    return out
+  }
+  /** 길이 step마다 점 하나 */
+  function resample(xy, step) {
+    const out = [xy[0]]
+    let left = step
+    for (let i = 1; i < xy.length; i++) {
+      let [a, b] = [xy[i - 1], xy[i]]
+      let d = Math.hypot(b[0] - a[0], b[1] - a[1])
+      while (d >= left) {
+        a = [mix(a[0], b[0], left / d), mix(a[1], b[1], left / d)]
+        out.push(a)
+        d -= left
+        left = step
+      }
+      left -= d
+    }
+    return out
+  }
+  const on = (line, s) => {
+    const i = Math.max(0, Math.min(line.length - 1.001, s))
+    const k = Math.floor(i)
+    return [mix(line[k][0], line[k + 1][0], i - k), mix(line[k][1], line[k + 1][1], i - k)]
+  }
+  const angle = (line, s) => {
+    const [a, b] = [on(line, s - 3), on(line, s + 3)]
+    return Math.atan2(b[1] - a[1], b[0] - a[0])
+  }
+  /** 점들을 지나는 길에서 t(0~1)의 자리 */
+  function along(points, t) {
+    const d = [0]
+    for (let i = 1; i < points.length; i++) d.push(d[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
+    const s = clamp(t) * d[d.length - 1]
+    let i = 1
+    while (i < points.length - 1 && d[i] < s) i++
+    const k = (s - d[i - 1]) / (d[i] - d[i - 1] || 1)
+    return [mix(points[i - 1][0], points[i][0], k), mix(points[i - 1][1], points[i][1], k)]
+  }
+
+  function camera(time) {
+    const { all, nucleus, site, spine } = P.cams
+    let c = all
+    for (const [to, span] of [[nucleus, IN], [site, OUT], [spine, ALONG], [all, BACK]]) c = c.map((v, i) => mix(v, to[i], phase(time, ...span)))
+    return c
+  }
+
+  function tag(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.lineWidth = 4.5
+    pen.lineJoin = 'round'
+    pen.strokeStyle = `rgba(255,255,255,${0.9 * alpha})`
+    pen.strokeText(str, x, y)
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /* 세포의 모양 */
+  function limb(pen, [points, w0, w1], grow = 0) {
+    const line = resample(spline(points), 6)
+    const n = line.length - 1
+    const side = (s) =>
+      line.map((p, i) => {
+        const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(n, i + 1)]]
+        const d = Math.hypot(b[0] - a[0], b[1] - a[1])
+        const w = (w1 + (w0 - w1) * (1 - i / n) ** 5) / 2 + grow
+        return [p[0] - (s * w * (b[1] - a[1])) / d, p[1] + (s * w * (b[0] - a[0])) / d]
+      })
+    pen.beginPath()
+    for (const p of [...side(1), ...side(-1).reverse()]) pen.lineTo(...p)
+    pen.closePath()
+    pen.fill()
+  }
+  function ball(pen, x, y, rx, ry, turn = 0) {
+    pen.beginPath()
+    pen.ellipse(x, y, rx, ry, turn, 0, 2 * Math.PI)
+    pen.fill()
+  }
+  /** 버섯처럼 생긴 가시돌기: 목과 머리 */
+  function spine(pen, grow) {
+    const { at, head } = P
+    pen.beginPath()
+    const pts = [[8, -62], [27, -34], [42, -15], [head - 36, -11], [head - 24, -34], [head - 2, -52], [head + 16, -50], [head + 26, -34], [head + 29, 0], [head + 26, 34], [head + 16, 50], [head - 2, 52], [head - 24, 34], [head - 36, 11], [42, 15], [27, 34], [8, 62]]
+    const c = [head, 0]
+    const out = spline(pts).map(([u, w]) => {
+      const inNeck = u < head - 34
+      const [du, dw] = inNeck ? [0, Math.sign(w)] : [u - c[0], w]
+      const d = Math.hypot(du, dw) || 1
+      return at(u + (grow * du) / d, w + (grow * dw) / d)
+    })
+    for (const p of out) pen.lineTo(...p)
+    pen.closePath()
+    pen.fill()
+  }
+  function cells(pen) {
+    const { cell, at, head, N } = P
+    // 신호를 보내는 다른 뉴런의 끝
+    const [bx, by] = at(head + 78, 0)
+    const turn = Math.atan2(cell.v[1], cell.v[0])
+    for (const [color, grow] of [[[176, 160, 128], 2.2], [[247, 241, 229], 0]]) {
+      pen.fillStyle = rgba(color)
+      limb(pen, [[at(head + 78, 0), ...cell.axon], 60, 20], grow)
+      ball(pen, bx, by, 52 + grow, 34 + grow, turn)
+    }
+    for (const [color, grow] of [[[139, 172, 170], 2.4], [[253, 254, 253], 0]]) {
+      pen.fillStyle = rgba(color)
+      for (const l of cell.limbs) limb(pen, l, grow)
+      spine(pen, grow)
+      ball(pen, cell.soma.x, cell.soma.y, cell.soma.rx + grow, cell.soma.ry + grow)
+    }
+    // 핵과 핵막의 구멍
+    pen.fillStyle = '#e4eced'
+    ball(pen, N.x, N.y, N.rx, N.ry)
+    pen.strokeStyle = rgba([139, 164, 168])
+    pen.lineWidth = 2.6
+    pen.setLineDash([22, 7])
+    pen.beginPath()
+    pen.ellipse(N.x, N.y, N.rx, N.ry, 0, 0, 2 * Math.PI)
+    pen.stroke()
+    pen.setLineDash([])
+  }
+
+  /* 핵 안 */
+  const front = (time) => mix(P.g0 - 4, P.g1 + 4, phase(time, ...PUSH))
+  function strand(pen, a, b, color, amp) {
+    const { line } = P
+    for (const side of [1, -1]) {
+      pen.strokeStyle = rgba(side > 0 ? color : mixed(color, [255, 255, 255], 0.35))
+      pen.lineWidth = 1.7
+      pen.beginPath()
+      for (let s = a; s <= b; s += 1) {
+        const [x, y] = on(line, s)
+        const t = angle(line, s)
+        const o = side * amp * Math.sin(s / 3.6)
+        pen.lineTo(x - o * Math.sin(t), y + o * Math.cos(t))
+      }
+      pen.stroke()
+    }
+  }
+  const mixed = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+  function chromatin(pen, time) {
+    const { line, g0, g1, beads } = P
+    strand(pen, 0, g0, CORD, 2.6)
+    strand(pen, g1, line.length - 1, CORD, 2.6)
+    strand(pen, g0, g1, GENE, 3.4)
+    const F = front(time)
+    let last = -99
+    for (const { s: s0, rank } of beads) {
+      let s = s0
+      if (rank >= 0 && time > PUSH[0]) s = Math.max(s0, F + 11 + (rank ? 0 : 0), last + 20)
+      if (rank >= 0) last = s
+      if (s > line.length + 4) continue
+      const [x, y] = on(line, s)
+      const t = angle(line, s)
+      const alpha = clamp((line.length + 4 - s) / 8)
+      const c = s > g0 - 2 && s < g1 + 2 ? GENE : CORD
+      pen.save()
+      pen.globalAlpha = alpha
+      pen.translate(x, y)
+      pen.rotate(t)
+      pen.fillStyle = rgba(HISTONE)
+      pen.strokeStyle = rgba([150, 128, 84], 0.8)
+      pen.lineWidth = 0.9
+      pen.beginPath()
+      pen.roundRect(-8, -9.5, 16, 19, 6)
+      pen.fill()
+      pen.stroke()
+      // 히스톤을 두 바퀴 가까이 감은 DNA
+      pen.strokeStyle = rgba(c)
+      pen.lineWidth = 2.6
+      pen.lineCap = 'round'
+      for (const o of [-3.8, 2.6]) {
+        pen.beginPath()
+        pen.moveTo(o - 1.6, -10)
+        pen.quadraticCurveTo(o + 3.4, 0, o + 1.6, 10)
+        pen.stroke()
+      }
+      pen.lineCap = 'butt'
+      pen.restore()
+    }
+  }
+  function blob(pen, x, y, color, shape, alpha = 1, turn = 0) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.rotate(turn)
+    pen.strokeStyle = rgba(dark(color))
+    pen.fillStyle = rgba(color)
+    pen.lineWidth = 1.1
+    shape(pen)
+    pen.restore()
+  }
+  /** 실을 위에서 감싸 쥐는 리모델러 */
+  const clampShape = (pen) => {
+    pen.beginPath()
+    pen.moveTo(-13, -5)
+    pen.bezierCurveTo(-17, -27, 15, -30, 15, -9)
+    pen.bezierCurveTo(16, 2, 14, 9, 7, 9)
+    pen.bezierCurveTo(2, 9, 6, 1, 3, -3)
+    pen.bezierCurveTo(0, -6, -4, -5, -5, -1)
+    pen.bezierCurveTo(-6, 5, -12, 3, -13, -5)
+    pen.closePath()
+    pen.fill()
+    pen.stroke()
+  }
+  /** 실 위에 얹히는 전사 조절 인자: 두 짝 */
+  const pairShape = (pen) => {
+    for (const s of [-1, 1]) {
+      pen.beginPath()
+      pen.ellipse(s * 5.6, -3, 6.6, 11, s * 0.28, 0, 2 * Math.PI)
+      pen.fill()
+      pen.stroke()
+    }
+  }
+  function remodeler(pen, time) {
+    const { line, g0, g1, narrow } = P
+    const come = phase(time, PUSH[0] - 1, PUSH[0] - 0.1)
+    const away = phase(time, PUSH[1] + 0.1, PUSH[1] + 1)
+    const [x, y] = on(line, front(time))
+    const [ex, ey] = on(line, g1 + 2)
+    const float = 1.6 * Math.sin(1.3 * time)
+    const start = [ex + 6, ey - 38]
+    const rest = [ex + 6, ey - 38]
+    const p = [mix(mix(start[0], x, come), rest[0], away), mix(mix(start[1] + float, y - 1, come) - 14 * Math.sin(Math.PI * come), rest[1] + float, away)]
+    const work = time > PUSH[0] && time < PUSH[1] ? 0.09 * Math.sin(14 * time) : 0
+    blob(pen, p[0], p[1], REMODEL, clampShape, phase(time, IN[1] - 0.9, IN[1] - 0.2) , work)
+    return p
+  }
+  function factor(pen, time) {
+    const { line, g0 } = P
+    const [x, y] = on(line, g0 + 9)
+    const high = 46
+    // 두 번 다가가지만 히스톤에 막혀 돌아온다
+    let up = high
+    for (const t of TRY) up -= (high - 21) * phase(time, t - 0.6, t) * (1 - phase(time, t + 0.05, t + 0.7))
+    up = mix(up, 5, phase(time, ...BIND))
+    const free = 1 - phase(time, ...BIND)
+    const p = [x + mix(0, 30, phase(up, 21, high)) * free + 2 * free * Math.sin(1.1 * time), y - up]
+    blob(pen, p[0], p[1], FACTOR, pairShape, phase(time, IN[1] - 0.9, IN[1] - 0.2), 0.12 * free * Math.sin(1.7 * time))
+    return p
+  }
+
+  /* RNA와 단백질 */
+  function wave(pen, x, y, turn, len, alpha, time) {
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.rotate(turn)
+    pen.strokeStyle = rgba(GENE)
+    pen.lineWidth = 2.3
+    pen.lineCap = 'round'
+    pen.lineJoin = 'round'
+    pen.beginPath()
+    for (let s = -len / 2; s <= len / 2; s += 1) pen.lineTo(s, 2.6 * Math.sin(s / 3.4 + 1.4 * time))
+    pen.stroke()
+    pen.restore()
+  }
+  const LEN = 44
+  function messages(pen, time) {
+    const { line, g0, g1, sites, tilt, exit } = P
+    for (let k = 0; READ + k * EACH < time; k++) {
+      const t0 = READ + k * EACH
+      const read = (time - t0) / READING
+      const [gx, gy] = on(line, mix(g0 + 22, g1 - 4, clamp(read)))
+      if (read < 1.12) {
+        const show = phase(read, 0, 0.06) * (1 - phase(read, 1, 1.12))
+        const len = LEN * clamp(read)
+        pen.save()
+        pen.globalAlpha = show
+        pen.strokeStyle = rgba(GENE)
+        pen.lineWidth = 2.3
+        pen.lineCap = 'round'
+        pen.beginPath()
+        if (read < 1) for (let s = 0; s <= len; s += 1) pen.lineTo(gx - 3 - 0.5 * s + 2.2 * Math.sin(s / 3.4 + time), gy - 7 - 0.75 * s)
+        pen.stroke()
+        pen.fillStyle = rgba([104, 124, 128])
+        pen.strokeStyle = 'rgba(255,255,255,0.9)'
+        pen.lineWidth = 1.2
+        pen.beginPath()
+        pen.ellipse(gx, gy - 1, 11, 9, 0, 0, 2 * Math.PI)
+        pen.fill()
+        pen.stroke()
+        pen.restore()
+      }
+      if (read < 1) continue
+      const go = (time - t0 - READING) / LEAVING
+      const site = sites[k % 2]
+      const from = [gx - 14, gy - 24]
+      if (go < 1) {
+        const e = phase(go, 0, 1)
+        const p = along([from, ...exit, site], e)
+        const q = along([from, ...exit, site], Math.min(1, e + 0.03))
+        const lead = e < 0.96 ? Math.atan2(q[1] - p[1], q[0] - p[0]) : tilt[k % 2]
+        const turn = mix(-2.16 + Math.PI, mix(lead, tilt[k % 2], phase(e, 0.7, 0.96)), phase(e, 0, 0.2))
+        wave(pen, ...p, turn, LEN, 1, time)
+        continue
+      }
+      const stay = time - t0 - READING - LEAVING
+      const fade = 1 - phase(stay, STAY - 0.5, STAY)
+      if (fade > 0) wave(pen, ...site, tilt[k % 2], LEN, fade, 0)
+    }
+  }
+  /** 단백질마다 만들어지기 시작한 시각. 리보솜 셋이 RNA 하나를 차례로 지난다 */
+  function proteins(time) {
+    const out = []
+    for (let k = 0; ; k++) {
+      const t = READ + k * EACH + READING + LEAVING
+      if (t > time) return out.sort((a, b) => a.t - b.t)
+      for (let j = 0; j < 3; j++) out.push({ t: t + 0.1 + 0.6 * j, site: k % 2 })
+    }
+  }
+  const MAKE = 1.3
+  function folded(pen, x, y, r, alpha = 1) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.beginPath()
+    for (const [dx, dy, k] of [[-0.36, 0.16, 0.6], [0.3, 0.3, 0.6], [0.08, -0.34, 0.62]]) {
+      pen.moveTo(x + (dx + k) * r, y + dy * r)
+      pen.arc(x + dx * r, y + dy * r, k * r, 0, 7)
+    }
+    pen.strokeStyle = rgba(dark(GENE))
+    pen.lineWidth = 1.8
+    pen.stroke()
+    pen.fillStyle = rgba(GENE)
+    pen.fill()
+    pen.restore()
+  }
+  function making(pen, time) {
+    const { sites, tilt, cell, at, head, slots, narrow } = P
+    for (let i = 0; i < FIRST; i++) folded(pen, ...slots[i], 7.6)
+    proteins(time).forEach(({ t, site }, n) => {
+      const u = (time - t) / MAKE
+      if (u <= 0) return
+      const [sx, sy] = sites[site]
+      const a = tilt[site]
+      const pos = (s, o) => [sx + s * Math.cos(a) - o * Math.sin(a), sy + s * Math.sin(a) + o * Math.cos(a)]
+      const s = mix(-LEN / 2, LEN / 2, clamp(u))
+      const side = narrow ? -1 : 1
+      if (u < 1.15) {
+        const show = phase(u, 0, 0.1) * (1 - phase(u, 1, 1.15))
+        pen.save()
+        pen.globalAlpha = show
+        const beads = Math.round(clamp(u) * 6)
+        pen.fillStyle = rgba(GENE)
+        if (u < 1)
+          for (let i = 0; i < beads; i++) {
+            const [x, y] = pos(s + 1.6 * Math.sin(i * 1.7), side * (9 + 3.2 * i))
+            ball(pen, x, y, 2, 2)
+          }
+        pen.fillStyle = rgba([188, 196, 198])
+        pen.strokeStyle = rgba([104, 120, 124], 0.9)
+        pen.lineWidth = 0.9
+        for (const [o, r1, r2] of [[-5.6, 9, 6.6], [4, 7.2, 4]]) {
+          const [x, y] = pos(s, side * o)
+          pen.beginPath()
+          pen.ellipse(x, y, r1, r2, a, 0, 2 * Math.PI)
+          pen.fill()
+          pen.stroke()
+        }
+        pen.restore()
+      }
+      if (u < 1) return
+      const from = pos(LEN / 2, side * 16)
+      const slot = slots[FIRST + n]
+      const e = phase((time - t - MAKE) / TRIP, 0, 1)
+      const jog = 5 * Math.sin(n * 2.4)
+      const grown = 7.6 * phase(u, 1, 1.15)
+      if (slot) {
+        const [bx, by] = cell.base
+        const path = narrow
+          ? [from, [bx + jog, sy + 60], [bx + jog, by - 14], at(20, 0), at(head - 26, 0), slot]
+          : [from, [sx + 60, by + jog], [bx - 14, by + jog], at(20, 0), at(head - 26, 0), slot]
+        folded(pen, ...along(path, e), grown)
+      } else {
+        // 자리가 찬 뒤에 만들어진 단백질은 돌기를 따라 다른 시냅스로 간다
+        const f = clamp((time - t - MAKE) / (TRIP * 1.5))
+        const far = narrow ? [100 + jog, 740] : [780, 322 + 1.6 * jog]
+        folded(pen, ...along([from, narrow ? [far[0], sy + 60] : [sx + 60, far[1]], far], f), grown)
+      }
+    })
+  }
+
+  /* 시냅스: 수용체, 신호를 전하는 물질 */
+  const BEAT = 1.7
+  function synapse(pen, time) {
+    const { at, head, cell } = P
+    const turn = Math.atan2(cell.v[1], cell.v[0])
+    const beats = []
+    for (let t = SIGNAL; t < time; t += BEAT) beats.push(t)
+    // 보내는 쪽의 주머니
+    pen.fillStyle = rgba([236, 222, 190])
+    pen.strokeStyle = rgba([176, 150, 96])
+    pen.lineWidth = 1
+    for (const [u, w] of [[62, -30], [60, -10], [61, 11], [63, 31], [80, -20], [78, 2], [81, 22]]) {
+      const [x, y] = at(head + u, w)
+      pen.beginPath()
+      pen.arc(x, y, 7, 0, 7)
+      pen.fill()
+      pen.stroke()
+      pen.save()
+      pen.fillStyle = rgba([176, 130, 40])
+      for (const [a, b] of [[-2.2, -1.6], [2, -1.8], [0, 2.2]]) ball(pen, x + a, y + b, 1.3, 1.3)
+      pen.restore()
+    }
+    // 받은 신호가 머리에서 돌기로 퍼진다
+    let lit = 0
+    for (const t of beats) {
+      lit = Math.max(lit, flash(time, t + 0.55, 1.5))
+      const go = (time - t - 0.6) / 1.4
+      if (go > 0 && go < 1) {
+        const [bx, by] = cell.base
+        const soma = P.narrow ? [128, 330] : [372, 296]
+        const p = along([at(head - 8, 0), at(20, 0), [bx, by], soma], go)
+        const g = pen.createRadialGradient(...p, 0, ...p, 17)
+        g.addColorStop(0, rgba(MARK, 0.95 * (1 - go) ** 0.6))
+        g.addColorStop(1, rgba(MARK, 0))
+        pen.fillStyle = g
+        ball(pen, ...p, 17, 17)
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      const w = (i - 2) * 16.5
+      const curve = 0.0022 * w * w
+      const [x, y] = at(head + 28 - curve, w)
+      pen.save()
+      pen.translate(x, y)
+      pen.rotate(turn)
+      if (lit > 0) {
+        pen.fillStyle = rgba(MARK, 0.9 * lit)
+        ball(pen, 0, -3, 11, 11)
+      }
+      pen.fillStyle = rgba(RECEPTOR)
+      pen.strokeStyle = rgba(dark(RECEPTOR))
+      pen.lineWidth = 0.9
+      const flip = P.narrow ? 1 : 1
+      for (const s of [-1, 1]) {
+        pen.beginPath()
+        pen.roundRect(s > 0 ? 0.8 : -4.8, -8 * flip, 4, 16, 2)
+        pen.fill()
+        pen.stroke()
+      }
+      pen.restore()
+    }
+    pen.fillStyle = rgba([176, 130, 40])
+    for (const t of beats) {
+      const go = (time - t) / 0.7
+      if (go > 1.5) continue
+      for (let i = 0; i < 15; i++) {
+        const w = (i - 7) * 4.9 + 2 * Math.sin(i * 7.3)
+        const [x, y] = at(head + mix(47, 37, clamp(go * (0.8 + 0.2 * Math.sin(i * 3.1)))), w)
+        pen.globalAlpha = clamp(go * 5) * (1 - phase(go, 1, 1.5))
+        ball(pen, x, y, 1.6, 1.6)
+      }
+      pen.globalAlpha = 1
+    }
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, N, line, g0, g1, narrow, at, head, sites } = P
+    const { L } = view
+    const base = pen.getTransform()
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const [cx, cy, zoom] = camera(time)
+    const to = ([x, y]) => [(x - cx) * zoom + W / 2, (y - cy) * zoom + H / 2]
+    pen.save()
+    pen.translate(W / 2, H / 2)
+    pen.scale(zoom, zoom)
+    pen.translate(-cx, -cy)
+    cells(pen)
+    chromatin(pen, time)
+    if (time > READ) messages(pen, time)
+    const f = factor(pen, time)
+    const r = remodeler(pen, time)
+    synapse(pen, time)
+    making(pen, time)
+    pen.restore()
+
+    const say = (p, dx, dy, str, alpha, opt) => {
+      const [x, y] = to(p)
+      tag(pen, x + dx, y + dy, str, alpha, opt)
+    }
+    // 처음: 어디를 보는지
+    const open = phase(time, 0.2, 0.8) * (1 - phase(time, IN[0] - 0.2, IN[0] + 0.5))
+    say([N.x, N.y - N.ry], 0, -12, L('세포핵', 'Nucleus'), open)
+    say(at(head, 0), narrow ? 0 : 66, narrow ? 78 : 14, L('시냅스', 'Synapse'), open, { align: narrow ? 'center' : 'left' })
+    say(at(head + 78, 0), narrow ? 4 : -64, narrow ? -52 : 4, L('다른 뉴런', 'Another neuron'), open, { align: narrow ? 'center' : 'right', color: [130, 100, 40] })
+
+    // 핵 안
+    const inside = phase(time, IN[1] - 0.3, IN[1] + 0.3) * (1 - phase(time, OUT[0] - 0.1, OUT[0] + 0.5))
+    say(on(line, (g0 + g1) / 2), 0, narrow ? 34 : 42, L('유전자', 'Gene'), inside, { color: dark(GENE, 0.8) })
+    say([N.x, N.y + 68], 0, 0, L('히스톤', 'Histone'), inside * (1 - phase(time, PUSH[1], PUSH[1] + 0.6)), { color: [128, 100, 44] })
+    say(f, narrow ? 18 : 28, 2, L('전사 조절 인자', 'Transcription factor'), inside * (1 - phase(time, PUSH[0] - 1.2, PUSH[0] - 0.8)), { align: 'left', color: dark(FACTOR, 0.8) })
+    say(f, 0, narrow ? -22 : -32, L('전사 조절 인자', 'Transcription factor'), inside * phase(time, BIND[1] - 0.2, BIND[1] + 0.3), { color: dark(FACTOR, 0.8) })
+    say(r, 0, narrow ? -36 : -52, L('크로마틴 리모델러', 'Chromatin remodeler'), inside * phase(time, PUSH[0] - 0.6, PUSH[0] - 0.2), { color: dark(REMODEL, 0.8) })
+
+    // 핵 밖
+    const site = phase(time, OUT[1] - 0.4, OUT[1]) * (1 - phase(time, ALONG[0], ALONG[0] + 0.6))
+    say(sites[0], narrow ? 52 : 0, narrow ? -30 : -42, L('RNA와 리보솜', 'RNA and ribosomes'), site, { align: narrow ? 'left' : 'center' })
+    // 시냅스
+    const there = phase(time, ALONG[1] - 0.3, ALONG[1] + 0.3) * (1 - phase(time, BACK[0] - 0.1, BACK[0] + 0.5))
+    say(at(head + 30, narrow ? 0 : 42), narrow ? -6 : 34, narrow ? 104 : 4, L('수용체', 'Receptors'), there, { align: narrow ? 'center' : 'left', color: dark(RECEPTOR, 0.8) })
+    say(at(head, narrow ? 0 : 50), narrow ? -58 : 18, narrow ? -100 : 22, L('시냅스 단백질', 'Synaptic proteins'), there, { align: narrow ? 'center' : 'left', color: dark(GENE, 0.8) })
+
+    // 마지막: 세 경로가 일하는 자리
+    const last = [0, 1, 2].map((i) => phase(time, BACK[1] - 0.2 + 0.6 * i, BACK[1] + 0.3 + 0.6 * i))
+    const names = narrow
+      ? [
+          [r, [262, 30], 'right', [[262, 48], [r[0] + 6, r[1] - 26]]],
+          [f, [30, 30], 'left', [[62, 48], [f[0] - 4, f[1] - 14]]],
+          [at(head, 0), [214, 606], 'center', [[214, 588], [214, 576]]],
+        ]
+      : [
+          [r, [376, 126], 'left', [[371, 132], [r[0] + 14, r[1] - 18]]],
+          [f, [178, 36], 'center', [[160, 62], [f[0] - 1, f[1] - 16]]],
+          [at(head, 0), [640, 196], 'left', [[634, 192], [622, 188]]],
+        ]
+    const words = [
+      [L('1 크로마틴 리모델링', narrow ? '1 Chromatin' : '1 Chromatin remodeling'), L('CHD8, ARID1B 등', 'CHD8, ARID1B, ...'), REMODEL],
+      [L('2 전사 조절', narrow ? '2 Transcription' : '2 Transcription control'), L('TBR1, FOXP1 등', 'TBR1, FOXP1, ...'), FACTOR],
+      [L('3 시냅스', '3 Synapse'), L('SHANK3 등', 'SHANK3, ...'), GENE],
+    ]
+    names.forEach(([, [x, y], align, lead], i) => {
+      const a = last[i]
+      if (a <= 0) return
+      const c = dark(words[i][2], 0.78)
+      pen.strokeStyle = rgba(c, a)
+      pen.lineWidth = 1.6
+      pen.beginPath()
+      pen.moveTo(...lead[0])
+      pen.lineTo(...lead[1])
+      pen.stroke()
+      tag(pen, x, y, words[i][0], a, { size: narrow ? 14 : 15.5, align, color: c })
+      tag(pen, x, y + 17, words[i][1], a, { size: 12, weight: 400, align })
+    })
+    pen.setTransform(base)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 640] : [722, 480]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < IN[1] - 0.4) return L('뉴런 하나를 들여다본다. 세포핵 안에 DNA가 있고, 돌기에서 다른 뉴런과 만나는 곳이 시냅스다.', 'Look inside one neuron. The nucleus holds the DNA, and the synapse is where a branch meets another neuron.')
+      if (time < PUSH[0] - 1) return L('유전자가 히스톤에 단단히 감겨 있으면 전사 조절 인자가 다가가도 붙지 못한다. 이 유전자는 읽히지 않는다.', 'While the gene is wound tightly around histones, a transcription factor cannot attach. The gene is not read.')
+      if (time < BIND[0] - 0.1) return L('크로마틴 리모델러가 히스톤을 밀어 유전자를 드러낸다. CHD8 유전자가 이런 단백질을 만든다.', 'A chromatin remodeler pushes the histones aside and exposes the gene. The CHD8 gene makes such a protein.')
+      if (time < OUT[0]) return L('드러난 자리에 전사 조절 인자가 붙으면 유전자가 읽히고 RNA가 만들어진다. TBR1 유전자가 이런 인자를 만든다.', 'Once a transcription factor attaches to the exposed site, the gene is read and RNA is made. The TBR1 gene makes such a factor.')
+      if (time < ALONG[0]) return L('RNA는 핵 밖으로 나온다. 리보솜이 RNA를 따라가며 시냅스에서 쓸 단백질을 만든다.', 'The RNA leaves the nucleus. Ribosomes move along it and make a protein for the synapse.')
+      if (time < SIGNAL) return L('단백질은 돌기를 따라 시냅스로 가서 수용체를 붙드는 뼈대가 된다. SHANK3 유전자가 이런 단백질을 만든다.', 'The protein travels along the branch to the synapse and joins the scaffold that holds receptors. The SHANK3 gene makes such a protein.')
+      if (time < BACK[0]) return L('다른 뉴런이 보낸 신호를 수용체가 받아 세포 안으로 전한다.', 'The receptors catch the signal from the other neuron and pass it into the cell.')
+      return L('세 경로는 한 세포 안에서 이어진다. 크로마틴이 열리고, 유전자가 읽히고, 그 단백질이 시냅스에서 일한다.', 'The three pathways connect inside one cell. Chromatin opens, the gene is read, and its protein works at the synapse.')
+    },
+    alt: ({ L }) =>
+      L(
+        '뉴런 하나의 핵에서 크로마틴 리모델러가 히스톤을 밀어 유전자를 드러내고, 전사 조절 인자가 붙어 RNA가 만들어진다. RNA는 핵 밖으로 나와 단백질을 만들고, 단백질은 돌기를 따라 시냅스로 가서 수용체 아래에 놓인다.',
+        'In the nucleus of one neuron a chromatin remodeler pushes histones aside and exposes a gene, a transcription factor attaches, and RNA is made. The RNA leaves the nucleus and yields protein, which travels along a branch to the synapse and settles under the receptors.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
