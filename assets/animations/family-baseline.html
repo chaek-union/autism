@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가족 평균에서 떨어진 거리를 재는 과정</title>
+</head>
+<body>
+<noscript><img src="family-baseline.png" alt="점수가 같은 두 자녀를 저마다의 가족 평균에서 다시 재면 거리가 서로 다르다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 9장. 가족 내 표준화 편차(Kim et al. 2025).
+ *
+ * 두 가족이 점수 눈금 위에 선다. 자폐 진단을 받은 두 자녀의 점수는 같다. 나머지 가족의 점수를 평균 내어
+ * 자의 0을 그 자리에 대면 떨어진 거리가 다르다. 두 가족의 평균을 한 줄에 맞추면 차이가 드러난다.
+ * 점수는 설명을 위해 만든 값이고, 거리는 아래 SCORES와 UNIT에서 계산한다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const CHILD = [150, 112, 168]
+  const KIN = [150, 165, 167]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const SCORES = [{ kin: [12, 20, 31], child: 77 }, { kin: [36, 44, 55], child: 77 }]
+  const UNIT = 16 // 자의 한 칸에 드는 점수
+  const FAMILY = SCORES.map(({ kin, child }) => {
+    const mean = kin.reduce((a, b) => a + b) / kin.length
+    return { kin, child, mean, off: (child - mean) / UNIT }
+  })
+
+  // 시각(초)
+  const COME = [0.3, 2.6]
+  const SAME = 6
+  const MEAN = [10, 11.2]
+  const RULE = [14.6, 16.8]
+  const ALIGN = 20.6
+  const END = 29
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 432, rows: [128, 302], x0: 14, k: 2.95, size: 46, axis: 400, narrow, font }
+      : { W: 722, H: 412, rows: [128, 298], x0: 50, k: 5.9, size: 62, axis: 380, narrow, font }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    str.split('\n').forEach((line, i, all) => pen.fillText(line, x, y - 14.5 * (all.length - 1 - i)))
+  }
+
+  /** 사람 하나. y는 발이 닿는 자리다 */
+  function person(pen, x, y, h, color, alpha, glow = 0) {
+    if (alpha <= 0) return
+    const body = () => {
+      pen.beginPath()
+      pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
+      pen.roundRect(x - h * 0.23, y - h * 0.62, h * 0.46, h * 0.62, [h * 0.2, h * 0.2, h * 0.05, h * 0.05])
+    }
+    if (glow > 0) {
+      body()
+      pen.strokeStyle = rgba(MARK, glow * alpha)
+      pen.lineWidth = 7
+      pen.lineJoin = 'round'
+      pen.stroke()
+    }
+    body()
+    pen.fillStyle = rgba(color, alpha)
+    pen.fill()
+  }
+
+  /** 투명한 자. 0이 x에 놓인다 */
+  function ruler(pen, x, y, step, off, alpha, filled) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha = alpha
+    const w = step * 4
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.24)'
+    pen.shadowBlur = 8
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x - 9, y, w + 18, 29, 3)
+    pen.fill()
+    pen.restore()
+    if (filled > 0) {
+      pen.fillStyle = rgba(MARK, 0.9)
+      pen.fillRect(x, y + 1, step * off * filled, 9)
+    }
+    pen.strokeStyle = rgba(INK, 0.85)
+    for (let i = 0; i <= 40; i++) {
+      if (P.narrow && i % 5) continue
+      pen.lineWidth = i % 10 ? 0.7 : 1.3
+      pen.beginPath()
+      pen.moveTo(x + (step * i) / 10, y)
+      pen.lineTo(x + (step * i) / 10, y + (i % 10 ? (i % 5 ? 5 : 8) : 12))
+      pen.stroke()
+    }
+    for (let i = 0; i <= 4; i++) text(pen, x + step * i, y + 24.5, `${i}`, 1, { size: 11.5 })
+    pen.restore()
+  }
+
+  /** 아래로 자라는 세로선. 둘째 가족의 이름표와 사람은 건너뛴다 */
+  function dashed(pen, x, from, to, grown) {
+    const end = mix(from, to, grown)
+    const gap = [P.rows[1] - P.size - (P.narrow ? 38 : 23), P.rows[1] + 1]
+    for (const [a, b] of [[from, gap[0]], [gap[1], to]]) {
+      if (end <= a) continue
+      pen.beginPath()
+      pen.moveTo(x, a)
+      pen.lineTo(x, Math.min(b, end))
+      pen.stroke()
+    }
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, rows, x0, k, size, axis, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const at = (score) => x0 + k * score
+    const slide = phase(time, ALIGN, ALIGN + 2.4)
+    const shift = [0, -k * (FAMILY[1].mean - FAMILY[0].mean) * slide]
+
+    // 점수 눈금. 평균을 맞춘 뒤에는 거리의 눈금으로 바뀐다.
+    const raw = 1 - phase(time, ALIGN - 0.4, ALIGN + 0.6)
+    const far = phase(time, ALIGN + 1.6, ALIGN + 2.6)
+    pen.strokeStyle = rgba(INK, 0.55)
+    pen.fillStyle = rgba(INK, 0.55)
+    pen.lineWidth = 1.3
+    const left = mix(at(2), at(FAMILY[0].mean), slide)
+    pen.beginPath()
+    pen.moveTo(left, axis)
+    pen.lineTo(at(100), axis)
+    pen.stroke()
+    pen.beginPath()
+    pen.moveTo(at(100) + 7, axis)
+    pen.lineTo(at(100) - 1, axis - 4.5)
+    pen.lineTo(at(100) - 1, axis + 4.5)
+    pen.fill()
+    text(pen, at(2), axis + 18, L('낮음', 'Low'), raw * 0.8, { size: 11.5, align: 'left', weight: 400 })
+    text(pen, at(100), axis + 18, L('높음', 'High'), raw * 0.8, { size: 11.5, align: 'right', weight: 400 })
+    text(pen, at(51), axis + 18, L('사회적 특성 점수', 'Social trait score'), raw)
+    text(pen, at(60), axis + 18, L('가족 평균에서 떨어진 거리', 'Distance from the family average'), far)
+
+    // 같은 점수를 잇는 세로선
+    const same = phase(time, SAME, SAME + 1.4)
+    if (same > 0 && raw > 0) {
+      const top = rows[0] + 1
+      pen.strokeStyle = rgba(CHILD, 0.95 * raw)
+      pen.lineWidth = 1.6
+      pen.setLineDash([5, 4])
+      dashed(pen, at(77), top, axis, same)
+      pen.setLineDash([])
+      const show = phase(time, SAME + 1, SAME + 1.6) * (1 - phase(time, RULE[0] - 0.6, RULE[0]))
+      text(pen, at(77) - 9, rows[0] + (narrow ? 70 : 42), L('같은 점수', 'Same score'), show, { align: 'right', color: [118, 80, 138], size: 13 })
+    }
+    // 맞춘 0을 잇는 세로선
+    const line = phase(time, ALIGN + 1.8, ALIGN + 2.8)
+    if (line > 0) {
+      pen.strokeStyle = rgba(TEAL, 0.9)
+      pen.lineWidth = 1.6
+      pen.setLineDash([5, 4])
+      dashed(pen, at(FAMILY[0].mean), rows[0] + 52, axis, line)
+      pen.setLineDash([])
+    }
+
+    FAMILY.forEach((f, n) => {
+      const y = rows[n]
+      const dx = shift[n]
+      const t0 = COME[n]
+      const come = phase(time, t0, t0 + 0.6)
+      if (come <= 0) return
+      const mean = at(f.mean) + dx
+      const child = at(f.child) + dx
+      text(pen, narrow ? 10 : 18, y - size - (narrow ? 44 : 30), L(`가족 ${n + 1}`, `Family ${n + 1}`), come, { size: 14, align: 'left' })
+      pen.strokeStyle = rgba(INK, 0.4 * come)
+      pen.lineWidth = 1.2
+      pen.beginPath()
+      pen.moveTo(at(2), y)
+      pen.lineTo(at(100), y)
+      pen.stroke()
+
+      // 평균 내기: 세 사람의 자리가 한곳으로 모인다.
+      const m = MEAN[n]
+      const gather = phase(time, m + 0.5, m + 1.7)
+      const drop = (x, go) => y - 90 * (1 - go)
+      f.kin.forEach((s, i) => {
+        const go = phase(time, t0 + 0.3 + 0.28 * i, t0 + 0.9 + 0.28 * i)
+        const lit = phase(time, m, m + 0.3) * (1 - phase(time, m + 1.2, m + 1.8))
+        person(pen, at(s) + dx, drop(s, go), size, KIN, go, lit)
+      })
+      const go = phase(time, t0 + 1.4, t0 + 2.1)
+      const seen = phase(time, SAME, SAME + 0.4) * (1 - phase(time, SAME + 2.6, SAME + 3.2))
+      person(pen, child, drop(f.child, go), size, CHILD, go, seen)
+      const named = phase(time, t0 + 1.8, t0 + 2.4)
+      text(pen, mean, y - size - 9, narrow ? L('부모와 형제자매', 'Parents\nand sibling') : L('부모와 형제자매', 'Parents and sibling'), named, { size: 12, color: [92, 108, 110] })
+      text(pen, child, y - size - 9, narrow ? L('자폐 진단을\n받은 자녀', 'Child with an\nautism diagnosis') : L('자폐 진단을 받은 자녀', 'Child with an autism diagnosis'), named, { size: 12, color: [118, 80, 138] })
+
+      // 자를 대고 거리를 잰다.
+      const r = RULE[n]
+      const lay = phase(time, r, r + 0.9)
+      const fill = phase(time, r + 1, r + 2)
+      ruler(pen, mean - 60 * (1 - lay), y + 2, UNIT * k, f.off, lay, fill)
+      if (gather > 0 && lay < 1)
+        for (const s of f.kin) {
+          pen.fillStyle = rgba(gather < 1 ? [226, 168, 24] : TEAL, 1 - lay)
+          pen.beginPath()
+          pen.arc(mix(at(s), at(f.mean), gather), y, 5, 0, Math.PI * 2)
+          pen.fill()
+        }
+      const flag = phase(time, m + 1.5, m + 2)
+      if (flag > 0) {
+        const ty = y + 2 + 29 * lay + 3
+        pen.fillStyle = rgba(TEAL, flag)
+        pen.beginPath()
+        pen.moveTo(mean, ty)
+        pen.lineTo(mean - 5.5, ty + 9)
+        pen.lineTo(mean + 5.5, ty + 9)
+        pen.fill()
+        text(pen, mean + 11, ty + 11, L('가족 평균', 'Family average'), flag, { color: TEAL, align: 'left' })
+      }
+      const word = `${+f.off.toFixed(1)}`
+      text(pen, child + size * 0.34, y - size * 0.2, L(`${word}칸`, `${word}`), phase(time, r + 1.7, r + 2.2), { size: narrow ? 17 : 21, align: 'left', color: TEAL })
+    })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 432] : [722, 412]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SAME - 0.2) return L('설명을 위해 만든 두 가족이다. 가족마다 사회적 특성 점수가 모여 있는 자리가 다르다.', 'Two made-up families. Social trait scores gather in a different place in each family.')
+      if (time < MEAN[0] - 0.2) return L('자폐 진단을 받은 두 자녀의 점수는 같다. 점수만 견주면 두 사람은 구별되지 않는다.', 'The two children with an autism diagnosis have the same score. By score alone, they look the same.')
+      if (time < RULE[0] - 0.2) return L('나머지 가족의 점수로 가족 평균을 낸다. 이 자리가 그 가족의 기준이 된다.', 'The other family members’ scores give the family average. This becomes the baseline for that family.')
+      if (time < ALIGN - 0.2) return L('자의 0을 가족 평균에 대고 자녀까지 잰다. 두 가족에 같은 자를 쓴다.', 'The zero of a ruler is set at the family average and the distance to the child is read. Both families use the same ruler.')
+      if (time < ALIGN + 3) return L('두 가족의 평균을 한 줄에 맞춘다.', 'The two family averages are lined up.')
+      return L('점수는 같아도 자기 가족의 평균에서 떨어진 거리는 다르다. 가족 내 표준화 편차는 이 거리를 재는 값이다.', 'The scores were the same, but the distances from each family’s own average differ. The within-family standardized deviation measures this distance.')
+    },
+    alt: ({ L }) =>
+      L(
+        '두 가족이 점수 눈금 위에 서 있다. 자폐 진단을 받은 두 자녀의 점수는 같지만, 부모와 형제자매의 평균에 자의 0을 대고 재면 가족 1의 자녀는 3.5칸, 가족 2의 자녀는 2칸 떨어져 있다.',
+        'Two families stand on a score line. The two children with an autism diagnosis have the same score, but measured from the average of their parents and sibling, the child in family 1 is 3.5 units away and the child in family 2 is 2 units away.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

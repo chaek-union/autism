@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>두 유전자를 함께 억제할 때 섬모가 달라지는 과정</title>
+</head>
+<body>
+<noscript><img src="cilia-knockdown.png" alt="배양한 세포 네 묶음. TIAM2와 WDR19를 함께 억제한 묶음에서 섬모가 난 세포가 가장 적다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 9장. TIAM2와 WDR19를 억제한 세포의 섬모(Lee et al. 2026).
+ *
+ * 세포 하나를 옆에서 보면 섬모가 안테나처럼 돋는다. 위에서 본 배양 세포 네 묶음 가운데 둘은 유전자를
+ * 하나씩, 하나는 둘 다 억제한다. 섬모가 난 세포의 비율과 섬모의 평균 길이는 논문의 그림 4에 보고된
+ * 값(34.6, 22.9, 21.2, 9.0%와 5.69, 3.73, 4.08, 2.88 µm)에 맞추어 세포 24개로 줄여 그린다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const CILIUM = [30, 128, 106]
+  const NUCLEUS = [146, 166, 200]
+  const BASAL = [214, 106, 84]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const CELLS = 24
+  const DISH = [
+    { off: [0, 0], share: 0.346, long: 5.69, seed: 4 },
+    { off: [1, 0], share: 0.229, long: 3.73, seed: 11 },
+    { off: [0, 1], share: 0.212, long: 4.08, seed: 23 },
+    { off: [1, 1], share: 0.09, long: 2.88, seed: 37 },
+  ]
+
+  // 시각(초)
+  const FIELD = 6.4
+  const CUT = 9 // 유전자를 억제하는 시각
+  const GROW = [12.4, 16.2, 16.2, 20.4]
+  const END = 29
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 540, at: [[10, 10], [179, 10], [10, 274], [179, 274]], pw: 161, ph: 256, head: 66, cols: 4, um: 3.3, narrow, font }
+      : { W: 722, H: 440, at: [[14, 12], [367, 12], [14, 226], [367, 226]], pw: 341, ph: 202, head: 34, cols: 8, um: 3.7, narrow, font }
+    const { pw, ph, head, cols } = P
+    const rows = CELLS / cols
+    const cw = (pw - 14) / cols
+    const ch = (ph - head - 10) / rows
+    P.dish = DISH.map((d, n) => {
+      const random = seeded(d.seed)
+      const cells = Array.from({ length: CELLS }, (_, i) => {
+        const edge = Array.from({ length: 11 }, () => 0.86 + 0.24 * random())
+        return {
+          x: 7 + cw * ((i % cols) + 0.5) + 0.1 * cw * (random() - 0.5),
+          y: head + ch * (Math.floor(i / cols) + 0.5) + 0.1 * ch * (random() - 0.5),
+          rx: cw * 0.49,
+          ry: ch * 0.49,
+          edge,
+          tilt: random() * 3,
+          aim: -Math.PI / 2 + 1.5 * (random() - 0.5),
+          bend: 0.7 * (random() - 0.5),
+          vary: 0.9 + 0.2 * random(),
+          pick: random(),
+          cilium: false,
+        }
+      })
+      // 섬모가 나는 세포를 서로 떨어진 자리에서 고른다.
+      const count = Math.round(d.share * CELLS)
+      const chosen = []
+      while (chosen.length < count) {
+        const gap = (c) => Math.min(9e9, ...chosen.map((o) => Math.hypot(o.x - c.x, o.y - c.y))) * (0.75 + 0.5 * c.pick)
+        const next = chosen.length ? cells.filter((c) => !c.cilium).sort((a, b) => gap(b) - gap(a))[0] : [...cells].sort((a, b) => a.pick - b.pick)[0]
+        next.cilium = true
+        chosen.push(next)
+      }
+      chosen.forEach((c, i) => (c.start = GROW[n] + 0.14 * i))
+      return { ...d, cells }
+    })
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 뿌리에서 aim 쪽으로 자라는 굽은 털 */
+  function hair(pen, x, y, length, aim, bend, width, color) {
+    if (length <= 0) return
+    pen.strokeStyle = color
+    pen.lineWidth = width
+    pen.lineCap = 'round'
+    pen.beginPath()
+    pen.moveTo(x, y)
+    pen.quadraticCurveTo(
+      x + (length / 2) * Math.cos(aim),
+      y + (length / 2) * Math.sin(aim),
+      x + length * Math.cos(aim + bend),
+      y + length * Math.sin(aim + bend)
+    )
+    pen.stroke()
+    pen.lineCap = 'butt'
+  }
+
+  /** 위에서 본 세포 */
+  function cell(pen, c, time, um, long) {
+    const spot = c.edge.map((r, i) => {
+      const a = (Math.PI * 2 * i) / c.edge.length
+      return [c.x + c.rx * Math.min(1, r) * Math.cos(a), c.y + c.ry * Math.min(1, r) * Math.sin(a)]
+    })
+    const grown = c.cilium ? phase(time, c.start, c.start + 1.8) : 0
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+    pen.beginPath()
+    pen.moveTo(...mid(spot.at(-1), spot[0]))
+    spot.forEach((p, i) => pen.quadraticCurveTo(...p, ...mid(p, spot[(i + 1) % spot.length])))
+    pen.closePath()
+    pen.fillStyle = `rgb(${mix(240, 212, grown)},${mix(243, 235, grown)},${mix(244, 227, grown)})`
+    pen.fill()
+    pen.strokeStyle = rgba(grown > 0.5 ? CILIUM : INK, grown > 0.5 ? 0.42 : 0.2)
+    pen.lineWidth = 0.9
+    pen.stroke()
+    const n = Math.min(c.rx, c.ry)
+    pen.fillStyle = rgba(NUCLEUS, 0.85)
+    pen.beginPath()
+    pen.ellipse(c.x, c.y + n * 0.3, n * 0.42, n * 0.34, c.tilt, 0, Math.PI * 2)
+    pen.fill()
+    if (grown > 0) {
+      const y = c.y - n * 0.04
+      hair(pen, c.x, y, long * um * c.vary * grown, c.aim, c.bend, 3.2, rgba(CILIUM, 1))
+      pen.fillStyle = rgba(BASAL, 1)
+      pen.beginPath()
+      pen.arc(c.x, y, 2.1, 0, Math.PI * 2)
+      pen.fill()
+    }
+  }
+
+  /** 처음 장면: 옆에서 본 세포 하나 */
+  function opening(pen, time, L) {
+    const alpha = phase(time, 0.1, 0.7) * (1 - phase(time, FIELD - 0.8, FIELD - 0.1))
+    if (alpha <= 0) return
+    const { W, H, narrow } = P
+    const s = narrow ? 0.72 : 1
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.translate(W / 2, narrow ? 372 : 352)
+    pen.scale(s, s)
+    // 배양 접시의 바닥
+    pen.fillStyle = 'rgba(38,56,58,0.16)'
+    pen.fillRect(-W, 0, W * 2, 5)
+    const shape = (dx, k) => {
+      pen.beginPath()
+      pen.moveTo(dx - 205 * k, 0)
+      pen.bezierCurveTo(dx - 150 * k, -18 * k, dx - 118 * k, -124 * k, dx, -126 * k)
+      pen.bezierCurveTo(dx + 118 * k, -124 * k, dx + 150 * k, -18 * k, dx + 205 * k, 0)
+      pen.closePath()
+    }
+    shape(0, 1)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.fillStyle = 'rgba(58,142,128,0.12)'
+    pen.fill()
+    pen.strokeStyle = rgba(INK, 0.42)
+    pen.lineWidth = 1.6
+    pen.stroke()
+    pen.fillStyle = rgba(NUCLEUS, 0.9)
+    pen.beginPath()
+    pen.ellipse(0, -46, 62, 34, 0, 0, Math.PI * 2)
+    pen.fill()
+    // 섬모
+    const go = phase(time, 1.6, 4.4)
+    const sway = 0.05 * Math.sin(1.6 * time)
+    if (go > 0) {
+      const long = 172 * go
+      hair(pen, 0, -118, long, -Math.PI / 2 + 0.05, 0.16 + sway, 17, rgba(CILIUM, 1))
+      hair(pen, 0, -118, long, -Math.PI / 2 + 0.05, 0.16 + sway, 12.5, 'rgb(214,238,231)')
+      for (const k of [-3.4, 0, 3.4]) hair(pen, k, -112, long * 0.985, -Math.PI / 2 + 0.05, 0.16 + sway, 1.4, rgba(CILIUM, 0.8))
+    }
+    pen.fillStyle = rgba(BASAL, phase(time, 1, 1.5))
+    pen.beginPath()
+    pen.roundRect(-9, -116, 18, 14, 4)
+    pen.fill()
+    pen.restore()
+    const X = (x) => W / 2 + x * s
+    const Y = (y) => (narrow ? 372 : 352) + y * s
+    text(pen, X(0), Y(-41), L('핵', 'Nucleus'), alpha, { size: 13, color: [52, 72, 112] })
+    text(pen, X(narrow ? 96 : 118), Y(-22), L('세포', 'Cell'), alpha, { size: 13 })
+    text(pen, X(-20), Y(-136), L('섬모의 뿌리', 'Base of the cilium'), alpha * phase(time, 1, 1.6), { size: 12.5, align: 'right', color: [178, 78, 56] })
+    text(pen, X(48), Y(-212), L('섬모', 'Cilium'), alpha * phase(time, 3, 3.6), { size: 16, align: 'left', color: CILIUM })
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, at, pw, ph, um, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    opening(pen, time, L)
+
+    const names = [L('그대로 둔 세포', 'Unchanged cells'), L('TIAM2만 억제', 'TIAM2 reduced'), L('WDR19만 억제', 'WDR19 reduced'), L('둘 다 억제', 'Both reduced')]
+    P.dish.forEach((d, n) => {
+      const come = phase(time, FIELD + 0.15 * n, FIELD + 0.7 + 0.15 * n)
+      if (come <= 0) return
+      const [x, y] = at[n]
+      pen.save()
+      pen.globalAlpha = come
+      pen.translate(x, y)
+      // 지금 보는 묶음
+      const now = Math.max(
+        phase(time, GROW[n] - 0.5, GROW[n]) * (1 - phase(time, GROW[n] + 3, GROW[n] + 3.6)),
+        n === 3 ? phase(time, GROW[3] - 0.5, GROW[3]) * (1 - phase(time, 25.5, 26.3)) : 0
+      )
+      if (now > 0) {
+        pen.fillStyle = rgba(MARK, now)
+        pen.beginPath()
+        pen.roundRect(-4, -4, pw + 8, ph + 8, 8)
+        pen.fill()
+      }
+      pen.save()
+      pen.shadowColor = 'rgba(28,52,56,0.2)'
+      pen.shadowBlur = 9
+      pen.shadowOffsetY = 2.5
+      pen.fillStyle = '#fff'
+      pen.beginPath()
+      pen.roundRect(0, 0, pw, ph, 5)
+      pen.fill()
+      pen.restore()
+      text(pen, 11, 22, names[n], phase(time, CUT - 0.6, CUT), { size: 13.5, align: 'left' })
+      // 두 유전자가 작동하는 정도
+      ;['TIAM2', 'WDR19'].forEach((gene, k) => {
+        const left = (d.off[k] ? 1 - 0.85 * phase(time, CUT + 0.4, CUT + 1.8) : 1)
+        const gx = narrow ? 11 + 74 * k : pw - 178 + 88 * k
+        const gy = narrow ? 33 : 11
+        text(pen, gx, gy + 9, gene, 1, { size: 11, align: 'left', color: d.off[k] && time > CUT + 0.4 ? BASAL.map((v) => v * 0.85) : [92, 108, 110] })
+        const w = narrow ? 64 : 34
+        const bx = narrow ? gx : gx + 43
+        const by = narrow ? gy + 13 : gy + 2
+        pen.fillStyle = 'rgba(38,56,58,0.12)'
+        pen.fillRect(bx, by, w, 6)
+        pen.fillStyle = rgba(d.off[k] ? BASAL : [120, 138, 141], 1)
+        pen.fillRect(bx, by, w * left, 6)
+      })
+      for (const c of d.cells) cell(pen, c, time, um, d.long)
+      pen.restore()
+    })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 540] : [722, 440]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < FIELD - 0.3) return L('섬모는 세포 표면에 안테나처럼 돋는 가느다란 돌기다. 배양한 사람 세포 하나를 옆에서 본 모습이다.', 'A cilium is a thin projection that rises from the cell surface like an antenna. This is one cultured human cell seen from the side.')
+      if (time < GROW[0] - 0.4) return L('같은 세포 네 묶음을 위에서 본다. 세 묶음에서 유전자의 작동을 줄인다. 막대는 두 유전자가 작동하는 정도다.', 'Four sets of the same cells seen from above. Gene activity is reduced in three of them. The bars show how active the two genes are.')
+      if (time < GROW[1] - 0.4) return L('그대로 둔 세포에서는 여러 세포에 섬모가 돋는다.', 'In the unchanged cells, cilia rise from a number of cells.')
+      if (time < GROW[3] - 0.4) return L('TIAM2나 WDR19를 하나만 억제하면 섬모가 조금 줄어든다.', 'When only TIAM2 or only WDR19 is reduced, there are slightly fewer cilia.')
+      if (time < 24.4) return L('둘 다 억제하면 섬모가 난 세포가 크게 줄고 길이도 짧다.', 'When both are reduced, far fewer cells have a cilium, and the cilia are shorter.')
+      return L('두 유전자를 함께 억제할 때 섬모의 변화가 가장 크다. 두 유전자의 조합이 세포에서도 차이를 만든다.', 'The change in cilia is largest when both genes are reduced. The combination of the two genes makes a difference in cells too.')
+    },
+    alt: ({ L }) =>
+      L(
+        '위에서 본 배양 세포 네 묶음. 그대로 둔 세포에서 섬모가 가장 많고, TIAM2나 WDR19를 하나만 억제하면 조금 줄며, 둘 다 억제하면 섬모가 난 세포가 가장 적고 섬모도 짧다.',
+        'Four sets of cultured cells seen from above. Unchanged cells have the most cilia, reducing TIAM2 or WDR19 alone lowers the number slightly, and reducing both leaves the fewest and shortest cilia.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

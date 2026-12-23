@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>두 유전자의 변이를 함께 가진 사람을 세는 과정</title>
+</head>
+<body>
+<noscript><img src="gene-pair-count.png" alt="유전자를 하나씩 세면 두 집단이 같고, 둘 다 가진 사람을 세면 자폐 진단군에 더 많다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 9장. 두 유전자에 희귀 변이가 함께 나타나는 양상(Lee et al. 2026).
+ *
+ * 한 사람의 두 유전자에 드문 글자 차이가 하나씩 있다. 자폐 진단군과 비교군에서 유전자 A의 변이를 가진
+ * 사람과 유전자 B의 변이를 가진 사람을 따로 세면 두 집단의 수가 같다. 둘 다 가진 사람을 세면 수가 갈린다.
+ * 사람 수는 모의 데이터이고 화면에 적는다. 집계는 GROUPS에서 센다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const BODY = [160, 174, 176]
+  const GENE = [[142, 96, 164], [24, 112, 112]] // 유전자 A, 유전자 B의 변이
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const COLS = 10
+  const TOTAL = 40
+  const SEQ = [['GCTGAAGTCCATG', 6, 'A'], ['ATGCCTTGACGAA', 5, 'C']] // 흔한 서열, 바뀐 자리, 이 사람의 글자
+
+  /** 변이를 가진 사람 수를 정해 놓고 자리는 고르게 섞는다 */
+  function people(both, onlyA, onlyB, seed, first) {
+    const random = seeded(seed)
+    const kinds = [...Array(both).fill([1, 1]), ...Array(onlyA).fill([1, 0]), ...Array(onlyB).fill([0, 1])]
+    while (kinds.length < TOTAL) kinds.push([0, 0])
+    for (let i = TOTAL - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[kinds[i], kinds[j]] = [kinds[j], kinds[i]]
+    }
+    if (first !== undefined) {
+      const j = kinds.findIndex(([a, b]) => a && b)
+      ;[kinds[first], kinds[j]] = [kinds[j], kinds[first]]
+    }
+    return kinds.map((has, i) => ({ has, i }))
+  }
+  const HERO = 14 // 처음에 크게 보인 사람의 자리
+  const GROUPS = [people(6, 4, 4, 5, HERO), people(1, 9, 9, 12)]
+  const TESTS = [(p) => p.has[0], (p) => p.has[1], (p) => p.has[0] && p.has[1]]
+
+  // 시각(초)
+  const SHRINK = 6
+  const CROWD = 7
+  const COUNT = [10.2, 15, 19.8] // 유전자 A, 유전자 B, 둘 다
+  const END = 30
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 610, panels: [[12, 10], [12, 312]], pw: 326, ph: 288, dx: 31, dy: 42, size: 36, top: 34, tally: 204, step: 26, lab: 104, narrow, font }
+      : { W: 722, H: 424, panels: [[14, 12], [367, 12]], pw: 341, ph: 400, dx: 32.4, dy: 58, size: 50, top: 42, tally: 288, step: 34, lab: 108, narrow, font }
+  }
+  const seat = (g, i) => {
+    const [x, y] = P.panels[g]
+    return [x + P.pw / 2 + P.dx * ((i % COLS) - (COLS - 1) / 2), y + P.top + P.size + P.dy * Math.floor(i / COLS)]
+  }
+  const slot = (g, row, n) => {
+    const [x, y] = P.panels[g]
+    return [x + P.lab + (P.narrow ? 17.5 : 18.6) * n, y + P.tally + P.step * row + (P.narrow ? 22 : 27)]
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 사람 하나. 몸의 위 칸이 유전자 A, 아래 칸이 유전자 B이고 변이가 있으면 색이 찬다 */
+  function person(pen, x, y, h, has, seen, alpha, glow = 0) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha = alpha
+    const body = () => {
+      pen.beginPath()
+      pen.arc(x, y - h * 0.84, h * 0.155, 0, Math.PI * 2)
+      pen.roundRect(x - h * 0.25, y - h * 0.65, h * 0.5, h * 0.65, [h * 0.17, h * 0.17, h * 0.05, h * 0.05])
+    }
+    if (glow > 0) {
+      body()
+      pen.strokeStyle = rgba(MARK, glow)
+      pen.lineWidth = Math.max(4, h * 0.12)
+      pen.lineJoin = 'round'
+      pen.stroke()
+    }
+    body()
+    pen.fillStyle = rgba(BODY, 1)
+    pen.fill()
+    for (const k of [0, 1]) {
+      const by = y - h * (k ? 0.26 : 0.48)
+      pen.fillStyle = 'rgba(255,255,255,0.72)'
+      pen.fillRect(x - h * 0.17, by, h * 0.34, h * 0.15)
+      if (has[k] && seen[k] > 0) {
+        pen.fillStyle = rgba(GENE[k], seen[k])
+        pen.fillRect(x - h * 0.17, by, h * 0.34, h * 0.15)
+      }
+    }
+    pen.restore()
+  }
+
+  /** 처음 장면: 한 사람과 두 유전자의 서열 */
+  function opening(pen, time, L) {
+    const { W, narrow } = P
+    const out = 1 - phase(time, SHRINK - 0.6, SHRINK)
+    if (out <= 0) return
+    const cell = narrow ? 24 : 30
+    const left = narrow ? 19 : 300
+    SEQ.forEach(([common, at, letter], g) => {
+      const come = phase(time, 0.8 + 0.9 * g, 1.5 + 0.9 * g) * out
+      if (come <= 0) return
+      const y = narrow ? 262 + 150 * g : 78 + 158 * g
+      const lit = phase(time, 2.8 + 0.8 * g, 3.3 + 0.8 * g)
+      text(pen, left, y, L(`유전자 ${'AB'[g]}`, `Gene ${'AB'[g]}`), come, { size: 15, align: 'left', color: GENE[g] })
+      ;[common, common.slice(0, at) + letter + common.slice(at + 1)].forEach((seq, row) => {
+        const ry = y + 14 + (cell + 22) * row
+        if (row && lit > 0) {
+          pen.fillStyle = rgba(MARK, lit * come)
+          pen.beginPath()
+          pen.roundRect(left + cell * at - 3.5, ry - 3.5, cell + 6, cell + 7, 5)
+          pen.fill()
+        }
+        ;[...seq].forEach((c, i) => {
+          const faded = row ? 1 : 0.45
+          pen.fillStyle = rgba(BASE[c], come * faded)
+          pen.beginPath()
+          pen.roundRect(left + cell * i + 1, ry, cell - 2, cell, 3)
+          pen.fill()
+          text(pen, left + cell * (i + 0.5), ry + cell / 2 + 5, c, come, { size: 14, color: [255, 255, 255] })
+        })
+        text(pen, left + cell * common.length, ry + cell + 14, row ? L('이 사람', 'This person') : L('대부분의 사람', 'Most people'), come * 0.85, { size: 11.5, align: 'right', weight: 400 })
+      })
+    })
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, panels, pw, ph, size, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    const crowd = phase(time, SHRINK, SHRINK + 0.8)
+    const last = phase(time, COUNT[2], COUNT[2] + 0.6) // 둘 다 가진 사람을 볼 때 나머지는 옅어진다
+    if (crowd > 0)
+      panels.forEach(([x, y], g) => {
+        pen.save()
+        pen.globalAlpha = crowd
+        pen.shadowColor = 'rgba(28,52,56,0.2)'
+        pen.shadowBlur = 10
+        pen.shadowOffsetY = 2.5
+        pen.fillStyle = '#fff'
+        pen.beginPath()
+        pen.roundRect(x, y, pw, ph, 5)
+        pen.fill()
+        pen.restore()
+        text(pen, x + 12, y + 23, g ? L('비교군', 'Comparison group') : L('자폐 진단군', 'Autism group'), crowd, { size: 14.5, align: 'left' })
+        text(pen, x + pw - 12, y + 23, L('모의 데이터', 'Simulated data'), crowd * 0.75, { size: 11.5, align: 'right', weight: 400 })
+      })
+
+    opening(pen, time, L)
+
+    const seen = [phase(time, COUNT[0], COUNT[0] + 0.5), phase(time, COUNT[1], COUNT[1] + 0.5)]
+    const reading = (k) => phase(time, COUNT[k], COUNT[k] + 0.4) * (1 - phase(time, COUNT[k] + 3.4, COUNT[k] + 4))
+    GROUPS.forEach((group, g) => {
+      for (const p of group) {
+        const hero = g === 0 && p.i === HERO
+        if (hero) continue
+        const come = phase(time, CROWD + 0.03 * p.i, CROWD + 0.4 + 0.03 * p.i)
+        const [x, y] = seat(g, p.i)
+        const both = TESTS[2](p)
+        const glow = Math.max(reading(0) * (p.has[0] ? 1 : 0), reading(1) * (p.has[1] ? 1 : 0), last * (both ? 1 : 0))
+        person(pen, x, y, size, p.has, seen, come * (both ? 1 : 1 - 0.68 * last), glow)
+      }
+    })
+    // 크게 보인 사람이 자폐 진단군의 자리로 들어간다.
+    {
+      const e = phase(time, SHRINK, SHRINK + 1.2)
+      const [x, y] = seat(0, HERO)
+      const big = narrow ? [W / 2, 222, 190] : [160, 330, 236]
+      const known = [0, 1].map((k) => Math.max(phase(time, 3 + 0.8 * k, 3.4 + 0.8 * k) * (1 - phase(time, SHRINK + 0.6, SHRINK + 1.2)), seen[k]))
+      const glow = Math.max(reading(0), reading(1), last)
+      person(pen, mix(big[0], x, e), mix(big[1], y, e), mix(big[2], size, e), [1, 1], known, phase(time, 0.1, 0.7), glow)
+    }
+
+    // 세기: 해당하는 사람이 아래 줄로 내려와 선다.
+    TESTS.forEach((test, row) => {
+      const t = COUNT[row] + 0.9
+      const show = phase(time, t - 0.5, t)
+      if (show <= 0) return
+      GROUPS.forEach((group, g) => {
+        const [x, y] = panels[g]
+        const base = slot(g, row, 0)[1]
+        if (row === 2) {
+          pen.fillStyle = rgba(MARK, 0.36 * show)
+          pen.beginPath()
+          pen.roundRect(x + 6, base - (narrow ? 25 : 31), pw - 12, narrow ? 29 : 36, 4)
+          pen.fill()
+        }
+        const label = [L('유전자 A에 변이', 'Variant in A'), L('유전자 B에 변이', 'Variant in B'), L('두 유전자 모두', 'Both genes')][row]
+        text(pen, x + 12, base - (narrow ? 6 : 9), label, show, { size: 12.5, align: 'left', color: row < 2 ? GENE[row] : INK })
+        const found = group.filter(test)
+        found.forEach((p, n) => {
+          const go = phase(time, t + 0.12 * n, t + 0.9 + 0.12 * n)
+          if (go <= 0) return
+          const from = seat(g, p.i)
+          const to = slot(g, row, n)
+          const shows = row === 2 ? [1, 1] : row ? [0, 1] : [1, 0]
+          person(pen, mix(from[0], to[0], go), mix(from[1], to[1], go), mix(size, narrow ? 22 : 27, go), shows, [1, 1], Math.min(1, go * 4))
+        })
+        const done = phase(time, t + 0.9 + 0.12 * found.length, t + 1.4 + 0.12 * found.length)
+        text(pen, x + pw - 14, base - (narrow ? 5 : 7), L(`${found.length}명`, `${found.length}`), done, { size: 15, align: 'right' })
+      })
+    })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 610] : [722, 424]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SHRINK - 0.2) return L('한 사람의 유전자 A와 유전자 B에 드문 글자 차이가 하나씩 있다. 몸의 두 칸이 두 유전자를 나타낸다.', 'One person carries a rare one-letter difference in gene A and another in gene B. The two bars on the body stand for the two genes.')
+      if (time < COUNT[0] - 0.2) return L('자폐 진단군과 비교군에서 사람마다 두 유전자를 읽는다.', 'Both genes are read in every person in the autism group and the comparison group.')
+      if (time < COUNT[1] - 0.2) return L('유전자 A에 변이가 있는 사람을 센다. 두 집단의 수가 같다.', 'People with a variant in gene A are counted. The two groups have the same number.')
+      if (time < COUNT[2] - 0.2) return L('유전자 B에 변이가 있는 사람을 센다. 이번에도 수가 같다. 유전자를 하나씩 보면 차이가 없다.', 'People with a variant in gene B are counted. The numbers are again the same. One gene at a time, there is no difference.')
+      if (time < COUNT[2] + 5) return L('두 유전자에 모두 변이가 있는 사람을 센다. 자폐 진단군에 더 많다.', 'People with variants in both genes are counted. There are more in the autism group.')
+      return L('하나씩 셀 때 보이지 않던 차이가 조합을 셀 때 드러난다. 둘 다 가진 사람은 비교군에도 있다.', 'A difference hidden gene by gene appears when the combination is counted. Some people in the comparison group also carry both.')
+    },
+    alt: ({ L }) =>
+      L(
+        '자폐 진단군과 비교군 40명씩의 모의 데이터. 유전자 A에 변이가 있는 사람과 유전자 B에 변이가 있는 사람은 두 집단 모두 10명씩이다. 두 유전자 모두에 변이가 있는 사람은 자폐 진단군에 6명, 비교군에 1명이다.',
+        'Simulated data for 40 people in an autism group and 40 in a comparison group. Ten people in each group have a variant in gene A, and ten have a variant in gene B. Six people in the autism group and one in the comparison group have variants in both genes.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
