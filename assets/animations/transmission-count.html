@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부모의 희귀 변이가 자녀에게 전달된 횟수를 세는 과정</title>
+</head>
+<body>
+<noscript><img src="transmission-count.png" alt="부모의 희귀 변이가 자녀에게 전달된 횟수를 절반과 견준 그림" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 12장. 유전된 희귀 변이의 과잉 전달.
+ *
+ * 부모는 염색체를 두 복사본씩 가지고, 자녀는 그 가운데 하나씩을 받는다. 부모 한 사람이 한쪽 복사본에
+ * 희귀 변이를 가지고 있으면 자녀가 그 복사본을 받을 확률은 절반이다. 자폐 진단을 받은 자녀와 받지 않은
+ * 형제자매를 따로 세어 절반과 견준다. 보라색은 희귀 변이, 노란색은 지금 볼 부분이다.
+ * 100가족의 결과는 모의 자료다.
+ */
+(() => {
+  const { mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const VAR = [150, 112, 168]
+  const DX = [58, 142, 128] // 자폐 진단을 받은 사람
+  const NODX = [146, 160, 162] // 자폐 진단을 받지 않은 사람
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const N = 100 // 가족 수
+  const GOT = [60, 50] // 변이가 있는 복사본을 받은 수: 진단을 받은 자녀, 형제자매
+  const STREAM = [18.3, 25] // 나머지 가족을 한꺼번에 세는 동안
+  const TELL = 25.8
+  const END = 33
+
+  /* ---- 가족마다 어느 쪽을 받았는가 ---- */
+  const random = seeded(12)
+  const shuffle = (list) => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[list[i], list[j]] = [list[j], list[i]]
+    }
+    return list
+  }
+  // 차례를 정해 둔 가족. [진단을 받은 자녀, 형제자매]
+  const FIRST = [[1, 0], [0, 1], [1, 1], [0, 0], [1, 0], [1, 1]]
+  const LAST = [1, 1]
+  const outcome = [0, 1].map((c) => {
+    const left = GOT[c] - FIRST.reduce((s, f) => s + f[c], 0) - LAST[c]
+    const rest = shuffle(Array.from({ length: N - FIRST.length - 1 }, (_, i) => (i < left ? 1 : 0)))
+    return [...FIRST.map((f) => f[c]), ...rest, LAST[c]]
+  })
+  const families = Array.from({ length: N }, (_, i) => ({
+    carrier: i === N - 1 ? 0 : i < 2 ? i : Math.floor(random() * 2), // 0 아버지, 1 어머니
+    side: Math.floor(random() * 2), // 변이가 있는 복사본
+    at: 0.2 + 0.6 * random(), // 염색체에서 변이의 자리
+    other: [0, 1].map(() => Math.floor(random() * 2)), // 다른 부모에게서 받은 복사본
+    got: [outcome[0][i], outcome[1][i]],
+  }))
+  Object.assign(families[0], { side: 1, at: 0.36 })
+  Object.assign(families[1], { side: 0, at: 0.66 })
+  Object.assign(families[N - 1], { side: 1, at: 0.36 })
+
+  /* ---- 크게 보여 주는 가족의 시각: 나타남, 전달 시작, 전달 끝, 셈 시작, 셈 끝, 사라짐 ---- */
+  const shown = [
+    { i: 0, t: [0, 3.3, 5, 7, 8, 9] },
+    { i: 1, t: [9, 10.2, 11.5, 12.4, 13.2, 13.9] },
+  ]
+  for (let k = 0; k < 4; k++) shown.push({ i: 2 + k, t: [0, 0.15, 0.55, 0.6, 1, 1.1].map((d) => 13.9 + 1.1 * k + d) })
+  for (let k = 0; k < 5; k++) shown.push({ i: 10 + 16 * k, t: [0, 0.15, 0.65, 0.7, 1.1, 1.25].map((d) => 18.3 + 1.25 * k + d) })
+  shown.push({ i: N - 1, t: [24.55, 24.7, 25.2, 25.2, 25.6, 1e9] })
+  const land = families.map((_, i) => {
+    const s = shown.find((q) => q.i === i)
+    if (s && (i < 6 || i === N - 1)) return [s.t[3], s.t[4]]
+    const at = mix(STREAM[0] + 0.5, STREAM[1], (i - 6) / (N - 8))
+    return [at - 0.5, at]
+  })
+  // 왼쪽과 오른쪽에서 몇 번째로 놓이는가
+  const chips = [0, 1].map((c) => {
+    const n = [0, 0]
+    return families.map((f, i) => ({ got: f.got[c], k: n[f.got[c]]++, from: land[i][0], to: land[i][1], at: f.at }))
+  })
+
+  let P
+
+  function setup({ narrow, L }) {
+    const W = narrow ? 350 : 722
+    const H = narrow ? 574 : 436
+    const cw = narrow ? 13 : 14
+    const ch = narrow ? 64 : 70
+    const mid = W / 2
+    const off = narrow ? 58 : 78 // 가운데에서 염색체 쌍까지
+    const pair = (side, y) => [mid + side * off - 11, mid + side * off + 11].map((x) => [x, y])
+    const top = narrow ? 62 : 56
+    const low = narrow ? 186 : 158
+    const parents = [pair(-1, top), pair(1, top)]
+    const kids = [pair(-1, low), pair(1, low)]
+    const track = narrow
+      ? { x: 15, pitch: 16, cols: 20, rows: 5, w: 8.5, h: 16, rp: 19.5, y: [308, 443] }
+      : { x: 92, pitch: 12.4, cols: 50, rows: 2, w: 7.6, h: 26, rp: 31, y: [260, 350] }
+    P = { W, H, cw, ch, mid, off, top, low, parents, kids, track, narrow, L }
+  }
+
+  /* ---- 그리는 도구 ---- */
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function box(pen, x, y, w, h, r, fill) {
+    pen.fillStyle = fill
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+    pen.fill()
+  }
+  function person(pen, x, y, s, color) {
+    pen.fillStyle = rgba(color, 1)
+    pen.beginPath()
+    pen.arc(x, y - 13 * s, 7 * s, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 11 * s, y - 4 * s, 22 * s, 24 * s, [11 * s, 11 * s, 3 * s, 3 * s])
+    pen.fill()
+  }
+  /** 염색체 한 복사본. 가운데가 잘록하다. at이 있으면 그 자리에 희귀 변이가 있다. */
+  function chromosome(pen, x, y, w, h, at, alpha, glow = 0, known = 1) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    if (glow > 0) box(pen, x - w / 2 - 4, y - h / 2 - 4, w + 8, h + 8, w / 2 + 4, rgba(MARK, 0.85 * glow))
+    const waist = y - h * 0.12
+    const plain = h < 20 // 작은 칩은 잘록한 곳 없이 그린다
+    const gap = h > 40 ? 1.6 : 0.8
+    pen.beginPath()
+    if (plain) pen.roundRect(x - w / 2, y - h / 2, w, h, w / 2)
+    else {
+      pen.roundRect(x - w / 2, y - h / 2, w, waist - gap - (y - h / 2), w / 2)
+      pen.roundRect(x - w / 2, waist + gap, w, y + h / 2 - waist - gap, w / 2)
+      pen.rect(x - w * 0.22, waist - gap - 2, w * 0.44, 2 * gap + 4)
+    }
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.fillStyle = rgba([112, 140, 144], 0.5)
+    pen.fill()
+    if (at != null) {
+      const bh = Math.max(5, h * 0.12)
+      box(pen, x - w / 2 - (h > 40 ? 1.5 : 0.6), y - h / 2 + h * at - bh / 2, w + (h > 40 ? 3 : 1.2), bh, 1.5, rgba(VAR, known))
+    }
+    pen.restore()
+  }
+
+  /** 표시줄에서 칩이 놓이는 가운데 자리 */
+  function seat(c, chip) {
+    const t = P.track
+    const col = Math.floor(chip.k / t.rows)
+    const row = chip.k % t.rows
+    return [t.x + t.pitch * ((chip.got ? col : t.cols - 1 - col) + 0.5), t.y[c] + t.rp * (row + 0.5)]
+  }
+
+  function family(pen, time, s) {
+    const f = families[s.i]
+    const [t0, t1, t2, , , t5] = s.t
+    const first = s.i === 0
+    const show = (s.i === 0 ? 1 : phase(time, t0, t0 + 0.2)) * (1 - phase(time, t5 - 0.2, t5))
+    if (time < t0 || time >= t5) return
+    const spot = first ? phase(time, 1.3, 1.8) * (1 - phase(time, 6.2, 6.8)) : s.i === 1 ? phase(time, 9.2, 9.5) * (1 - phase(time, 12, 12.4)) : s.i === N - 1 ? phase(time, 28.8, 29.4) : 0
+    const known = first ? phase(time, 0.9, 1.4) : 1
+    // 부모의 복사본. 변이가 있는 복사본은 가족마다 다르다.
+    P.parents.forEach((pair, p) =>
+      pair.forEach(([x, y], side) => {
+        const has = p === f.carrier && side === f.side
+        if (!has) return
+        chromosome(pen, x, y, P.cw, P.ch, f.at, show, spot, known)
+      })
+    )
+    // 자녀에게 가는 복사본
+    P.kids.forEach((pair, c) => {
+      pair.forEach((to, p) => {
+        const wait = first ? 0.25 * p + 0.5 * c : 0
+        const e = phase(time, t1 + wait * 0.6, t2 - (first ? 0.6 - wait * 0.6 : 0))
+        if (e <= 0) return
+        const side = p === f.carrier ? (f.got[c] ? f.side : 1 - f.side) : f.other[c]
+        const from = P.parents[p][side]
+        const has = p === f.carrier && f.got[c]
+        const x = mix(from[0], to[0], e)
+        const y = mix(from[1], to[1], e)
+        const lit = has ? (s.i < 2 ? spot : s.i === N - 1 && c === 1 ? spot : 0) : 0
+        chromosome(pen, x, y, P.cw, P.ch, has ? f.at : null, show * Math.min(1, e * 6), lit)
+      })
+    })
+  }
+
+  function paint(pen, time) {
+    const { W, H, mid, off, top, low, track, narrow, ch, cw, L } = P
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    /* 가족 */
+    const reach = off + 11 + cw / 2 + 5
+    pen.strokeStyle = rgba(INK, 0.35)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    const bend = (top + low) / 2
+    pen.moveTo(mid - off + 24, top)
+    pen.lineTo(mid + off - 24, top)
+    pen.moveTo(mid, top)
+    pen.lineTo(mid, bend)
+    pen.moveTo(mid - off, low - ch / 2 - 5)
+    pen.lineTo(mid - off, bend)
+    pen.lineTo(mid + off, bend)
+    pen.lineTo(mid + off, low - ch / 2 - 5)
+    pen.stroke()
+
+    const s = narrow ? 1 : 1.15
+    const px = reach + (narrow ? 15 : 17)
+    const who = (side, y, color, name, note, noteColor = INK) => {
+      person(pen, mid + side * px, narrow ? y - 10 : y - 2, s, color)
+      if (narrow) {
+        const x = mid + side * (px + 18)
+        text(pen, x, y - 8, name, 1, { size: 12, weight: 600, align: side < 0 ? 'right' : 'left' })
+        text(pen, side < 0 ? 10 : W - 10, y + 30, note, 1, { size: 11, align: side < 0 ? 'left' : 'right', color: noteColor })
+        return
+      }
+      const x = mid + side * (px + 22)
+      const align = side < 0 ? 'right' : 'left'
+      text(pen, x, y - 3, name, 1, { size: 14, weight: 600, align })
+      text(pen, x, y + 15, note, 1, { size: 12.5, align, color: noteColor })
+    }
+    const no = L('자폐 진단 없음', narrow ? 'no diagnosis' : 'no autism diagnosis')
+    who(-1, top, NODX, L('아버지', 'Father'), no)
+    who(1, top, NODX, L('어머니', 'Mother'), no)
+    who(-1, low, DX, L('자녀', 'Child'), L('자폐 진단', 'autism diagnosis'), DX.map((v) => v * 0.8))
+    who(1, low, NODX, L('형제자매', 'Sibling'), no)
+
+    // 부모의 두 복사본은 늘 보인다. 변이가 있는 복사본은 그 위에 겹쳐 그린다.
+    P.parents.forEach((pair) => pair.forEach(([x, y]) => chromosome(pen, x, y, cw, ch, null, 1)))
+
+    /* 표시줄 */
+    const half = track.x + (track.pitch * track.cols) / 2
+    const width = track.pitch * track.cols
+    const tall = track.rp * track.rows
+    const seen = 1
+    const tell = phase(time, TELL, TELL + 0.8)
+    if (seen > 0) {
+      pen.save()
+      pen.globalAlpha = seen
+      const head = track.y[0] - (narrow ? 34 : 15)
+      const right = track.x + width
+      if (narrow) {
+        text(pen, track.x, head, L('변이를 받음', 'got the variant'), 1, { size: 12, weight: 600, color: VAR.map((v) => v * 0.8) })
+        text(pen, right, head, L('받지 않음', 'did not'), 1, { size: 12, weight: 600, align: 'right' })
+      } else {
+        text(pen, track.x, head, L('변이가 있는 복사본을 받음', 'Received the copy with the variant'), 1, { size: 12.5, weight: 600, color: VAR.map((v) => v * 0.8) })
+        text(pen, right, head, L('변이가 없는 복사본을 받음', 'Received the copy without it'), 1, { size: 12.5, weight: 600, align: 'right' })
+      }
+      text(pen, half, head, L('절반', 'half'), 1, { size: 12.5, weight: 600, align: 'center', color: TEAL })
+      for (const c of [0, 1]) {
+        const y = track.y[c]
+        pen.save()
+        pen.shadowColor = 'rgba(28,52,56,0.18)'
+        pen.shadowBlur = 7
+        pen.shadowOffsetY = 2
+        box(pen, track.x - 5, y - 4, width + 10, tall + 8, 4, '#fff')
+        pen.restore()
+        // 절반을 넘은 만큼
+        const over = Math.floor(GOT[c] / track.rows) - track.cols / 2
+        if (over > 0 && tell > 0) box(pen, half, y - 4, over * track.pitch * tell, tall + 8, 0, rgba(MARK, 0.75))
+        const label = c ? L('형제자매', 'Sibling') : L('자녀', 'Child')
+        const note = c ? L('진단 없음', 'no diagnosis') : L('자폐 진단', 'diagnosis')
+        if (narrow) {
+          text(pen, track.x - 4, y - 11, `${label}, ${note}`, 1, { size: 12, color: c ? INK : DX.map((v) => v * 0.8), weight: 600 })
+        } else {
+          person(pen, 44, y + 13, 0.8, c ? NODX : DX)
+          text(pen, 44, y + 46, label, 1, { size: 12, weight: 600, align: 'center' })
+          text(pen, 44, y + 61, note, 1, { size: 11, align: 'center' })
+        }
+      }
+      pen.restore()
+    }
+
+    // 크게 보여 주는 가족
+    for (const f of shown) family(pen, time, f)
+
+    // 칩: 자녀가 받은 복사본
+    chips.forEach((list, c) =>
+      list.forEach((chip, i) => {
+        if (time < chip.from) return
+        const e = phase(time, chip.from, chip.to)
+        const f = families[i]
+        const from = P.kids[c][f.carrier]
+        const to = seat(c, chip)
+        const x = mix(from[0], to[0], e)
+        const y = mix(from[1], to[1], e)
+        const fade = Math.min(1, (time - chip.from) / 0.15)
+        chromosome(pen, x, y, mix(cw, track.w, e), mix(ch, track.h, e), chip.got ? chip.at : null, fade * mix(0.7, 1, e))
+      })
+    )
+
+    if (seen > 0) {
+      pen.strokeStyle = rgba(TEAL, 0.9 * seen)
+      pen.lineWidth = 1.8
+      for (const c of [0, 1]) {
+        pen.beginPath()
+        pen.moveTo(half, track.y[c] - 8)
+        pen.lineTo(half, track.y[c] + tall + 8)
+        pen.stroke()
+      }
+    }
+
+    /* 가족 수 */
+    const n = land.filter(([, to]) => time >= to).length
+    if (n > 0) text(pen, mid, top - (narrow ? 40 : 34), L(`${n}가족`, n === 1 ? '1 family' : `${n} families`), 1, { size: 13, weight: 600, align: 'center', color: TEAL })
+    text(pen, W - (narrow ? 14 : 10), H - 7, L('모의 자료', 'Simulated data'), phase(time, STREAM[0], STREAM[0] + 0.6) * 0.75, { size: 11, align: 'right' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 574] : [722, 436]),
+    setup(view) {
+      setup(view)
+      P.font = view.font
+    },
+    paint,
+    caption(time, { L }) {
+      if (time < 3.1) return L('부모는 둘 다 자폐 진단을 받지 않았다. 아버지의 두 복사본 가운데 한쪽에 희귀 변이가 있다.', 'Neither parent has an autism diagnosis. The father carries a rare variant on one of his two copies.')
+      if (time < 6.6) return L('자녀는 부모에게서 복사본을 하나씩 받는다. 변이가 있는 쪽을 받을지는 우연이고, 확률은 절반이다.', 'A child receives one copy from each parent. Whether it is the copy with the variant is a matter of chance, one in two.')
+      if (time < 9) return L('자폐 진단을 받은 자녀와 받지 않은 형제자매가 어느 복사본을 받았는지 따로 센다.', 'Which copy each child received is counted separately for the child with a diagnosis and the sibling without one.')
+      if (time < 13.9) return L('다음 가족에서는 어머니에게 다른 희귀 변이가 있다. 이번에는 진단을 받지 않은 형제자매가 그 변이를 받았다.', 'In the next family the mother carries a different rare variant. This time the sibling without a diagnosis received it.')
+      if (time < TELL) return L('한두 가족으로는 우연과 구별할 수 없어 많은 가족을 모은다. 변이가 자폐와 관련이 없다면 양쪽이 절반씩 나온다.', 'One or two families cannot be told apart from chance, so many are counted. If the variants had nothing to do with autism, the two sides would split in half.')
+      if (time < 29) return L('형제자매는 절반이고, 진단을 받은 자녀는 변이를 받은 쪽이 절반보다 많다. 이런 변이가 자폐에 기여한다는 단서다.', 'Siblings split in half, while more than half of the children with a diagnosis received the variant. This is a clue that such variants contribute to autism.')
+      return L('변이를 물려준 부모도, 변이를 받은 형제자매도 자폐 진단을 받지 않았다. 변이가 있다고 모두 진단으로 이어지지는 않는다. (모의 자료이며 차이를 실제보다 크게 그렸다.)', 'The parent who passed on the variant and the siblings who received it have no diagnosis. Carrying the variant does not always lead to one. (Simulated data; the difference is drawn larger than in real studies.)')
+    },
+    alt: ({ L }) =>
+      L(
+        '자폐 진단을 받지 않은 부모의 두 복사본 가운데 하나가 자녀에게 전달된다. 100가족에서 변이가 있는 복사본을 받은 횟수를 세면 진단을 받지 않은 형제자매는 절반이고, 자폐 진단을 받은 자녀는 절반을 넘는다. 모의 자료다.',
+        'One of the two copies of each parent, neither of whom has an autism diagnosis, passes to each child. Counted over 100 families, siblings without a diagnosis received the copy with the variant half of the time, and children with a diagnosis more than half. Simulated data.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
