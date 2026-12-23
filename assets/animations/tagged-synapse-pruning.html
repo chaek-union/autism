@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>표지가 붙은 시냅스를 미세아교세포가 제거하는 과정</title>
+</head>
+<body>
+<noscript><img src="tagged-synapse-pruning.png" alt="신호가 드문 시냅스에 C1q와 C3 표지가 붙고, 미세아교세포가 돌기를 뻗어 그 시냅스를 삼킨다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 34장. 시냅스 가지치기. 누구의 뇌에서나 일어나는 발달 과정이다.
+ *
+ * 가로로 놓인 것이 신호를 받는 신경세포의 수상돌기이고, 위에서 내려오는 것이 신호를 보내는 신경세포의 축삭이다.
+ * 노란 빛이 신호다. 신호가 드문 시냅스에 C1q, C3가 차례로 붙고, C3 수용체를 가진 미세아교세포의 돌기가 다가와
+ * 삼킨다. 시냅스의 수와 신호의 횟수는 정한 것이다.
+ */
+(() => {
+  const { mix, phase, seeded, flash } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const GREEN = [58, 142, 128]
+  const BLUE = [92, 126, 178]
+  const CORAL = [214, 106, 84]
+  const MARK = [255, 205, 72]
+  const GREY = [128, 146, 149]
+  const BACK = [233, 238, 238]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  const END = 33
+  const FIRE = 4.4 // 신호가 다니기 시작한다
+  const C1Q = 11.4
+  const C3 = 13.8
+  const HUNT = 17.4 // 미세아교세포가 돌기를 뻗는다
+  const EACH = 2.9 // 시냅스 하나를 삼키는 데 걸리는 시간
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 430, x0: 33, step: 57, n: 6, y: 196, cell: [176, 334], neck: 24, head: 11, weak: [4, 1, 3], early: [0, 3, 5], hold: 3, r: 12, reach: 74, narrow, font }
+      : { W: 722, H: 440, x0: 44, step: 70.5, n: 10, y: 212, cell: [372, 346], neck: 28, head: 12.5, weak: [6, 8, 1, 3], early: [0, 3, 5, 8, 9], hold: 3, r: 15, reach: 104, narrow, font }
+    P.syn = Array.from({ length: P.n }, (_, i) => {
+      const x = P.x0 + i * P.step
+      const rank = P.weak.indexOf(i)
+      const k = P.early.indexOf(i)
+      return { i, x, rank, weak: rank >= 0, born: k >= 0 ? -2 : 0.5 + 0.42 * ((i * 7) % P.n) * (P.n > 6 ? 0.6 : 0.9), bend: 14 * Math.sin(i * 2.3 + 1) }
+    })
+    P.last = P.weak.length - 1
+  }
+
+  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.lineJoin = 'round'
+    pen.lineWidth = 4
+    pen.strokeStyle = rgba(BACK, alpha)
+    pen.strokeText(str, x, y)
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function disc(pen, x, y, r, fill, stroke, width = 1) {
+    pen.beginPath()
+    pen.arc(x, y, Math.max(0, r), 0, Math.PI * 2)
+    if (fill) { pen.fillStyle = fill; pen.fill() }
+    if (stroke) { pen.strokeStyle = stroke; pen.lineWidth = width; pen.stroke() }
+  }
+  const shaft = (x) => P.y + 5 * Math.sin(x / 90)
+  const half = () => (P.narrow ? 12 : 14)
+
+  /** 끝으로 갈수록 가늘어지는 돌기 */
+  function taper(pen, x0, y0, cx, cy, x1, y1, w0, w1, upto = 1) {
+    const L = []
+    const R = []
+    for (let i = 0; i <= 14; i++) {
+      const t = (i / 14) * upto
+      const s = 1 - t
+      const x = s * s * x0 + 2 * s * t * cx + t * t * x1
+      const y = s * s * y0 + 2 * s * t * cy + t * t * y1
+      const dx = s * (cx - x0) + t * (x1 - cx)
+      const dy = s * (cy - y0) + t * (y1 - cy)
+      const d = Math.hypot(dx, dy) || 1
+      const w = mix(w0, w1, i / 14) / 2
+      L.push([x - (dy / d) * w, y + (dx / d) * w])
+      R.push([x + (dy / d) * w, y - (dx / d) * w])
+    }
+    pen.beginPath()
+    ;[...L, ...R.reverse()].forEach(([x, y], i) => pen[i ? 'lineTo' : 'moveTo'](x, y))
+    pen.closePath()
+    pen.fill()
+  }
+  const quad = (a, c, b, t) => [0, 1].map((k) => (1 - t) ** 2 * a[k] + 2 * (1 - t) * t * c[k] + t * t * b[k])
+
+  /** 보체 표지. C1q는 줄기가 갈라진 꽃다발 모양이다. */
+  function c1q(pen, x, y, turn, s, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(turn)
+    pen.scale(s, s)
+    pen.strokeStyle = rgba(BLUE, alpha)
+    pen.fillStyle = rgba(BLUE, alpha)
+    pen.lineWidth = 1.6
+    pen.lineCap = 'round'
+    for (const k of [-1, 0, 1]) {
+      pen.beginPath()
+      pen.moveTo(0, -11)
+      pen.lineTo(0, -6)
+      pen.lineTo(k * 5, 0)
+      pen.stroke()
+      pen.beginPath()
+      pen.arc(k * 5, 0, 2.4, 0, Math.PI * 2)
+      pen.fill()
+    }
+    pen.restore()
+  }
+
+  /** 시냅스마다 몇 번째 차례로 삼켜지는지에 따른 시각들 */
+  function eaten(s, time) {
+    if (!s.weak) return { reach: 0, grip: 0, gone: 0, carry: 0 }
+    const t = time - HUNT - 0.9 - EACH * s.rank
+    const stay = s.i === P.hold && s.rank === P.last // 마지막 하나는 붙잡은 채 끝난다
+    return {
+      reach: phase(t, 0, 1.3) * (stay ? 1 : 1 - phase(t, 2.6, 3.8)),
+      grip: phase(t, 1.2, 1.7),
+      gone: stay ? 0 : phase(t, 1.8, 2.3),
+      carry: stay ? 0 : Math.max(0, Math.min(1, (t - 2.1) / 1.4)),
+      stay,
+    }
+  }
+  const signals = (s) => {
+    const list = []
+    if (s.weak) list.push(FIRE + 1.2 + 1.5 * s.rank)
+    else for (let t = FIRE + 0.17 * s.i; t < END + 1; t += 1.25 + 0.07 * (s.i % 3)) list.push(t)
+    return list
+  }
+
+  function place(s) {
+    const top = shaft(s.x) - half()
+    const hy = top - P.neck - P.head * 0.6
+    return { top, hy, by: hy - P.head * 2 - 4 }
+  }
+
+  function axon(pen, s, time, grow, away) {
+    const { by } = place(s)
+    const y = by - 26 * away
+    const big = P.head * (s.weak ? 0.92 : 1.08 + 0.12 * phase(time, FIRE + 2, END - 4))
+    const show = Math.min(1, grow * 1.6)
+    const y1 = mix(-30, y, phase(grow, 0, 0.8))
+    const line = 'rgb(140,160,163)'
+    const body = 'rgb(214,224,225)'
+    const path = () => {
+      pen.beginPath()
+      pen.moveTo(s.x + s.bend, -10)
+      pen.bezierCurveTo(s.x + s.bend, y1 * 0.4, s.x, y1 * 0.5, s.x, y1)
+    }
+    if (show <= 0) return
+    pen.lineCap = 'round'
+    path()
+    pen.strokeStyle = line
+    pen.lineWidth = 8
+    pen.stroke()
+    pen.beginPath()
+    pen.ellipse(s.x, y1, big * 1.1 + 1, big * 0.95 + 1, 0, 0, Math.PI * 2)
+    pen.fillStyle = line
+    pen.fill()
+    path()
+    pen.strokeStyle = body
+    pen.lineWidth = 5.6
+    pen.stroke()
+    pen.beginPath()
+    pen.ellipse(s.x, y1, big * 1.1, big * 0.95, 0, 0, Math.PI * 2)
+    pen.fillStyle = body
+    pen.fill()
+    for (const [dx, dy] of [[-5, -3], [1, -5], [6, -1], [-2, 2], [4, 4]]) disc(pen, s.x + dx * (big / 12), y1 + dy * (big / 12), 1.7, 'rgba(110,132,138,0.75)')
+    // 신호
+    for (const at of signals(s)) {
+      const t = (time - at) / 0.75
+      if (t < 0 || t > 1.4) continue
+      const u = Math.min(1, t)
+      const q = 1 - u
+      const px = q ** 3 * (s.x + s.bend) + 3 * q * q * u * (s.x + s.bend) + 3 * q * u * u * s.x + u ** 3 * s.x
+      const py = q ** 3 * -10 + 3 * q * q * u * (y1 * 0.4) + 3 * q * u * u * (y1 * 0.5) + u ** 3 * y1
+      const a = t > 1 ? 1 - (t - 1) / 0.4 : 1
+      disc(pen, px, py, 8.5, rgba(MARK, 0.4 * a))
+      disc(pen, px, py, 4.4, rgba(MARK, a))
+    }
+  }
+
+  function spine(pen, s, time, grow, gone) {
+    const { top, hy } = place(s)
+    const left = Math.min(grow, 1 - gone)
+    if (left <= 0.01) return
+    const h = P.head * (s.weak ? 0.92 : 1.08 + 0.14 * phase(time, FIRE + 2, END - 4)) * left
+    const y = mix(top, hy, left)
+    let glow = 0
+    for (const at of signals(s)) glow = Math.max(glow, flash(time, at + 0.8, 0.7))
+    if (glow > 0.03) disc(pen, s.x, y, h * 1.75, rgba(MARK, 0.55 * glow))
+    const shape = (g) => {
+      pen.beginPath()
+      pen.moveTo(s.x - 8 - g, top + 5)
+      pen.quadraticCurveTo(s.x - 3.6 - g, top - 2, s.x - 3.6 - g, y)
+      pen.lineTo(s.x + 3.6 + g, y)
+      pen.quadraticCurveTo(s.x + 3.6 + g, top - 2, s.x + 8 + g, top + 5)
+      pen.closePath()
+      pen.fill()
+      pen.beginPath()
+      pen.ellipse(s.x, y, h * 1.12 + g, h * 0.9 + g, 0, 0, Math.PI * 2)
+      pen.fill()
+    }
+    pen.fillStyle = rgba(GREY)
+    shape(1.5)
+    pen.fillStyle = '#fff'
+    shape(0)
+    if (glow > 0.03) disc(pen, s.x, y, h * 0.72, rgba(MARK, 0.9 * glow))
+  }
+
+  /** 시냅스에 붙은 표지. 삼켜질 때는 조각과 함께 옮겨진다. */
+  function tags(pen, s, time) {
+    if (!s.weak) return
+    const { hy } = place(s)
+    const e = eaten(s, time)
+    const a = 1 - e.gone
+    if (a <= 0) return
+    const h = P.head
+    ;[[-1, -0.55], [1, 0.5]].forEach(([side, up], k) => {
+      const t = phase(time, C1Q + 0.25 * s.rank + 0.3 * k, C1Q + 1.3 + 0.25 * s.rank + 0.3 * k)
+      if (t <= 0) return
+      const x = s.x + side * h * 1.2
+      const y = hy + up * h * 0.7
+      c1q(pen, mix(x + side * 26, x, t), mix(y - 50, y, t), side * 1.35, P.narrow ? 0.8 : 0.92, Math.min(1, t * 3) * a)
+    })
+    for (let k = 0; k < 9; k++) {
+      const ang = 0.35 + (k / 8) * (Math.PI - 0.7)
+      const t = phase(time, C3 + 0.2 * s.rank + 0.16 * k, C3 + 0.9 + 0.2 * s.rank + 0.16 * k)
+      if (t <= 0) continue
+      const x = s.x + Math.cos(ang) * h * 1.18
+      const y = hy + Math.sin(ang) * h * 0.92
+      disc(pen, mix(x + 30 * Math.cos(ang), x, t), mix(y + 36, y, t), 3.1, rgba(CORAL, Math.min(1, 3 * t) * a), rgba([255, 255, 255], 0.8 * a), 0.7)
+    }
+  }
+
+  function cellBody(pen, time) {
+    const [cx, cy] = P.cell
+    const { r, reach, narrow } = P
+    const random = seeded(4)
+    pen.fillStyle = rgba(GREEN)
+    const n = narrow ? 8 : 10
+    for (let i = 0; i < n; i++) {
+      const q = [random(), random(), random(), random(), random()]
+      const wob = 0.13 * Math.sin(time * 1.05 + i * 1.9)
+      const a = ((i + 0.3 * (q[0] - 0.5)) / n) * Math.PI * 2 + 0.3 + wob
+      const len = reach * (0.8 + 0.2 * q[1]) * (1 + 0.07 * Math.sin(time * 1.6 + i * 2))
+      const wide = narrow ? 1.35 : 1.75
+      const ex = cx + Math.cos(a) * len * wide
+      const ey = cy + Math.sin(a) * len * 0.72
+      const bend = (q[2] - 0.5) * len * 0.4
+      const mx = (cx + ex) / 2 - Math.sin(a) * bend
+      const my = (cy + ey) / 2 + Math.cos(a) * bend
+      taper(pen, cx, cy, mx, my, ex, ey, r * 0.72, 1.1)
+      ;[0.42, 0.68].forEach((t, k) => {
+        const [px, py] = quad([cx, cy], [mx, my], [ex, ey], t)
+        const side = (k + i) % 2 ? 1 : -1
+        const b = Math.atan2(ey - cy, ex - cx) + side * (0.6 + 0.3 * q[3 + k]) + 0.9 * wob
+        const l = len * (k ? 0.3 : 0.42)
+        taper(pen, px, py, px + Math.cos(b - 0.2 * side) * l * 0.5, py + Math.sin(b - 0.2 * side) * l * 0.5, px + Math.cos(b) * l, py + Math.sin(b) * l, r * 0.34, 0.8)
+      })
+    }
+  }
+  /** 표지를 찾아가는 돌기의 길. 수상돌기 뒤로 돌아 시냅스 옆에서 올라온다. */
+  function way(s) {
+    const [cx, cy] = P.cell
+    const { hy } = place(s)
+    const side = s.x < cx ? 1 : -1
+    const end = [s.x + side * P.head * 1.95, hy - P.head * 0.2]
+    return { from: [cx, cy], mid: [end[0] + side * 4, P.y + (P.narrow ? 62 : 60)], end, side }
+  }
+  function hunter(pen, s, time) {
+    const e = eaten(s, time)
+    if (e.reach <= 0) return
+    const w = way(s)
+    pen.fillStyle = rgba(GREEN)
+    taper(pen, ...w.from, ...w.mid, ...w.end, P.r * 0.8, 5.5, e.reach)
+  }
+  /** 돌기 끝. C3 수용체가 표지를 알아보면 시냅스를 감싼다. */
+  function hand(pen, s, time) {
+    const e = eaten(s, time)
+    if (e.reach <= 0) return
+    const w = way(s)
+    const tip = quad(w.from, w.mid, w.end, e.reach)
+    const { hy } = place(s)
+    const wrap = e.grip * (1 - e.gone)
+    if (wrap > 0) {
+      const base = w.side > 0 ? 0 : Math.PI
+      const span = 0.35 + 1.75 * wrap
+      pen.strokeStyle = rgba(GREEN)
+      pen.lineWidth = 5.5
+      pen.lineCap = 'round'
+      pen.beginPath()
+      pen.ellipse(s.x, hy, P.head * 1.95, P.head * 1.62, 0, base - span * 0.72, base + span * 0.72)
+      pen.stroke()
+      // 수용체
+      for (let k = -2; k <= 2; k++) {
+        const a = base + k * span * 0.3
+        const c = Math.cos(a)
+        const q = Math.sin(a)
+        pen.strokeStyle = 'rgb(24,84,74)'
+        pen.lineWidth = 2
+        pen.beginPath()
+        pen.moveTo(s.x + c * P.head * 1.82, hy + q * P.head * 1.5)
+        pen.lineTo(s.x + c * P.head * 1.5, hy + q * P.head * 1.2)
+        pen.stroke()
+      }
+    } else disc(pen, ...tip, 4.2, rgba(GREEN))
+    // 삼킨 조각이 돌기를 따라 세포로 옮겨진다
+    if (e.carry > 0 && e.carry < 1) {
+      const p = quad(w.from, w.mid, w.end, 1 - e.carry)
+      bite(pen, ...p, 1)
+    }
+  }
+  function bite(pen, x, y, alpha) {
+    disc(pen, x, y, 5.6, rgba([255, 255, 255], alpha), rgba([24, 84, 74], alpha), 1.4)
+    disc(pen, x - 1.8, y + 1.2, 2, rgba(CORAL, alpha))
+    disc(pen, x + 2, y - 0.6, 2, rgba(CORAL, alpha))
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, cell, r, narrow, syn } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const grown = syn.map((s) => phase(time, s.born, s.born + 1.3))
+    const cellIn = phase(time, 0, 0.6)
+
+    // 미세아교세포와 표지를 찾아가는 돌기는 수상돌기 뒤에 있다
+    pen.save()
+    pen.globalAlpha = cellIn
+    cellBody(pen, time)
+    for (const s of syn) hunter(pen, s, time)
+    pen.beginPath()
+    pen.ellipse(cell[0], cell[1], r * 1.7, r * 1.2, 0, 0, Math.PI * 2)
+    pen.fillStyle = rgba(GREEN)
+    pen.fill()
+    disc(pen, cell[0] - r * 0.75, cell[1], r * 0.52, 'rgb(24,84,74)')
+    pen.restore()
+    let k = 0
+    for (const s of syn) {
+      const e = eaten(s, time)
+      if (e.carry >= 1) bite(pen, cell[0] + r * [0.3, 1.1, 0.35][k], cell[1] + r * [-0.45, 0.05, 0.5][k++], 1)
+    }
+
+    for (const s of syn) axon(pen, s, time, grown[s.i], eaten(s, time).gone)
+    // 수상돌기
+    const h = half()
+    const tube = (g) => {
+      pen.beginPath()
+      for (let x = -6; x <= W + 6; x += 8) pen.lineTo(x, shaft(x) - h - g)
+      for (let x = W + 6; x >= -6; x -= 8) pen.lineTo(x, shaft(x) + h + g)
+      pen.closePath()
+      pen.fill()
+    }
+    pen.fillStyle = rgba(GREY)
+    tube(1.5)
+    for (const s of syn) spine(pen, s, time, grown[s.i], eaten(s, time).gone)
+    pen.fillStyle = '#fff'
+    tube(0)
+    for (const s of syn) {
+      const e = eaten(s, time)
+      const { hy, by } = place(s)
+      if (e.gone > 0) {
+        pen.setLineDash([3, 3])
+        pen.strokeStyle = rgba(GREY, 0.9 * e.gone)
+        pen.lineWidth = 1.3
+        pen.beginPath()
+        pen.ellipse(s.x, hy, P.head * 1.05, P.head * 0.85, 0, 0, Math.PI * 2)
+        pen.stroke()
+        pen.setLineDash([])
+      }
+      tags(pen, s, time)
+      hand(pen, s, time)
+    }
+
+    // 이름표
+    const size = narrow ? 12.5 : 13.5
+    const start = 1 - phase(time, FIRE + 0.2, FIRE + 0.8)
+    const first = syn[narrow ? 3 : 5]
+    const seen = start * phase(time, 0.4, 1)
+    if (seen > 0) {
+      const { hy, by } = place(first)
+      const top = by - P.head - 8
+      const low = hy + P.head + 6
+      pen.strokeStyle = rgba(INK, 0.85 * seen)
+      pen.lineWidth = 1.5
+      pen.beginPath()
+      pen.roundRect(first.x - P.head * 1.75, top, P.head * 3.5, low - top, 12)
+      pen.moveTo(first.x + P.head * 1.2, low)
+      pen.lineTo(first.x + P.head * 1.2, P.y + (narrow ? 24 : 27))
+      pen.stroke()
+      text(pen, first.x + P.head * 1.2, P.y + (narrow ? 38 : 42), L('시냅스', 'Synapse'), seen, { size })
+    }
+    text(pen, narrow ? 8 : 14, P.y + (narrow ? 38 : 42), L('신호를 받는 신경세포', 'Neuron receiving signals'), start, { size, align: 'left', color: [84, 102, 106] })
+    const fire = phase(time, FIRE + 0.8, FIRE + 1.5) * (1 - phase(time, C1Q - 0.8, C1Q - 0.2))
+    const often = syn[narrow ? 2 : 4]
+    const rare = syn[narrow ? 4 : 6]
+    text(pen, often.x, P.y + (narrow ? 38 : 42), L('신호가 자주', 'Frequent signals'), fire, { size, align: narrow ? 'right' : 'center', color: [150, 104, 8] })
+    text(pen, rare.x, P.y + (narrow ? 38 : 42), L('신호가 드물게', 'Rare signals'), fire, { size })
+    text(pen, cell[0] + (narrow ? 0 : 0), H - (narrow ? 12 : 14), L('미세아교세포', 'Microglia'), 1, { size: size + 0.5, color: [30, 100, 88] })
+    // 범례
+    const legend = (x, y, draw, str, a) => {
+      if (a <= 0) return
+      draw(x, y - 4, a)
+      text(pen, x + 14, y, str, a, { size: 12, align: 'left' })
+    }
+    const ly = H - (narrow ? 34 : 40)
+    legend(narrow ? 18 : 22, ly, (x, y, a) => c1q(pen, x, y + 5, 0, 0.95, a), L('C1q', 'C1q'), phase(time, C1Q, C1Q + 0.6))
+    legend(narrow ? 18 : 22, ly + 22, (x, y, a) => disc(pen, x, y, 4, rgba(CORAL, a), rgba([255, 255, 255], a), 0.8), L('C3', 'C3'), phase(time, C3, C3 + 0.6))
+    const done = phase(time, END - 4.4, END - 3.6)
+    const lost = syn[narrow ? 4 : 8]
+    text(pen, lost.x, P.y + (narrow ? 38 : 42), L('제거된 자리', 'Removed'), done, { size, color: [84, 102, 106] })
+    text(pen, narrow ? 10 : syn[0].x - 26, P.y + (narrow ? 38 : 42), L('남은 시냅스', 'Kept'), done, { size, align: 'left', color: [150, 104, 8] })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 430] : [722, 440]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < FIRE) return L('신경세포와 신경세포가 만나 신호를 주고받는 자리가 시냅스다. 발달하는 뇌는 시냅스를 넉넉하게 만들어 둔다.', 'A synapse is where two neurons meet and pass signals. The developing brain first makes more synapses than it will keep.')
+      if (time < C1Q - 0.4) return L('노란 빛이 신호다. 자주 쓰이는 시냅스가 있고, 신호가 드물게 지나가는 시냅스가 있다.', 'The yellow lights are signals. Some synapses are used often, and others carry a signal only rarely.')
+      if (time < HUNT) return L('드물게 쓰인 시냅스에 C1q라는 단백질이 먼저 붙고, 이어서 C3가 표면을 덮는다. 제거할 자리를 알리는 표지다.', 'A protein called C1q attaches to the rarely used synapses first, and then C3 coats them. Together they mark which ones to remove.')
+      if (time < END - 4.4) return L('미세아교세포가 돌기를 뻗는다. 돌기에 있는 수용체가 C3를 알아보면, 그 시냅스를 감싸 삼킨다.', 'Microglia reach out with their branches. When receptors on a branch recognize C3, the cell wraps around that synapse and swallows it.')
+      return L('자주 쓰인 연결이 남아 신경 회로가 다듬어진다. 시냅스 가지치기는 누구의 뇌에서나 일어나는 발달 과정이다.', 'The connections used often remain, and the circuit is refined. Synaptic pruning is a part of development in everyone’s brain.')
+    },
+    alt: ({ L }) =>
+      L(
+        '수상돌기에 늘어선 시냅스 가운데 신호가 드문 시냅스에 C1q와 C3 표지가 붙고, 미세아교세포가 돌기를 뻗어 표지가 붙은 시냅스를 삼키는 그림. 신호가 잦은 시냅스는 남는다.',
+        'Synapses line a dendrite. Those with rare signals are marked by C1q and C3, and a microglial cell extends its branches and swallows the marked synapses. Synapses with frequent signals remain.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
