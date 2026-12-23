@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSM의 판이 바뀔 때마다 같은 아이들의 진단명이 달라지는 과정</title>
+</head>
+<body>
+<noscript><img src="dsm-editions.png" alt="같은 놀이터의 같은 아이들을 DSM의 네 판으로 묶은 사진 네 장" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 1장 'DSM의 자폐, 40년의 변주'.
+ *
+ * 놀이터의 아이들은 끝까지 같은 자리에 있다. 진단편람의 새 판이 펼쳐질 때마다 바닥의 분필 선을 지우고
+ * 새 기준으로 다시 긋는다. 판마다 사진을 한 장씩 남기고, 마지막에 사진 네 장을 나란히 놓는다.
+ * 아이 A의 진단명을 따라가면 아이는 그대로인데 이름이 바뀌는 것이 보인다. 색은 진단명, 노란색은 지금 읽는 줄이다.
+ * 아이의 수와 자리는 설명을 위한 예다.
+ */
+(() => {
+  const { clamp, mix, phase, flash } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const GROUND = [98, 116, 119]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  // 바닥의 분필 색(밝은 색)과 이름표 글자 색(진한 색)
+  const NAME = {
+    infantile: { ko: '유아 자폐', en: 'Infantile autism', short: 'Infantile', chalk: [150, 228, 208], ink: [30, 116, 102] },
+    autistic: { ko: '자폐 장애', en: 'Autistic disorder', short: 'Autistic', chalk: [150, 228, 208], ink: [30, 116, 102] },
+    asperger: { ko: '아스퍼거 장애', en: "Asperger's disorder", short: "Asperger's", chalk: [178, 206, 252], ink: [66, 98, 154] },
+    nos: { ko: 'PDD-NOS', en: 'PDD-NOS', chalk: [232, 196, 246], ink: [128, 86, 148] },
+    asd: { ko: '자폐스펙트럼장애', en: 'Autism spectrum disorder', short: 'Autism spectrum', chalk: [255, 255, 250], ink: DEEP },
+  }
+
+  // 아이들의 자리. 앞의 열넷은 어느 판에선가 진단명을 받고, 나머지는 받지 않는다. 6번이 아이 A다.
+  const KIDS = [
+    [92, 208], [140, 180], [118, 252], [172, 226], [206, 270], [194, 172],
+    [262, 154], [336, 122], [384, 152], [322, 178],
+    [298, 262], [358, 250], [336, 304], [412, 278],
+    [58, 128], [120, 92], [196, 72], [452, 104], [482, 176], [470, 236], [492, 306], [40, 318],
+  ]
+  const A = 6
+  const all = Array.from({ length: 14 }, (_, i) => i)
+  const EDITIONS = [
+    { book: 'DSM-III', year: 1980, at: 4, end: 10, thick: 9, rings: [{ name: 'infantile', who: [0, 1, 2, 3], side: 90 }], a: null },
+    { book: 'DSM-IIIR', year: 1987, at: 10, end: 16, thick: 10, rings: [{ name: 'autistic', who: [0, 1, 2, 3, 4, 5, 6], side: 100 }], a: 'autistic' },
+    { book: 'DSM-IV', year: 1994, at: 16, end: 24.4, thick: 14, rings: [{ name: 'autistic', who: [0, 1, 2, 3, 4, 5], side: 100 }, { name: 'asperger', who: [6, 7, 8, 9], side: -72 }, { name: 'nos', who: [10, 11, 12, 13], side: 84 }], a: 'asperger' },
+    { book: 'DSM-5', year: 2013, at: 24.4, end: 30.4, thick: 15, rings: [{ name: 'asd', who: all, side: 88 }], a: 'asd' },
+  ]
+  for (const e of EDITIONS) {
+    const n = e.rings.length
+    const long = n > 1 ? 1.35 : 2
+    e.rings.forEach((r, i) => {
+      r.from = e.at + 1.7 + (long + 0.2) * i
+      r.to = r.from + long
+    })
+    e.shot = e.end - 1.1 // 사진을 찍는 때
+    e.named = (e.rings.find((r) => r.who.includes(A)) || e.rings[0]).to
+  }
+  const OUT = 30.4 // 사진 네 장을 펼치는 때
+  const END = 33
+
+  let P
+
+  /** 아이들을 둘러싸는 둥근 선. side(도) 쪽에서 시작해 한 바퀴 돈다. */
+  function around(points, r, side) {
+    const line = []
+    for (let i = 0; i <= 160; i++) {
+      const a = ((side + 14 + (360 * i) / 160) * Math.PI) / 180
+      const [ux, uy] = [Math.cos(a), Math.sin(a)]
+      const p = points.reduce((best, q) => (q[0] * ux + q[1] * uy > best[0] * ux + best[1] * uy ? q : best))
+      const wave = r + 0.9 * Math.sin(5 * a + side) + 0.6 * Math.sin(11 * a)
+      line.push([p[0] + wave * ux, p[1] + 1.12 * wave * uy])
+    }
+    // 모서리를 둥글게 다듬는다.
+    const even = spread(line, 160)
+    const soft = even.map((_, i) => {
+      let [x, y, sum] = [0, 0, 0]
+      for (let k = -13; k <= 13; k++) {
+        const q = even[(i + k + 160) % 160]
+        const f = 14 - Math.abs(k)
+        x += f * q[0]
+        y += f * q[1]
+        sum += f
+      }
+      return [x / sum, y / sum]
+    })
+    soft.push(soft[0])
+    const a = (side * Math.PI) / 180
+    const p = points.reduce((best, q) => (q[0] * Math.cos(a) + q[1] * Math.sin(a) > best[0] * Math.cos(a) + best[1] * Math.sin(a) ? q : best))
+    const goal = [p[0] + r * Math.cos(a), p[1] + 1.12 * r * Math.sin(a)]
+    const tag = soft.reduce((best, q) => (Math.hypot(q[0] - goal[0], q[1] - goal[1]) < Math.hypot(best[0] - goal[0], best[1] - goal[1]) ? q : best))
+    return { line: soft, tag }
+  }
+  /** 닫힌 선을 같은 간격의 점 n개로 다시 나눈다. */
+  function spread(line, n) {
+    const at = [0]
+    for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
+    const whole = at[at.length - 1]
+    let j = 1
+    return Array.from({ length: n }, (_, i) => {
+      const d = (whole * i) / n
+      while (at[j] < d) j++
+      const t = (d - at[j - 1]) / (at[j] - at[j - 1] || 1)
+      return [mix(line[j - 1][0], line[j][0], t), mix(line[j - 1][1], line[j][1], t)]
+    })
+  }
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 536 : 486
+    const yw = narrow ? 334 : 540
+    const yh = narrow ? 306 : 346
+    const tall = narrow ? 0.86 : 1.06 // 아이의 크기
+    const spot = KIDS.map(([x, y]) => (narrow ? [6 + 0.605 * x, 12 + 0.9 * y] : [x, y + 4]))
+    const mid = spot.map(([x, y]) => [x, y - 15 * tall])
+    for (const e of EDITIONS) for (const r of e.rings) Object.assign(r, around(r.who.map((i) => mid[i]), (r.name === 'asd' ? 39 : r.who.length > 4 ? 35 : 33) * (narrow ? 0.72 : 1), narrow && r.name === 'asperger' ? -52 : r.side))
+    const yard = { x: 8, y: 8, s: 1 }
+    const book = narrow ? { x: 14, y: 326, w: 176, h: 104 } : { x: 14, y: 364, w: 218, h: 112 }
+    const shelf = narrow ? { x: 200, y: 344, gap: 37, w: 31, h: 60 } : { x: 262, y: 374, gap: 71, w: 58, h: 82 }
+    // 사진이 처음 놓이는 자리와 마지막에 커지는 자리
+    const small = EDITIONS.map((_, i) => (narrow ? { x: 8 + 84.5 * i, y: 456, s: 80 / yw } : { x: 562, y: 26 + 116 * i, s: 146 / yw }))
+    const fs = narrow ? 162 / yw : 326 / yw
+    const fh = yh * fs
+    const rows = narrow ? [78, 78 + fh + 68] : [29, 29 + fh + 27]
+    const big = EDITIONS.map((_, i) => ({ x: narrow ? 9 + 170 * (i % 2) : 24 + 348 * (i % 2), y: rows[i >> 1], s: fs }))
+    P = { W, H, yw, yh, tall, spot, yard, book, shelf, small, big, narrow }
+  }
+
+  /* ---- 놀이터 ---- */
+
+  function kid(pen, x, y, s, time, seed) {
+    const bob = 0.8 * Math.sin(1.7 * time + 2.4 * seed)
+    pen.save()
+    pen.translate(x, y)
+    pen.fillStyle = 'rgba(24,38,40,0.28)'
+    pen.beginPath()
+    pen.ellipse(2 * s, 0, 10 * s, 3.4 * s, 0, 0, Math.PI * 2)
+    pen.fill()
+    pen.scale(s, s)
+    pen.fillStyle = '#f6f1e4'
+    pen.strokeStyle = 'rgba(38,56,58,0.55)'
+    pen.lineWidth = 0.9
+    for (const side of [-1, 1]) {
+      pen.beginPath()
+      pen.roundRect(side * 3 - 2, -9, 4, 9, 1.8)
+      pen.fill()
+      pen.stroke()
+    }
+    pen.translate(0, bob * 0.5)
+    for (const side of [-1, 1]) {
+      pen.save()
+      pen.translate(side * 5, -20)
+      pen.rotate(-side * (0.32 + 0.1 * Math.sin(1.3 * time + seed)))
+      pen.beginPath()
+      pen.roundRect(-1.7, 0, 3.4, 11, 1.7)
+      pen.fill()
+      pen.stroke()
+      pen.restore()
+    }
+    pen.beginPath()
+    pen.roundRect(-6, -22.5, 12, 15.5, [5, 5, 3, 3])
+    pen.fill()
+    pen.stroke()
+    pen.beginPath()
+    pen.arc(0, -28.5 + bob * 0.3, 6.6, 0, Math.PI * 2)
+    pen.fillStyle = '#f0d9c2'
+    pen.fill()
+    pen.stroke()
+    pen.beginPath()
+    pen.arc(0, -29 + bob * 0.3, 7, Math.PI * 0.93, Math.PI * 2.07)
+    pen.quadraticCurveTo(2, -33 + bob * 0.3, -6.8, -27.6 + bob * 0.3)
+    pen.fillStyle = '#5a4a42'
+    pen.fill()
+    pen.restore()
+  }
+
+  function scenery(pen) {
+    const { yw, yh, narrow } = P
+    const k = narrow ? 0.72 : 1
+    pen.fillStyle = rgba(GROUND, 1)
+    pen.fillRect(0, 0, yw, yh)
+    // 잔디와 나무
+    pen.fillStyle = '#8fae93'
+    pen.fillRect(0, 0, yw, 26 * k)
+    pen.fillStyle = '#c9d2cf'
+    pen.fillRect(0, 26 * k, yw, 3)
+    for (const [x, r] of [[26, 19], [58, 14], [yw - 30, 20]]) {
+      pen.fillStyle = '#6f957a'
+      pen.beginPath()
+      pen.arc(x * (x < 100 ? k : 1), 14 * k, r * k, 0, Math.PI * 2)
+      pen.arc(x * (x < 100 ? k : 1) + 12 * k, 20 * k, 0.7 * r * k, 0, Math.PI * 2)
+      pen.fill()
+    }
+    // 미끄럼틀
+    pen.save()
+    pen.translate(yw - (narrow ? 104 : 178), 0)
+    pen.scale(k, k)
+    pen.lineCap = 'round'
+    pen.strokeStyle = '#dfe5e3'
+    pen.lineWidth = 2.6
+    pen.beginPath()
+    for (const x of [0, 13]) {
+      pen.moveTo(x, 62)
+      pen.lineTo(x, 12)
+    }
+    for (const y of [24, 36, 48]) {
+      pen.moveTo(0, y)
+      pen.lineTo(13, y)
+    }
+    pen.stroke()
+    pen.strokeStyle = '#c98f6a'
+    pen.lineWidth = 8
+    pen.beginPath()
+    pen.moveTo(15, 22)
+    pen.bezierCurveTo(32, 26, 38, 56, 62, 60)
+    pen.stroke()
+    pen.restore()
+    // 모래 놀이터
+    pen.fillStyle = '#e0d2ae'
+    pen.strokeStyle = '#b49a72'
+    pen.lineWidth = 3
+    pen.beginPath()
+    pen.roundRect(12 * k, yh - 58 * k, 74 * k, 46 * k, 5)
+    pen.fill()
+    pen.stroke()
+    pen.lineCap = 'butt'
+  }
+
+  function chalkLine(pen, r, grown, alpha, unit) {
+    if (grown <= 0 || alpha <= 0) return
+    const color = NAME[r.name].chalk
+    const last = (r.line.length - 1) * grown
+    const trace = (dx, dy) => {
+      pen.beginPath()
+      for (let i = 0; i <= Math.floor(last); i++) pen[i ? 'lineTo' : 'moveTo'](r.line[i][0] + dx, r.line[i][1] + dy)
+      pen.stroke()
+    }
+    pen.lineJoin = 'round'
+    pen.lineCap = 'round'
+    if (grown >= 1) {
+      pen.fillStyle = rgba(color, 0.13 * alpha)
+      pen.beginPath()
+      r.line.forEach((p, i) => pen[i ? 'lineTo' : 'moveTo'](...p))
+      pen.fill()
+    }
+    pen.strokeStyle = rgba(color, 0.95 * alpha)
+    pen.lineWidth = 3.2 * unit
+    trace(0, 0)
+    pen.strokeStyle = rgba(color, 0.4 * alpha)
+    pen.lineWidth = 1.4 * unit
+    pen.setLineDash([7, 3, 2, 4])
+    trace(2.1 * unit, 1.2 * unit)
+    pen.setLineDash([])
+    pen.lineCap = 'butt'
+  }
+
+  function chalkTag(pen, r, alpha, view, size) {
+    if (alpha <= 0) return
+    const { ko, en, short, chalk } = NAME[r.name]
+    // 좁은 화면의 작은 사진에서는 이름표가 서로 겹치지 않게 조금 옮긴다.
+    const shift = (!P.narrow && r.name === 'asperger' && [0, -6]) || (P.narrow && size > 14 && { asperger: [34, -14], autistic: [-26, 0], infantile: [-6, -5] }[r.name]) || [0, 0]
+    const text = view.L(ko, (P.narrow && short) || en)
+    pen.font = `600 ${size}px ${view.font}`
+    pen.textAlign = 'center'
+    const w = pen.measureText(text).width + size * 0.8
+    const x = Math.max(w / 2 + 3, Math.min(P.yw - w / 2 - 3, r.tag[0] + shift[0]))
+    const y = Math.min(P.yh - size * 0.75, r.tag[1] + shift[1])
+    pen.globalAlpha = alpha
+    pen.fillStyle = rgba(GROUND, 1)
+    pen.beginPath()
+    pen.roundRect(x - w / 2, y - size * 0.72, w, size * 1.44, size * 0.4)
+    pen.fill()
+    pen.fillStyle = rgba(chalk, 1)
+    pen.fillText(text, x, y + size * 0.36)
+    pen.globalAlpha = 1
+  }
+
+  /** 놀이터 한 장면. time의 분필 선을 그린다. unit은 줄여 그릴 때 선이 너무 가늘어지지 않게 하는 배수다. */
+  function yard(pen, time, view, { tags = 1, unit = 1, size = 14 } = {}) {
+    scenery(pen)
+    let tip = null
+    for (const e of EDITIONS) {
+      if (time < e.at) continue
+      const next = EDITIONS[EDITIONS.indexOf(e) + 1]
+      const alpha = next ? 1 - phase(time, next.at + 0.7, next.at + 1.5) : 1
+      for (const r of e.rings) {
+        const grown = clamp((time - r.from) / (r.to - r.from))
+        chalkLine(pen, r, grown, alpha, unit)
+        if (grown > 0 && grown < 1) tip = { p: r.line[Math.floor(grown * (r.line.length - 1))], color: NAME[r.name].chalk }
+      }
+    }
+    const { spot, tall } = P
+    const order = spot.map((_, i) => i).sort((a, b) => spot[a][1] - spot[b][1])
+    for (const i of order) kid(pen, ...spot[i], tall, time, i)
+    for (const e of EDITIONS) {
+      if (time < e.at) continue
+      const next = EDITIONS[EDITIONS.indexOf(e) + 1]
+      const alpha = next ? 1 - phase(time, next.at + 0.7, next.at + 1.3) : 1
+      for (const r of e.rings) chalkTag(pen, r, tags * alpha * phase(time, r.to - 0.1, r.to + 0.3), view, size)
+    }
+    if (tip) {
+      pen.save()
+      pen.translate(...tip.p)
+      pen.rotate(-0.9)
+      pen.fillStyle = rgba(tip.color, 1)
+      pen.strokeStyle = 'rgba(38,56,58,0.5)'
+      pen.lineWidth = 0.8
+      pen.beginPath()
+      pen.roundRect(0, -3.6, 26, 7.2, 2.4)
+      pen.fill()
+      pen.stroke()
+      pen.restore()
+    }
+  }
+
+  /** 아이 A의 표시. named가 있으면 진단명도 함께 쓴다. */
+  function badge(pen, alpha, view, size, name, fresh = 0) {
+    if (alpha <= 0) return
+    const [x, y] = P.spot[A]
+    const top = y - 36 * P.tall
+    pen.globalAlpha = alpha
+    pen.font = `600 ${size}px ${view.font}`
+    const who = name === undefined ? 'A' : view.L('아이 A', 'Child A')
+    const what = name === undefined ? '' : name ? view.L(NAME[name].ko, NAME[name].en) : name === null ? view.L('진단명 없음', 'no diagnosis') : ''
+    const w1 = pen.measureText(who).width
+    const w2 = what ? pen.measureText(what).width + size * 0.6 : 0
+    const w = w1 + w2 + size * 0.9
+    const h = size * 1.5
+    const left = Math.max(3, Math.min(P.yw - w - 3, x - w * (what ? 0.74 : 0.5)))
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.moveTo(x - size * 0.32, top - 4)
+    pen.lineTo(x + size * 0.32, top - 4)
+    pen.lineTo(x, top + 1)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(left, top - 3 - h, w, h, size * 0.4)
+    pen.fill()
+    if (fresh > 0) {
+      pen.fillStyle = rgba(MARK, 0.75 * fresh)
+      pen.fill()
+    }
+    pen.textAlign = 'left'
+    pen.fillStyle = rgba(INK, 1)
+    const base = top - 3 - h / 2 + size * 0.36
+    pen.fillText(who, left + size * 0.45, base)
+    if (what) {
+      pen.fillStyle = name ? rgba(NAME[name].ink, 1) : rgba(INK, 0.62)
+      pen.fillText(what, left + size * 0.45 + w1 + size * 0.6, base)
+    }
+    pen.globalAlpha = 1
+  }
+
+  function card(pen, x, y, w, h, r = 2) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.24)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+    pen.fill()
+    pen.restore()
+  }
+
+  /* ---- 진단편람 ---- */
+
+  function closedBook(pen, e, x, y, w, h, view) {
+    const t = (e.thick * w) / 52
+    pen.save()
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.3)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 4
+    pen.fillStyle = '#26403f'
+    pen.beginPath()
+    pen.roundRect(x + t * 0.5, y + t * 0.5, w, h, 2)
+    pen.fill()
+    pen.restore()
+    // 옆면의 종이
+    pen.fillStyle = '#f7f5ee'
+    pen.beginPath()
+    pen.moveTo(x + w, y + 2)
+    pen.lineTo(x + w + t * 0.5 - 1, y + t * 0.5 + 2)
+    pen.lineTo(x + w + t * 0.5 - 1, y + h + t * 0.5 - 2)
+    pen.lineTo(x + 4 + t * 0.5, y + h + t * 0.5 - 2)
+    pen.lineTo(x + 2, y + h)
+    pen.lineTo(x + w, y + h)
+    pen.fill()
+    pen.fillStyle = rgba(DEEP, 1)
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 2)
+    pen.fill()
+    pen.fillStyle = 'rgba(255,255,255,0.16)'
+    pen.fillRect(x + 4, y, 1.4, h)
+    pen.fillStyle = '#fff'
+    pen.textAlign = 'center'
+    const size = w > 50 ? 12.5 : 11
+    pen.font = `600 ${size}px ${view.font}`
+    const [a, b] = e.book.split('-')
+    pen.fillText(a, x + w / 2 + 2, y + h * 0.36)
+    pen.fillText(b, x + w / 2 + 2, y + h * 0.36 + size * 1.2)
+    pen.font = `400 11px ${view.font}`
+    pen.fillStyle = 'rgba(255,255,255,0.85)'
+    pen.fillText(e.year, x + w / 2 + 2, y + h - 7)
+    pen.restore()
+  }
+
+  /** 책꽂이에서 나와 표지가 넘어가며 펼쳐지고, 사진을 찍은 뒤 닫혀 돌아간다. */
+  function drawBook(pen, e, i, time, view) {
+    const { book, shelf } = P
+    const last = i === EDITIONS.length - 1
+    const go = phase(time, e.at - 0.1, e.at + 0.55)
+    const back = last ? 0 : phase(time, e.end - 0.1, e.end + 0.6)
+    const open = phase(time, e.at + 0.55, e.at + 1.2) * (last ? 1 : 1 - phase(time, e.end - 0.7, e.end - 0.1))
+    const away = go * (1 - back)
+    const half = book.w / 2
+    if (open <= 0) {
+      const k = mix(1, book.h / shelf.h, away)
+      pen.save()
+      pen.translate(mix(shelf.x + shelf.gap * i, book.x + half, away), mix(shelf.y, book.y, away))
+      pen.scale(mix(1, half / shelf.w, away), k)
+      closedBook(pen, e, 0, 0, shelf.w, shelf.h, view)
+      pen.restore()
+      return
+    }
+    pen.save()
+    pen.translate(book.x + half, book.y)
+    page(pen, e, 1, time, view)
+    if (open < 0.5) {
+      pen.scale(1 - 2 * open, 1)
+      pen.scale(half / shelf.w, book.h / shelf.h)
+      closedBook(pen, e, 0, 0, shelf.w, shelf.h, view)
+    } else {
+      pen.scale(2 * open - 1, 1)
+      page(pen, e, -1, time, view)
+    }
+    pen.restore()
+  }
+  /** 펼친 책의 한 면. 왼쪽은 책 이름, 오른쪽은 이 판의 진단명 */
+  function page(pen, e, side, time, view) {
+    const { w, h } = P.book
+    const half = w / 2
+    pen.save()
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.3)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 4
+    pen.fillStyle = rgba(DEEP, 1)
+    pen.beginPath()
+    pen.roundRect(side < 0 ? -half : 0, 0, half, h, side < 0 ? [4, 0, 0, 4] : [0, 4, 4, 0])
+    pen.fill()
+    pen.restore()
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.moveTo(0, 8)
+    pen.quadraticCurveTo(side * half * 0.45, 0, side * (half - 5), 5)
+    pen.lineTo(side * (half - 5), h - 7)
+    pen.quadraticCurveTo(side * half * 0.45, h - 11, 0, h - 4)
+    pen.fill()
+    const shade = pen.createLinearGradient(0, 0, side * 22, 0)
+    shade.addColorStop(0, 'rgba(38,56,58,0.2)')
+    shade.addColorStop(1, 'rgba(38,56,58,0)')
+    pen.fillStyle = shade
+    pen.fill()
+    if (side < 0) {
+      pen.textAlign = 'center'
+      pen.fillStyle = rgba(INK, 1)
+      pen.font = `600 ${P.narrow ? 15 : 18}px ${view.font}`
+      pen.fillText(e.book, -half / 2 - 1, h * 0.46)
+      pen.font = `400 13px ${view.font}`
+      pen.fillStyle = rgba(INK, 0.75)
+      pen.fillText(view.L(`${e.year}년`, `${e.year}`), -half / 2 - 1, h * 0.46 + 20)
+      pen.restore()
+      return
+    }
+    const n = e.rings.length
+    const size = n > 1 && view.lang === 'en' ? 11 : P.narrow ? 11.5 : 13
+    const step = size + 3
+    const words = e.rings.map((r) => lines(view.L(NAME[r.name].ko, NAME[r.name].en)))
+    const gap = view.lang === 'en' ? 7 : 11
+    let y = h / 2 + 1 - (words.reduce((sum, t) => sum + t.length * step, 0) + gap * (n - 1)) / 2
+    pen.textAlign = 'left'
+    e.rings.forEach((r, i) => {
+      const tall = words[i].length * step
+      const read = phase(time, r.from - 0.6, r.from - 0.1) * (1 - phase(time, r.to, r.to + 0.5))
+      if (read > 0) {
+        pen.fillStyle = rgba(MARK, 0.85 * read)
+        pen.fillRect(8, y - 2, (half - 20) * read, tall + 3)
+      }
+      pen.font = `600 ${size}px ${view.font}`
+      pen.fillStyle = rgba(NAME[r.name].ink, 1)
+      words[i].forEach((t, k) => pen.fillText(t, 12, y + size * 0.92 + step * k))
+      y += tall + gap
+    })
+    if (n === 1) {
+      pen.fillStyle = rgba(INK, 0.2)
+      for (const [cy, f] of [[17, 1], [25, 0.8], [h - 29, 1], [h - 21, 0.6]]) pen.fillRect(12, cy, (half - 34) * f, 2.4)
+    }
+    pen.restore()
+  }
+  /** 책의 한 면에 넣기 위해 긴 이름을 두 줄로 나눈다. */
+  function lines(text) {
+    if (text === '자폐스펙트럼장애') return ['자폐', '스펙트럼장애']
+    return /[a-z]/.test(text) ? text.split(' ') : [text]
+  }
+
+  /* ---- 사진 ---- */
+
+  function photo(pen, i, time, view) {
+    const e = EDITIONS[i]
+    if (time < e.shot) return
+    const fly = phase(time, e.shot + 0.15, e.shot + 0.95)
+    const grow = phase(time, OUT + 0.08 * i, OUT + 1.3 + 0.08 * i)
+    const [a, b, c] = [P.yard, P.small[i], P.big[i]]
+    const s = Math.exp(mix(mix(Math.log(a.s), Math.log(b.s), fly), Math.log(c.s), grow))
+    const x = mix(mix(a.x, b.x, fly), c.x, grow)
+    const y = mix(mix(a.y, b.y, fly), c.y, grow)
+    const w = P.yw * s
+    const h = P.yh * s
+    const edge = 3 * fly
+    card(pen, x - edge, y - edge, w + 2 * edge, h + 2 * edge)
+    pen.save()
+    pen.beginPath()
+    pen.rect(x, y, w, h)
+    pen.clip()
+    pen.translate(x, y)
+    pen.scale(s, s)
+    const size = Math.max(14, 11.5 / s)
+    yard(pen, e.shot, view, { tags: grow > 0 ? grow : 1 - phase(fly, 0, 0.5), unit: Math.min(2, Math.max(1, 0.75 / s)), size: grow > 0 ? size : 14 })
+    if (grow > 0) badge(pen, grow, view, Math.max(13, 11.5 / s))
+    pen.restore()
+    // 사진 위의 이름
+    const show = phase(time, e.shot + 0.7, e.shot + 1)
+    pen.textAlign = 'left'
+    pen.globalAlpha = show
+    pen.fillStyle = rgba(INK, 1)
+    pen.font = `600 ${mix(P.narrow ? 11 : 12, 13, grow)}px ${view.font}`
+    const label = P.narrow && grow < 0.5 ? e.book : `${e.book}  ${e.year}`
+    pen.fillText(label, x - 1, y - 7)
+    if (grow > 0) {
+      const name = e.a ? view.L(NAME[e.a].ko, NAME[e.a].en) : view.L('진단명 없음', 'no diagnosis')
+      pen.globalAlpha = grow
+      pen.font = `600 ${P.narrow ? 11.5 : 12.5}px ${view.font}`
+      const who = P.narrow ? 'A: ' : view.L('아이 A: ', 'Child A: ')
+      const ww = pen.measureText(who).width
+      const full = ww + pen.measureText(name).width
+      const tx = P.narrow ? x - 1 : x + w - full + 1
+      const ty = P.narrow ? y + h + 17 : y - 7
+      pen.fillText(who, tx, ty)
+      pen.fillStyle = e.a ? rgba(NAME[e.a].ink, 1) : rgba(INK, 0.66)
+      pen.fillText(name, tx + ww, ty)
+    }
+    pen.globalAlpha = 1
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, yw, yh } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const stay = 1 - phase(time, OUT - 0.1, OUT + 0.6)
+    if (stay > 0) {
+      pen.save()
+      pen.globalAlpha = stay
+      card(pen, P.yard.x, P.yard.y, yw, yh)
+      pen.beginPath()
+      pen.rect(P.yard.x, P.yard.y, yw, yh)
+      pen.clip()
+      pen.translate(P.yard.x, P.yard.y)
+      yard(pen, time, view, { size: P.narrow ? 12 : 14 })
+      let name
+      let fresh = 0
+      if (time >= EDITIONS[0].named) {
+        const past = EDITIONS.filter((e) => time >= e.named)
+        name = past[past.length - 1].a
+        fresh = flash(time, past[past.length - 1].named, 1.6)
+      } else name = ''
+      badge(pen, phase(time, 1.4, 1.9), view, P.narrow ? 11.5 : 13, name, fresh)
+      pen.restore()
+      if (stay < 1) {
+        pen.fillStyle = `rgba(233,238,238,${1 - stay})`
+        pen.fillRect(0, 0, W, H)
+      }
+      pen.globalAlpha = 1
+      EDITIONS.forEach((e, i) => drawBook(pen, e, i, time, view))
+    }
+    // 찰칵
+    for (const e of EDITIONS) {
+      const f = flash(time, e.shot, 0.5)
+      if (f > 0.02 && time < e.shot + 1) {
+        pen.fillStyle = `rgba(255,255,255,${0.75 * f})`
+        pen.fillRect(P.yard.x, P.yard.y, yw, yh)
+      }
+    }
+    EDITIONS.forEach((_, i) => photo(pen, i, time, view))
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 536] : [722, 486]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < EDITIONS[0].at) return L('놀이터의 아이들은 그대로 두고 진단 기준만 네 번 바꾸어 본다. 아이 A가 받는 진단명을 따라가 보자.', 'The children in this playground stay the same while the diagnostic criteria change four times. Follow the name given to child A.')
+      if (time < EDITIONS[1].at) return L('1980년 DSM-III에서 ‘유아 자폐’가 처음으로 공식 진단명이 되었다. 아이 A는 이 기준에 들지 않는다.', 'In 1980, DSM-III made “infantile autism” an official diagnosis for the first time. Child A does not meet these criteria.')
+      if (time < EDITIONS[2].at) return L('1987년 DSM-IIIR에서 자폐의 기준이 넓어졌다. 이제 아이 A도 자폐 장애라는 진단명을 받는다.', 'In 1987, DSM-IIIR widened the criteria. Child A now receives a diagnosis of autistic disorder.')
+      if (time < EDITIONS[3].at) return L('1994년 DSM-IV에 아스퍼거 장애가 더해졌다. 언어 발달이 유지된 아이 A의 진단명은 아스퍼거 장애로 바뀐다. 어느 기준도 모두 채우지 않는 아이들은 PDD-NOS로 묶인다.', "In 1994, DSM-IV added Asperger's disorder. Child A, whose language developed as expected, now gets this name. Children who do not fully meet either set of criteria are grouped as PDD-NOS.")
+      if (time < OUT) return L('2013년 DSM-5는 세 진단명을 자폐스펙트럼장애 하나로 합쳤다. 아이 A의 진단명이 다시 바뀐다.', 'In 2013, DSM-5 merged the three names into one, autism spectrum disorder. The name given to child A changes again.')
+      return L('네 장의 사진 속 아이들은 모두 같다. 달라진 것은 진단명과 그 범위다. 아이들의 수와 자리는 설명을 위한 예다.', 'The children in all four pictures are the same. What changed is the name and how far it reaches. The number and positions of the children are only an example.')
+    },
+    alt: ({ L }) => L('같은 놀이터의 같은 아이들을 DSM-III, DSM-IIIR, DSM-IV, DSM-5의 기준으로 차례로 묶는 그림. 판이 바뀔 때마다 바닥의 분필 선이 다시 그어지고 아이 A의 진단명이 바뀐다.', 'The same children in the same playground, grouped in turn by the criteria of DSM-III, DSM-IIIR, DSM-IV and DSM-5. With each edition the chalk lines are redrawn and the diagnosis given to child A changes.'),
+  })
+})()
+</script>
+</body>
+</html>
