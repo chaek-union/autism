@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>두 코호트에서 갈리는 유전자와 뉴런이 자라는 시기</title>
+</head>
+<body>
+<noscript><img src="two-cohort-genes.png" alt="발달 지연 우세 유전자의 RNA는 이동하는 어린 뉴런에, 자폐 우세 유전자의 RNA는 성숙하는 뉴런에 많다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 19장. 자폐 우세 유전자와 발달 지연 우세 유전자 (Fu et al. 2022).
+ *
+ * 위쪽: 유전자마다 두 코호트에서 나온 신생변이의 수를 1만 명당으로 바꾸어 사람 그림으로 센다.
+ * 수는 논문의 Supplementary Table 15(단백질이 잘리는 변이와 영향이 큰 과오 변이)이고,
+ * 참여자는 자폐 코호트 15,036명, 발달 지연 코호트 31,058명이다. 사람 그림의 수는 반올림한 값이다.
+ *
+ * 아래쪽: 태아의 대뇌피질에서 전구세포가 나뉘고, 새 뉴런이 바깥쪽으로 올라가고, 가지를 뻗는다.
+ * 세포 안의 물결 모양 가닥은 유전자가 켜져 나온 RNA다. 가닥의 수는 논문의 방향만 옮긴 것이다.
+ * 두 묶음 모두 전구세포보다 뉴런에 많고, 발달 지연 우세는 덜 자란 뉴런에, 자폐 우세는 성숙하는 뉴런에 많다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const SOFT = [92, 108, 110]
+  const ASD = [150, 112, 168]
+  const ASD_INK = [118, 78, 140]
+  const DD = [92, 126, 178]
+  const DD_INK = [58, 92, 146]
+  const CELL = [196, 214, 208]
+  const EDGE = [104, 140, 134]
+  const NUC = [232, 240, 237]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const PEOPLE = { asd: 15036, dd: 31058 }
+  // [유전자, 자폐 코호트의 신생변이, 발달 지연 코호트의 신생변이]
+  const GENES = [
+    [['CHD8', 28, 22], ['ASH1L', 12, 10], ['ANK2', 6, 5]],
+    [['ARID1B', 9, 132], ['ANKRD11', 4, 121], ['KMT2D', 0, 54]],
+  ]
+  const per = (n, of) => Math.round((n / of) * 10000)
+  // 세 시기의 RNA 가닥 수: [발달 지연 우세, 자폐 우세]
+  const STRANDS = [[5, 2], [10, 4], [6, 13]]
+
+  // 시각(초)
+  const COUNT = [1.6, 8.4] // 유전자 여섯 개를 차례로 센다
+  const GROUPED = 9
+  const CORTEX = 11
+  const RNA1 = [12.4, 14]
+  const DIVIDE = [15, 16.8]
+  const CLIMB = [16.8, 20]
+  const RNA2 = [20, 21.6]
+  const SETTLE = [22.8, 25]
+  const GROW = [24.4, 27]
+  const RNA3 = [26.6, 28.4]
+  const DONE = 29.6
+  const END = 33
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const cards = narrow ? [[8, 34, 334], [8, 172, 334]] : [[8, 34, 262], [278, 34, 436]]
+    const H = narrow ? 724 : 484
+    // 피질: 바깥 표면과 안쪽 표면, 세 시기의 세포 자리
+    const ground = H - 40
+    const field = narrow ? [8, 308, 334] : [8, 172, 706]
+    const at = narrow ? [[58, ground - 62], [172, ground - 160], [276, ground - 204]] : [[120, ground - 58], [360, ground - 122], [600, ground - 152]]
+    const roof = narrow ? [ground - 160, ground - 304] : [ground - 142, ground - 262]
+    const R = narrow ? [29, 31, 35] : [31, 33, 38]
+    P = { W, H, narrow, cards, ground, field, at, roof, R, pitch: narrow ? 4.15 : 5.05, font: view.font }
+  }
+  /** 유전자 카드의 자리. 셀 때는 크게 보이고, 피질이 나올 때 위로 올라간다. */
+  const START = [[23, 42, 1.5], [23, 250, 1.5]]
+  const START_NARROW = [[8, 90, 1], [8, 290, 1]]
+  const surface = (x) => {
+    const [fx, , fw] = P.field
+    const u = clamp((x - fx) / fw)
+    return mix(P.roof[0], P.roof[1], u * u * (3 - 2 * u) * 0.5 + u * 0.5)
+  }
+
+  /* ---- 그리는 도구 ---- */
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, color, alpha) {
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y - 5.2, 0.386 * P.pitch, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 0.426 * P.pitch, y - 2.7, 0.852 * P.pitch, 7.4, [1.9, 1.9, 0.6, 0.6])
+    pen.fill()
+  }
+  /** RNA 한 가닥. 물결 모양의 짧은 줄이다. */
+  function strand(pen, x, y, turn, color, alpha) {
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(turn)
+    pen.strokeStyle = rgba(color, alpha)
+    pen.lineWidth = 2.1
+    pen.lineCap = 'round'
+    pen.beginPath()
+    for (let i = 0; i <= 12; i++) {
+      const u = i / 12
+      const px = -5.2 + 10.4 * u
+      const py = 1.7 * Math.sin(u * Math.PI * 3)
+      i ? pen.lineTo(px, py) : pen.moveTo(px, py)
+    }
+    pen.stroke()
+    pen.restore()
+  }
+
+  /** 세포 안에서 가닥이 놓일 자리. 핵과 겹치지 않게 고르게 흩는다. */
+  const seats = STRANDS.map(([a, b], k) => {
+    const n = a + b
+    const random = seeded(70 + k)
+    const kinds = Array.from({ length: n }, (_, i) => (i < a ? 0 : 1))
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]] }
+    const inner = Math.round(n * 0.36)
+    return kinds.map((kind, i) => {
+      const ring = i < inner ? 0 : 1
+      const m = ring ? n - inner : inner
+      const angle = ((ring ? i - inner : i) / m) * Math.PI * 2 + (ring ? 0.2 : 0.6)
+      return { kind, angle, far: ring ? 0.81 : 0.53, turn: angle + Math.PI / 2 + 0.5 * (random() - 0.5), at: i / n }
+    })
+  })
+
+  /** 매끄러운 돌기. 굵기가 끝으로 갈수록 가늘어진다. */
+  function limb(pen, points, w0, w1, color) {
+    pen.strokeStyle = color
+    pen.lineCap = 'round'
+    pen.lineJoin = 'round'
+    for (let i = 1; i < points.length; i++) {
+      pen.lineWidth = mix(w0, w1, i / (points.length - 1))
+      pen.beginPath()
+      pen.moveTo(...points[i - 1])
+      pen.lineTo(...points[i])
+      pen.stroke()
+    }
+  }
+  const curve = (a, b, c, u, n = 16) => {
+    const out = []
+    for (let i = 0; i <= n; i++) {
+      const t = (u * i) / n
+      out.push([(1 - t) ** 2 * a[0] + 2 * t * (1 - t) * b[0] + t * t * c[0], (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * b[1] + t * t * c[1]])
+    }
+    return out
+  }
+
+  function soma(pen, x, y, rx, ry, alpha, split = 0) {
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.fillStyle = rgba(CELL, 1)
+    pen.strokeStyle = rgba(EDGE, 1)
+    pen.lineWidth = 1.4
+    pen.beginPath()
+    pen.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
+    pen.fill()
+    pen.stroke()
+    pen.fillStyle = rgba(NUC, 1)
+    pen.strokeStyle = rgba(EDGE, 0.75)
+    pen.lineWidth = 1
+    for (const d of split > 0 ? [-1, 1] : [0]) {
+      pen.beginPath()
+      pen.arc(x + d * split * 9, y, 10.5 - 1.5 * split, 0, Math.PI * 2)
+      pen.fill()
+      pen.stroke()
+    }
+    pen.restore()
+  }
+  /** 핵에서 나와 세포 안에 퍼지는 RNA */
+  function rna(pen, k, x, y, rx, ry, time, [a, b], alpha = 1) {
+    seats[k].forEach((s) => {
+      const t0 = mix(a, b - 0.6, s.at)
+      const go = phase(time, t0, t0 + 0.7)
+      if (go <= 0) return
+      const far = mix(0.2, s.far, go)
+      const sway = 0.05 * Math.sin(time * 1.3 + s.angle * 3)
+      strand(pen, x + Math.cos(s.angle + sway) * rx * far, y + Math.sin(s.angle + sway) * ry * far, s.turn, s.kind ? ASD : DD, alpha * clamp(go * 1.6))
+    })
+  }
+
+  /* ---- 장면 ---- */
+
+  function counts(pen, time, { L, narrow }) {
+    const slot = (COUNT[1] - COUNT[0]) / 6
+    const grouped = phase(time, GROUPED, GROUPED + 0.6)
+    GENES.forEach((list, side) => {
+      const [cx, cy, bw] = P.cards[side]
+      const [sx, sy, ss] = (narrow ? START_NARROW : START)[side]
+      const from = CORTEX - 1.3 + 0.6 * side
+      const over = phase(time, from, from + 0.7)
+      const up = phase(time, from + 0.2, from + 1)
+      const bx = 0
+      const by = 0
+      pen.save()
+      pen.translate(mix(sx, cx, over), mix(sy, cy, up))
+      pen.scale(mix(ss, 1, over), mix(ss, 1, over))
+      const on = phase(time, 0.3, 0.9)
+      pen.fillStyle = `rgba(255,255,255,${0.66 * on})`
+      pen.beginPath()
+      pen.roundRect(bx, by, bw, 128, 8)
+      pen.fill()
+      const color = side ? DD_INK : ASD_INK
+      text(pen, bx + 12, by + 21, side ? L('발달 지연 우세 유전자 82개', '82 developmental-delay-predominant genes') : L('자폐 우세 유전자 36개', '36 autism-predominant genes'), grouped, { size: 13.5, weight: 600, color })
+      const axis = bx + 66 + (side ? 8 : 20) * P.pitch + 16
+      const heads = on * phase(time, 0.8, 1.4)
+      text(pen, axis - 7, by + 41, L('자폐', 'Autism'), heads, { size: 11.5, align: 'right', color: ASD_INK })
+      text(pen, axis + 7, by + 41, L('발달 지연', 'Dev. delay'), heads, { size: 11.5, color: DD_INK })
+      pen.strokeStyle = rgba(SOFT, 0.4 * heads)
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.moveTo(axis, by + 32)
+      pen.lineTo(axis, by + 120)
+      pen.stroke()
+      list.forEach(([name, a, d], i) => {
+        const y = by + 61 + 24 * i
+        const t0 = COUNT[0] + slot * (side * 3 + i)
+        const go = clamp((time - t0) / (slot * 0.85))
+        const label = phase(time, t0 - 0.25, t0 + 0.05)
+        const now = label * (1 - phase(time, t0 + slot - 0.2, t0 + slot + 0.1))
+        if (now > 0) {
+          pen.fillStyle = rgba(MARK, 0.42 * now)
+          pen.beginPath()
+          pen.roundRect(bx + 5, y - 11, bw - 10, 22, 5)
+          pen.fill()
+        }
+        text(pen, bx + 12, y + 4, name, label, { size: 12.5, weight: 600 })
+        const na = per(a, PEOPLE.asd)
+        const nd = per(d, PEOPLE.dd)
+        const most = Math.max(na, nd)
+        for (let k = 0; k < most * go; k++) {
+          const pop = clamp(most * go - k)
+          if (k < na) person(pen, axis - 7 - k * P.pitch, y, ASD, pop)
+          if (k < nd) person(pen, axis + 7 + k * P.pitch, y, DD, pop)
+        }
+        const told = phase(time, t0 + slot * 0.8, t0 + slot)
+        const edgeA = axis - 7 - Math.max(0, na - 0.4) * P.pitch - 3
+        const edgeD = axis + 7 + Math.max(0, nd - 0.4) * P.pitch + 3
+        text(pen, edgeA, y + 4, String(na), told, { size: 11.5, weight: 600, align: 'right', color: ASD_INK })
+        text(pen, edgeD, y + 4, String(nd), told, { size: 11.5, weight: 600, color: DD_INK })
+      })
+      pen.restore()
+    })
+    text(pen, 10, 22, L('1만 명 가운데 그 유전자에 신생변이가 있는 사람 수', narrow ? 'De novo variants per 10,000 people, by cohort' : 'De novo variants in each gene per 10,000 people, in two cohorts'), phase(time, 0.3, 0.9), { size: 13, weight: 600 })
+  }
+
+  function cortex(pen, time, view) {
+    const { L, narrow } = view
+    const on = phase(time, CORTEX, CORTEX + 0.8)
+    if (on <= 0) return
+    const { at, R, ground, field, W } = P
+    const [fx, , fw] = field
+    pen.save()
+    pen.globalAlpha = on
+    // 피질의 단면. 시간이 지나며 두꺼워진다.
+    pen.beginPath()
+    pen.moveTo(fx, ground)
+    for (let x = fx; x <= fx + fw; x += 6) pen.lineTo(x, surface(x))
+    pen.lineTo(fx + fw, ground)
+    pen.closePath()
+    const wash = pen.createLinearGradient(0, P.roof[1], 0, ground)
+    wash.addColorStop(0, '#f8f5ee')
+    wash.addColorStop(1, '#eae7dc')
+    pen.fillStyle = wash
+    pen.fill()
+    pen.save()
+    pen.clip()
+    // 세로로 뻗은 전구세포의 긴 돌기. 뉴런이 이것을 타고 올라간다.
+    pen.strokeStyle = 'rgba(104,140,134,0.17)'
+    pen.lineWidth = 1.5
+    const random = seeded(8)
+    for (let x = fx + 12; x < fx + fw; x += narrow ? 23 : 26) {
+      const px = x + 7 * (random() - 0.5)
+      if (at.some(([ax]) => Math.abs(ax - px) < 11)) continue
+      pen.beginPath()
+      pen.moveTo(px, ground)
+      pen.lineTo(px + 3 * (random() - 0.5), P.roof[1] - 20)
+      pen.stroke()
+    }
+    pen.restore()
+    pen.strokeStyle = 'rgba(120,112,92,0.55)'
+    pen.lineWidth = 1.6
+    pen.beginPath()
+    for (let x = fx; x <= fx + fw; x += 6) x === fx ? pen.moveTo(x, surface(x)) : pen.lineTo(x, surface(x))
+    pen.stroke()
+    pen.beginPath()
+    pen.moveTo(fx, ground)
+    pen.lineTo(fx + fw, ground)
+    pen.stroke()
+    pen.restore()
+
+    text(pen, fx + 6, surface(fx) - (narrow ? 26 : 12), L('태아의 대뇌피질', 'Fetal cortex'), on, { size: 13, weight: 600 })
+    text(pen, fx + fw - 4, surface(fx + fw) + (narrow ? -7 : 16), L('뇌의 바깥쪽', 'Outer surface'), on, { size: 11.5, align: 'right', color: SOFT })
+    // 시간의 방향
+    pen.strokeStyle = rgba(SOFT, on)
+    pen.lineWidth = 1.3
+    pen.beginPath()
+    const ty = ground + 28
+    const tx0 = fx + (narrow ? 34 : 40)
+    pen.moveTo(tx0, ty - 4)
+    pen.lineTo(fx + fw - 4, ty - 4)
+    pen.lineTo(fx + fw - 10, ty - 7.5)
+    pen.moveTo(fx + fw - 4, ty - 4)
+    pen.lineTo(fx + fw - 10, ty - 0.5)
+    pen.stroke()
+    text(pen, fx + 2, ty, L('시간', 'Time'), on, { size: 12, weight: 600, color: SOFT })
+
+    const names = [L('전구세포', 'Progenitor cell'), L('이동하는 어린 뉴런', narrow ? 'Migrating neuron' : 'Young neuron migrating'), L('성숙하는 뉴런', narrow ? 'Maturing' : 'Maturing neuron')]
+    const nameAt = [phase(time, CORTEX + 0.4, CORTEX + 1), phase(time, CLIMB[1] - 1, CLIMB[1] - 0.3), phase(time, GROW[0], GROW[0] + 0.7)]
+    names.forEach((n, k) => text(pen, at[k][0], ground + 15, n, nameAt[k], { size: 12.5, weight: 600, align: 'center' }))
+
+    // 1. 전구세포: 안쪽 표면에 붙어 있고 긴 돌기가 바깥 표면에 닿는다.
+    const [x1, y1] = at[0]
+    const body = rgba(CELL, on)
+    const rim = rgba(EDGE, on)
+    const fiber = (x, y, r, alpha) => {
+      for (const [w, c] of [[2.6, EDGE], [0, CELL]]) {
+        limb(pen, [[x, y - r + 3], [x, y - r - 12], [x, surface(x) + 4]], 7 + w, 3 + w, rgba(c, alpha))
+        limb(pen, [[x, y + r - 3], [x, ground - 7]], 9 + w, 11 + w, rgba(c, alpha))
+      }
+    }
+    fiber(x1, y1, R[0], on)
+    const swell = phase(time, DIVIDE[0], DIVIDE[0] + 0.9) * (1 - phase(time, DIVIDE[1] - 0.4, DIVIDE[1] + 0.2))
+    soma(pen, x1, y1, R[0] * (1 + 0.28 * swell), R[0], on, swell)
+    rna(pen, 0, x1, y1, R[0] * (1 + 0.28 * swell), R[0], time, RNA1)
+
+    // 2. 나뉘어 나온 새 뉴런이 긴 돌기를 타고 올라간다.
+    const born = phase(time, DIVIDE[1] - 0.5, DIVIDE[1])
+    if (born > 0) {
+      const [x2, y2] = at[1]
+      const e = phase(time, ...CLIMB)
+      const path = curve([x1 + R[0] * 1.1, y1], [mix(x1, x2, 0.72), ground - 38], [x2, y2], 1, 60)
+      const here = path[Math.round(60 * e)]
+      const trail = path.slice(0, Math.round(60 * e) + 1)
+      pen.strokeStyle = rgba(EDGE, 0.6)
+      pen.lineWidth = 1.6
+      pen.setLineDash([2, 5])
+      pen.beginPath()
+      trail.forEach((p, i) => (i ? pen.lineTo(...p) : pen.moveTo(...p)))
+      pen.stroke()
+      pen.setLineDash([])
+      const size = mix(0.45, 1, phase(time, DIVIDE[1] - 0.4, CLIMB[1] - 0.6)) * R[1]
+      const lead = phase(time, CLIMB[0] + 0.6, CLIMB[1])
+      const [hx, hy] = here
+      // 올라타는 돌기
+      pen.strokeStyle = rgba(EDGE, 0.42 * lead)
+      pen.lineWidth = 2.6
+      pen.beginPath()
+      pen.moveTo(x2 + size * 1.02 + 2, ground)
+      pen.lineTo(x2 + size * 1.02 + 2, surface(x2 + size))
+      pen.stroke()
+      for (const [w, c] of [[2.6, EDGE], [0, CELL]]) {
+        limb(pen, curve([hx, hy - size + 3], [hx + 2, hy - size - 16], [hx + 12, hy - size - (narrow ? 30 : 34)], Math.max(0.02, lead)), 9 + w, 2.4 + w, rgba(c, born))
+        limb(pen, curve([hx, hy + size - 3], [hx - 1, hy + size + 12], [hx - 5, hy + size + 28], Math.max(0.02, lead)), 6 + w, 1.8 + w, rgba(c, born))
+      }
+      soma(pen, hx, hy, size * 0.94, size * 1.04, born)
+      rna(pen, 1, hx, hy, size * 0.94, size * 1.04, time, RNA2)
+    }
+
+    // 3. 자리를 잡고 가지와 축삭을 뻗는다.
+    const settle = phase(time, ...SETTLE)
+    if (time > SETTLE[0]) {
+      const [x2, y2] = at[1]
+      const [x3, y3] = at[2]
+      const path = curve([x2 + R[1], y2 - 6], [mix(x2, x3, 0.6), y2 - 14], [x3, y3], 1, 60)
+      const n = Math.round(60 * settle)
+      const [hx, hy] = path[n]
+      pen.strokeStyle = rgba(EDGE, 0.6)
+      pen.lineWidth = 1.6
+      pen.setLineDash([2, 5])
+      pen.beginPath()
+      path.slice(0, n + 1).forEach((p, i) => (i ? pen.lineTo(...p) : pen.moveTo(...p)))
+      pen.stroke()
+      pen.setLineDash([])
+      const r = R[2] * mix(0.8, 1, settle)
+      const g = phase(time, ...GROW)
+      const s = narrow ? 0.8 : 1
+      if (g > 0) {
+        const top = surface(hx) + 5
+        const arms = [
+          [[hx, hy - r + 4], [hx, mix(hy - r, top, 0.5)], [hx, top + 6], 10, 4],
+          [[hx - 1, mix(hy - r, top, 0.55)], [hx - 14 * s, mix(hy - r, top, 0.8)], [hx - 30 * s, top + 4], 4, 1.8],
+          [[hx + 1, mix(hy - r, top, 0.45)], [hx + 14 * s, mix(hy - r, top, 0.75)], [hx + 28 * s, top + 3], 4, 1.8],
+          [[hx - r + 5, hy + 8], [hx - r - 16 * s, hy + 12], [hx - r - 32 * s, hy + 30], 7, 2],
+          [[hx - r - 12 * s, hy + 13], [hx - r - 24 * s, hy + 8], [hx - r - 38 * s, hy + 9], 3.4, 1.6],
+          [[hx + r - 5, hy + 8], [hx + r + 12 * s, hy + 12], [hx + r + 24 * s, hy + 32], 7, 2],
+          [[hx + r + 9 * s, hy + 13], [hx + r + 18 * s, hy + 8], [hx + r + 30 * s, hy + 6], 3.4, 1.6],
+          [[hx, hy + r - 3], [hx + 2, hy + r + 40], [hx - 8, ground - 14], 4, 2.4],
+        ]
+        for (const [w, c] of [[2.4, EDGE], [0, CELL]]) arms.forEach(([a, b, d, w0, w1], m) => {
+          // 곁가지(1, 2, 4, 6)는 줄기가 자란 뒤에 나온다.
+          const reach = [1, 2, 4, 6].includes(m) ? clamp((g - 0.55) / 0.45) : clamp(g / 0.75)
+          if (reach > 0) limb(pen, curve(a, b, d, reach), w0 + w, w1 + w, rgba(c, 1))
+        })
+        // 가지에 돋은 작은 가시. 다른 뉴런과 만나는 자리다.
+        const spine = phase(time, GROW[1] - 0.8, GROW[1] + 0.2)
+        if (spine > 0) arms.slice(0, 7).forEach(([a, b, d], m) => {
+          const line = curve(a, b, d, 1, 10)
+          for (let i = m ? 3 : 4; i < 10; i += 2) {
+            const [px, py] = line[i]
+            const [qx, qy] = line[i + 1]
+            const len = Math.hypot(qx - px, qy - py) || 1
+            for (const d2 of [-1, 1]) {
+              const nx = (-(qy - py) / len) * d2
+              const ny = ((qx - px) / len) * d2
+              pen.fillStyle = rgba(EDGE, spine)
+              pen.beginPath()
+              pen.arc(px + nx * (m ? 3.6 : 6), py + ny * (m ? 3.6 : 6), 1.5, 0, Math.PI * 2)
+              pen.fill()
+            }
+          }
+        })
+      }
+      soma(pen, hx, hy, r, r, 1)
+      rna(pen, 2, hx, hy, r, r, time, RNA3)
+    }
+
+    // 물결 가닥의 이름
+    const key = phase(time, RNA1[0], RNA1[0] + 0.7)
+    const kx = narrow ? 14 : W - 268
+    const ky = narrow ? P.field[1] + 14 : ground - 32
+    if (narrow) {
+      strand(pen, kx + 8, ky - 4, -0.2, DD, key)
+      text(pen, kx + 20, ky, L('발달 지연 우세 유전자의 RNA', 'RNA from delay-predominant genes'), key, { size: 11.5, color: DD_INK })
+      strand(pen, kx + 8, ky + 13, -0.2, ASD, key)
+      text(pen, kx + 20, ky + 17, L('자폐 우세 유전자의 RNA', 'RNA from autism-predominant genes'), key, { size: 11.5, color: ASD_INK })
+    } else {
+      const lx = 172
+      const ly = P.field[1] + 22
+      strand(pen, lx + 8, ly - 4, -0.2, DD, key)
+      text(pen, lx + 22, ly, L('발달 지연 우세 유전자에서 나온 RNA', 'RNA from developmental-delay-predominant genes'), key, { size: 12, color: DD_INK })
+      strand(pen, lx + 8, ly + 14, -0.2, ASD, key)
+      text(pen, lx + 22, ly + 18, L('자폐 우세 유전자에서 나온 RNA', 'RNA from autism-predominant genes'), key, { size: 12, color: ASD_INK })
+    }
+  }
+
+  function paint(pen, time, view) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    counts(pen, time, view)
+    cortex(pen, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < COUNT[0] + 3.3) return L('자폐 코호트와 발달 지연 코호트에서 유전자마다 신생변이를 센다. CHD8의 변이는 자폐 코호트에서 더 자주 나온다.', 'De novo variants are counted gene by gene in an autism cohort and a developmental delay cohort. Variants in CHD8 are more frequent in the autism cohort.')
+    if (time < GROUPED) return L('ARID1B의 변이는 발달 지연 코호트에서 훨씬 자주 나온다. CHD8과는 치우친 쪽이 반대다.', 'Variants in ARID1B are far more frequent in the developmental delay cohort. They lean the opposite way from CHD8.')
+    if (time < CORTEX) return L('한쪽으로 뚜렷하게 치우친 유전자를 모으면 두 묶음이 된다. 나머지 많은 유전자는 어느 쪽으로도 뚜렷하게 치우치지 않는다.', 'Genes that lean clearly to one side form two sets. Many other genes do not lean clearly either way.')
+    if (time < DIVIDE[0]) return L('두 묶음이 언제 쓰이는지 태아의 뇌에서 본다. 유전자가 켜지면 세포 안에 RNA 가닥이 나온다. 전구세포는 뉴런을 만드는 세포다.', 'When are the two sets used? Look inside the fetal brain. When a gene is on, strands of RNA appear in the cell. A progenitor is a cell that makes neurons.')
+    if (time < SETTLE[0]) return L('갓 태어난 뉴런이 뇌의 바깥쪽으로 올라간다. 이때는 발달 지연 우세 유전자의 RNA가 더 많다.', 'A newborn neuron climbs toward the outer surface of the brain. At this stage, RNA from the developmental-delay-predominant genes is more abundant.')
+    if (time < DONE) return L('자리를 잡은 뉴런이 가지를 뻗으며 성숙한다. 이때는 자폐 우세 유전자의 RNA가 더 많아진다.', 'Once in place, the neuron branches out and matures. Now RNA from the autism-predominant genes becomes more abundant.')
+    return L('두 묶음은 서로 다른 시기에 많이 쓰인다. 묶음 전체의 경향이며 유전자 하나하나는 다를 수 있다. RNA 가닥의 수는 설명을 위해 정했다.', 'The two sets are used most at different times. This is a trend of each set, and single genes can differ. The numbers of RNA strands are chosen for illustration.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => { setup(view); return [P.W, P.H] },
+    setup,
+    paint,
+    caption,
+    alt: ({ L }) => L('신생변이가 자폐 코호트에 치우친 유전자와 발달 지연 코호트에 치우친 유전자를 나누고, 태아의 대뇌피질에서 앞의 묶음은 성숙하는 뉴런에, 뒤의 묶음은 이동하는 어린 뉴런에 RNA가 더 많음을 보이는 과정', 'Genes are split by whether their de novo variants lean toward an autism cohort or a developmental delay cohort. In the fetal cortex, RNA from the first set is more abundant in maturing neurons and RNA from the second in young migrating neurons.'),
+  })
+})()
+</script>
+</body>
+</html>

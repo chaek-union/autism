@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>섞인 집단에 묻혀 있던 유전 신호가 나눈 뒤 드러나는 과정</title>
+</head>
+<body>
+<noscript><img src="mixed-signal.png" alt="섞은 채로는 기준선을 넘는 자리가 없고, 세 묶음으로 나누면 묶음마다 다른 자리가 기준선을 넘는다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 19장. 표현형으로 나눈 뒤의 GWAS (Narita et al. 2020의 원리).
+ *
+ * 자폐 진단군 48명과 대조군 48명이 저마다 염색체의 한 자리에 글자 두 개를 가진다. 유전체의 자리 60곳을
+ * 차례로 읽으며 두 집단에서 드문 글자의 수를 견준다. 진단군을 섞은 채로는 어느 자리도 기준선을 넘지 못한다.
+ * 특성 점수가 비슷한 사람끼리 셋으로 나누어 다시 견주면 묶음마다 다른 자리가 기준선을 넘는다.
+ *
+ * 글자는 모의 데이터이고, 막대는 아래 fisher()가 화면에 있는 사람들의 글자로 계산한 -log10(p)이다.
+ * 기준선은 0.05를 견준 횟수 240(자리 60곳, 비교 4번)으로 나눈 값이다. 노란색은 지금 읽는 자리다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const LINE = [178, 74, 52]
+  const CASE = [150, 112, 168]
+  const CTRL = [118, 136, 139]
+  const BAR = [150, 168, 170]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const N = 48 // 한 집단의 사람 수
+  const EACH = 16 // 한 묶음의 사람 수
+  const SITES = 60
+  const HOT = [14, 33, 48] // 묶음마다 드문 글자가 많은 자리
+  const LETTERS = [['C', 'T'], ['G', 'A'], ['A', 'C']] // 그 자리의 [흔한 글자, 드문 글자]
+
+  // 시각(초)
+  const SCAN0 = [3.4, 8.2]
+  const RECALL = [8.8, 11.2]
+  const PROFILE = [11.4, 12.4]
+  const SORT = [12.8, 14.8]
+  const SCAN = [[15.6, 19], [19.4, 22.8], [23.2, 26.6]]
+  const DONE = 27
+  const END = 31
+
+  /* ---- 모의 유전형과 검정 ---- */
+
+  const logFact = [0]
+  for (let i = 1; i <= 400; i++) logFact.push(logFact[i - 1] + Math.log(i))
+  /** 두 집단에서 드문 글자의 수를 견주는 피셔의 정확 검정(양쪽) */
+  function fisher(a, n1, c, n2) {
+    const m = a + c
+    const n = n1 + n2
+    const lp = (x) => logFact[n1] - logFact[x] - logFact[n1 - x] + logFact[n2] - logFact[m - x] - logFact[n2 - m + x] - logFact[n] + logFact[m] + logFact[n - m]
+    const own = lp(a)
+    let p = 0
+    for (let x = Math.max(0, m - n2); x <= Math.min(m, n1); x++) if (lp(x) <= own + 1e-9) p += Math.exp(lp(x))
+    return Math.min(1, p)
+  }
+  const LIMIT = -Math.log10(0.05 / (SITES * 4))
+
+  const random = seeded(19)
+  const PAIRS = [['C', 'T'], ['G', 'A'], ['A', 'G'], ['T', 'C'], ['A', 'C'], ['G', 'T']]
+  const site = Array.from({ length: SITES }, (_, s) => {
+    const hot = HOT.indexOf(s)
+    return { pair: hot >= 0 ? LETTERS[hot] : PAIRS[Math.floor(random() * PAIRS.length)], freq: 0.08 + 0.3 * random() }
+  })
+  /** 사람 수만큼의 두 글자 쌍에 드문 글자 count개를 흩는다 */
+  function scatter(count, people) {
+    const order = Array.from({ length: people * 2 }, (_, i) => i)
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[order[i], order[j]] = [order[j], order[i]]
+    }
+    const out = Array.from({ length: people }, () => [0, 0])
+    order.slice(0, count).forEach((k) => { out[k >> 1][k & 1] = 1 })
+    return out
+  }
+  // cases[사람][자리], controls[사람][자리]. 사람 0~15가 묶음 1, 16~31이 묶음 2, 32~47이 묶음 3이다.
+  const cases = Array.from({ length: N }, () => [])
+  const controls = Array.from({ length: N }, () => [])
+  site.forEach((info, s) => {
+    const hot = HOT.indexOf(s)
+    for (let g = 0; g < 3; g++) {
+      const chance = Array.from({ length: EACH * 2 }, () => random() < info.freq).filter(Boolean).length
+      scatter(hot < 0 ? chance : g === hot ? 12 : 1, EACH).forEach((two, i) => { cases[g * EACH + i][s] = two })
+    }
+    const chance = Array.from({ length: N * 2 }, () => random() < info.freq).filter(Boolean).length
+    scatter(hot < 0 ? chance : 4, N).forEach((two, i) => { controls[i][s] = two })
+  })
+  const count = (people, s) => people.reduce((sum, who) => sum + who[s][0] + who[s][1], 0)
+  const score = (people) => site.map((_, s) => -Math.log10(fisher(count(people, s), people.length * 2, count(controls, s), N * 2)))
+  const SCORE = [score(cases), ...[0, 1, 2].map((g) => score(cases.slice(g * EACH, (g + 1) * EACH)))]
+  window.sceneData = { SCORE, LIMIT, HOT, mixed: HOT.map((s) => count(cases, s)) }
+
+  // 특성 점수 네 가지. 묶음마다 높은 항목이 다르고 합은 비슷하다.
+  const SHAPE = [[0.92, 0.35, 0.8, 0.3], [0.3, 0.9, 0.4, 0.85], [0.65, 0.75, 0.25, 0.7]]
+  const profile = Array.from({ length: N }, (_, i) => SHAPE[Math.floor(i / EACH)].map((v) => clamp(v + 0.24 * (random() - 0.5))))
+  // 처음 서 있는 자리. 세 묶음이 섞여 있다.
+  const seat = Array.from({ length: N }, (_, i) => i)
+  for (let i = N - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[seat[i], seat[j]] = [seat[j], seat[i]]
+  }
+
+  /** 읽는 줄의 자리(0~60). 묶음을 읽을 때는 그 묶음의 자리에서 잠시 멈춘다. */
+  function cursor(row, time) {
+    if (row === 0) return SITES * clamp((time - SCAN0[0]) / (SCAN0[1] - SCAN0[0]))
+    const [a, b] = SCAN[row - 1]
+    const u = (time - a) / (b - a)
+    const at = HOT[row - 1] + 0.5
+    if (u < 0.36) return at * clamp(u / 0.36)
+    if (u < 0.68) return at
+    return mix(at, SITES, clamp((u - 0.68) / 0.32))
+  }
+
+  /* ---- 배치 ---- */
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const cell = narrow ? 27.4 : 27.6
+    const high = narrow ? 43 : 47
+    const gap = narrow ? 5 : 6
+    const left = narrow ? 5 : 8
+    const groupX = narrow ? 5 : 371
+    const top = 53
+    const top2 = narrow ? top + 4 * high + 48 : top
+    const place = (x0, y0, k) => [x0 + cell * ((k % 12) + 0.5) + gap * Math.floor((k % 12) / 4), y0 + high * Math.floor(k / 12)]
+    // 묶음 순서로 섰을 때의 자리: 네 칸짜리 묶음 안에서 채운다
+    const inGroup = (i) => { const g = Math.floor(i / EACH); const k = i % EACH; return 12 * Math.floor(k / 4) + 4 * g + (k % 4) }
+    const trackTop = (narrow ? top2 : top) + 4 * high + (narrow ? 14 : 16)
+    const step = narrow ? 57 : 51
+    const high2 = narrow ? 37 : 43
+    const tx = narrow ? 8 : 84
+    const tw = narrow ? 334 : 626
+    const H = trackTop + 4 * step + 24
+    P = { W, H, narrow, cell, high, gap, left, groupX, top, top2, place, inGroup, trackTop, step, high2, tx, tw, font: view.font }
+  }
+
+  /* ---- 그리는 도구 ---- */
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, color, alpha) {
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.arc(x, y + 4.6, 4.4, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 6.6, y + 10.2, 13.2, 14, [5.6, 5.6, 2, 2])
+    pen.fill()
+  }
+  /** 한 사람이 그 자리에 가진 두 글자. 드문 글자는 색을 채운다. */
+  function tiles(pen, x, y, two, s, alpha) {
+    if (alpha <= 0) return
+    const w = 12.4
+    two.forEach((rare, k) => {
+      const letter = site[s].pair[rare]
+      const left = x - w + k * w + (k ? 0.4 : -0.4)
+      pen.fillStyle = rare ? rgba(BASE[letter], alpha) : rgba([255, 255, 255], 0.75 * alpha)
+      pen.beginPath()
+      pen.roundRect(left, y, w - 0.4, 13.6, 2.4)
+      pen.fill()
+      text(pen, left + w / 2 - 0.2, y + 10.8, letter, alpha * (rare ? 1 : 0.62), { size: 11, weight: rare ? 600 : 400, align: 'center', color: rare ? [255, 255, 255] : BASE[letter] })
+    })
+  }
+  function bars(pen, x, y, values, alpha) {
+    if (alpha <= 0) return
+    pen.fillStyle = `rgba(255,255,255,${0.75 * alpha})`
+    pen.fillRect(x - 12, y - 1, 24, 15)
+    values.forEach((v, k) => {
+      pen.fillStyle = rgba(TEAL, 0.9 * alpha)
+      pen.fillRect(x - 11 + k * 5.7, y + 14 - 14 * v, 4.4, 14 * v)
+    })
+  }
+
+  /* ---- 장면 ---- */
+
+  function paint(pen, time, view) {
+    const { L } = view
+    const { W, H, narrow, cell, high, gap, left, groupX, top, top2, place, inGroup, trackTop, step, high2, tx, tw } = P
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    const sorted = phase(time, SORT[1] - 0.3, SORT[1] + 0.4)
+    const done = phase(time, DONE, DONE + 0.7)
+    const active = time < SCAN[0][0] - 0.2 || time >= DONE ? -1 : SCAN.findIndex(([, b]) => time < b + 0.2)
+    const blockW = 4 * cell
+
+    // 묶음의 바탕
+    for (let g = 0; g < 3; g++) {
+      const x = left + g * (blockW + gap)
+      if (sorted > 0) {
+        pen.fillStyle = `rgba(255,255,255,${0.55 * sorted})`
+        pen.beginPath()
+        pen.roundRect(x - 1.5, top - 19, blockW + 3, 4 * high + 17, 6)
+        pen.fill()
+        if (active === g) {
+          pen.strokeStyle = rgba(MARK, 1)
+          pen.lineWidth = 2.4
+          pen.stroke()
+        }
+        const name = L(`묶음 ${g + 1}`, `Group ${g + 1}`)
+        text(pen, x + blockW / 2, top - 6, name, sorted * (1 - done), { size: 12, weight: 600, align: 'center' })
+        text(pen, x + blockW / 2, top - 6, L(`묶음 ${g + 1}, 자리 ${g + 1}`, `Group ${g + 1}, site ${g + 1}`), done, { size: 12, weight: 600, align: 'center' })
+      }
+      if (done > 0) text(pen, groupX + g * (blockW + gap) + blockW / 2, top2 - 6, L(`자리 ${g + 1}`, `Site ${g + 1}`), done, { size: 12, weight: 600, align: 'center' })
+    }
+    const come = phase(time, 0.2, 0.8)
+    text(pen, left + 2, 22, L('자폐 진단군 48명', '48 people with an autism diagnosis'), come, { size: 14, weight: 600, color: [124, 84, 144] })
+    text(pen, groupX + 2, top2 - 31, L('대조군 48명', '48 people in the comparison group'), come, { size: 14, weight: 600, color: [84, 102, 105] })
+    if (!narrow) text(pen, W - 12, 22, L('모의 데이터', 'Simulated data'), come, { size: 11.5, align: 'right', color: [92, 108, 110] })
+    else text(pen, W - 8, top2 - 31, L('모의 데이터', 'Simulated'), come, { size: 11, align: 'right', color: [92, 108, 110] })
+
+    // 지금 사람들이 보여 주는 자리
+    const scan0 = time < SCAN0[1] + 0.3
+    let shown = HOT[0]
+    if (scan0) shown = Math.min(SITES - 1, 4 * Math.floor(cursor(0, time) / 4) + 1)
+    if (active >= 0) {
+      const c = cursor(active + 1, time)
+      shown = Math.abs(c - HOT[active] - 0.5) < 0.6 ? HOT[active] : Math.min(SITES - 1, 4 * Math.floor(c / 4) + 1)
+      if (HOT.includes(shown) && shown !== HOT[active]) shown += 1
+    }
+    const letters = phase(time, 2.2, 2.9) * (1 - phase(time, PROFILE[0], PROFILE[0] + 0.5)) + phase(time, SCAN[0][0] - 0.6, SCAN[0][0] - 0.1)
+    const survey = phase(time, PROFILE[0] + 0.3, PROFILE[1]) * (1 - phase(time, SCAN[0][0] - 1, SCAN[0][0] - 0.5))
+
+    for (let i = 0; i < N; i++) {
+      const g = Math.floor(i / EACH)
+      const born = phase(time, 0.3 + 0.025 * seat[i], 0.8 + 0.025 * seat[i])
+      const [x0, y0] = place(left, top, seat[i])
+      const [x1, y1] = place(left, top, inGroup(i))
+      const delay = 0.6 * (i / N)
+      const e = phase(time, SORT[0] + delay, SORT[0] + delay + 1.3)
+      const x = mix(x0, x1, e)
+      const y = mix(y0, y1, e) - 10 * Math.sin(Math.PI * e)
+      const dim = active < 0 || active === g ? 1 : 0.28
+      person(pen, x, y, CASE, born * dim)
+      tiles(pen, x, y + 27, cases[i][done > 0 ? HOT[g] : shown], done > 0 ? HOT[g] : shown, letters * dim)
+      bars(pen, x, y + 27, profile[i], survey)
+
+      const [cx, cy] = place(groupX, top2, i)
+      const cg = Math.floor((i % 12) / 4)
+      person(pen, cx, cy, CTRL, phase(time, 0.3 + 0.025 * i, 0.8 + 0.025 * i))
+      tiles(pen, cx, cy + 27, controls[i][done > 0 ? HOT[cg] : shown], done > 0 ? HOT[cg] : shown, letters)
+    }
+
+    // 섞은 채로 센 결과
+    const recall = phase(time, RECALL[0], RECALL[0] + 0.5) * (1 - phase(time, RECALL[1] - 0.2, RECALL[1] + 0.2))
+    if (recall > 0) {
+      const tell = (who, x, y) => text(pen, x, y, L(`이 자리의 T ${count(who, HOT[0])}개`, `T at this site: ${count(who, HOT[0])}`), recall, { size: 13, weight: 600, color: BASE.T })
+      tell(cases, left + 2, top - 10)
+      tell(controls, groupX + 2, top2 - 10)
+    }
+    if (survey > 0) text(pen, left + 2, top - 10, L('특성 점수 네 가지', 'Four trait scores'), survey * (1 - sorted), { size: 12.5, weight: 600, color: TEAL })
+
+    // 자리마다의 차이
+    // 섞은 채로 견줄 때는 크게 보이고, 묶음의 줄이 들어올 때 작아진다.
+    const large = 1 - phase(time, SORT[0], SORT[1])
+    for (let row = 0; row < 4; row++) {
+      const on = row === 0 ? phase(time, SCAN0[0] - 0.7, SCAN0[0] - 0.2) : phase(time, SCAN[row - 1][0] - 0.5, SCAN[row - 1][0])
+      const tall = row === 0 ? mix(high2, 3.6 * step, large) : high2
+      const unit = tall / 6.6
+      const base = trackTop + row * step + step - 4 + (row === 0 ? tall - high2 : 0)
+      if (on <= 0) continue
+      const c = row === 0 && time > SCAN0[1] ? SITES : cursor(row, time)
+      pen.fillStyle = `rgba(255,255,255,${0.5 * on})`
+      pen.fillRect(tx - 3, base - tall - 1, tw + 6, tall + 1)
+      const live = row === 0 ? time < SCAN0[1] + 0.2 : active === row - 1
+      const again = row === 0 ? recall : 0
+      const pitch = tw / SITES
+      if (live || again > 0) {
+        const at = again > 0 ? HOT[0] + 0.5 : Math.min(SITES - 0.5, c)
+        pen.fillStyle = rgba(MARK, 0.75 * (again || 1))
+        pen.fillRect(tx + pitch * at - pitch * 0.6, base - tall - 1, pitch * 1.2, tall + 1)
+      }
+      pen.fillStyle = rgba([120, 140, 142], on)
+      pen.beginPath()
+      pen.roundRect(tx - 3, base, tw + 6, 3.4, 1.7)
+      pen.fill()
+      SCORE[row].forEach((v, s) => {
+        const rise = clamp((c - s) / 1.2)
+        if (rise <= 0) return
+        const h = Math.max(1, v * unit * rise)
+        pen.fillStyle = rgba(v > LIMIT ? TEAL : BAR, 1)
+        pen.fillRect(tx + pitch * (s + 0.16), base - h, pitch * 0.68, h)
+      })
+      pen.strokeStyle = rgba(LINE, 0.85 * on)
+      pen.lineWidth = 1.1
+      pen.setLineDash([5, 4])
+      pen.beginPath()
+      pen.moveTo(tx - 3, base - LIMIT * unit)
+      pen.lineTo(tx + tw + 3, base - LIMIT * unit)
+      pen.stroke()
+      pen.setLineDash([])
+      const label = row === 0 ? L('섞은 채로', 'All together') : L(`묶음 ${row}`, `Group ${row}`)
+      if (narrow) text(pen, tx - 2, base - tall - 5, label, on, { size: 12, weight: 600 })
+      else text(pen, tx - 10, base - tall / 2 + 5, label, on, { size: 12, weight: 600, align: 'right' })
+      if (row === 0) {
+        const none = phase(time, SCAN0[1] + 0.1, SCAN0[1] + 0.6)
+        if (narrow) text(pen, tx + tw + 2, base - tall - 5, L('점선이 기준선, 넘은 자리 없음', 'Dashed: threshold. None above'), none, { size: 11.5, align: 'right', color: LINE })
+        else {
+          text(pen, tx + tw - 2, base - LIMIT * unit - 5, L('기준선', 'Threshold'), on, { size: 11.5, align: 'right', color: LINE })
+          text(pen, tx + 4, base - LIMIT * unit - 5, L('기준선을 넘은 자리 없음', 'No site above the threshold'), none, { size: 11.5, weight: 600 })
+        }
+      } else {
+        const s = HOT[row - 1]
+        const hit = phase(time, SCAN[row - 1][0] + 1.4, SCAN[row - 1][0] + 1.9)
+        text(pen, tx + pitch * (s + 1.3), base - LIMIT * unit - 5, L(`자리 ${row}`, `Site ${row}`), hit, { size: 12, weight: 600, color: TEAL })
+      }
+    }
+    const on = phase(time, SCAN0[0] - 0.7, SCAN0[0] - 0.2)
+    text(pen, tx + tw + 2, H - 7, L('유전체에서 읽은 자리 60곳, 막대가 높을수록 두 집단의 차이가 크다', narrow ? '60 genome sites. Taller bar: bigger difference' : '60 sites read across the genome. A taller bar means a bigger difference'), on, { size: 11.5, align: 'right', color: [84, 102, 105] })
+  }
+
+  function caption(time, { L }) {
+    if (time < SCAN0[0] - 0.3) return L('두 집단의 유전체에서 같은 자리의 글자를 읽는다. 한 사람은 부모에게서 하나씩 받은 글자 두 개를 가진다.', 'The same site is read in the genomes of two groups. Each person carries two letters, one from each parent.')
+    if (time < SCAN0[1] + 0.3) return L('자리를 옮겨 가며 글자의 수가 두 집단에서 얼마나 다른지 견준다. 진단군을 섞은 채로는 우연으로 보기 어려운 기준선을 넘는 자리가 없다.', 'Moving from site to site, the letters are counted and compared. With everyone together, no site passes the threshold that would make chance unlikely.')
+    if (time < PROFILE[0]) return L('노란 자리에서는 진단군에 T가 더 많다. 그러나 일부에게만 많아서 전체를 견주면 차이가 희석된다.', 'At the yellow site, T is more common in people with a diagnosis. But only some of them carry it, so the difference is diluted in the whole group.')
+    if (time < SCAN[0][0] - 0.4) return L('진단군을 특성 점수의 모양이 비슷한 사람끼리 세 묶음으로 나눈다. 유전 정보는 보지 않고 나눈다.', 'People with a diagnosis are sorted into three groups with similar trait scores. Their genetic data is not used for sorting.')
+    if (time < DONE) return L('묶음마다 대조군과 다시 견준다. 사람 수는 줄었지만 같은 글자를 가진 사람이 모여 있어 차이가 또렷해진다.', 'Each group is compared with the comparison group again. There are fewer people, but those who share a letter are now together, so the difference stands out.')
+    return L('묶음마다 다른 자리가 드러났다. 이렇게 찾은 자리는 우연일 수도 있으므로 다른 참여자에게서도 나오는지 다시 확인해야 한다.', 'A different site appears in each group. Such a site can still arise by chance, so it must be checked again in other participants.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => { setup(view); return [P.W, P.H] },
+    setup,
+    paint,
+    caption,
+    alt: ({ L }) => L('자폐 진단군 48명을 섞은 채 대조군과 견주면 기준선을 넘는 자리가 없지만, 특성 점수가 비슷한 사람끼리 세 묶음으로 나누면 묶음마다 다른 자리가 기준선을 넘는 모의 과정', 'Simulation: when 48 people with an autism diagnosis are compared together, no site passes the threshold. Sorted into three groups by trait scores, each group shows a different site above it.'),
+  })
+})()
+</script>
+</body>
+</html>
