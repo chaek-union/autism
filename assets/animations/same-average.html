@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>조직을 갈아 얻은 평균이 가리는 세포별 차이</title>
+</head>
+<body>
+<noscript><img src="same-average.png" alt="조직을 갈아 얻은 평균은 같지만 한쪽은 모든 세포에, 다른 쪽은 미세아교세포에만 RNA가 많은 두 조직" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 28장 첫머리. 벌크 조직의 평균이 가리는 것.
+ *
+ * 세포의 종류와 수가 같은 두 조직을 갈면 한 유전자의 RNA가 똑같이 36가닥 나온다. 같은 조직을 세포
+ * 하나씩 읽으면 조직 1은 모든 세포에 3가닥씩, 조직 2는 미세아교세포에 8가닥, 나머지에 2가닥씩 있다.
+ * 가닥의 수는 원리를 보이려고 정한 값이고 합계와 평균은 코드에서 센다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const DEEP = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const RNA = [200, 78, 56]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const tint = (c, k) => c.map((v) => Math.round(mix(255, v, k)))
+
+  const KIND = {
+    ex: { color: [92, 126, 178], name: ['흥분성 뉴런', 'Excitatory neuron'] },
+    inh: { color: [58, 142, 128], name: ['억제성 뉴런', 'Inhibitory neuron'] },
+    ast: { color: [176, 138, 84], name: ['성상세포', 'Astrocyte'] },
+    mic: { color: [150, 112, 168], name: ['미세아교세포', 'Microglia'] },
+    oli: { color: [122, 140, 144], name: ['희소돌기세포', 'Oligodendrocyte'] },
+  }
+  const ORDER = ['ex', 'ast', 'inh', 'ex', 'oli', 'mic', 'ex', 'ast', 'inh', 'ex', 'mic', 'oli']
+  const CELLS = ORDER.length
+  const HAS = [() => 3, (kind) => (kind === 'mic' ? 8 : 2)] // 조직마다 세포 하나가 가진 RNA 가닥
+  const TOTAL = HAS.map((has) => ORDER.reduce((sum, kind) => sum + has(kind), 0))
+
+  // 시각(초)
+  const FALL = [4, 6.2]
+  const GRIND = [6.3, 9.3]
+  const COUNT = [10, 12.4]
+  const BACK = 17
+  const READ = [18.4, 25]
+  const END = 31
+
+  /* ---- 세포의 모양. 세포체의 반지름을 1로 둔 선과 윤곽 ---- */
+  function shape(kind, seed) {
+    const random = seeded(seed)
+    const segs = []
+    const limb = (x, y, a, len, w, depth, kink) => {
+      const n = 3
+      let [px, py, dir] = [x, y, a]
+      for (let i = 0; i < n; i++) {
+        dir += kink * (random() - 0.5)
+        const nx = px + (len / n) * Math.cos(dir)
+        const ny = py + (len / n) * Math.sin(dir)
+        segs.push([px, py, nx, ny, w * (1 - (0.55 * i) / n)])
+        if (depth > 0 && i > 0) for (const s of [-1, 1]) if (random() < 0.8) limb(nx, ny, dir + s * (0.6 + 0.4 * random()), len * 0.36, w * 0.55, depth - 1, kink)
+        ;[px, py] = [nx, ny]
+      }
+      return [px, py, dir]
+    }
+    let edge
+    if (kind === 'ex') {
+      edge = [[0, -1.5], [0.62, -0.5], [1.12, 0.72], [0.5, 1], [-0.5, 1], [-1.12, 0.72], [-0.62, -0.5]]
+      limb(0, -1.3, -Math.PI / 2, 1.25, 0.34, 1, 0.25)
+      for (const a of [0.35, 0.95, Math.PI - 0.95, Math.PI - 0.35]) limb(0.85 * Math.cos(a), 0.55 + 0.35 * Math.sin(a), a, 1, 0.2, 1, 0.5)
+      segs.push([0, 0.9, 0.06, 2.1, 0.1])
+    } else if (kind === 'ast') {
+      edge = Array.from({ length: 16 }, (_, i) => [(i % 2 ? 0.86 : 1.16) * Math.cos((i * Math.PI) / 8), (i % 2 ? 0.86 : 1.16) * Math.sin((i * Math.PI) / 8)])
+      for (let i = 0; i < 8; i++) limb(Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4), (i * Math.PI) / 4, 1.05, 0.22, 1, 0.5)
+    } else if (kind === 'mic') {
+      edge = Array.from({ length: 12 }, (_, i) => [1.12 * Math.cos((i * Math.PI) / 6), 0.92 * Math.sin((i * Math.PI) / 6)])
+      for (let i = 0; i < 6; i++) {
+        const a = 0.3 + (i * Math.PI) / 3
+        limb(1.05 * Math.cos(a), 0.86 * Math.sin(a), a, 1.3, 0.13, 1, 1.5)
+      }
+    } else {
+      edge = Array.from({ length: 12 }, (_, i) => [Math.cos((i * Math.PI) / 6), Math.sin((i * Math.PI) / 6)])
+      if (kind === 'inh') for (let i = 0; i < 5; i++) limb(0.9 * Math.cos(0.5 + i * 1.257), 0.9 * Math.sin(0.5 + i * 1.257), 0.5 + i * 1.257, 1.35, 0.22, 0, 1)
+      else
+        for (let i = 0; i < 4; i++) {
+          const a = 0.5 + (i * Math.PI) / 2
+          const [x, y] = limb(0.9 * Math.cos(a), 0.9 * Math.sin(a), a, 0.8, 0.12, 0, 0.3)
+          segs.push([x - 0.5 * Math.sin(a), y + 0.5 * Math.cos(a), x + 0.5 * Math.sin(a), y - 0.5 * Math.cos(a), 0.36])
+        }
+    }
+    return { segs, edge }
+  }
+  const SHAPE = ORDER.map((kind, i) => shape(kind, 11 + 7 * i))
+  const ICON = Object.fromEntries(Object.keys(KIND).map((kind, i) => [kind, shape(kind, 90 + i)]))
+
+  function cell(pen, { segs, edge }, kind, x, y, r) {
+    const { color } = KIND[kind]
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(r, r)
+    pen.lineCap = 'round'
+    pen.strokeStyle = rgba(tint(color, 0.82))
+    for (const [a, b, c, d, w] of segs) {
+      pen.lineWidth = w
+      pen.beginPath()
+      pen.moveTo(a, b)
+      pen.lineTo(c, d)
+      pen.stroke()
+    }
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+    pen.beginPath()
+    pen.moveTo(...mid(edge.at(-1), edge[0]))
+    edge.forEach((p, i) => pen.quadraticCurveTo(...p, ...mid(p, edge[(i + 1) % edge.length])))
+    pen.closePath()
+    pen.fillStyle = rgba(tint(color, 0.2))
+    pen.fill()
+    pen.lineWidth = 0.14
+    pen.strokeStyle = rgba(color)
+    pen.stroke()
+    pen.restore()
+  }
+
+  /** RNA 한 가닥 */
+  function strand(pen, x, y, len, turn, alpha = 1, color = RNA) {
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(turn)
+    pen.strokeStyle = rgba(color, alpha)
+    pen.lineWidth = 1.9
+    pen.lineCap = 'round'
+    pen.beginPath()
+    for (let s = 0; s <= 8; s++) {
+      const px = len * (s / 8 - 0.5)
+      const py = 1.6 * Math.sin((s / 8) * Math.PI * 2.4)
+      s ? pen.lineTo(px, py) : pen.moveTo(px, py)
+    }
+    pen.stroke()
+    pen.restore()
+  }
+  const ROWS = { 2: [1, 1], 3: [1, 1, 1], 8: [2, 3, 3] }
+
+  let P
+  function setup({ narrow, font }) {
+    const W = narrow ? 350 : 722
+    const H = narrow ? 632 : 470
+    const panels = [0, 1].map((n) =>
+      narrow
+        ? { x: 8, y: 8 + 288 * n, w: 334, h: 280, tissue: { x: 8, y: 30, w: 232, h: 242 }, tube: { x: 256, y: 74, w: 62, h: 128 }, out: { x: 287, y: 222, align: 'center' } }
+        : { x: 12 + 354 * n, y: 10, w: 344, h: 418, tissue: { x: 10, y: 34, w: 324, h: 226 }, tube: { x: 46, y: 284, w: 74, h: 124 }, out: { x: 142, y: 338, align: 'left' } }
+    )
+    const cols = narrow ? 3 : 4
+    const rows = CELLS / cols
+    const r = narrow ? 13 : 13.5
+    const random = seeded(5)
+    for (const p of panels) {
+      const { x, y, w, h } = p.tissue
+      p.cells = ORDER.map((kind, i) => ({
+        kind,
+        x: x + 6 + ((w - 12) * (((i + (narrow ? Math.floor(i / cols) : 0)) % cols) + 0.5)) / cols + 5 * (random() - 0.5),
+        y: y + 10 + ((h - 14) * (Math.floor(i / cols) + 0.5)) / rows + 5 * (random() - 0.5) + (kind === 'ex' ? 3 : 0),
+      }))
+      const u = p.tube
+      p.strands = Array.from({ length: 36 }, (_, i) => ({
+        x: u.x + 11 + ((i % 4) + 0.5) * ((u.w - 22) / 4) + 5 * (random() - 0.5),
+        y: u.y + 36 + (Math.floor(i / 4) + 0.5) * ((u.h - 58) / 9) + 3 * (random() - 0.5),
+        turn: 1.6 * (random() - 0.5),
+        speed: 5 + 4 * random(),
+        off: 6 * random(),
+      }))
+      p.bits = Array.from({ length: 34 }, () => ({ x: u.x + 8 + (u.w - 16) * random(), y: u.y + 34 + (u.h - 56) * random(), kind: ORDER[Math.floor(random() * CELLS)], turn: 6 * random(), off: 6 * random() }))
+    }
+    P = { W, H, narrow, font, panels, r, rows }
+  }
+
+  function text(pen, x, y, str, alpha = 1, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  function tubePath(pen, u) {
+    const r = u.w / 2
+    pen.beginPath()
+    pen.moveTo(u.x, u.y)
+    pen.lineTo(u.x, u.y + u.h - r)
+    pen.arc(u.x + r, u.y + u.h - r, r, Math.PI, 0, true)
+    pen.lineTo(u.x + u.w, u.y)
+  }
+
+  function panel(pen, time, n, L) {
+    const p = P.panels[n]
+    const { narrow, r } = P
+    const has = HAS[n]
+    pen.save()
+    pen.translate(p.x, p.y)
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.18)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2.5
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(0, 0, p.w, p.h, 6)
+    pen.fill()
+    pen.restore()
+    const t = p.tissue
+    text(pen, 12, 22, L(`조직 ${n + 1}`, `Tissue ${n + 1}`), 1, { size: 14.5 })
+    // 읽은 뒤의 결론
+    const told = phase(time, READ[1] + 0.3, READ[1] + 1)
+    text(pen, p.w - 12, 22, n ? L('미세아교세포에만 많다', 'High only in microglia') : L('모든 세포에 고르다', 'Even across all cells'), told, { size: narrow ? 13 : 14, align: 'right', color: RNA })
+
+    // 조직
+    const gone = phase(time, FALL[0], FALL[0] + 1) * (1 - phase(time, BACK - 0.4, BACK + 0.6))
+    pen.fillStyle = `rgba(247,239,233,${1 - 0.75 * gone})`
+    pen.beginPath()
+    pen.roundRect(t.x, t.y, t.w, t.h, 26)
+    pen.fill()
+    pen.strokeStyle = `rgba(190,160,140,${0.55 - 0.3 * gone})`
+    pen.lineWidth = 1.2
+    pen.stroke()
+
+    // 시험관의 액체
+    const u = p.tube
+    const wet = phase(time, FALL[0] + 0.6, FALL[1])
+    const come = phase(time, FALL[0] - 1, FALL[0] - 0.3)
+    pen.save()
+    pen.globalAlpha = come
+    tubePath(pen, u)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.save()
+    tubePath(pen, u)
+    pen.clip()
+    pen.fillStyle = 'rgba(222,233,236,0.9)'
+    pen.fillRect(u.x, u.y + 26, u.w, u.h)
+    const churn = phase(time, GRIND[0], GRIND[0] + 0.5) * (1 - phase(time, GRIND[1], GRIND[1] + 0.9))
+    const ground = phase(time, GRIND[0] + 0.3, GRIND[1] - 0.6)
+    if (wet > 0) {
+      // 부서진 세포막 조각
+      for (const b of p.bits) {
+        pen.save()
+        pen.translate(b.x + 5 * churn * Math.sin(5 * time + b.off), b.y + 9 * churn * Math.cos(6 * time + b.off))
+        pen.rotate(b.turn + 3 * churn * Math.sin(3 * time + b.off))
+        pen.strokeStyle = rgba(tint(KIND[b.kind].color, 0.75), 0.6 * ground)
+        pen.lineWidth = 2
+        pen.beginPath()
+        pen.arc(0, 0, 4, 0, 1.7)
+        pen.stroke()
+        pen.restore()
+      }
+      const count = TOTAL[n]
+      p.strands.slice(0, count).forEach((s, i) => {
+        const lit = clamp((time - COUNT[0]) / (COUNT[1] - COUNT[0])) * count > count - 1 - i ? 1 : 0
+        const seen = clamp(3 * ground - 2 * (i / count))
+        if (seen <= 0) return
+        const sx = s.x + 7 * churn * Math.sin(s.speed * time + s.off)
+        const sy = s.y + 10 * churn * Math.cos(s.speed * 0.9 * time + s.off)
+        const glow = lit * (1 - phase(time, COUNT[1] + 0.2, COUNT[1] + 1.4))
+        if (glow > 0) strand(pen, sx, sy, 13, s.turn, 0.9 * glow, MARK)
+        strand(pen, sx, sy, 11, s.turn + 2 * churn * Math.sin(4 * time + s.off), seen)
+      })
+    }
+    pen.restore()
+    // 막자
+    const press = phase(time, GRIND[0] - 0.4, GRIND[0]) * (1 - phase(time, GRIND[1] - 0.3, GRIND[1] + 0.3))
+    if (press > 0) {
+      const bottom = mix(u.y - 20, u.y + u.h - 26 - 17 * (1 + Math.sin(7.5 * (time - GRIND[0]) - 1.57)), press)
+      const cx = u.x + u.w / 2
+      pen.globalAlpha = come * clamp(press * 3)
+      pen.fillStyle = 'rgba(150,168,172,0.95)'
+      pen.fillRect(cx - 4, u.y - 40, 8, bottom - u.y + 30)
+      pen.beginPath()
+      pen.roundRect(cx - 21, bottom - 22, 42, 26, [6, 6, 20, 20])
+      pen.fillStyle = 'rgba(176,192,196,0.96)'
+      pen.fill()
+      pen.strokeStyle = rgba(INK, 0.35)
+      pen.lineWidth = 1
+      pen.stroke()
+      pen.globalAlpha = come
+    }
+    tubePath(pen, u)
+    pen.strokeStyle = rgba(INK, 0.5)
+    pen.lineWidth = 1.8
+    pen.stroke()
+    pen.beginPath()
+    pen.moveTo(u.x - 5, u.y)
+    pen.lineTo(u.x + u.w + 5, u.y)
+    pen.lineWidth = 3
+    pen.stroke()
+    pen.restore()
+
+    // 갈아서 잰 값
+    const o = p.out
+    const tally = Math.round(clamp((time - COUNT[0]) / (COUNT[1] - COUNT[0])) * TOTAL[n])
+    const show = phase(time, COUNT[0] - 0.4, COUNT[0])
+    const avg = phase(time, COUNT[1] + 0.2, COUNT[1] + 0.8)
+    if (narrow) {
+      text(pen, o.x, 50, L('갈아서 잰 값', 'Ground up'), show, { size: 12, align: 'center' })
+      text(pen, o.x, o.y, L(`RNA ${tally}가닥`, `${tally} RNAs`), show, { size: 12.5, align: 'center' })
+      text(pen, o.x, o.y + 16, L(`세포 ${CELLS}개`, `${CELLS} cells`), avg, { size: 11.5, weight: 400, align: 'center' })
+      text(pen, o.x, o.y + 41, L(`평균 ${TOTAL[n] / CELLS}가닥`, `Mean ${TOTAL[n] / CELLS}`), avg, { size: 16, align: 'center', color: DEEP })
+    } else {
+      text(pen, o.x, o.y - 26, L('갈아서 잰 값', 'Ground up'), show, { size: 12.5, weight: 400 })
+      text(pen, o.x, o.y - 5, L(`RNA ${tally}가닥, 세포 ${CELLS}개`, `${tally} RNAs from ${CELLS} cells`), show, { size: 13.5 })
+      text(pen, o.x, o.y + 26, L(`세포 하나에 평균 ${TOTAL[n] / CELLS}가닥`, `Mean of ${TOTAL[n] / CELLS} per cell`), avg, { size: 17, color: DEEP })
+    }
+
+    // 갈고 난 자리. 어느 세포에서 나온 RNA인지 모른다
+    const ghost = phase(time, FALL[1], FALL[1] + 0.8) * (1 - phase(time, BACK - 0.6, BACK))
+    if (ghost > 0) {
+      pen.save()
+      pen.globalAlpha = 0.13 * ghost
+      p.cells.forEach((c, i) => cell(pen, SHAPE[i], c.kind, c.x, c.y, r))
+      pen.restore()
+    }
+    text(pen, t.x + t.w / 2, t.y + t.h / 2 + 5, L('어느 세포의 RNA인가?', 'Which cells made it?'), phase(time, COUNT[1] + 1.2, COUNT[1] + 1.8) * (1 - phase(time, BACK - 0.6, BACK)), { size: 16, align: 'center' })
+
+    // 세포
+    p.cells.forEach((c, i) => {
+      const go = phase(time, FALL[0] + 0.08 * i, FALL[0] + 0.08 * i + 1.1)
+      const back = phase(time, BACK - 0.4, BACK + 0.6)
+      const mx = u.x + u.w / 2 + 12 * Math.sin(i * 2.4)
+      if (back <= 0) {
+        if (time > GRIND[0] + 0.7) return
+        const x = narrow ? mix(c.x, mx, go) : mix(c.x, mx, Math.sqrt(go))
+        const lift = narrow ? -70 * Math.sin(Math.PI * go) * (1 - go) : 0
+        const y = mix(c.y, u.y + 50 + ((i * 29) % (u.h - 84)), go * go) + lift
+        pen.save()
+        pen.globalAlpha = 1 - phase(time, GRIND[0], GRIND[0] + 0.7)
+        cell(pen, SHAPE[i], c.kind, x, y, r * mix(1, 0.55, go))
+        pen.restore()
+        return
+      }
+      const at = READ[0] + ((READ[1] - READ[0]) * i) / CELLS
+      const open = phase(time, at, at + 0.35)
+      const now = open * (1 - phase(time, at + 0.55, at + 1.05))
+      const special = n === 1 && c.kind === 'mic' ? told : 0
+      pen.save()
+      pen.globalAlpha = back
+      if (now > 0 || special > 0) {
+        pen.fillStyle = rgba(MARK, 0.75 * Math.max(now, special))
+        pen.beginPath()
+        pen.arc(c.x, c.y, r * 2, 0, 7)
+        pen.fill()
+      }
+      cell(pen, SHAPE[i], c.kind, c.x, c.y, r)
+      const rows = ROWS[has(c.kind)]
+      rows.forEach((k, row) => {
+        for (let j = 0; j < k; j++) strand(pen, c.x + (j - (k - 1) / 2) * 8.6, c.y + 1 + (row - (rows.length - 1) / 2) * 6.4, k > 1 ? 7 : 10, 0, open)
+      })
+      pen.restore()
+    })
+    pen.restore()
+  }
+
+  function paint(pen, time, { L, lang }) {
+    const { W, H, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    for (const n of [0, 1]) panel(pen, time, n, L)
+    // 세포 유형의 이름
+    const kinds = Object.keys(KIND)
+    const spots = narrow
+      ? (lang === 'en' ? [[14, 600], [138, 600], [262, 600], [14, 622], [106, 622]] : [[24, 600], [134, 600], [244, 600], [24, 622], [134, 622]])
+      : lang === 'en' ? [20, 150, 278, 372, 460].map((x) => [x, 453]) : [20, 122, 224, 310, 418].map((x) => [x, 453])
+    kinds.forEach((kind, i) => {
+      const [x, y] = spots[i]
+      cell(pen, ICON[kind], kind, x + 4, y - 4, 4.4)
+      text(pen, x + 19, y, L(...KIND[kind].name), 1, { size: 11.5, weight: 400 })
+    })
+    const [x, y] = narrow ? [lang === 'en' ? 238 : 248, 622] : [lang === 'en' ? 584 : 526, 453]
+    strand(pen, x + 2, y - 4, 13, 0)
+    text(pen, x + 14, y, narrow ? L('RNA(모의 데이터)', 'RNA (simulated)') : L('유전자 하나의 RNA(모의 데이터)', 'RNA (simulated)'), 1, { size: 11.5, weight: 400 })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 632] : [722, 470]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < FALL[0] - 0.2) return L('여러 유형의 세포가 섞인 뇌 조직 두 개가 있다. 한 유전자의 RNA가 얼마나 있는지 재려고 한다.', 'Here are two pieces of brain tissue, each a mix of cell types. The aim is to measure how much RNA one gene has made.')
+      if (time < COUNT[0] - 0.3) return L('조직을 갈면 세포가 부서지고 그 안의 RNA가 한데 섞인다.', 'Grinding the tissue breaks the cells open, and their RNA mixes together.')
+      if (time < COUNT[1] + 0.4) return L('섞인 RNA를 모두 센다. 두 조직에서 같은 수가 나온다.', 'All the mixed RNA is counted. The two tissues give the same number.')
+      if (time < BACK - 0.2) return L('평균도 같다. 그런데 이 RNA가 어느 세포에서 나왔는지는 알 수 없다.', 'The mean is the same too. But there is no way to tell which cells the RNA came from.')
+      if (time < READ[1] + 0.3) return L('같은 조직을 갈지 않고 세포를 하나씩 읽는다.', 'Now the same tissues are read one cell at a time, without mixing.')
+      return L('평균이 같은 두 조직이 서로 달랐다. 조직 1은 모든 세포에 3가닥씩, 조직 2는 미세아교세포에 8가닥, 다른 세포에 2가닥씩 있었다.', 'The two tissues had the same mean but were different. Tissue 1 had 3 RNAs in every cell. Tissue 2 had 8 in each microglial cell and 2 in every other cell.')
+    },
+    alt: ({ L }) =>
+      L(
+        '세포 12개로 된 두 조직을 갈면 RNA가 똑같이 36가닥 나와 평균이 3가닥으로 같다. 세포를 하나씩 읽으면 조직 1은 모든 세포에 3가닥씩, 조직 2는 미세아교세포에 8가닥, 다른 세포에 2가닥씩 있다.',
+        'Two tissues of 12 cells each give 36 RNAs when ground up, a mean of 3 per cell. Read one cell at a time, tissue 1 has 3 in every cell, while tissue 2 has 8 in each microglial cell and 2 in the others.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

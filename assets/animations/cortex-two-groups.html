@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>두 집단의 피질에서 세포마다 달라진 것</title>
+</head>
+<body>
+<noscript><img src="cortex-two-groups.png" alt="대조군과 자폐 진단군의 피질. 세포의 구성은 비슷하고 교세포의 상태와 2/3층 투사 뉴런의 유전자 발현이 다르다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 28장 '자폐 진단군의 뇌에서 실제로 무엇이 달라지는가'(Wamsley et al. 2024).
+ *
+ * 두 집단의 피질 단면에 세포를 36개씩 같은 자리에 둔다. 핵을 하나씩 읽으면 유형이 드러난다. 세포 유형의
+ * 수는 같고, 활성화된 미세아교세포는 2개와 3개, 반응성 성상세포는 4개와 5개다. 논문의 표 S2A가 보고한
+ * 비율의 변화(log2 0.51과 0.29, 약 1.4배와 1.2배)를 세포 36개에서 가장 가까운 수로 옮긴 것이다.
+ * 유전자 이름과 늘고 주는 방향은 논문의 그림 2에서 왔고 가닥 수는 원리를 보이려고 정했다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const tint = (c, k) => c.map((v) => Math.round(mix(255, v, k)))
+
+  const KIND = {
+    ex: { color: [92, 126, 178], name: ['흥분성 뉴런', 'Excitatory neuron'] },
+    inh: { color: [58, 142, 128], name: ['억제성 뉴런', 'Inhibitory neuron'] },
+    ast: { color: [176, 138, 84], name: ['성상세포', 'Astrocyte'] },
+    mic: { color: [150, 112, 168], name: ['미세아교세포', 'Microglia'] },
+    oli: { color: [122, 140, 144], name: ['희소돌기세포', 'Oligodendrocyte'] },
+  }
+  // 층마다 놓이는 세포. 큰 글자는 두 집단 모두 활성화된(반응성) 세포, *는 자폐 진단군에서만 그런 세포
+  const LAYERS = [
+    { name: ['1층', 'L1'], share: 0.09, rows: ['.a.M'] },
+    { name: ['2/3층', 'L2/3'], share: 0.28, rows: ['eAie', 'em*ea*', 'eioe'] },
+    { name: ['4층', 'L4'], share: 0.12, rows: ['eiAe'] },
+    { name: ['5/6층', 'L5/6'], share: 0.33, rows: ['eAee', 'eMie', 'ioAe'] },
+    { name: ['백질', 'White matter'], share: 0.18, rows: ['oao.', '.omo'] },
+  ]
+  const CODE = { e: 'ex', i: 'inh', a: 'ast', m: 'mic', o: 'oli' }
+  const CELLS = LAYERS.flatMap((layer, l) =>
+    layer.rows.flatMap((row, k) =>
+      [...row.matchAll(/(.)(\*?)/g)].flatMap(([, ch, star], col) => (ch === '.' ? [] : [{ l, k, of: layer.rows.length, col, kind: CODE[ch.toLowerCase()], active: [ch < 'a', ch < 'a' || star === '*'] }]))
+    )
+  )
+  const GENES = [
+    { title: ['시냅스 유전자', 'Synapse genes'], color: [45, 116, 106], rows: [['ARC', 6, 4], ['GRIP1', 5, 3], ['DLGAP3', 6, 4]] },
+    { title: ['스트레스 반응 유전자', 'Stress response genes'], color: [196, 88, 64], rows: [['HSPA5', 2, 4], ['HSPB1', 1, 3], ['DNAJB4', 2, 4]] },
+  ]
+
+  // 시각(초)
+  const READ = [2.6, 8.4]
+  const GLIA = 9.4
+  const ASTRO = 12
+  const NEURON = 16.2
+  const GENE = [18.2, 21]
+  const END = 31
+
+  /* ---- 세포의 모양. 세포체의 반지름을 1로 둔 선과 윤곽 ---- */
+  function shape(kind, seed, active) {
+    const random = seeded(seed)
+    const segs = []
+    const limb = (x, y, a, len, w, depth, kink) => {
+      const n = 3
+      let [px, py, dir] = [x, y, a]
+      for (let i = 0; i < n; i++) {
+        dir += kink * (random() - 0.5)
+        const nx = px + (len / n) * Math.cos(dir)
+        const ny = py + (len / n) * Math.sin(dir)
+        segs.push([px, py, nx, ny, w * (1 - (0.55 * i) / n)])
+        if (depth > 0 && i > 0) for (const s of [-1, 1]) if (random() < 0.8) limb(nx, ny, dir + s * (0.6 + 0.4 * random()), len * 0.36, w * 0.55, depth - 1, kink)
+        ;[px, py] = [nx, ny]
+      }
+      return [px, py]
+    }
+    const ring = (n, f) => Array.from({ length: n }, (_, i) => f((i * 2 * Math.PI) / n, i))
+    let edge
+    if (kind === 'ex') {
+      edge = [[0, -1.5], [0.62, -0.5], [1.12, 0.72], [0.5, 1], [-0.5, 1], [-1.12, 0.72], [-0.62, -0.5]]
+      limb(0, -1.3, -Math.PI / 2, 1.25, 0.34, 1, 0.25)
+      for (const a of [0.35, 0.95, Math.PI - 0.95, Math.PI - 0.35]) limb(0.85 * Math.cos(a), 0.55 + 0.35 * Math.sin(a), a, 1, 0.2, 1, 0.5)
+      segs.push([0, 0.9, 0.06, 2.1, 0.1])
+    } else if (kind === 'ast') {
+      const k = active ? 1.25 : 1
+      edge = ring(16, (a, i) => [k * (i % 2 ? 0.86 : 1.16) * Math.cos(a), k * (i % 2 ? 0.86 : 1.16) * Math.sin(a)])
+      ring(8, (a) => limb(k * Math.cos(a), k * Math.sin(a), a, active ? 1.3 : 1.05, active ? 0.44 : 0.2, 1, 0.5))
+    } else if (kind === 'mic') {
+      if (active) {
+        edge = ring(9, (a, i) => [(1.62 + 0.3 * (random() - 0.5)) * Math.cos(a), (1.35 + 0.3 * (random() - 0.5)) * Math.sin(a)])
+        ring(5, (a) => limb(1.4 * Math.cos(a + 0.4), 1.15 * Math.sin(a + 0.4), a + 0.4, 0.95, 0.62, 0, 0.8))
+      } else {
+        edge = ring(12, (a) => [0.95 * Math.cos(a), 0.78 * Math.sin(a)])
+        ring(6, (a) => limb(0.9 * Math.cos(a + 0.3), 0.74 * Math.sin(a + 0.3), a + 0.3, 1.55, 0.15, 1, 1.5))
+      }
+    } else {
+      edge = ring(12, (a) => [Math.cos(a), Math.sin(a)])
+      if (kind === 'inh') ring(5, (a) => limb(0.9 * Math.cos(a + 0.5), 0.9 * Math.sin(a + 0.5), a + 0.5, 1.35, 0.22, 0, 1))
+      else
+        ring(4, (q) => {
+          const a = q + 0.5
+          const [x, y] = limb(0.9 * Math.cos(a), 0.9 * Math.sin(a), a, 0.8, 0.12, 0, 0.3)
+          segs.push([x - 0.5 * Math.sin(a), y + 0.5 * Math.cos(a), x + 0.5 * Math.sin(a), y - 0.5 * Math.cos(a), 0.36])
+        })
+    }
+    return { segs, edge, kind, active }
+  }
+  CELLS.forEach((c, i) => (c.shape = [0, 1].map((g) => shape(c.kind, 13 + 7 * i, c.active[g]))))
+  const ICON = Object.fromEntries(Object.keys(KIND).map((kind, i) => [kind, shape(kind, 90 + i, false)]))
+
+  function cell(pen, { segs, edge, kind, active }, x, y, r) {
+    const { color } = KIND[kind]
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(r, r)
+    pen.lineCap = 'round'
+    pen.strokeStyle = rgba(tint(color, active ? 1 : 0.82))
+    for (const [a, b, c, d, w] of segs) {
+      pen.lineWidth = w
+      pen.beginPath()
+      pen.moveTo(a, b)
+      pen.lineTo(c, d)
+      pen.stroke()
+    }
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+    pen.beginPath()
+    pen.moveTo(...mid(edge.at(-1), edge[0]))
+    edge.forEach((p, i) => pen.quadraticCurveTo(...p, ...mid(p, edge[(i + 1) % edge.length])))
+    pen.closePath()
+    pen.fillStyle = rgba(tint(color, active ? 0.72 : 0.2))
+    pen.fill()
+    pen.lineWidth = 0.16
+    pen.strokeStyle = rgba(active ? color.map((v) => v * 0.8) : color)
+    pen.stroke()
+    pen.restore()
+  }
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 678, narrow, font, r: 4.5, pw: 163, ph: 622, px: [8, 179], strip: { x: 8, y: 32, w: 114, h: 262 }, glia: { x: 8, y: 304, w: 147 }, gene: { x: 8, y: 457, w: 147 }, lr: 5.2, row: 17 }
+      : { W: 722, H: 486, narrow, font, r: 5.7, pw: 344, ph: 436, px: [12, 366], strip: { x: 12, y: 34, w: 144, h: 390 }, glia: { x: 193, y: 34, w: 143 }, gene: { x: 193, y: 200, w: 143 }, lr: 5.7, row: 18.5 }
+    const random = seeded(4)
+    const s = P.strip
+    let top = 0
+    P.bounds = LAYERS.map((layer) => {
+      const y = s.y + top * s.h
+      top += layer.share
+      return [y, s.y + top * s.h]
+    })
+    P.cells = CELLS.map((c) => {
+      const [a, b] = P.bounds[c.l]
+      return {
+        ...c,
+        x: s.x + 5 + ((s.w - 10) * (c.col + 0.5 + (c.k % 2 ? 0.08 : -0.08))) / 4 + 4 * (random() - 0.5),
+        y: a + 2 + ((b - a - 4) * (c.k + 0.5)) / c.of + 4 * (random() - 0.5) + (c.kind === 'ex' ? 3 : 0),
+      }
+    })
+    // 교세포를 뽑아 줄 세우는 자리. 활성화된 것을 앞에 둔다
+    P.line = [0, 1].map((g) => {
+      const spot = new Map()
+      const put = (kind, y) => {
+        const list = P.cells.map((c, i) => i).filter((i) => CELLS[i].kind === kind)
+        list.sort((i, j) => CELLS[j].active[g] - CELLS[i].active[g] || i - j)
+        list.forEach((i, n) => spot.set(i, { x: P.glia.x + P.glia.w * (((n % 4) + 0.5) / 4), y: y + 31 * Math.floor(n / 4), n }))
+      }
+      put('mic', P.glia.y + 38)
+      put('ast', P.glia.y + 95)
+      return spot
+    })
+  }
+
+  function text(pen, x, y, str, alpha = 1, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 세워 놓은 RNA 한 가닥 */
+  function strand(pen, x, y, color, alpha) {
+    pen.strokeStyle = rgba(color, alpha)
+    pen.lineWidth = 1.8
+    pen.lineCap = 'round'
+    pen.beginPath()
+    for (let s = 0; s <= 8; s++) {
+      const py = 12 * (s / 8 - 0.5)
+      const px = 1.5 * Math.sin((s / 8) * Math.PI * 2.4)
+      s ? pen.lineTo(x + px, y + py) : pen.moveTo(x + px, y + py)
+    }
+    pen.stroke()
+  }
+
+  function panel(pen, time, g, L) {
+    const { narrow, r, pw, ph, strip: s, bounds, glia, gene, lr } = P
+    pen.save()
+    pen.translate(P.px[g], 10)
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.18)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2.5
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(0, 0, pw, ph, 6)
+    pen.fill()
+    pen.restore()
+    text(pen, narrow ? 9 : 12, 21, g ? L('자폐 진단군', 'Autism group') : L('대조군', 'Control group'), 1, { size: 14 })
+
+    // 피질의 단면
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(s.x, s.y, s.w, s.h, 10)
+    pen.clip()
+    pen.fillStyle = 'rgb(247,239,233)'
+    pen.fillRect(s.x, s.y, s.w, s.h)
+    pen.fillStyle = 'rgb(251,249,246)'
+    pen.fillRect(s.x, bounds[4][0], s.w, s.h)
+    const focus = phase(time, NEURON, NEURON + 0.6)
+    pen.fillStyle = rgba(MARK, 0.28 * focus)
+    pen.fillRect(s.x, bounds[1][0], s.w, bounds[1][1] - bounds[1][0])
+    pen.strokeStyle = 'rgba(170,140,120,0.45)'
+    pen.lineWidth = 1
+    pen.setLineDash([4, 4])
+    for (let l = 1; l < LAYERS.length; l++) {
+      pen.beginPath()
+      pen.moveTo(s.x, bounds[l][0])
+      pen.lineTo(s.x + s.w, bounds[l][0])
+      pen.stroke()
+    }
+    pen.setLineDash([])
+    pen.restore()
+    pen.strokeStyle = 'rgba(190,160,140,0.55)'
+    pen.beginPath()
+    pen.roundRect(s.x, s.y, s.w, s.h, 10)
+    pen.stroke()
+    LAYERS.forEach((layer, l) => {
+      const name = L(...layer.name).split(l === 4 ? ' ' : '|')
+      name.forEach((word, i) => text(pen, s.x + s.w + 5, (bounds[l][0] + bounds[l][1]) / 2 + 4 + 12 * i, word, 1, { size: 11, weight: l === 1 && focus > 0.5 ? 600 : 400 }))
+    })
+
+    // 핵을 읽는 빛이 위에서 아래로 지나간다
+    const scan = mix(s.y - 14, s.y + s.h + 16, clamp((time - READ[0]) / (READ[1] - READ[0])))
+    if (time > READ[0] && time < READ[1]) {
+      pen.save()
+      pen.beginPath()
+      pen.roundRect(s.x, s.y, s.w, s.h, 10)
+      pen.clip()
+      pen.fillStyle = rgba(MARK, 0.55)
+      pen.fillRect(s.x, scan - 9, s.w, 18)
+      pen.restore()
+    }
+
+    // 세포
+    P.cells.forEach((c, i) => {
+      const known = clamp((scan - c.y) / 10)
+      const mine = { mic: phase(time, GLIA, GLIA + 0.5) * (1 - phase(time, ASTRO - 0.4, ASTRO)), ast: phase(time, ASTRO, ASTRO + 0.5) * (1 - phase(time, NEURON - 0.9, NEURON - 0.4)) }[c.kind] || 0
+      const hot = c.kind === 'ex' && c.l === 1 ? phase(time, NEURON + 0.2, NEURON + 0.8) * (1 - phase(time, GENE[1] + 0.4, GENE[1] + 1.2)) : 0
+      if (mine > 0 || hot > 0) {
+        pen.fillStyle = rgba(MARK, 0.85 * Math.max(mine, hot))
+        pen.beginPath()
+        pen.arc(c.x, c.y, r * 2.3, 0, 7)
+        pen.fill()
+      }
+      if (known < 1) {
+        pen.globalAlpha = 1 - known
+        pen.fillStyle = 'rgb(200,206,212)'
+        pen.strokeStyle = 'rgba(110,122,134,0.8)'
+        pen.lineWidth = 1
+        pen.beginPath()
+        pen.arc(c.x, c.y, r * 0.85, 0, 7)
+        pen.fill()
+        pen.stroke()
+      }
+      pen.globalAlpha = known
+      if (known > 0) cell(pen, c.shape[g], c.x, c.y, r)
+      pen.globalAlpha = 1
+    })
+
+    // 교세포 줄 세우기
+    const lane = (kind, at, y, name, state) => {
+      const show = phase(time, at, at + 0.6)
+      if (show <= 0) return
+      const all = CELLS.filter((c) => c.kind === kind)
+      const count = all.filter((c) => c.active[g]).length
+      const told = phase(time, at + 1.7, at + 2.3)
+      text(pen, glia.x, y + 12, L(`${name[0]} ${all.length}개`, `${all.length} ${name[1]}`), show, { size: 11.5 })
+      const line = P.line[g]
+      P.cells.forEach((c, i) => {
+        if (c.kind !== kind) return
+        const to = line.get(i)
+        const go = phase(time, at + 0.4 + 0.12 * to.n, at + 1.2 + 0.12 * to.n)
+        if (go <= 0) return
+        cell(pen, c.shape[g], mix(c.x, to.x, go), mix(c.y, to.y, go) - 14 * Math.sin(Math.PI * go), mix(r, lr, go))
+      })
+      text(pen, glia.x + glia.w, y + 12, L(`${state[0]} ${count}개`, `${count} ${state[1]}`), told, { size: 11.5, align: 'right', color: KIND[kind].color.map((v) => v * 0.7) })
+    }
+    lane('mic', GLIA, glia.y, ['미세아교세포', 'microglia'], ['활성화', 'activated'])
+    lane('ast', ASTRO, glia.y + 57, ['성상세포', 'astrocytes'], ['반응성', 'reactive'])
+
+    // 2/3층 투사 뉴런 하나의 RNA
+    const open = phase(time, NEURON + 0.6, NEURON + 1.2)
+    if (open > 0) {
+      pen.strokeStyle = rgba(INK, 0.16 * open)
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.moveTo(gene.x, gene.y - 6)
+      pen.lineTo(gene.x + gene.w, gene.y - 6)
+      pen.stroke()
+      text(pen, gene.x, gene.y + 14, L('2/3층 투사 뉴런 하나', 'L2/3 projection neuron'), open, { size: narrow ? 11 : 12 })
+      let y = gene.y + (narrow ? 32 : 40)
+      let n = 0
+      const source = P.cells.filter((c) => c.kind === 'ex' && c.l === 1)
+      for (const group of GENES) {
+        text(pen, gene.x, y, L(...group.title), open, { size: 12, color: group.color })
+        group.rows.forEach(([name, ...amount], k) => {
+          const ry = y + 15 + P.row * k
+          text(pen, gene.x, ry + 4, name, open, { size: 11, weight: 400 })
+          for (let j = 0; j < amount[g]; j++, n++) {
+            const at = mix(GENE[0], GENE[1] - 0.8, n / 23)
+            const go = phase(time, at, at + 0.8)
+            if (go <= 0) continue
+            const from = source[n % source.length]
+            strand(pen, mix(from.x, gene.x + 58 + 11.5 * j, go), mix(from.y, ry, go), group.color, clamp(go * 4))
+          }
+        })
+        y += P.row * 3 + (narrow ? 20 : 27)
+      }
+    }
+    pen.restore()
+  }
+
+  function paint(pen, time, { L, lang }) {
+    const { W, H, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    for (const g of [0, 1]) panel(pen, time, g, L)
+    const en = lang === 'en'
+    const spots = narrow
+      ? (en ? [[14, 650], [146, 650], [268, 650], [14, 669], [146, 669]] : [[18, 650], [128, 650], [238, 650], [18, 669], [128, 669]])
+      : (en ? [18, 148, 276, 370, 458] : [18, 122, 226, 314, 424]).map((x) => [x, 469])
+    Object.keys(KIND).forEach((kind, i) => {
+      cell(pen, ICON[kind], spots[i][0] + 4, spots[i][1] - 4, 4.2)
+      text(pen, spots[i][0] + 19, spots[i][1], L(...KIND[kind].name), 1, { size: 11.5, weight: 400 })
+    })
+    text(pen, W - 10, narrow ? 669 : 469, L('모의 데이터', 'Simulated'), 1, { size: 11.5, weight: 400, align: 'right' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 678] : [722, 486]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < READ[0] - 0.2) return L('세상을 떠난 뒤 기증된 뇌의 전두엽 피질이다. 아직은 어느 핵이 어떤 세포의 것인지 모른다.', 'Frontal cortex from brains donated after death. It is not yet known which cell each nucleus belongs to.')
+      if (time < GLIA - 0.3) return L('핵을 하나씩 읽으면 세포 유형이 드러난다. 두 집단에서 유형마다 세포의 수가 비슷하다.', 'Reading the nuclei one by one reveals the cell types. Each type has a similar number of cells in the two groups.')
+      if (time < NEURON - 0.4) return L('교세포를 모아 보면, 자폐 진단군에서 활성화된 미세아교세포와 반응성 성상세포의 비율이 조금 높다.', 'Among the glial cells, activated microglia and reactive astrocytes make up a slightly larger share in the autism group.')
+      if (time < GENE[1] + 1.4) return L('뉴런 가운데 2/3층의 투사 뉴런에서 발현이 가장 많이 달랐다. 시냅스 유전자의 RNA는 적고 스트레스 반응 유전자의 RNA는 많다.', 'Among neurons, the projection neurons of layers 2 and 3 differed most. They had less RNA from synapse genes and more from stress response genes.')
+      return L('세포의 수는 비슷하고 세포 안의 발현과 상태가 달랐다. 이 차이가 자폐의 원인인지 결과인지는 이 자료만으로 알 수 없다.', 'Cell numbers were similar, while gene activity and cell states differed. These data alone cannot show whether the differences are a cause or a result of autism.')
+    },
+    alt: ({ L }) =>
+      L(
+        '대조군과 자폐 진단군의 전두엽 피질 단면. 세포 유형마다 수는 같다. 자폐 진단군에서 활성화된 미세아교세포와 반응성 성상세포가 조금 많고, 2/3층 투사 뉴런에서 시냅스 유전자의 RNA가 적고 스트레스 반응 유전자의 RNA가 많다.',
+        'Sections of frontal cortex from a control group and an autism group with the same number of each cell type. The autism group has slightly more activated microglia and reactive astrocytes, and its layer 2/3 projection neurons have less RNA from synapse genes and more from stress response genes.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
