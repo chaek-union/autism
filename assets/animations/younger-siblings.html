@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>손위 아이의 진단과 동생의 자폐, ADHD 진단</title>
+</head>
+<body>
+<noscript><img src="younger-siblings.png" alt="손위 아이가 자폐나 ADHD 진단을 받은 가족에서는 동생이 자폐나 ADHD 진단을 받은 수가 모두 더 많다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 22장. 자폐와 ADHD의 교차 가족 응집(Miller et al. 2019, JAMA Pediatrics, 표 2).
+ *
+ * 손위 아이의 진단으로 가족을 세 묶음으로 나누고, 뒤에 태어난 동생이 받은 진단을 센다.
+ * 동생의 수는 14,287명, 158명, 730명이고 진단받은 비율(%)은 아래와 같다.
+ * 비율을 200명에 곱해 반올림한 사람 수를 코드에서 계산해 그린다.
+ */
+(() => {
+  const { mix, phase, flash, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const ASD = [70, 108, 172]
+  const ADHD = [222, 140, 28]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const N = 200
+  const RATE = [{ asd: 0.45, adhd: 1.53 }, { asd: 12.03, adhd: 3.8 }, { asd: 1.92, adhd: 12.47 }]
+  const COUNT = RATE.map((r) => ({ asd: Math.round((r.asd * N) / 100), adhd: Math.round((r.adhd * N) / 100) }))
+
+  // 시각(초)
+  const SPLIT = 4.6
+  const FILL = 6.4
+  const LIT = [{ asd: 11.4, adhd: 12.2 }, { asd: 15, adhd: 18.4 }, { asd: 24.6, adhd: 22 }]
+  const END = 32
+
+  // 진단받은 동생은 처음에 흩어져 있다가 앞자리로 모인다.
+  const GROUPS = COUNT.map((c, g) => {
+    const random = seeded(51 + g)
+    const order = Array.from({ length: N }, (_, i) => i)
+    for (let i = N - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[order[i], order[j]] = [order[j], order[i]]
+    }
+    // k번째 사람의 마지막 자리는 k이고, 처음 자리는 order[k]이다.
+    return order.map((from, k) => ({ from, to: k, kind: k < c.asd ? 'asd' : k < c.asd + c.adhd ? 'adhd' : null, wait: random() }))
+  })
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 588, card: { w: 330, h: 174 }, at: [[10, 10], [10, 192], [10, 374]], cols: 40, rows: 5, cw: 7.85, ch: 18, ph: 14.5, gx: 8, gy: 52, narrow, font }
+      : { W: 722, H: 420, card: { w: 226, h: 356 }, at: [[12, 14], [248, 14], [484, 14]], cols: 20, rows: 10, cw: 10.4, ch: 23.4, ph: 19, gx: 9, gy: 66, narrow, font }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  /** 모든 사람은 같은 모양이다. (x, y)는 발밑, on은 색이 칠해진 정도 */
+  function person(pen, x, y, h, color, on) {
+    const r = h * 0.17
+    const w = h * 0.42
+    pen.beginPath()
+    pen.roundRect(x - w / 2, y - h * 0.6, w, h * 0.6, [w * 0.46, w * 0.46, h * 0.07, h * 0.07])
+    pen.moveTo(x + r, y - h * 0.81)
+    pen.arc(x, y - h * 0.81, r, 0, Math.PI * 2)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    if (color && on > 0) {
+      pen.fillStyle = rgba(color, on)
+      pen.fill()
+    }
+    pen.strokeStyle = color ? rgba(color.map((v, i) => mix(INK[i], v, on)), mix(0.42, 1, on)) : rgba(INK, 0.42)
+    pen.lineWidth = Math.max(0.8, h * 0.026)
+    pen.stroke()
+  }
+  function card(pen, x, y, w, h) {
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2.5
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 5)
+    pen.fill()
+    pen.restore()
+  }
+
+  const DX = [null, ASD, ADHD]
+
+  /** 묶음 카드 안에서 손위 아이가 서는 자리와 키 */
+  const elder = (g) => [P.at[g][0] + (P.narrow ? 20 : 24), P.at[g][1] + (P.narrow ? 42 : 52), P.narrow ? 34 : 42]
+
+  /** 처음 장면: 세 가족의 손위 아이와 동생. 손위 아이는 묶음의 제목 자리로 옮겨 간다. */
+  function families(pen, time, L) {
+    const { card: size, narrow } = P
+    for (let g = 0; g < 3; g++) {
+      const come = phase(time, 0.1 + 0.35 * g, 0.7 + 0.35 * g)
+      const go = phase(time, SPLIT + 0.25 * g, SPLIT + 1 + 0.25 * g)
+      if (come <= 0 || go >= 1) continue
+      const s = narrow ? 0.72 : 1
+      const x = P.at[g][0] + size.w / 2
+      const y = P.at[g][1] + (narrow ? 122 : 240)
+      const [hx, hy, hh] = elder(g)
+      pen.save()
+      pen.globalAlpha = come
+      person(pen, mix(x - 46 * s, hx, go), mix(y, hy, go), mix(118 * s, hh, go), DX[g], phase(time, 1.9 + 0.2 * g, 2.4 + 0.2 * g))
+      pen.restore()
+      const stay = come * (1 - phase(time, SPLIT - 0.3 + 0.25 * g, SPLIT + 0.2 + 0.25 * g))
+      if (stay <= 0) continue
+      pen.save()
+      pen.globalAlpha = stay
+      person(pen, x + 46 * s, y, 92 * s, null, 0)
+      text(pen, x - 46 * s, y + 21, L('손위 아이', 'Older child'), 1, { size: 13, align: 'center' })
+      text(pen, x + 46 * s, y + 21, L('동생', 'Sibling'), 1, { size: 13, align: 'center' })
+      text(pen, x - 46 * s, y + 38, [L('진단 없음', 'no diagnosis'), L('자폐 진단', 'autism'), L('ADHD 진단', 'ADHD')][g], phase(time, 1.9 + 0.2 * g, 2.4 + 0.2 * g), { size: 12.5, align: 'center', color: DX[g] ? DX[g].map((v) => v * 0.78) : [92, 108, 110] })
+      pen.restore()
+    }
+  }
+
+  function group(pen, time, g, L) {
+    const come = phase(time, SPLIT + 0.25 * g, SPLIT + 0.8 + 0.25 * g)
+    if (come <= 0) return
+    const { card: size, cols, cw, ch, ph, gx, gy, narrow } = P
+    const [x, y] = P.at[g]
+    const lit = LIT[g]
+    pen.save()
+    pen.globalAlpha = come
+    card(pen, x, y, size.w, size.h)
+    // 손위 아이
+    const [hx, hy, hh] = elder(g)
+    if (time >= SPLIT + 1 + 0.25 * g) person(pen, hx, hy, hh, DX[g], 1)
+    const title = [L('손위 아이: 진단 없음', 'Older child: no diagnosis'), L('손위 아이: 자폐 진단', 'Older child: autism'), L('손위 아이: ADHD 진단', 'Older child: ADHD')][g]
+    text(pen, hx + (narrow ? 16 : 20), hy - (narrow ? 20 : 24), title, 1, { size: 13.5 })
+    text(pen, hx + (narrow ? 16 : 20), hy - (narrow ? 4 : 5), L('동생 200명', '200 younger siblings'), phase(time, FILL, FILL + 0.6), { size: 12, weight: 400 })
+
+    // 동생
+    const place = (k) => [x + gx + cw * ((k % cols) + 0.5), y + gy + ch * Math.floor(k / cols) + ph]
+    const draw = (p) => {
+      const born = FILL + 0.35 * g + 2.6 * (p.from / N)
+      const fall = phase(time, born, born + 0.7)
+      if (fall <= 0) return
+      const t0 = p.kind ? lit[p.kind] : 0
+      const on = p.kind ? phase(time, t0 + 0.7 * p.wait, t0 + 0.7 * p.wait + 0.25) : 0
+      // 색이 켜진 뒤 앞자리로 모인다. 자리를 비켜 주는 사람도 함께 움직인다.
+      const last = Math.max(lit.asd, lit.adhd)
+      const move = p.kind ? phase(time, t0 + 1.2, t0 + 2.1) : phase(time, last + 1.2, last + 2.1)
+      const [ax, ay] = place(p.from)
+      const [bx, by] = place(p.to)
+      const px = mix(mix(hx, ax, fall), bx, move)
+      const py = mix(mix(hy, ay, fall), by, move)
+      const seen = p.kind ? 1 : 1 - 0.85 * Math.sin(Math.PI * move)
+      pen.save()
+      pen.globalAlpha = come * Math.min(1, fall * 1.6) * seen
+      if (p.kind) {
+        const glow = flash(time, t0 + 0.7 * p.wait, 1.6)
+        if (glow > 0.02) {
+          pen.fillStyle = rgba(MARK, glow)
+          pen.beginPath()
+          pen.arc(px, py - ph / 2, ph * 0.72, 0, Math.PI * 2)
+          pen.fill()
+        }
+      }
+      person(pen, px, py, ph, p.kind === 'asd' ? ASD : p.kind ? ADHD : null, on)
+      pen.restore()
+    }
+    GROUPS[g].forEach((p) => p.kind || draw(p))
+    GROUPS[g].forEach((p) => p.kind && draw(p))
+
+    // 센 수
+    const c = COUNT[g]
+    const cross = g === 0 ? null : g === 1 ? 'adhd' : 'asd' // 손위 아이와 다른 진단
+    const items = [['asd', L(`자폐 ${c.asd}명`, `Autism ${c.asd}`), ASD], ['adhd', L(`ADHD ${c.adhd}명`, `ADHD ${c.adhd}`), ADHD]]
+    items.forEach(([key, label, color], n) => {
+      const a = phase(time, lit[key] + 0.9, lit[key] + 1.5)
+      if (a <= 0) return
+      const tx = x + (narrow ? 14 + 150 * n : 14 + 104 * n)
+      const ty = y + size.h - (narrow ? 13 : 18)
+      pen.font = `600 15px ${P.font}`
+      const w = pen.measureText(label).width
+      if (key === cross) {
+        pen.fillStyle = rgba(MARK, 0.55 * a)
+        pen.beginPath()
+        pen.roundRect(tx - 5, ty - 16, w + 29, 23, 4)
+        pen.fill()
+      }
+      person(pen, tx + 5, ty + 2, 17, color, a)
+      text(pen, tx + 17, ty, label, a, { size: 15, color: color.map((v) => v * 0.78) })
+    })
+    pen.restore()
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    for (let g = 0; g < 3; g++) group(pen, time, g, L)
+    families(pen, time, L)
+    const a = phase(time, FILL + 2.6, FILL + 3.4)
+    const note = [L('조사한 동생은 차례로 14,287명, 158명, 730명이다.', 'The study followed 14,287, 158 and 730 siblings.'), L('진단받은 비율을 200명에 맞추어 그렸다.', 'Rates are redrawn per 200.')]
+    if (narrow) note.forEach((s, n) => text(pen, 12, H - 24 + 16 * n, s, a, { size: 11.5, weight: 400 }))
+    else text(pen, W / 2, H - 19, note.join(' '), a, { size: 12.5, weight: 400, align: 'center' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 588] : [722, 420]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SPLIT) return L('한 가족에서 먼저 태어난 아이의 진단을 보고, 나중에 태어난 동생이 어떤 진단을 받았는지 센다.', 'Note the diagnosis of the older child in a family, then count the diagnoses of the siblings born later.')
+      if (time < LIT[0].asd - 0.3) return L('손위 아이의 진단에 따라 가족을 세 묶음으로 나누고 동생을 모은다. 사람 하나가 동생 한 명이다.', 'Families are sorted into three groups by the diagnosis of the older child. Each figure is one younger sibling.')
+      if (time < LIT[1].asd - 0.3) return L('손위 아이에게 진단이 없는 가족에서는 동생 200명 가운데 자폐 진단이 약 1명, ADHD 진단이 약 3명이다.', 'Where the older child has no diagnosis, about 1 of 200 siblings is diagnosed with autism and about 3 with ADHD.')
+      if (time < LIT[1].adhd - 0.3) return L('손위 아이가 자폐 진단을 받은 가족에서는 자폐 진단을 받은 동생이 약 24명이다.', 'Where the older child has an autism diagnosis, about 24 siblings are diagnosed with autism.')
+      if (time < LIT[2].adhd - 0.3) return L('같은 가족에서 ADHD 진단을 받은 동생은 약 8명으로, 첫 묶음의 3명보다 많다.', 'In the same families, ADHD is also more common: about 8 siblings, compared with 3 in the first group.')
+      if (time < LIT[2].asd - 0.3) return L('손위 아이가 ADHD 진단을 받은 가족에서는 ADHD 진단을 받은 동생이 약 25명이다.', 'Where the older child has an ADHD diagnosis, about 25 siblings are diagnosed with ADHD.')
+      if (time < 27.8) return L('이 가족에서 자폐 진단을 받은 동생도 약 4명으로, 첫 묶음의 1명보다 많다.', 'Autism is more common here too: about 4 siblings, compared with 1 in the first group.')
+      return L('두 진단에 관여하는 유전적 요인이 일부 겹친다는 설명과 맞는 결과다. 어느 묶음에서나 동생 대부분은 두 진단을 받지 않았다.', 'This fits the view that some genetic factors are shared by both diagnoses. In every group, most siblings received neither diagnosis.')
+    },
+    alt: ({ L }) =>
+      L(
+        '손위 아이의 진단에 따라 나눈 세 묶음의 동생 200명. 진단이 없으면 자폐 1명과 ADHD 3명, 자폐 진단이면 자폐 24명과 ADHD 8명, ADHD 진단이면 자폐 4명과 ADHD 25명이다.',
+        'Three groups of 200 younger siblings sorted by the diagnosis of the older child. No diagnosis: 1 autism and 3 ADHD. Autism: 24 autism and 8 ADHD. ADHD: 4 autism and 25 ADHD.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

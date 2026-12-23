@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 유전자의 변이가 몸의 여러 곳에서 여러 특징으로 이어지는 과정</title>
+</head>
+<body>
+<noscript><img src="one-gene-many-places.png" alt="PTEN 변이가 온몸의 세포에 들어 있고, 뇌에서는 머리 크기와 자폐에, 갑상샘에서는 혹과 암이 생길 가능성에 관여한다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 22장. 다면발현: PTEN 변이와 자폐, 거대두증, 암.
+ *
+ * 수정란 하나가 나뉘며 DNA가 베껴지므로 PTEN의 변이가 온몸의 세포에 들어간다. PTEN 단백질은 세포가 자라고
+ * 나뉘는 속도를 늦춘다. 이 단백질이 줄면 같은 일이 뇌와 갑상샘에서 함께 일어나지만, 겉으로 드러나는 특징은 다르다.
+ * PTEN의 역할: Rademacher and Eickholt 2019. 거대두증, 갑상샘의 혹과 암(PTEN 과오종 증후군): Varga et al. 2009,
+ * Conti et al. 2012. 세포의 수, 크기와 비율은 설명을 위한 모식이다. mTOR 신호와 단백질의 양은 40장이 다룬다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const VARIANT = [214, 90, 62]
+  const PTEN = [34, 122, 112]
+  const BRAIN = [150, 112, 168]
+  const GLAND = [92, 126, 178]
+  const NUCLEUS = [146, 166, 200]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  // 시각(초)
+  const SPLITS = [2.9, 3.9, 4.8, 5.6, 6.3, 6.9]
+  const BODY = 7.9
+  const ORGANS = 11.6
+  const GROW_BRAIN = [16, 21.4]
+  const GROW_GLAND = [22.6, 27.2]
+  const END = 33
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? {
+          W: 350, H: 604, narrow, font, mid: [175, 296], egg: 92,
+          body: [46, 14, 176], start: [175, 60, 440],
+          rows: [
+            { col: [[112, 288], [252, 296]], r: 43, big: 53, title: [14, 226], out: [14, 380] },
+            { col: [[112, 484], [252, 484]], r: 0.84, big: 0.84, title: [14, 422], out: [14, 574] },
+          ],
+          top: 214, d: 11, dg: 8.6,
+          legend: [96, 60],
+        }
+      : {
+          W: 722, H: 470, narrow, font, mid: [361, 226], egg: 104,
+          body: [92, 62, 350], start: [361, 24, 420],
+          rows: [
+            { col: [[292, 132], [468, 136]], r: 57, big: 72, title: [204, 66], out: [566, 134] },
+            { col: [[292, 350], [468, 350]], r: 1.14, big: 1.14, title: [204, 282], out: [566, 342] },
+          ],
+          top: 28, d: 14.5, dg: 10.6,
+          legend: [232, 448],
+        }
+    // 뇌: 원을 채우는 벌집 배열. 가운데에서 가까운 순서로 세포가 늘어난다.
+    const hex = (d, inside) => {
+      const list = []
+      const n = 24
+      for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+        const x = (i + (j & 1 ? 0.5 : 0)) * d
+        const y = j * d * 0.87
+        if (inside(x, y)) list.push([x, y])
+      }
+      return list
+    }
+    const random = seeded(8)
+    const grow = (list, from) => {
+      // 세포는 이미 있는 가장 가까운 세포에서 갈라져 나온다.
+      const done = []
+      return list
+        .map((p) => ({ p, far: from(p) + 2 * random(), turn: random() * 6 }))
+        .sort((a, b) => a.far - b.far)
+        .map((c) => {
+          let mother = done[0]
+          for (const o of done) if (Math.hypot(o.p[0] - c.p[0], o.p[1] - c.p[1]) < Math.hypot(mother.p[0] - c.p[0], mother.p[1] - c.p[1])) mother = o
+          c.mother = mother ? mother.p : c.p
+          done.push(c)
+          return c
+        })
+    }
+    const [b, g] = P.rows
+    P.brain = [b.r, b.big].map((R) => grow(hex(P.d, (x, y) => Math.hypot(x, y) <= R - P.d * 0.62), (p) => Math.hypot(...p)))
+    // 갑상샘: 두 엽과 이를 잇는 좁은 부분. 단위는 넓은 배치의 크기
+    const k = g.r
+    const m = P.dg * 0.3 // 세포가 윤곽 안에 들게 하는 여유
+    const lobe = (x, y) => Math.min(...[-1, 1].map((s) => Math.hypot((x - s * 33 * k) / (21 * k - m), (y + 4 * k) / (45 * k - m)))) < 1 || (Math.abs(x) < 33 * k && Math.abs(y - 18 * k) < 9 * k - m)
+    const near = (p) => Math.min(...[-1, 1].map((s) => Math.hypot(p[0] - s * 33 * k, p[1])))
+    P.gland = grow(hex(P.dg, lobe), near)
+    // 변이가 있을 때 한쪽 엽에 더해지는 세포
+    P.lump = [51 * k, 22 * k, 25 * k]
+    P.extra = grow(hex(P.dg, (x, y) => Math.hypot(x - P.lump[0], y - P.lump[1]) <= P.lump[2] - m && !lobe(x, y)), (p) => Math.hypot(p[0] - 38 * k, p[1] - 14 * k))
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  const disc = (pen, x, y, r, color) => {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fill()
+  }
+
+  /* ---- 1. 수정란이 나뉜다 ---- */
+
+  /** 핵 안에 짝을 이룬 두 염색체. 한쪽의 PTEN 유전자에 변이가 있다. */
+  function pair(pen, x, y, r, L, labels) {
+    const h = r * 1.15
+    const w = Math.max(2, r * 0.2)
+    for (const s of [-1, 1]) {
+      pen.fillStyle = '#fff'
+      pen.strokeStyle = rgba(INK, 0.5)
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.roundRect(x + s * r * 0.24 - w / 2, y - h / 2, w, h, w / 2)
+      pen.fill()
+      pen.stroke()
+      const gy = y + h * 0.14
+      pen.fillStyle = rgba(s > 0 ? VARIANT : PTEN, 1)
+      pen.fillRect(x + s * r * 0.24 - w / 2 + 0.5, gy, w - 1, h * 0.14)
+      if (labels > 0) {
+        pen.strokeStyle = rgba(INK, 0.45 * labels)
+        pen.beginPath()
+        pen.moveTo(x + s * (r * 0.24 + w / 2 + 2), gy + h * 0.07)
+        pen.lineTo(x + s * r * 1.98, gy + h * 0.07)
+        pen.stroke()
+      }
+    }
+  }
+
+  function egg(pen, time, L) {
+    const out = 1 - phase(time, BODY - 0.1, BODY + 0.7)
+    if (out <= 0) return
+    const [cx, cy] = P.mid
+    // 갈라질 때마다 세포가 둘로 나뉘고, 작아지면서 모인다.
+    let list = [[0, 0]]
+    let R = P.egg
+    const GOLDEN = Math.PI * (3 - Math.sqrt(5))
+    const seat = (n) => {
+      if (n === 1) return [[0, 0]]
+      if (n === 2) return [[-0.52, 0], [0.52, 0]]
+      if (n === 4) return [[-0.52, -0.5], [0.52, -0.5], [-0.52, 0.5], [0.52, 0.5]]
+      return Array.from({ length: n }, (_, i) => [0.92 * Math.sqrt((i + 0.5) / n) * Math.cos(i * GOLDEN), 0.92 * Math.sqrt((i + 0.5) / n) * Math.sin(i * GOLDEN)])
+    }
+    const size = (n) => (n === 1 ? 1 : n === 2 ? 0.62 : n === 4 ? 0.56 : 1.02 / Math.sqrt(n))
+    let n = 1
+    let from = null
+    let go = 1
+    for (const t of SPLITS) {
+      if (time < t) break
+      from = seat(n)
+      n *= 2
+      go = phase(time, t, t + 0.65)
+    }
+    const to = seat(n)
+    if (from) {
+      // 가까운 자리끼리 어미 세포를 정한다.
+      const left = from.map((p) => ({ p, room: 2 }))
+      list = to.map((q) => {
+        const m = left.filter((o) => o.room).sort((a, b) => Math.hypot(a.p[0] - q[0], a.p[1] - q[1]) - Math.hypot(b.p[0] - q[0], b.p[1] - q[1]))[0]
+        m.room--
+        return [mix(m.p[0], q[0], go), mix(m.p[1], q[1], go)]
+      })
+    } else list = to
+    const r = R * mix(from ? size(n / 2) : 1, size(n), go)
+    pen.save()
+    pen.globalAlpha = out * phase(time, 0.1, 0.7)
+    const spread = 1 + 0.06 * Math.log2(n)
+    for (const [x, y] of list) {
+      const px = cx + x * R * spread
+      const py = cy + y * R * spread
+      disc(pen, px, py, r, 'rgb(255,250,242)')
+      pen.strokeStyle = 'rgba(150,132,98,0.85)'
+      pen.lineWidth = n < 8 ? 1.6 : 1
+      pen.stroke()
+      disc(pen, px, py, r * 0.52, 'rgb(226,233,243)')
+      if (n <= 8) {
+        pen.strokeStyle = 'rgba(82,108,150,0.6)'
+        pen.stroke()
+        pair(pen, px, py, r * 0.62, L, n === 1 ? phase(time, 0.9, 1.4) * (1 - phase(time, SPLITS[0] - 0.4, SPLITS[0])) : 0)
+      } else disc(pen, px, py, Math.max(1.6, r * 0.2), rgba(VARIANT, 1))
+    }
+    pen.restore()
+    const a = phase(time, 0.9, 1.4) * (1 - phase(time, SPLITS[0] - 0.4, SPLITS[0]))
+    const q = R * 0.62
+    const ly = cy + q * 1.15 * 0.21
+    text(pen, cx - q * 1.98 - 6, ly + 4, 'PTEN', a, { size: 14, align: 'right', color: PTEN })
+    text(pen, cx + q * 1.98 + 6, ly + 4, L('변이', 'variant'), a, { size: 14, color: VARIANT.map((v) => v * 0.86) })
+    text(pen, cx, cy - R - 16, L('수정란', 'Fertilized egg'), a, { size: 15, align: 'center' })
+  }
+
+  /* ---- 2. 온몸의 세포 ---- */
+
+  /** 사람 모양. cx는 가운데, top은 머리 꼭대기, h는 키 */
+  function figure(cx, top, h) {
+    const p = new Path2D()
+    const at = (x, y, w, t, r) => p.roundRect(cx + x * h - (w * h) / 2, top + y * h, w * h, t * h, r * h)
+    p.arc(cx, top + 0.082 * h, 0.076 * h, 0, Math.PI * 2)
+    at(0, 0.13, 0.058, 0.08, 0.01)
+    at(0, 0.185, 0.235, 0.36, 0.055)
+    for (const s of [-1, 1]) {
+      at(s * 0.155, 0.19, 0.056, 0.36, 0.028)
+      at(s * 0.059, 0.46, 0.098, 0.52, 0.035)
+    }
+    return p
+  }
+  function body(pen, time, L) {
+    const come = phase(time, BODY, BODY + 0.9)
+    if (come <= 0) return
+    const go = phase(time, ORGANS, ORGANS + 1.2)
+    const [cx, top, h] = P.start.map((v, i) => mix(v, P.body[i], go))
+    const p = figure(cx, top, h)
+    pen.save()
+    pen.globalAlpha = come
+    pen.strokeStyle = rgba(INK, 0.42)
+    pen.lineWidth = 2.6
+    pen.stroke(p)
+    pen.fillStyle = 'rgb(250,246,238)'
+    pen.fill(p)
+    pen.clip(p)
+    // 몸을 채운 세포. 세포마다 같은 변이가 있다.
+    const d = Math.max(5.4, h * 0.0235)
+    for (let y = 0; y < 1; y += (d * 0.87) / h) {
+      const odd = Math.round((y * h) / (d * 0.87)) & 1
+      for (let i = -14; i <= 14; i++) {
+        const x = cx + (i + (odd ? 0.5 : 0)) * d
+        const yy = top + y * h
+        if (Math.abs(x - cx) > h * 0.2) continue
+        pen.strokeStyle = 'rgba(150,132,98,0.38)'
+        pen.lineWidth = 0.6
+        pen.beginPath()
+        pen.arc(x, yy, d * 0.48, 0, Math.PI * 2)
+        pen.stroke()
+        disc(pen, x, yy, Math.max(0.95, d * 0.15), rgba(VARIANT, 0.95))
+      }
+    }
+    pen.restore()
+    // 뇌와 갑상샘의 자리
+    const show = phase(time, ORGANS - 1, ORGANS - 0.3)
+    if (show > 0) {
+      const ring = (x, y, rx, ry, color) => {
+        pen.beginPath()
+        pen.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
+        pen.fillStyle = rgba(color, 0.42 * show)
+        pen.fill()
+        pen.strokeStyle = rgba(color.map((v) => v * 0.75), show)
+        pen.lineWidth = 1.5
+        pen.stroke()
+      }
+      ring(cx, top + 0.066 * h, 0.06 * h, 0.05 * h, BRAIN)
+      ring(cx, top + 0.178 * h, 0.028 * h, 0.017 * h, GLAND)
+      const s = show * (1 - phase(time, ORGANS, ORGANS + 0.4))
+      text(pen, cx + 0.095 * h, top + 0.075 * h, L('뇌', 'Brain'), s, { size: 15, color: BRAIN.map((v) => v * 0.8) })
+      text(pen, cx + 0.095 * h, top + 0.172 * h, L('갑상샘', 'Thyroid'), s, { size: 15, color: GLAND.map((v) => v * 0.8) })
+    }
+  }
+
+  /* ---- 3. 뇌와 갑상샘 ---- */
+
+  function cell(pen, x, y, r, tint, turn, variant) {
+    disc(pen, x, y, r, rgba(tint.map((v) => mix(v, 255, 0.72)), 1))
+    pen.strokeStyle = rgba(tint, 0.85)
+    pen.lineWidth = 0.8
+    pen.stroke()
+    disc(pen, x, y, r * 0.42, rgba(NUCLEUS, 0.9))
+    if (variant) disc(pen, x, y, Math.max(1.2, r * 0.2), rgba(VARIANT, 1))
+    // PTEN 단백질. 변이가 있는 세포에서는 줄어든다.
+    for (let i = 0; i < (variant ? 1 : 2); i++) disc(pen, x + r * 0.68 * Math.cos(turn + i * 3), y + r * 0.68 * Math.sin(turn + i * 3), Math.max(1.35, r * 0.2), rgba(PTEN, 1))
+  }
+  /** share까지 세포가 나뉘어 나온 모습 */
+  function crowd(pen, x, y, cells, share, r, tint, variant, base = 0) {
+    const n = mix(base, cells.length, share)
+    for (let i = Math.min(cells.length, Math.ceil(n)) - 1; i >= 0; i--) {
+      const c = cells[i]
+      const k = clamp((n - i) / Math.max(1, cells.length * 0.09))
+      const s = k * k * (3 - 2 * k)
+      cell(pen, x + mix(c.mother[0], c.p[0], s), y + mix(c.mother[1], c.p[1], s), r * mix(0.7, 1, s), tint, c.turn, variant)
+    }
+    return n
+  }
+  const radius = (n, d) => Math.sqrt(n / 0.907) * d * 0.5
+
+  function organs(pen, time, L) {
+    const come = phase(time, ORGANS + 0.9, ORGANS + 1.7)
+    if (come <= 0) return
+    const { rows, d, narrow, top, body: bodyAt, legend } = P
+    const [b, g] = rows
+    pen.save()
+    pen.globalAlpha = come
+
+    // 몸에서 두 기관으로 이어지는 선
+    const [bx, bt, bh] = bodyAt
+    if (!narrow) for (const [row, y, rx, color] of [[b, 0.066, 0.062, BRAIN], [g, 0.178, 0.03, GLAND]]) {
+      pen.strokeStyle = rgba(color, 0.8)
+      pen.lineWidth = 1.2
+      pen.beginPath()
+      pen.moveTo(bx + rx * bh, bt + y * bh)
+      pen.lineTo(row.title[0] - 6, row.title[1] - 5)
+      pen.stroke()
+    }
+    const heads = [L('변이가 없는 사람', 'Without the variant'), L('PTEN 변이가 있는 사람', 'With a PTEN variant')]
+    heads.forEach((s, n) => text(pen, b.col[n][0] + (narrow && n ? 16 : 0), top, s, 1, { size: narrow ? 12 : 13.5, align: 'center', color: n ? VARIANT.map((v) => v * 0.84) : INK }))
+    text(pen, ...b.title, L('뇌', 'Brain'), 1, { size: 15, color: BRAIN.map((v) => v * 0.8) })
+    text(pen, ...g.title, L('갑상샘', 'Thyroid'), 1, { size: 15, color: GLAND.map((v) => v * 0.8) })
+
+    // 뇌: 머리 안의 세포. 머리의 크기는 세포가 차지한 넓이를 따른다.
+    P.brain.forEach((cells, n) => {
+      const [x, y] = b.col[n]
+      const share = phase(time, GROW_BRAIN[0], GROW_BRAIN[1])
+      const first = P.brain[0].length * 0.42
+      const count = mix(first, cells.length, share)
+      const R = radius(count, d) + d * 0.3
+      pen.fillStyle = 'rgb(250,246,238)'
+      pen.strokeStyle = rgba(INK, 0.45)
+      pen.lineWidth = 1.6
+      const head = new Path2D()
+      head.arc(x, y, R + 5, Math.PI * 0.61, Math.PI * 2.39)
+      head.lineTo(x + R * 0.36, y + R + (narrow ? 14 : 22))
+      head.lineTo(x - R * 0.36, y + R + (narrow ? 14 : 22))
+      head.closePath()
+      // 귀
+      for (const s of [-1, 1]) {
+        pen.beginPath()
+        pen.ellipse(x + s * (R + 6), y + R * 0.18, R * 0.1, R * 0.17, 0, 0, Math.PI * 2)
+        pen.fill()
+        pen.stroke()
+      }
+      pen.fill(head)
+      pen.stroke(head)
+      crowd(pen, x, y, cells, share, d * 0.49, BRAIN, n === 1, first)
+    })
+
+    // 갑상샘
+    g.col.forEach(([x, y], n) => {
+      const share = phase(time, GROW_GLAND[0], GROW_GLAND[0] + 2.2)
+      const more = phase(time, GROW_GLAND[0] + 1.6, GROW_GLAND[1])
+      // 기관의 윤곽. 세포가 늘면 함께 커진다.
+      const k = g.r
+      const out = new Path2D()
+      const grown = mix(0.88, 1, share)
+      for (const s of [-1, 1]) {
+        out.moveTo(x + s * 33 * k + 22 * k * grown, y - 4 * k)
+        out.ellipse(x + s * 33 * k, y - 4 * k, 22 * k * grown, 46 * k * grown, 0, 0, Math.PI * 2)
+      }
+      out.rect(x - 33 * k, y + 9 * k, 66 * k, 18 * k)
+      const bulge = phase(time, GROW_GLAND[0] + 0.9, GROW_GLAND[1] - 0.9)
+      if (n === 1 && bulge > 0) {
+        const lr = (P.lump[2] + 1) * Math.sqrt(bulge)
+        const lx = x + mix(38 * k, P.lump[0], bulge)
+        out.moveTo(lx + lr, y + P.lump[1])
+        out.arc(lx, y + P.lump[1], lr, 0, Math.PI * 2)
+      }
+      pen.strokeStyle = rgba(INK, 0.5)
+      pen.lineWidth = 3.2
+      pen.stroke(out)
+      pen.fillStyle = 'rgb(250,246,238)'
+      pen.fill(out)
+      crowd(pen, x, y, P.gland, share, P.dg * 0.49, GLAND, n === 1, P.gland.length * 0.66)
+      if (n === 1 && more > 0) crowd(pen, x, y, P.extra, more, P.dg * 0.49, GLAND, true)
+    })
+
+    // 드러나는 특징
+    const say = (row, lines, t, color) => {
+      const a = phase(time, t, t + 0.7)
+      if (a <= 0) return
+      const [x, y] = row.out
+      pen.fillStyle = rgba(color, a)
+      if (narrow) lines = [lines.join(' ')]
+      pen.fillRect(x, y - 13, 4, 18 * lines.length + 1)
+      lines.forEach((s, i) => text(pen, x + 12, y + 1 + 18 * i, s, a, { size: 13.5, color: color.map((v) => v * 0.74) }))
+    }
+    say(b, [L('거대두증(큰 머리),', 'Large head size,'), L('자폐와 연관', 'link to autism')], GROW_BRAIN[1] - 0.2, BRAIN)
+    say(g, [L('혹이나 암이', 'Higher chance of'), L('생길 가능성이', 'a growth'), L('높아짐', 'or cancer')], GROW_GLAND[1] - 0.2, GLAND)
+
+    // 범례
+    const [lx, ly] = legend
+    const items = [[PTEN, L('PTEN 단백질', 'PTEN protein')], [VARIANT, L('PTEN 유전자의 변이', 'PTEN variant')]]
+    items.forEach(([color, label], i) => {
+      const x = narrow ? lx : lx + i * 128
+      const y = narrow ? ly + 24 * i : ly
+      disc(pen, x, y - 4, 4, rgba(color, 1))
+      text(pen, x + 10, y, label, 1, { size: 12.5, weight: 400 })
+    })
+    const note = L('세포의 크기와 수는 모식이다', 'Cell size and number are schematic')
+    if (narrow) text(pen, lx - 4, ly + 48, note, 1, { size: 12, weight: 400 })
+    else text(pen, 708, ly, note, 1, { size: 12.5, weight: 400, align: 'right' })
+    pen.restore()
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    egg(pen, time, L)
+    body(pen, time, L)
+    organs(pen, time, L)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 604] : [722, 470]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SPLITS[0] - 0.2) return L('사람의 몸은 수정란 하나에서 시작한다. 이 수정란은 두 PTEN 유전자 가운데 하나에 변이가 있다.', 'A body begins as one fertilized egg. In this one, one of the two PTEN genes carries a variant.')
+      if (time < BODY) return L('세포는 나뉠 때마다 DNA를 그대로 베낀다. 변이도 함께 베껴진다.', 'Each time a cell divides, it copies its DNA. The variant is copied too.')
+      if (time < ORGANS + 0.6) return L('그래서 온몸의 세포에 같은 변이가 들어 있다. 뇌의 세포에도 갑상샘의 세포에도 있다.', 'So every cell in the body has the same variant, in the brain and in the thyroid alike.')
+      if (time < GROW_BRAIN[0] - 0.2) return L('PTEN 단백질은 세포가 자라고 나뉘는 속도를 늦춘다. 변이가 있으면 이 단백질이 줄어든다.', 'The PTEN protein slows down how fast cells grow and divide. With the variant, there is less of it.')
+      if (time < GROW_GLAND[0] - 0.3) return L('뇌가 자라는 시기에 세포가 더 많이 늘어 머리가 커진다. PTEN 변이는 자폐가 있는 사람 일부에게서도 발견된다.', 'While the brain grows, more cells form and the head becomes larger. PTEN variants are also found in some autistic people.')
+      if (time < 28.6) return L('갑상샘 같은 다른 기관에서는 자란 뒤에 혹이나 암이 생길 가능성이 높아진다. 그래서 정기 검진을 받도록 권한다.', 'In other organs such as the thyroid, a growth or cancer becomes more likely later in life. Regular check-ups are therefore advised.')
+      return L('이렇게 한 유전자가 여러 특징에 관여하는 것을 다면발현이라 한다. 어떤 특징이 나타나는지는 사람마다 다르다.', 'When one gene affects several features like this, it is called pleiotropy. Which features appear differs from person to person.')
+    },
+    alt: ({ L }) =>
+      L(
+        '수정란의 PTEN 변이가 온몸의 세포로 베껴진 사람의 그림. PTEN 변이가 있는 사람의 뇌에서는 세포가 더 많아 머리가 크고 자폐와 연관되며, 갑상샘에서는 혹이나 암이 생길 가능성이 높다.',
+        'A person whose cells all carry a PTEN variant copied from the fertilized egg. With the variant, the brain has more cells and the head is larger, with a link to autism, and the thyroid has a higher chance of a growth or cancer.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

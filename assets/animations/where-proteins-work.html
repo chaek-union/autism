@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유전자가 만드는 단백질이 뉴런에서 일하는 자리</title>
+</head>
+<body>
+<noscript><img src="where-proteins-work.png" alt="뉴런 하나. SCN1A, GABRA1, KCNB1이 만드는 이온 채널은 세포막과 시냅스에서 일하고 CHD8, ARID1B, SRSF11이 만드는 단백질은 핵 안에서 일한다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 22장. 뇌전증 경로와 자폐 경로(Chow et al. 2019, Genome Medicine).
+ *
+ * 논문은 뇌전증과의 연관이 강한 유전자(1군: SCN1A, GABRA1, KCNB1 등)와 연관이 알려지지 않은 유전자
+ * (3군: CHD8, ARID1B, SRSF11 등)에서 출발해 함께 일하는 유전자의 모듈을 찾았다. 1군의 모듈에는 시냅스 전달이,
+ * 3군의 모듈에는 크로마틴 리모델링과 RNA 조절이 많았다. 여기서는 그 유전자가 만드는 단백질이 일하는 자리를 그린다.
+ *   SCN1A  나트륨 채널 Nav1.1: 축삭이 시작되는 곳
+ *   GABRA1 GABA-A 수용체의 한 부분: 억제성 시냅스
+ *   KCNB1  칼륨 채널 Kv2.1: 세포체의 막
+ *   CHD8, ARID1B 크로마틴 리모델링 단백질: 핵 안의 DNA
+ *   SRSF11 RNA를 다듬는 단백질: 핵 안의 RNA
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const MEMBRANE = [200, 88, 64]
+  const NUCLEAR = [66, 104, 168]
+  const RNA = [206, 146, 24]
+  const DNA = [120, 142, 144]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  // 시각(초)
+  const MAKE = { SCN1A: 4.6, KCNB1: 6.6, GABRA1: 8.6, CHD8: 19.2, ARID1B: 20.6, SRSF11: 22 }
+  const FIRE = [14.2, 15.4, 17.7]
+  const CALM = 16.3
+  const GROUP = 27.4
+  const END = 33
+
+  const bez = (p, t) => {
+    const u = 1 - t
+    return [0, 1].map((k) => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k])
+  }
+  const normal = (p, t) => {
+    const [a, b] = [bez(p, Math.max(0, t - 0.01)), bez(p, Math.min(1, t + 0.01))]
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1])
+    return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
+  }
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? {
+          W: 350, H: 566, c: [168, 262], soma: [122, 112], nuc: [82, 74], narrow, font,
+          dendrites: [[[90, 190], [60, 160], [52, 130], [40, 84]], [[62, 280], [36, 290], [14, 300], [-14, 330]], [[240, 180], [270, 150], [300, 134], [330, 100]], [[86, 340], [60, 370], [44, 400], [20, 440]]],
+          axon: [[232, 330], [262, 380], [268, 420], [366, 452]],
+          gaba: 0.66,
+          kc: [100, 122, 144],
+          label: { SCN1A: [254, 436, 'right'], GABRA1: [120, 112, 'left'], KCNB1: [100, 392, 'left'] },
+          sum: [[14, 26], [14, 496]],
+        }
+      : {
+          W: 722, H: 470, c: [268, 236], soma: [150, 132], nuc: [104, 90], narrow, font,
+          dendrites: [[[176, 150], [140, 120], [100, 96], [56, 34]], [[132, 252], [92, 262], [50, 262], [-14, 288]], [[330, 128], [356, 90], [372, 60], [392, -14]], [[190, 340], [160, 376], [128, 400], [100, 484]]],
+          axon: [[396, 262], [500, 292], [570, 262], [742, 288]],
+          gaba: 0.47,
+          kc: [62, 78, 94],
+          label: { SCN1A: [470, 228, 'left'], GABRA1: [188, 52, 'left'], KCNB1: [300, 396, 'left'] },
+          sum: [[470, 58], [470, 360]],
+        }
+    // 가지돌기와 축삭이 세포체에서 매끄럽게 이어지도록 시작점을 안쪽에 둔다.
+    for (const d of [...P.dendrites, P.axon]) d[0] = [0, 1].map((k) => mix(d[0][k], P.c[k], 0.2))
+    const { c, nuc } = P
+    // 핵 안의 크로마틴: 히스톤에 감긴 DNA가 두 줄로 놓인다.
+    P.beads = []
+    const rows = narrow ? [-0.36, 0.34] : [-0.36, 0.34]
+    rows.forEach((v, r) => {
+      const half = nuc[0] * Math.sqrt(1 - v * v) - 14
+      const n = narrow ? 6 : 7
+      for (let i = 0; i < n; i++) P.beads.push({ row: r, x: c[0] - half + (2 * half * i) / (n - 1), y: c[1] + v * nuc[1] + 5 * Math.sin(1.9 * i + r) })
+    })
+    P.per = P.beads.length / 2
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'left', color = INK, halo = false } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    if (halo) {
+      pen.strokeStyle = rgba([233, 238, 238], alpha)
+      pen.lineWidth = 4
+      pen.lineJoin = 'round'
+      pen.strokeText(str, x, y)
+    }
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  const disc = (pen, x, y, r, color) => {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.arc(x, y, r, 0, Math.PI * 2)
+    pen.fill()
+  }
+
+  /* ---- 뉴런 ---- */
+
+  const axonR = (t) => mix(25, P.narrow ? 10.5 : 12.5, clamp(t / 0.27))
+  const dendR = (t) => mix(24, 6.5, Math.sqrt(t))
+  function body(pen, grow, color) {
+    const { c, soma, dendrites, axon } = P
+    pen.fillStyle = color
+    for (const d of dendrites) for (let i = 0; i <= 60; i++) {
+      const [x, y] = bez(d, i / 60)
+      disc(pen, x, y, dendR(i / 60) + grow, color)
+    }
+    for (let i = 0; i <= 150; i++) {
+      const [x, y] = bez(axon, i / 150)
+      disc(pen, x, y, axonR(i / 150) + grow, color)
+    }
+    pen.beginPath()
+    pen.ellipse(c[0], c[1], soma[0] + grow, soma[1] + grow, 0, 0, Math.PI * 2)
+    pen.fill()
+  }
+  function neuron(pen) {
+    body(pen, 1.6, 'rgb(142,160,160)')
+    body(pen, 0, '#fff')
+    const { c, nuc } = P
+    pen.beginPath()
+    pen.ellipse(c[0], c[1], nuc[0], nuc[1], 0, 0, Math.PI * 2)
+    pen.fillStyle = 'rgb(232,238,245)'
+    pen.fill()
+    pen.setLineDash([13, 5])
+    pen.strokeStyle = 'rgba(82,108,150,0.75)'
+    pen.lineWidth = 2
+    pen.stroke()
+    pen.setLineDash([])
+  }
+  function chromatin(pen) {
+    for (let r = 0; r < 2; r++) {
+      const row = P.beads.filter((b) => b.row === r)
+      pen.strokeStyle = rgba(DNA, 1)
+      pen.lineWidth = 2
+      pen.beginPath()
+      row.forEach((b, i) => {
+        if (!i) pen.moveTo(b.x - 9, b.y + 3)
+        else {
+          const a = row[i - 1]
+          pen.bezierCurveTo(a.x + 12, a.y - 9, b.x - 12, b.y + 9, b.x, b.y)
+        }
+      })
+      pen.stroke()
+      for (const b of row) {
+        disc(pen, b.x, b.y, 7.2, 'rgb(190,203,208)')
+        pen.strokeStyle = rgba(DNA, 1)
+        pen.lineWidth = 1.7
+        for (const k of [-2.6, 2.2]) {
+          pen.beginPath()
+          pen.ellipse(b.x, b.y + k, 7.8, 2.6, -0.25, 0, Math.PI)
+          pen.stroke()
+        }
+      }
+    }
+  }
+
+  /* ---- 단백질 ---- */
+
+  /** 막을 가로지르는 이온 채널. 두 기둥 사이가 통로다. angle은 막이 뻗은 방향 */
+  function channel(pen, x, y, angle, scale, color, alpha = 1) {
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.rotate(angle)
+    pen.scale(scale, scale)
+    for (const s of [-1, 1]) {
+      pen.fillStyle = rgba(color, 1)
+      pen.beginPath()
+      pen.roundRect(s > 0 ? 1.4 : -7.4, -8.5, 6, 17, 3)
+      pen.fill()
+      pen.strokeStyle = rgba(color.map((v) => v * 0.68), 1)
+      pen.lineWidth = 0.9
+      pen.stroke()
+    }
+    pen.restore()
+  }
+  /** 핵 안에서 일하는 단백질. 둥근 덩어리 */
+  function blob(pen, x, y, scale, color, alpha = 1) {
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(scale, scale)
+    pen.beginPath()
+    for (const [a, b, r] of [[-5, 1, 6.4], [4.5, 2, 6.2], [0, -4.6, 6.4]]) {
+      pen.moveTo(a + r, b)
+      pen.arc(a, b, r, 0, Math.PI * 2)
+    }
+    pen.strokeStyle = rgba(color.map((v) => v * 0.68), 1)
+    pen.lineWidth = 1.8
+    pen.stroke()
+    pen.fillStyle = rgba(color, 1)
+    pen.fill()
+    pen.restore()
+  }
+  /** RNA 가닥. from에서 시작해 angle 쪽으로 뻗는다 */
+  function strand(pen, x, y, angle, length, alpha = 1, wave = 0) {
+    if (length < 2 || alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.rotate(angle)
+    pen.strokeStyle = rgba(RNA, 1)
+    pen.lineWidth = 2.4
+    pen.lineCap = 'round'
+    pen.beginPath()
+    for (let i = 0; i <= length; i += 1.5) pen.lineTo(i, 3.2 * Math.sin(i / 4.4 + wave))
+    pen.stroke()
+    pen.restore()
+  }
+  function ribosome(pen, x, y, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.strokeStyle = 'rgb(132,116,70)'
+    pen.lineWidth = 0.9
+    pen.fillStyle = 'rgb(205,188,138)'
+    pen.beginPath()
+    pen.ellipse(x, y - 5, 11, 8.5, 0, 0, Math.PI * 2)
+    pen.fill()
+    pen.stroke()
+    pen.fillStyle = 'rgb(187,168,115)'
+    pen.beginPath()
+    pen.ellipse(x, y + 5.5, 8.5, 5, 0, 0, Math.PI * 2)
+    pen.fill()
+    pen.stroke()
+    pen.restore()
+  }
+
+  /** 유전자마다 RNA가 나오는 곳, 리보솜이 있는 곳, 단백질이 일하는 자리 */
+  function plan(name) {
+    const { c, soma, nuc, beads, per, axon, dendrites, gaba, kc } = P
+    const ring = (deg, k = 0.5) => {
+      const a = (deg * Math.PI) / 180
+      return [c[0] + mix(nuc[0], soma[0], k) * Math.cos(a), c[1] + mix(nuc[1], soma[1], k) * Math.sin(a)]
+    }
+    const edge = (deg) => {
+      const a = (deg * Math.PI) / 180
+      return { x: c[0] + soma[0] * Math.cos(a), y: c[1] + soma[1] * Math.sin(a), angle: Math.atan2(soma[1] * Math.cos(a), -soma[0] * Math.sin(a)) }
+    }
+    const along = (path, t, side, r) => {
+      const [x, y] = bez(path, t)
+      const n = normal(path, t)
+      return { x: x + side * r * n[0], y: y + side * r * n[1], angle: Math.atan2(-n[0], n[1]) }
+    }
+    const b = (i) => beads[i]
+    if (name === 'SCN1A') return { gene: b(per - 1), at: ring(P.narrow ? 38 : 6, 0.52), to: (P.narrow ? [0.42, 0.5, 0.58] : [0.38, 0.45, 0.52]).flatMap((t) => [-1, 1].map((s) => along(axon, t, s, axonR(t)))) }
+    if (name === 'KCNB1') return { gene: b(2 * per - 2), at: ring(P.narrow ? 90 : 48, 0.5), to: kc.map(edge) }
+    if (name === 'GABRA1') {
+      const d = dendrites[0]
+      return { gene: b(1), at: ring(P.narrow ? 236 : 226, 0.5), to: [-0.14, -0.03, 0.08].map((k) => along(d, gaba + k * (P.narrow ? 1.2 : 1), 1, dendR(gaba + k * (P.narrow ? 1.2 : 1)))) }
+    }
+    if (name === 'CHD8') return { gene: b(2), at: ring(P.narrow ? 282 : 282, 0.5), to: [{ ...b(per - 3), dy: -13 }] }
+    if (name === 'ARID1B') return { gene: b(per + 1), at: ring(P.narrow ? 132 : 142, 0.5), to: [{ ...b(per + 2), dy: 13 }] }
+    return { gene: b(per), at: ring(178, 0.52), to: [{ x: c[0] + (P.narrow ? 6 : 10), y: c[1] + 1, dy: 0 }] }
+  }
+
+  function protein(pen, time, name) {
+    const t0 = MAKE[name]
+    if (time < t0) return
+    const { c, nuc } = P
+    const { gene, at, to } = plan(name)
+    const color = name in { SCN1A: 1, KCNB1: 1, GABRA1: 1 } ? MEMBRANE : NUCLEAR
+    // RNA가 유전자에서 만들어져 핵 밖의 리보솜으로 나간다.
+    const made = phase(time, t0, t0 + 0.9)
+    const out = phase(time, t0 + 0.8, t0 + 1.7)
+    const gone = 1 - phase(time, t0 + 3.6, t0 + 4.2)
+    if (gone > 0) {
+      const glow = (1 - phase(time, t0 + 0.9, t0 + 1.4)) * phase(time, t0 - 0.2, t0 + 0.1)
+      if (glow > 0) {
+        pen.save()
+        pen.globalCompositeOperation = 'multiply'
+        disc(pen, gene.x, gene.y, 14, rgba(MARK, 0.8 * glow))
+        pen.restore()
+      }
+      const x = mix(gene.x + 3, at[0] - 15, out)
+      const y = mix(gene.y - 7, at[1], out)
+      strand(pen, x, y, mix(-0.7, 0, out), 32 * made, gone, time * 1.2 * (1 - out))
+      ribosome(pen, at[0], at[1], phase(time, t0 + 1.2, t0 + 1.7) * gone)
+    }
+    // 단백질이 차례로 만들어져 일하는 자리로 간다.
+    to.forEach((goal, i) => {
+      const s = t0 + 1.9 + (i * 1.3) / to.length
+      const size = phase(time, s, s + 0.5)
+      if (size <= 0) return
+      const go = phase(time, s + 0.5, s + 1.9)
+      const start = [at[0], at[1] + (color === MEMBRANE ? 14 : 12)]
+      const gx = goal.x
+      const gy = goal.y + (goal.dy ?? 0)
+      let x = mix(start[0], gx, go)
+      let y = mix(start[1], gy, go)
+      if (name === 'GABRA1' && go > 0 && go < 1) {
+        // 세포체에서 가지돌기 안쪽을 따라간다.
+        const path = P.dendrites[0]
+        const [px, py] = bez(path, P.gaba * go)
+        const w = Math.sin(Math.PI * go)
+        x = mix(x, px, w)
+        y = mix(y, py, w)
+      }
+      if (color === MEMBRANE) channel(pen, x, y, (goal.angle ?? 0) * go, (P.narrow ? 0.86 : 1) * mix(0.3, 1, size), color)
+      else blob(pen, x, y, (P.narrow ? 0.86 : 1) * mix(0.3, 1, size), color)
+    })
+  }
+
+  /** 핵 안 단백질이 붙은 뒤 유전자에서 RNA가 나온다. */
+  function reading(pen, time) {
+    const { c, beads, per, narrow } = P
+    const t1 = MAKE.CHD8 + 4.2
+    const t2 = MAKE.ARID1B + 4.2
+    // SRSF11이 다듬는 RNA
+    const base = MAKE.SRSF11 + 1.6
+    const k = narrow ? 0.78 : 1
+    strand(pen, c[0] - 38 * k, c[1] + 4, -0.03, 92 * k * phase(time, base, base + 1.6), 1)
+    const put = (t, b, angle) => {
+      const g = phase(time, t, t + 1.4)
+      strand(pen, b.x + 4, b.y + (angle < 0 ? -8 : 8), angle, (narrow ? 20 : 25) * g, 1, 0.6)
+    }
+    put(t1, beads[per - 2], -0.75)
+    put(t2, beads[per + 3], 0.7)
+  }
+
+  /** 가지돌기에 닿은 다른 뉴런의 끝과 GABA */
+  function synapse(pen, time) {
+    const d = P.dendrites[0]
+    const [x, y] = bez(d, P.gaba)
+    const n = normal(d, P.gaba)
+    const r = dendR(P.gaba)
+    const bx = x + n[0] * (r + 23)
+    const by = y + n[1] * (r + 23)
+    P.boutonAt = [bx, by]
+    const far = P.narrow ? [366, 68] : [bx + 66, -14]
+    const bend = P.narrow ? [bx + 20, 66] : [bx + n[0] * 26, by + n[1] * 26]
+    for (const [grow, color] of [[1.4, 'rgb(142,160,160)'], [0, 'rgb(216,225,224)']]) {
+      pen.strokeStyle = color
+      pen.lineWidth = 8 + grow * 2
+      pen.lineCap = 'round'
+      pen.beginPath()
+      pen.moveTo(bx, by)
+      pen.quadraticCurveTo(...bend, ...far)
+      pen.stroke()
+      pen.save()
+      pen.translate(bx, by)
+      pen.rotate(Math.atan2(n[1], n[0]))
+      pen.fillStyle = color
+      pen.beginPath()
+      pen.ellipse(0, 0, 14 + grow, 20 + grow, 0, 0, Math.PI * 2)
+      pen.fill()
+      pen.restore()
+    }
+    // 소포 안의 GABA가 틈을 건너 수용체에 닿는다.
+    const tx = -n[1]
+    const ty = n[0]
+    for (let i = 0; i < 6; i++) {
+      const side = (i % 3) - 1
+      const deep = i < 3 ? 3 : -5
+      const go = phase(time, CALM + 0.12 * i, CALM + 0.8 + 0.12 * i)
+      const end = 1 - phase(time, CALM + 1.2, CALM + 1.7)
+      const off = mix(deep, 21, go)
+      // 다음 신호에 쓸 GABA가 다시 찬다.
+      const refill = phase(time, CALM + 2.2, CALM + 2.9)
+      if (refill > 0) disc(pen, bx - n[0] * deep + tx * side * 9, by - n[1] * deep + ty * side * 9, 2.8, rgba([98, 86, 150], 0.9 * refill))
+      else disc(pen, bx - n[0] * off + tx * side * 9, by - n[1] * off + ty * side * 9, 2.8, rgba([98, 86, 150], go > 0 ? end : 0.9))
+    }
+  }
+
+  /** 축삭을 따라가는 전기 신호 */
+  function pulse(pen, time) {
+    for (const t0 of FIRE) {
+      const t = (time - t0) / 1.5
+      if (t < 0 || t > 1.1) continue
+      const head = 0.36 + 0.8 * t
+      for (let i = 0; i <= 26; i++) {
+        const s = head - i * 0.006
+        if (s < 0.34 || s > 1) continue
+        const [x, y] = bez(P.axon, s)
+        disc(pen, x, y, axonR(s) - 1, rgba(MARK, 0.2 * (1 - i / 27)))
+      }
+    }
+  }
+
+  function names(pen, time, L) {
+    const { label, c, nuc, soma, narrow } = P
+    const first = phase(time, 0.8, 1.4) * (1 - phase(time, 4, 4.6))
+    const at = (deg, k) => [c[0] + k * soma[0] * Math.cos((deg * Math.PI) / 180), c[1] + k * soma[1] * Math.sin((deg * Math.PI) / 180)]
+    text(pen, c[0], c[1] + 5, L('핵', 'Nucleus'), first, { size: 15, align: 'center', color: [52, 72, 112] })
+    text(pen, c[0], c[1] + mix(nuc[1], soma[1], 0.5) + 5, L('세포체', 'Cell body'), first, { size: 13, align: 'center' })
+    const [ax, ay] = bez(P.axon, narrow ? 0.5 : 0.56)
+    text(pen, narrow ? ax - 12 : ax, narrow ? ay + 34 : ay - 18, L('축삭', 'Axon'), first, { size: 13, align: narrow ? 'right' : 'center', halo: true })
+    const [dx, dy] = P.boutonAt
+    text(pen, dx + (narrow ? 20 : 26), dy + (narrow ? 4 : 4), L('다른 뉴런의 끝', 'End of another neuron'), first, { size: 13, halo: true })
+
+    const what = {
+      SCN1A: L('나트륨이 지나는 채널', 'sodium channel'),
+      GABRA1: L('억제 신호를 받는 채널', 'receives inhibitory signals'),
+      KCNB1: L('칼륨이 지나는 채널', 'potassium channel'),
+    }
+    for (const n of ['SCN1A', 'GABRA1', 'KCNB1']) {
+      const a = phase(time, MAKE[n] + 3.2, MAKE[n] + 3.8)
+      const [x, y, align] = label[n]
+      text(pen, x, y, n, a, { size: 14, align, color: MEMBRANE.map((v) => v * 0.86), halo: true })
+      text(pen, x, y + 16, what[n], a, { size: 12, weight: 400, align, halo: true })
+    }
+    // 핵 안의 이름은 핵 가장자리에 둔다.
+    const put = (n, x, y, align = 'center') => {
+      const a = phase(time, MAKE[n] + 3.4, MAKE[n] + 4)
+      if (a <= 0) return
+      pen.font = `600 ${narrow ? 11.5 : 13}px ${P.font}`
+      text(pen, x, y, n, a, { size: narrow ? 11.5 : 13, align, color: NUCLEAR.map((v) => v * 0.8) })
+    }
+    const g = (n) => plan(n).to[0]
+    put('CHD8', g('CHD8').x, g('CHD8').y - (narrow ? 24 : 27))
+    put('ARID1B', g('ARID1B').x, g('ARID1B').y + (narrow ? 33 : 36))
+    put('SRSF11', g('SRSF11').x + (narrow ? 13 : 17), g('SRSF11').y - (narrow ? 8 : 9), 'left')
+  }
+
+  function summary(pen, time, L) {
+    const rows = [
+      [MEMBRANE, L('세포막과 시냅스의 단백질', 'Membrane and synapse proteins'), L('뇌전증이 함께 나타나는 경향', 'Epilepsy tends to co-occur')],
+      [NUCLEAR, L('핵 안의 단백질', 'Proteins in the nucleus'), L('뇌전증 없이 자폐와 지적장애가', 'Autism and intellectual disability'), L('나타나는 경향', 'tend to occur without epilepsy')],
+    ]
+    rows.forEach(([color, title, ...lines], n) => {
+      const a = phase(time, GROUP + 0.9 * n, GROUP + 0.7 + 0.9 * n)
+      if (a <= 0) return
+      const [x, y] = P.sum[n]
+      pen.fillStyle = rgba(color, a)
+      pen.fillRect(x, y - 13, 4, 21 + 18 * lines.length)
+      text(pen, x + 13, y, title, a, { size: 14.5, color: color.map((v) => v * 0.84) })
+      lines.forEach((s, i) => text(pen, x + 13, y + 19 + 17 * i, s, a, { size: 13 }))
+    })
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    synapse(pen, time)
+    neuron(pen)
+    pulse(pen, time)
+    const { c, nuc } = P
+    const tint = phase(time, GROUP + 0.9, GROUP + 1.6)
+    if (tint > 0) {
+      pen.fillStyle = rgba(NUCLEAR, 0.1 * tint)
+      pen.beginPath()
+      pen.ellipse(c[0], c[1], nuc[0], nuc[1], 0, 0, Math.PI * 2)
+      pen.fill()
+    }
+    const open = phase(time, 4, 4.6)
+    pen.save()
+    pen.globalAlpha = mix(0.28, 1, open)
+    chromatin(pen)
+    pen.restore()
+    reading(pen, time)
+    for (const n in MAKE) protein(pen, time, n)
+    names(pen, time, L)
+    summary(pen, time, L)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 566] : [722, 470]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 4.4) return L('뉴런 하나다. 핵 안에 있는 유전자에서 단백질이 만들어지고, 단백질마다 일하는 자리가 다르다.', 'This is one neuron. Proteins are made from the genes in its nucleus, and each protein has its own place of work.')
+      if (time < 13.6) return L('SCN1A, KCNB1, GABRA1은 이온 채널을 만드는 유전자다. 이온 채널은 전기를 띤 입자가 지나는 통로이고, 세포막과 시냅스에 자리를 잡는다.', 'SCN1A, KCNB1 and GABRA1 encode ion channels. These are gates for charged particles, and they settle in the cell membrane and the synapse.')
+      if (time < 19) return L('이 채널들은 뉴런의 전기 신호를 만들고 멈추는 일을 직접 한다. 발작은 많은 뉴런이 한꺼번에 신호를 낼 때 일어난다.', 'These channels directly start and stop the electrical signals of the neuron. A seizure happens when many neurons fire at the same time.')
+      if (time < 23.6) return L('CHD8, ARID1B, SRSF11의 단백질은 만들어진 뒤 핵으로 되돌아간다.', 'The proteins of CHD8, ARID1B and SRSF11 return to the nucleus after they are made.')
+      if (time < GROUP) return L('이 단백질들은 DNA와 RNA에 붙어 어느 유전자를 얼마나 쓸지 조절한다.', 'They attach to DNA and RNA and control which genes are used and how much.')
+      return L('유전변이가 어느 자리의 단백질을 바꾸는지에 따라 동반 질환이 달라지는 경향이 있다. 예외도 있어서 CHD8 변이가 있는 사람에게 뇌전증이 나타나기도 한다.', 'Co-occurring conditions tend to differ with where the changed protein works. There are exceptions: some people with CHD8 variants have epilepsy.')
+    },
+    alt: ({ L }) =>
+      L(
+        '뉴런 하나의 그림. SCN1A, GABRA1, KCNB1이 만드는 이온 채널은 축삭의 시작 부분, 시냅스, 세포체의 막에 있고, CHD8, ARID1B, SRSF11이 만드는 단백질은 핵 안의 DNA와 RNA에 붙어 있다.',
+        'A drawing of one neuron. Ion channels made from SCN1A, GABRA1 and KCNB1 sit at the start of the axon, the synapse and the cell body membrane. Proteins made from CHD8, ARID1B and SRSF11 are attached to DNA and RNA inside the nucleus.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
