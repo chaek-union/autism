@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 조상의 조각이 양쪽 부모를 거쳐 만나 생기는 동형접합 구간</title>
+</head>
+<body>
+<noscript><img src="ancestral-segment.png" alt="한 조상의 염색체 조각이 아버지와 어머니를 거쳐 아이에게서 만나고, 두 복사본의 글자가 모두 같은 동형접합 구간이 생긴 모습" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 17장. 동형접합 구간.
+ *
+ * 막대 한 쌍은 한 사람이 가진 같은 번호의 염색체 두 복사본이다. 조상의 두 복사본은 청록과 파랑이고, 회색은 이 조상이
+ * 아닌 사람에게서 온 부분이다. 세대마다 부모의 두 복사본을 오가며 이어 붙인 새 염색체 하나가 자녀에게 내려간다.
+ *
+ * 전달은 난수로 하나씩 계산한다. 염색체 길이는 1.3 모건이고 교차는 고르게 일어난다. 변이 T가 양쪽으로 모두 내려온
+ * 경우 가운데 하나를 씨앗으로 골랐다. 동형접합 구간은 아이의 두 복사본에서 조상의 같은 복사본에서 온 곳을 찾아 그린다.
+ * 글자는 사람마다 다를 수 있는 자리만 뽑은 모의 자료다.
+ */
+(() => {
+  const { clamp, mix, phase, flash, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const HUE = [[45, 106, 106], [92, 126, 178]]
+  const GREY = [190, 203, 204]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  /* ---- 유전 ---- */
+  const MORGAN = 1.3
+  const SITE = 0.56 // 변이 T의 자리
+  const random = seeded(584365)
+  const whole = (id) => [{ a: 0, b: 1, id }]
+  const idAt = (segs, x) => segs.find((g) => g.a <= x && x < g.b).id
+  function gamete(pair) {
+    const cross = []
+    for (let x = 0; ; ) {
+      x += -Math.log(1 - random()) / MORGAN
+      if (x >= 1) break
+      cross.push(x)
+    }
+    const start = random() < 0.5 ? 0 : 1
+    let side = start
+    const segs = []
+    const ends = [0, ...cross, 1]
+    for (let i = 0; i + 1 < ends.length; i++) {
+      for (const g of pair[side]) {
+        if (g.b <= ends[i] || g.a >= ends[i + 1]) continue
+        segs.push({ a: Math.max(g.a, ends[i]), b: Math.min(g.b, ends[i + 1]), id: g.id })
+      }
+      side = 1 - side
+    }
+    return { cross, start, segs }
+  }
+  const ancestor = [whole(0), whole(1)]
+  const give1 = [gamete(ancestor), gamete(ancestor)]
+  const kids = give1.map((g, k) => [g.segs, whole(2 + k)])
+  const give2 = kids.map((p) => gamete(p))
+  const parents = give2.map((g, k) => [g.segs, whole(4 + k)])
+  const give3 = parents.map((p) => gamete(p))
+  const CHILD = give3.map((g) => g.segs)
+  const same = []
+  for (const s of CHILD[0]) for (const t of CHILD[1]) if (s.id === t.id && Math.min(s.b, t.b) > Math.max(s.a, t.a)) same.push([Math.max(s.a, t.a), Math.min(s.b, t.b)])
+  const [LEFT, RIGHT] = same[0]
+
+  /* 아이의 두 복사본에서 견주는 자리 */
+  const KINDS = ['AG', 'CT', 'AC', 'GT', 'CG', 'AT']
+  const COUNT = 21
+  const LETTERS = 122 // 글자를 뽑는 씨앗
+  const SITES = (() => {
+    const pick = seeded(LETTERS)
+    return Array.from({ length: COUNT }, (_, i) => {
+      const x = (i + 0.5) / COUNT
+      const site = Math.floor(SITE * COUNT) === i
+      const kind = KINDS[Math.floor(pick() * 6)]
+      const own = Array.from({ length: 6 }, () => kind[pick() < 0.5 ? 0 : 1])
+      return { x, site, base: CHILD.map((c) => (site ? (idAt(c, x) ? 'C' : 'T') : own[idAt(c, x)])) }
+    })
+  })()
+
+  /* ---- 시각 ---- */
+  const GEN = [0, 4.6, 9, 13.4]
+  const READ = 2
+  const FALL = 1.1
+  const arrive = (row) => (row ? GEN[row] + READ + FALL : 0)
+  const LETTER = 17
+  const SCAN = [18, 22]
+  const FOUND = 22.4
+  const BOTH = 27
+  const END = 33
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { narrow, font, W: 350, H: 504, w: 150, h: 10, gap: 14, cols: [12, 188], big: [12, 326], y: [44, 144, 244], child: 398, bigH: 26, bigGap: 33 }
+      : { narrow, font, W: 722, H: 466, w: 232, h: 12, gap: 17, cols: [92, 398], big: [20, 682], y: [34, 124, 214], child: 356, bigH: 28, bigGap: 35 }
+  }
+  /** 염색체 하나의 자리. side는 왼쪽(0)이나 오른쪽(1) 집안, k는 복사본 */
+  function slot(row, side, k) {
+    if (row === 3) return { x: P.big[0], w: P.big[1], y: P.child + P.bigGap * k, h: P.bigH }
+    return { x: row ? P.cols[side] : (P.W - P.w) / 2, w: P.w, y: P.y[row] + P.gap * k, h: P.h }
+  }
+  /** 새 염색체가 만들어지는 자리 */
+  const bench = (row, side) => ({ x: row ? P.cols[side] : (P.W - P.w) / 2, w: P.w, y: P.y[row] + P.gap * 2 + 3 + (row ? 0 : (P.h + 4) * side), h: P.h })
+
+  function text(pen, str, x, y, { size = 12.5, weight = 400, align = 'left', color = INK, a = 1 } = {}) {
+    if (a <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, a)
+    pen.fillText(str, x, y)
+  }
+  /** 모든 사람은 같은 모양과 같은 색이다. (x, y)는 발밑 */
+  function person(pen, x, y, h, a = 1) {
+    if (a <= 0) return
+    const r = h * 0.17
+    const w = h * 0.42
+    pen.fillStyle = rgba([136, 152, 153], a)
+    pen.beginPath()
+    pen.roundRect(x - w / 2, y - h * 0.6, w, h * 0.6, [w * 0.46, w * 0.46, h * 0.07, h * 0.07])
+    pen.moveTo(x + r, y - h * 0.81)
+    pen.arc(x, y - h * 0.81, r, 0, 7)
+    pen.fill()
+  }
+  function tile(pen, cx, cy, base, a, w, h, size) {
+    if (a <= 0) return
+    pen.fillStyle = rgba(BASE[base], a)
+    pen.strokeStyle = `rgba(255,255,255,${0.9 * a})`
+    pen.lineWidth = 1
+    pen.beginPath()
+    pen.roundRect(cx - w / 2, cy - h / 2, w, h, 2.5)
+    pen.fill()
+    pen.stroke()
+    pen.fillStyle = `rgba(255,255,255,${a})`
+    pen.font = `700 ${size}px ${P.font}`
+    pen.textAlign = 'center'
+    pen.fillText(base, cx, cy + size * 0.36)
+  }
+  /** 염색체 하나. upto까지만 그리면 만들어지는 중이다. */
+  function chromosome(pen, { x, w, y, h }, segs, { a = 1, upto = 1, mark = 1 } = {}) {
+    if (a <= 0 || upto <= 0) return
+    pen.save()
+    pen.globalAlpha *= a
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(x, y - h / 2, w, h, h / 2)
+    pen.clip()
+    for (const s of segs) {
+      if (s.a >= upto) break
+      pen.fillStyle = rgba(HUE[s.id] || GREY)
+      pen.fillRect(x + s.a * w, y - h / 2, (Math.min(s.b, upto) - s.a) * w + 0.4, h)
+    }
+    pen.restore()
+    if (SITE < upto && idAt(segs, SITE) === 0) tile(pen, x + SITE * w, y, 'T', mark, 13, 14, 11)
+    pen.restore()
+  }
+
+  /** 아직 받지 않은 염색체의 자리 */
+  function empty(pen, { x, w, y, h }) {
+    pen.strokeStyle = rgba(INK, 0.2)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.roundRect(x + 0.6, y - h / 2 + 0.6, w - 1.2, h - 1.2, h / 2)
+    pen.stroke()
+  }
+
+  /** 새 염색체가 만들어지고 내려간다. */
+  function giving(pen, time, row, side, made, pair) {
+    const t = time - GEN[row]
+    if (t < 0 || t >= READ + FALL) return
+    const upto = clamp(t / READ)
+    const fall = phase(t, READ, READ + FALL)
+    const from = bench(row - 1, side)
+    const to = row === 3 ? slot(3, 0, side) : slot(row, side, 0)
+    const at = {}
+    for (const key of ['x', 'y', 'w', 'h']) at[key] = mix(from[key], to[key], fall)
+    chromosome(pen, at, made.segs, { upto })
+    if (upto >= 1) return
+    // 지금 읽는 복사본. 이어 붙이는 자리에서 다른 복사본으로 옮겨 간다.
+    const copy = (made.start + made.cross.filter((x) => x < upto).length) % 2
+    const s = slot(row - 1, side, copy)
+    const x = s.x + upto * s.w
+    pen.strokeStyle = rgba(MARK)
+    pen.lineWidth = 3
+    pen.beginPath()
+    pen.moveTo(x, s.y)
+    pen.lineTo(x, from.y)
+    pen.stroke()
+    pen.fillStyle = rgba(MARK)
+    pen.strokeStyle = rgba(INK, 0.5)
+    pen.lineWidth = 1
+    pen.beginPath()
+    pen.arc(x, s.y, 6.5, 0, 7)
+    pen.fill()
+    pen.stroke()
+  }
+
+  function lines(pen) {
+    pen.strokeStyle = rgba(INK, 0.26)
+    pen.lineWidth = 1.4
+    pen.beginPath()
+    const mid = P.W / 2
+    const below = P.gap + P.h / 2 + 3
+    const above = P.narrow ? 38 : 12
+    const centers = P.cols.map((x) => x + P.w / 2)
+    const y1 = P.y[1] - above
+    pen.moveTo(mid, P.y[0] + below)
+    pen.lineTo(mid, y1 - 8)
+    for (const x of centers) {
+      pen.moveTo(mid, y1 - 8)
+      pen.lineTo(x, y1 - 8)
+      pen.lineTo(x, y1)
+      pen.moveTo(x, P.y[1] + below)
+      pen.lineTo(x, P.y[2] - above)
+      const yj = P.child - (P.narrow ? 82 : 72)
+      pen.moveTo(x, P.y[2] + below)
+      pen.lineTo(x, yj)
+      pen.lineTo(mid, yj)
+    }
+    pen.lineTo(mid, P.child - (P.narrow ? 72 : 62))
+    pen.stroke()
+  }
+
+  function name(pen, row, side, str, a) {
+    if (P.narrow) {
+      const x = row ? P.cols[side] : (P.W - P.w) / 2
+      person(pen, x + 8, P.y[row] - 11, 26, a)
+      text(pen, str, x + 20, P.y[row] - 15, { size: 13, weight: 600, a })
+      return
+    }
+    const s = slot(row, side, 0)
+    const x = row && side ? s.x + s.w + 46 : s.x - 40
+    person(pen, x, P.y[row] + 12, 38, a)
+    text(pen, str, x, P.y[row] + 29, { size: 13, weight: 600, align: 'center', a })
+  }
+
+  function paint(pen, time, view) {
+    const { L } = view
+    const { narrow } = P
+    pen.globalAlpha = 1
+    pen.textBaseline = 'alphabetic'
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    lines(pen)
+
+    const [bx, bw] = P.big
+    const top = P.child - P.bigH / 2
+    const bottom = P.child + P.bigGap + P.bigH / 2
+    const found = phase(time, FOUND, FOUND + 0.7)
+    if (found > 0) {
+      pen.fillStyle = rgba(MARK, 0.85 * found)
+      pen.beginPath()
+      pen.roundRect(bx + LEFT * bw - 2, top - 7, (RIGHT - LEFT) * bw + 4, bottom - top + 14, 6)
+      pen.fill()
+    }
+
+    // 사람과 염색체
+    name(pen, 0, 0, L('조상', 'Ancestor'), 1)
+    ancestor.forEach((c, k) => chromosome(pen, slot(0, 0, k), c, { mark: phase(time, 1.6, 2.2) }))
+    text(pen, L('변이', 'Variant'), slot(0, 0, 0).x + SITE * P.w + (narrow ? 8 : -5), P.y[0] - 13, { size: 12, a: phase(time, 1.6, 2.2) })
+    const spark = flash(time, 1.7, 2.4)
+    if (spark > 0.01) {
+      const s = slot(0, 0, 0)
+      pen.strokeStyle = rgba(MARK, spark)
+      pen.lineWidth = 4
+      pen.beginPath()
+      pen.arc(s.x + SITE * s.w, s.y, 14, 0, 7)
+      pen.stroke()
+    }
+    const names = [null, [L('자녀', 'Sibling'), L('자녀', 'Sibling')], [L('아버지', 'Father'), L('어머니', 'Mother')]]
+    for (const row of [1, 2]) for (const side of [0, 1]) {
+      const pair = (row === 1 ? kids : parents)[side]
+      const a = phase(time, arrive(row) - 0.5, arrive(row))
+      name(pen, row, side, names[row][side], 1)
+      for (const k of [0, 1]) empty(pen, slot(row, side, k))
+      chromosome(pen, slot(row, side, 1), pair[1], { a })
+      if (time >= arrive(row)) chromosome(pen, slot(row, side, 0), pair[0])
+    }
+    const born = phase(time, arrive(3) - 0.5, arrive(3))
+    for (const k of [0, 1]) empty(pen, slot(3, 0, k))
+    person(pen, P.W / 2 - 16, P.child - 26, 36)
+    text(pen, L('아이', 'Child'), P.W / 2 - 3, P.child - 34, { size: 14, weight: 600 })
+    text(pen, L('아버지에게서', 'From father'), bx + 2, top - 10, { size: 12, a: born })
+    if (time >= arrive(3)) CHILD.forEach((c, k) => chromosome(pen, slot(3, 0, k), c, { mark: 1 - phase(time, LETTER, LETTER + 0.4) }))
+
+    for (const side of [0, 1]) {
+      giving(pen, time, 1, side, give1[side])
+      giving(pen, time, 2, side, give2[side])
+      giving(pen, time, 3, side, give3[side])
+    }
+
+    // 아이의 두 복사본을 자리마다 견준다.
+    const on = phase(time, LETTER, LETTER + 0.6)
+    const signY = bottom + 17
+    text(pen, L('어머니에게서', 'From mother'), bx + 2, signY + (time > LETTER ? mix(0, 19, on) : 0), { size: 12, a: born })
+    if (on > 0) {
+      const tw = narrow ? 13.5 : 19
+      const head = clamp((time - SCAN[0]) / (SCAN[1] - SCAN[0]))
+      for (const v of SITES) {
+        const x = bx + v.x * bw
+        const differ = v.base[0] !== v.base[1]
+        if (head > 0 && head < 1 && Math.abs(head - v.x) < 0.5 / COUNT) {
+          pen.strokeStyle = rgba(MARK)
+          pen.lineWidth = 4
+          pen.beginPath()
+          pen.roundRect(x - tw / 2 - 1, top - 3, tw + 2, bottom - top + 6, 5)
+          pen.stroke()
+        }
+        v.base.forEach((base, k) => tile(pen, x, P.child + P.bigGap * k, base, on, tw, 17, narrow ? 11.5 : 13))
+        text(pen, differ ? '≠' : '=', x, signY, { size: 14, weight: 700, align: 'center', a: phase(head, v.x - 0.01, v.x + 0.02), color: differ ? [190, 84, 62] : INK })
+        if (v.site) {
+          const both = phase(time, BOTH, BOTH + 0.5)
+          const r = 1 + 0.5 * flash(time, BOTH, 1.6)
+          pen.strokeStyle = rgba(INK, both)
+          pen.lineWidth = 2.4 * r
+          for (const k of [0, 1]) {
+            pen.beginPath()
+            pen.roundRect(x - tw / 2 - 1.5, P.child + P.bigGap * k - 10, tw + 3, 20, 4)
+            pen.stroke()
+          }
+        }
+      }
+      text(pen, L('동형접합 구간', 'Run of homozygosity'), bx + ((LEFT + RIGHT) / 2) * bw, signY + 20, { size: narrow ? 13.5 : 14.5, weight: 700, align: 'center', a: found })
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 504] : [722, 466]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < GEN[1] - 0.2) return L('막대 한 쌍은 한 사람이 가진 염색체의 두 복사본이다. 이 조상의 청록 복사본에는 드문 변이 T가 하나 있다.', 'Each pair of bars is one person’s two copies of a chromosome. This ancestor’s teal copy carries one rare variant, T.')
+      if (time < GEN[2] - 0.2) return L('부모의 두 복사본을 오가며 이어 붙인 염색체 하나가 자녀에게 간다. 회색은 이 조상이 아닌 사람에게서 온 부분이다.', 'A parent’s two copies are spliced into one chromosome for the child. Gray parts come from people other than this ancestor.')
+      if (time < GEN[3] - 0.2) return L('세대를 지날 때마다 다시 이어 붙으므로 조상의 조각은 짧아진다. T가 있어도 다른 복사본이 있어 겉으로 드러나지 않는다.', 'The ancestral piece gets shorter with each generation. Everyone who carries T also has another copy, so nothing shows.')
+      if (time < LETTER + 0.4) return L('아버지와 어머니에게 같은 조상의 조각이 남아 있었다. 이번에는 두 사람 모두에게서 그 조각이 아이에게 전해졌다.', 'The father and the mother both still had a piece from the same ancestor. This time, both pieces reached the child.')
+      if (time < FOUND) return L('아이의 두 복사본을 자리마다 견준다. 서로 다른 사람에게서 온 곳에는 글자가 다른 자리(≠)가 섞여 있다.', 'Compare the child’s two copies site by site. Where they came from different people, some letters differ (≠).')
+      if (time < BOTH) return L('같은 조상의 조각이 만난 곳에서는 모든 글자가 같다. 두 복사본이 이렇게 길게 같은 곳을 동형접합 구간이라 한다.', 'Where two pieces from the same ancestor meet, every letter matches. A long stretch like this is a run of homozygosity.')
+      return L('조상에게 하나뿐이던 변이 T가 여기서는 두 복사본에 모두 있다. 그래서 숨어 있던 열성 변이가 드러날 수 있다. (모의 자료)', 'The ancestor had T on only one copy. Here it is on both, so a hidden recessive variant can show its effect in this stretch. (Simulated data)')
+    },
+    alt: ({ L }) => L('한 조상의 염색체 조각이 자녀 둘과 아버지, 어머니를 거치며 짧아지고 아이에게서 만난다. 아이의 두 복사본은 그 구간에서 모든 글자가 같고, 조상의 한 복사본에만 있던 변이 T가 두 복사본에 모두 있다.', 'Pieces of one ancestor’s chromosome pass through two children to the father and the mother, getting shorter, and meet in the child. In that stretch every letter of the child’s two copies matches, and the variant T, which the ancestor had on one copy, is on both.'),
+  })
+  window.check = () => ({ LEFT, RIGHT, signs: SITES.map((v) => (v.base[0] === v.base[1] ? '=' : '≠')).join(''), sites: SITES.map((v) => v.base.join('')).join(' ') })
+  console.log(JSON.stringify(window.check()))
+})()
+</script>
+</body>
+</html>
