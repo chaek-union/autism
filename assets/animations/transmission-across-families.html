@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수천 가족을 모아야 보이는 양적유전점수의 차이</title>
+</head>
+<body>
+<noscript><img src="transmission-across-families.png" alt="부모의 평균을 0으로 놓은 자녀 점수의 분포. 자폐 진단을 받은 자녀와 받지 않은 형제자매가 거의 겹친다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 13장. 양적유전 전달 불균형 검정(pTDT)이 하는 일.
+ *
+ * 가족마다 어머니와 아버지의 점수 한가운데를 찾아 기준으로 삼고, 자녀의 점수가 기준에서 얼마나 떨어졌는지 잰다.
+ * 기준을 0에 맞추어 가족을 하나씩 쌓으면 자폐 진단을 받은 자녀도 양쪽으로 넓게 퍼진다. 6,454가족을 모으면 그
+ * 평균이 0보다 조금 오른쪽에 있고, 진단을 받지 않은 형제자매의 평균은 0 근처에 있다. 두 분포는 거의 겹친다.
+ *
+ * 실제 값: 자폐 진단을 받은 자녀 6,454명, 형제자매 2,091명, 형제자매에서는 평균의 이동이 없음(Weiner et al. 2017).
+ * 모의 데이터: 자녀마다의 차이는 정규 분포에서 뽑았다. 단위는 부모 평균의 표준편차이고 진단을 받은 쪽은 0.15만큼
+ *   옮겼다. 평균과 95% 신뢰 구간은 뽑은 값에서 계산한다. 이동의 크기는 연구 결과의 수치가 아니다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const CASE = [150, 112, 168]
+  const SIB = [104, 126, 130]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const comma = (n) => n.toLocaleString('en-US')
+
+  const TOTAL = [6454, 2091]
+  const SHIFT = 0.15
+  const EACH = 5 // 점 하나가 다섯 명
+  const BIN = 0.25
+  const EDGE = 3.25
+
+  // 시각(초)
+  const TURN = [0.4, 7.2, 10.4] // 세 가족이 나타나는 때
+  const LEN = [6.6, 3, 2.6]
+  const FLOW = [13, 24]
+  const ZOOM = 25
+  const END = 31
+
+  const random = seeded(320)
+  const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
+  const first = [
+    { mom: 1.75, dad: 0.35, kid: -0.8, sib: 0.55 },
+    { mom: -1.6, dad: -0.1, kid: 1.1, sib: -0.6 },
+    { mom: 0.1, dad: 1.5, kid: 0.35, sib: 1.05 },
+  ]
+  const value = [
+    [...first.map((f) => f.kid), ...Array.from({ length: TOTAL[0] - 3 }, () => SHIFT + normal())],
+    [...first.map((f) => f.sib), ...Array.from({ length: TOTAL[1] - 3 }, normal)],
+  ]
+  // 앞에서부터 n명의 평균
+  const mean = value.map((list) => { let s = 0; return [0, ...list.map((v, i) => (s += v) / (i + 1))] })
+  const landed = (i) => TURN[i] + LEN[i] - 0.5
+  const U = (n, all) => FLOW[0] + (FLOW[1] - FLOW[0] - 0.7) * Math.pow((n - 3) / (all - 3), 0.5)
+  function have(g, time) {
+    let n = 0
+    while (n < 3 && time >= landed(n) + 0.5) n++
+    if (time > FLOW[0]) n = Math.min(TOTAL[g], 3 + Math.floor((TOTAL[g] - 3) * clamp((time - FLOW[0] - 0.5) / (FLOW[1] - FLOW[0] - 0.7)) ** 2))
+    return n
+  }
+  // 같은 칸에 다섯 명이 모일 때마다 점 하나
+  const dots = value.map((list, g) => {
+    const box = {}
+    const out = []
+    list.forEach((v, i) => {
+      if (Math.abs(v) >= EDGE) return
+      const b = Math.floor(v / BIN)
+      const k = (box[b] = (box[b] ?? -1) + 1)
+      if (k % EACH === 0) out.push({ b, k: k / EACH, t: i < 3 ? landed(i) : U(i, TOTAL[g]), v })
+    })
+    return out
+  })
+  // 흐르는 동안 위쪽에서 스쳐 가는 가족
+  const passing = Array.from({ length: 16 }, (_, i) => {
+    const [a, b] = [normal(), normal()].map((v) => Math.max(-2.2, Math.min(2.2, 1.2 * v)))
+    return { mom: a, dad: b, kid: value[0][3 + i], sib: value[1][3 + i], t: FLOW[0] - 0.2 + 0.72 * i }
+  }).filter((f) => f.t < FLOW[1] - 0.6)
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 640, cx: 175, s: 52, rows: [104, 178], h: 38, base: [452, 578], pitch: 4.3, per: 3, zoom: { x: 12, y: 40, w: 326, h: 168, s: 330 }, name: [262, 508] }
+      : { W: 722, H: 460, cx: 361, s: 105, rows: [92, 160], h: 42, base: [334, 424], pitch: 5.1, per: 5, zoom: { x: 90, y: 34, w: 542, h: 134, s: 700 }, name: [208, 378] }
+    P.narrow = narrow
+    P.font = font
+  }
+  const X = (v) => P.cx + v * P.s
+
+  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
+    if (a <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.textBaseline = 'middle'
+    pen.fillStyle = rgba(color, a)
+    pen.fillText(s, x, y)
+  }
+  function person(pen, x, y, h, color, a = 1) {
+    if (a <= 0) return
+    pen.fillStyle = rgba(color, a)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.85, h * 0.15, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - h * 0.2, y - h * 0.67, h * 0.4, h * 0.67, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
+    pen.fill()
+  }
+  function bar(pen, x0, x1, y, color, a, w = 3) {
+    if (a <= 0 || Math.abs(x1 - x0) < 1) return
+    pen.fillStyle = rgba(color, a)
+    pen.fillRect(Math.min(x0, x1), y - w / 2, Math.abs(x1 - x0), w)
+  }
+
+  /** 한 가족. 부모의 한가운데를 찾고, 그 기준을 0에 맞춘 뒤, 자녀를 아래로 내린다. */
+  function family(pen, f, time, at, len, big, L) {
+    const u = (time - at) / len
+    if (u < 0 || u >= 1) return
+    const q = (a, b) => phase(u, a, b)
+    const mid = (f.mom + f.dad) / 2
+    const slide = q(0.62, 0.76)
+    const shift = -mid * slide
+    const [y0, y1] = P.rows
+    const { h } = P
+    const out = 1 - q(0.9, 1)
+    const born = q(0, 0.08) * out
+    const x = (v) => X(v + shift)
+    pen.fillStyle = rgba(INK, 0.35 * born)
+    pen.fillRect(X(-3.1), y0, X(3.1) - X(-3.1), 1)
+    person(pen, x(f.mom), y0, h, INK, born * 0.85)
+    person(pen, x(f.dad), y0, h, INK, born * 0.85)
+    if (big) {
+      const flip = f.mom > f.dad ? 1 : -1
+      text(pen, L('어머니', 'mother'), x(f.mom) + flip * h * 0.28, y0 - h * 0.45, { size: 12, a: born, align: flip > 0 ? 'left' : 'right' })
+      text(pen, L('아버지', 'father'), x(f.dad) - flip * h * 0.28, y0 - h * 0.45, { size: 12, a: born, align: flip > 0 ? 'right' : 'left' })
+    }
+    // 한가운데
+    const found = q(0.12, 0.26)
+    bar(pen, x(f.mom), x(mix(f.mom, mid, found)), y0 + 0.5, TEAL, born, 3)
+    bar(pen, x(f.dad), x(mix(f.dad, mid, found)), y0 + 0.5, TEAL, born, 3)
+    const line = q(0.24, 0.32) * out
+    if (line > 0) {
+      pen.strokeStyle = rgba(TEAL, line)
+      pen.lineWidth = 2
+      pen.beginPath()
+      pen.moveTo(x(mid), y0 - 6)
+      pen.lineTo(x(mid), mix(y0, y1 + 8, q(0.24, 0.36)))
+      pen.stroke()
+      if (big) text(pen, L('부모의 평균', 'parents’ average'), x(mid), y1 + 20, { size: 12, weight: 700, color: TEAL, a: line * (1 - slide), align: 'center' })
+    }
+    // 자녀
+    const list = [[f.kid, CASE, 0], [f.sib, SIB, 1]]
+    for (const [d, color, g] of list) {
+      const show = q(0.34 + 0.08 * g, 0.42 + 0.08 * g)
+      const drop = q(0.8, 0.95)
+      const ty = P.base[g] - 4
+      bar(pen, x(mid), x(mid + d * q(0.36 + 0.08 * g, 0.5 + 0.08 * g)), y1 + (g ? 5 : 1), color, show * (1 - q(0.78, 0.84)), 3)
+      if (big && f !== first[2]) text(pen, g ? L('형제자매', 'sibling') : L('자폐 진단을 받은 자녀', 'autism diagnosis'), x(mid + d) + Math.sign(d) * h * 0.3, y1 - h * 0.4, { size: 12, weight: 600, color, a: show * (1 - q(0.74, 0.8)), align: d < 0 ? 'right' : 'left' })
+      person(pen, x(mid + d), mix(y1, ty, drop), mix(h * 0.86, 6, drop), color, show * (1 - q(0.94, 1)))
+    }
+  }
+
+  function paint(pen, time, view) {
+    const { L, narrow } = view
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    const end = phase(time, ZOOM - 0.6, ZOOM + 0.2)
+    const names = [L('자폐 진단을 받은 자녀', narrow ? 'Autism diagnosis' : 'Children with an autism diagnosis'), L('진단을 받지 않은 형제자매', narrow ? 'Siblings, no diagnosis' : 'Siblings without a diagnosis')]
+    const hue = [CASE, SIB]
+
+    /* 위쪽: 가족 */
+    const head = phase(time, 0, 0.5) * (1 - phase(time, ZOOM - 1.1, ZOOM - 0.6))
+    text(pen, time < FLOW[0] - 0.4 ? L('한 가족의 양적유전점수', 'Polygenic scores in one family') : L('가족을 계속 더한다', 'Adding more families'), 14, 20, { size: 13.5, weight: 700, a: head })
+    text(pen, L('← 낮음    높음 →', '← lower    higher →'), P.W - 14, 20, { size: 12, a: 0.85 * head, align: 'right' })
+    first.forEach((f, i) => family(pen, f, time, TURN[i], LEN[i], true, L))
+    for (const f of passing) family(pen, f, time, f.t, 0.72, false, L)
+
+    /* 아래쪽: 부모의 평균에서 떨어진 정도 */
+    const show = phase(time, TURN[0] + 2.6, TURN[0] + 3.4)
+    if (show <= 0) return
+    pen.fillStyle = rgba(TEAL, 0.9 * show)
+    pen.fillRect(P.cx - 1, P.name[0] - (narrow ? 14 : 12), 2, P.base[1] - P.name[0] + (narrow ? 14 : 12))
+    text(pen, narrow ? L('두 부모의 평균 = 0', 'parents’ average = 0') : L('두 부모의 평균 = 0', 'parents’ average = 0'), P.cx, P.base[1] + (narrow ? 22 : 24), { size: 12, weight: 700, color: TEAL, align: 'center', a: show })
+    text(pen, L('← 부모보다 낮음', '← below parents'), X(-3.1), P.base[1] + (narrow ? 42 : 24), { size: 12, a: 0.85 * show })
+    text(pen, L('부모보다 높음 →', 'above parents →'), X(3.1), P.base[1] + (narrow ? 42 : 24), { size: 12, a: 0.85 * show, align: 'right' })
+    for (const g of [0, 1]) {
+      const y = P.base[g]
+      const n = have(g, time)
+      pen.fillStyle = rgba(INK, 0.45 * show)
+      pen.fillRect(X(-3.28), y, X(3.28) - X(-3.28), 1)
+      text(pen, names[g], X(-3.1), P.name[g], { size: 12.5, weight: 700, color: g ? [84, 104, 108] : [122, 84, 142], a: show })
+      text(pen, comma(n) + L('명', ''), X(-3.1), P.name[g] + 17, { size: 12.5, weight: 700, color: g ? [84, 104, 108] : [122, 84, 142], a: show })
+      const wide = BIN * P.s
+      pen.fillStyle = rgba(hue[g], 0.85 * show)
+      for (const d of dots[g]) {
+        if (time < d.t + 0.35) continue
+        const u = phase(time, d.t + 0.35, d.t + 0.75)
+        const x = X(d.b * BIN) + wide / 2 + ((d.k % P.per) - (P.per - 1) / 2) * P.pitch
+        const ty = y - 2.6 - Math.floor(d.k / P.per) * P.pitch
+        const yy = mix(ty - 40, ty, u)
+        pen.beginPath()
+        pen.arc(x, yy, P.pitch * 0.43, 0, 7)
+        pen.fill()
+      }
+      // 지금까지의 평균
+      const flow = phase(time, FLOW[0] + 1, FLOW[0] + 1.8)
+      if (flow > 0 && n) {
+        const x = X(mean[g][n])
+        pen.fillStyle = rgba(g ? [66, 86, 90] : [108, 64, 130], flow)
+        pen.beginPath()
+        pen.moveTo(x, y + 2)
+        pen.lineTo(x - 6, y + 12)
+        pen.lineTo(x + 6, y + 12)
+        pen.fill()
+        text(pen, L('평균', 'mean'), x + 10, y + 9, { size: 11, weight: 700, color: g ? [66, 86, 90] : [108, 64, 130], a: flow * (g ? 0 : 1) })
+      }
+    }
+    const note = phase(time, FLOW[0], FLOW[0] + 0.6)
+    text(pen, L('점 하나가 5명, 모의 데이터', narrow ? 'dot = 5, simulated' : 'one dot = 5 children, simulated data'), X(3.1), P.name[0], { size: 11, a: 0.8 * note, align: 'right' })
+
+    /* 평균만 크게 본다 */
+    if (end > 0) {
+      const z = P.zoom
+      const Z = (v) => P.cx + v * z.s
+      pen.strokeStyle = rgba(INK, 0.22 * end)
+      pen.lineWidth = 1
+      for (const k of [-1, 1]) {
+        pen.beginPath()
+        pen.moveTo(P.cx + (k * z.w) / 2, z.y + z.h)
+        pen.lineTo(P.cx + (k * z.w * P.s) / (2 * z.s), P.name[0] - 6)
+        pen.stroke()
+      }
+      pen.save()
+      pen.globalAlpha = end
+      pen.shadowColor = 'rgba(28,52,56,0.2)'
+      pen.shadowBlur = 14
+      pen.shadowOffsetY = 3
+      pen.fillStyle = '#fff'
+      pen.beginPath()
+      pen.roundRect(z.x, z.y, z.w, z.h, 4)
+      pen.fill()
+      pen.restore()
+      text(pen, L('평균만 크게 보면', 'Zooming in on the averages'), z.x, z.y - 15, { size: 13.5, weight: 700, a: end })
+      pen.fillStyle = rgba(TEAL, 0.9 * end)
+      pen.fillRect(P.cx - 1, z.y, 2, z.h)
+      for (const g of [0, 1]) {
+        const a = phase(time, ZOOM + 0.2 + 0.7 * g, ZOOM + 0.9 + 0.7 * g)
+        const y = z.y + z.h * (g ? 0.76 : 0.32)
+        const m = mean[g][TOTAL[g]]
+        const half = 1.96 / Math.sqrt(TOTAL[g])
+        const x = mix(P.cx, Z(m), a)
+        const color = g ? [84, 104, 108] : [122, 84, 142]
+        pen.fillStyle = rgba(color, 0.35 * a)
+        pen.beginPath()
+        pen.roundRect(x - half * z.s, y - 4, 2 * half * z.s, 8, 4)
+        pen.fill()
+        pen.fillStyle = rgba(color, a)
+        pen.beginPath()
+        pen.arc(x, y, 6.5, 0, 7)
+        pen.fill()
+        if (narrow) text(pen, names[g], z.x + 12, y - 23, { size: 12, weight: 700, color, a })
+        else text(pen, names[g], z.x + 14, y, { size: 12.5, weight: 700, color, a })
+      }
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 640] : [722, 460]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < TURN[0] + 2.1) return L('한 가족에서 어머니와 아버지의 양적유전점수를 구하고, 그 한가운데를 기준으로 삼는다.', 'In one family, we take the polygenic scores of the mother and the father and use the midpoint as the reference.')
+      if (time < TURN[1]) return L('자녀의 점수가 기준보다 높은지 낮은지 잰다. 이 가족에서는 자폐 진단을 받은 자녀의 점수가 기준보다 낮다.', 'We measure whether each child’s score is above or below it. Here the child with an autism diagnosis is below.')
+      if (time < FLOW[0]) return L('가족마다 결과가 다르다. 진단을 받은 자녀가 더 높은 가족도 있고, 형제자매가 더 높은 가족도 있다.', 'Every family differs. In some the child with a diagnosis is higher, in others the sibling is.')
+      if (time < ZOOM - 0.4) return L('가족을 계속 더하면 두 분포가 모두 양쪽으로 넓게 퍼지고 서로 거의 겹친다.', 'As families are added, both distributions spread widely and overlap almost entirely.')
+      return L('6,454명의 평균에서야 진단을 받은 자녀 쪽이 조금 높은 것이 드러난다. 점수 하나로 누가 진단을 받을지는 알 수 없다.', 'Only the average of 6,454 children reveals a slightly higher score with a diagnosis. A single score cannot tell who will have one.')
+    },
+    alt: ({ L }) => L('가족마다 부모의 평균에서 자녀의 양적유전점수가 떨어진 정도를 재어 쌓으면, 자폐 진단을 받은 자녀와 형제자매의 분포가 거의 겹치고 수천 명의 평균에서만 작은 차이가 보이는 애니메이션', 'Animation measuring how far each child’s polygenic score lies from the parental average; the distributions of children with an autism diagnosis and their siblings almost overlap, and only the average over thousands shows a small difference'),
+  })
+})()
+</script>
+</body>
+</html>

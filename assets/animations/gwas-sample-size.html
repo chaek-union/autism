@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사람이 늘어나면 GWAS 봉우리가 솟는 과정</title>
+</head>
+<body>
+<noscript><img src="gwas-sample-size.png" alt="자폐 진단군 18,381명과 대조군 27,969명을 견준 모의 GWAS에서 기준선을 넘은 봉우리 다섯 개" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 13장. GWAS가 하는 일과 표본 크기.
+ *
+ * 자폐 진단군과 대조군의 서열을 나란히 놓고 자리마다 글자를 견준다. 사람마다 글자가 다른 자리에서 A의 비율을
+ * 세면 60%와 50%다. 열 명씩으로는 이만한 차이가 우연히도 자주 생기므로 점이 아래에 머문다. 같은 비교를
+ * 염색체 22개의 모든 자리에서 하고 사람을 늘리면, 우연한 차이는 그대로 낮고 실제 차이가 있는 자리만 기준선을 넘는다.
+ *
+ * 모의 데이터: 자리 5,200곳의 검정값을 z = B*sqrt(n) + W(n)/sqrt(n)으로 계산한다. n은 전체 인원에 대한 비율, B는 자리의
+ *   효과, W는 사람이 늘수록 쌓이는 우연(브라운 운동)이다. 가까운 자리끼리는 효과와 우연이 이어진다. 효과가 큰 자리
+ *   다섯 곳과 작은 자리 수십 곳을 두었다. 봉우리의 위치와 높이는 연구 결과가 아니다.
+ * 실제 값: 기준선 5e-8, 자폐 진단군 18,381명과 대조군 27,969명(Grove et al. 2019). 이 연구의 5곳 가운데 3곳은
+ *   이 규모의 분석에서, 2곳은 추가 집단의 결과를 더해 기준선을 넘었다. 장면의 다섯 봉우리는 모의 데이터다. 염색체 길이는 GRCh38.
+ *   첫 비교의 점 높이는 10개 중 6개와 5개를 견준 카이제곱 검정의 p = 0.65다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const CASE = [150, 112, 168]
+  const CTRL = [104, 126, 130]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const comma = (n) => n.toLocaleString('en-US')
+
+  // 시각(초)
+  const READ = 1.2 // 첫 열을 읽는 때
+  const COL = 0.24
+  const V = 8 // 사람마다 글자가 다른 열
+  const STOP = READ + COL * V
+  const SORT = [STOP + 0.9, STOP + 2.4] // 글자를 모아 세는 때
+  const DOT = 8.4 // 비교 하나가 점 하나가 되는 때
+  const SWEEP = [11, 14.6] // 모든 자리를 견주는 때
+  const GROW = [15.6, 27] // 사람이 늘어나는 때
+  const END = 32
+
+  const CASES = 18381
+  const CONTROLS = 27969
+  const EACH = 500
+  const START = 0.022 // 약 1,000명
+
+  /* ---- 두 묶음의 서열 ---- */
+  const random = seeded(11)
+  const LEN = 17
+  const seq = 'TGACCTGA?TCAGGTCA'.split('')
+  const mixUp = (n) => {
+    const list = Array.from({ length: 10 }, (_, i) => (i < n ? 'A' : 'G'))
+    for (let i = 9; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[list[i], list[j]] = [list[j], list[i]]
+    }
+    return list
+  }
+  const rows = [mixUp(6), mixUp(5)]
+
+  /* ---- 모의 GWAS ---- */
+  const MB = [248, 242, 198, 190, 182, 171, 159, 145, 138, 134, 135, 133, 114, 107, 102, 90, 83, 80, 59, 64, 47, 51]
+  const total = MB.reduce((a, b) => a + b)
+  const M = 5200
+  const chrom = []
+  const start = [0]
+  MB.forEach((mb, c) => {
+    start.push(start[c] + mb / total)
+    const n = Math.round((M * mb) / total)
+    for (let i = 0; i < n; i++) chrom.push({ c, u: start[c] + (mb / total) * ((i + 0.5) / n) })
+  })
+  const N = chrom.length
+  const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
+  const effect = new Float64Array(N)
+  const big = [0.052, 0.236, 0.418, 0.655, 0.902].map((u) => Math.round(u * N))
+  const add = (at, b, wide) => {
+    for (let i = Math.max(0, at - 90); i < Math.min(N, at + 90); i++) {
+      if (chrom[i].c !== chrom[at].c) continue
+      const link = Math.exp(-(((i - at) / wide) ** 2)) * (i === at ? 1 : 0.3 + 0.68 * Math.sqrt(random()))
+      effect[i] += b * link
+    }
+  }
+  ;[6.7, 6.2, 7.3, 6.4, 6.9].forEach((b, k) => add(big[k], b, 30))
+  for (let k = 0; k < 70; k++) {
+    const at = Math.floor(random() * N)
+    if (effect[at] > 0.4 || big.some((b) => Math.abs(b - at) < 130)) continue
+    add(at, 1.4 + 2.1 * random() * random(), 18)
+  }
+  const KNOTS = [0, START, 0.05, 0.1, 0.16, 0.24, 0.33, 0.43, 0.54, 0.66, 0.78, 0.89, 1]
+  const drift = [new Float64Array(N)]
+  for (let k = 1; k < KNOTS.length; k++) {
+    const sd = Math.sqrt(KNOTS[k] - KNOTS[k - 1])
+    const now = new Float64Array(N)
+    let e = normal()
+    for (let i = 0; i < N; i++) {
+      e = 0.6 * e + 0.8 * normal()
+      now[i] = drift[k - 1][i] + sd * e * (big.some((b) => Math.abs(b - i) < 40) ? 0.5 : 0.92)
+    }
+    drift.push(now)
+  }
+  /** 정규 분포의 양쪽 꼬리 확률을 -log10으로 바꾼다. */
+  function height(z) {
+    z = Math.abs(z)
+    const t = 1 / (1 + 0.3275911 * (z / Math.SQRT2))
+    const poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))))
+    return (z * z) / 2 / Math.LN10 - Math.log10(poly)
+  }
+  function test(i, n) {
+    let k = 1
+    while (KNOTS[k] < n - 1e-9) k++
+    const w = mix(drift[k - 1][i], drift[k][i], (n - KNOTS[k - 1]) / (KNOTS[k] - KNOTS[k - 1]))
+    return height(effect[i] * Math.sqrt(n) + w / Math.sqrt(n))
+  }
+  const LINE = -Math.log10(5e-8)
+  const TRACK = big[2] // 처음부터 따라가는 자리
+  const FIRST = -Math.log10(0.6547)
+
+  function share(time) {
+    const u = clamp((time - GROW[0]) / (GROW[1] - GROW[0]))
+    return START + (1 - START) * (0.55 * u + 0.45 * u * u)
+  }
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 640, cell: 17.2, row: 17, sheets: [{ x: 10, y: 36 }, { x: 10, y: 312 }], sw: 330, plot: { x: 30, w: 310, y: 596, unit: 27 }, crowd: [{ x: 12, y: 24 }, { x: 12, y: 84 }], dx: 8.6, per: [37, 38], fh: 15, dy: 17 }
+      : { W: 722, H: 460, cell: 16.6, row: 19.5, sheets: [{ x: 22, y: 58 }, { x: 374, y: 58 }], sw: 326, plot: { x: 46, w: 656, y: 420, unit: 18.6 }, crowd: [{ x: 22, y: 26 }, { x: 330, y: 26 }], dx: 13, per: [19, 28], fh: 18, dy: 21 }
+    P.narrow = narrow
+    P.font = font
+  }
+
+  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
+    if (a <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.textBaseline = 'middle'
+    pen.fillStyle = rgba(color, a)
+    pen.fillText(s, x, y)
+  }
+  function person(pen, x, y, h, color, a = 1) {
+    if (a <= 0) return
+    pen.fillStyle = rgba(color, a)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.85, h * 0.15, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - h * 0.2, y - h * 0.67, h * 0.4, h * 0.67, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
+    pen.fill()
+  }
+
+  /* ---- 서열을 나란히 놓고 읽기 ---- */
+  function sheet(pen, g, time, a, L) {
+    const { x, y } = P.sheets[g]
+    const { cell, row, sw } = P
+    const color = g ? CTRL : CASE
+    const h = row * 10 + 20
+    text(pen, g ? L('대조군', 'Controls') : L('자폐 진단군', 'Autism group'), x, y - 17, { size: 14, weight: 700, color, a })
+    pen.save()
+    pen.globalAlpha = a
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 14
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, sw, h, 3)
+    pen.fill()
+    pen.restore()
+    const x0 = x + 32
+    const col = Math.min(V, (time - READ) / COL)
+    if (time > READ) {
+      pen.fillStyle = rgba(MARK, 0.85 * a)
+      pen.fillRect(x0 + Math.floor(col) * cell, y + 6, cell, h - 12)
+    }
+    const names = { A: 0, G: 0 }
+    const tray = y + h + 26
+    for (let r = 0; r < 10; r++) {
+      const cy = y + 10 + row * (r + 0.5)
+      person(pen, x + 17, cy + 7.5, 16, color, a)
+      for (let c = 0; c < LEN; c++) {
+        const b = c === V ? rows[g][r] : seq[c]
+        const seen = c < col + 0.01 || (c === V && time > STOP)
+        const main = c === V && time > STOP
+        text(pen, b, x0 + (c + 0.5) * cell, cy, { size: main ? 15 : 13, weight: main ? 700 : 400, color: BASE[b], a: a * (main ? 1 : seen ? 0.42 : 0.62), align: 'center' })
+      }
+      // 글자를 A와 G로 모은다
+      const b = rows[g][r]
+      const slot = b === 'A' ? names.A++ : rows[g].filter((v) => v === 'A').length + names.G++
+      const u = phase(time, SORT[0] + 0.07 * r, SORT[0] + 0.07 * r + 0.7)
+      if (u > 0) {
+        const tw = (sw - 74) / 10
+        const tx = mix(x0 + (V + 0.5) * cell, x + tw * (slot + 0.5), u)
+        const ty = mix(cy, tray, u)
+        pen.fillStyle = rgba(BASE[b], a * u * 0.95)
+        pen.fillRect(tx - tw / 2 + 0.8, ty - 11, tw - 1.6, 22)
+        text(pen, b, tx, ty, { size: 13, weight: 700, color: u > 0.5 ? [255, 255, 255] : BASE[b], a, align: 'center' })
+      }
+    }
+    text(pen, g ? 'A 50%' : 'A 60%', x + sw, tray, { size: 18, weight: 700, color: BASE.A, a: a * phase(time, SORT[1], SORT[1] + 0.4), align: 'right' })
+  }
+
+  /* ---- 사람 수 ---- */
+  function crowd(pen, g, n, a, L) {
+    if (a <= 0) return
+    const { x, y } = P.crowd[g]
+    const color = g ? CTRL : CASE
+    const all = g ? CONTROLS : CASES
+    const people = Math.round(all * n)
+    text(pen, (g ? L('대조군 ', 'Controls ') : L('자폐 진단군 ', 'Autism group ')) + comma(people) + L('명', ''), x, y, { size: 13.5, weight: 700, color, a })
+    const figures = Math.round(all / EACH)
+    const have = (people / all) * figures
+    for (let i = 0; i < figures; i++) {
+      const k = clamp(have - i + (i === 0 ? 1 : 0))
+      const fx = x + 5 + (i % P.per[g]) * P.dx
+      const fy = y + 14 + P.fh + Math.floor(i / P.per[g]) * P.dy
+      person(pen, fx, fy - 6 * (1 - k), P.fh, k > 0 ? color : INK, a * (k > 0 ? 0.35 + 0.65 * k : 0.09))
+    }
+  }
+
+  function paint(pen, time, view) {
+    const { L, narrow } = view
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    const { plot } = P
+    const leave = phase(time, SWEEP[0] - 0.7, SWEEP[0] - 0.1)
+    const near = phase(time, 0, 0.5) * (1 - leave)
+    if (near > 0) {
+      sheet(pen, 0, time, near, L)
+      sheet(pen, 1, time, near, L)
+    }
+
+    const show = phase(time, DOT + 0.3, DOT + 1.1)
+    if (show <= 0) return
+    const n = share(time)
+    const X = (i) => plot.x + chrom[i].u * plot.w
+    const Y = (v) => plot.y - v * plot.unit
+
+    crowd(pen, 0, n, phase(time, SWEEP[0] - 0.1, SWEEP[0] + 0.5), L)
+    crowd(pen, 1, n, phase(time, SWEEP[0] - 0.1, SWEEP[0] + 0.5), L)
+
+    /* 염색체 */
+    pen.fillStyle = rgba(INK, 0.55 * show)
+    pen.fillRect(plot.x, plot.y + 3, plot.w, 1)
+    MB.forEach((_, c) => {
+      const from = plot.x + start[c] * plot.w
+      const to = plot.x + start[c + 1] * plot.w
+      pen.fillStyle = rgba(c % 2 ? [150, 168, 170] : [92, 116, 120], 0.8 * show)
+      pen.fillRect(from, plot.y + 4, to - from, 5)
+      if (narrow ? [0, 2, 4, 6, 9, 13, 18].includes(c) : c < 12 || c % 2 === 1) text(pen, String(c + 1), (from + to) / 2, plot.y + 18, { size: 11, align: 'center', a: 0.75 * show })
+    })
+    text(pen, L('염색체 번호', 'chromosome'), plot.x + plot.w, plot.y + 32 - (narrow ? 0 : 1), { size: 11, align: 'right', a: 0.75 * show })
+    const label = phase(time, SWEEP[0] - 0.2, SWEEP[0] + 0.4)
+    pen.save()
+    pen.translate(narrow ? 13 : 20, plot.y - LINE * plot.unit * 0.62)
+    pen.rotate(-Math.PI / 2)
+    text(pen, L('우연으로 보기 어려운 정도 →', 'harder to explain by chance →'), 0, 0, { size: 11.5, align: 'center', a: 0.8 * label })
+    pen.restore()
+
+    /* 기준선 */
+    const bar = phase(time, SWEEP[1] - 0.2, SWEEP[1] + 0.6)
+    if (bar > 0) {
+      pen.strokeStyle = rgba([196, 92, 60], 0.9)
+      pen.lineWidth = 1.4
+      pen.setLineDash([6, 4])
+      pen.beginPath()
+      pen.moveTo(plot.x, Y(LINE))
+      pen.lineTo(plot.x + plot.w * bar, Y(LINE))
+      pen.stroke()
+      pen.setLineDash([])
+      text(pen, narrow ? L('기준선', 'threshold') : L('기준선 p = 5 × 10⁻⁸', 'threshold p = 5 × 10⁻⁸'), plot.x + 0.5365 * plot.w, Y(LINE) - 10, { size: 11.5, weight: 600, color: [168, 74, 46], a: bar, align: 'center' })
+    }
+
+    /* 자리마다 점 하나 */
+    const head = (time - SWEEP[0]) / (SWEEP[1] - SWEEP[0])
+    if (head > 0) {
+      const shade = [[92, 116, 120], [150, 168, 170]]
+      const over = []
+      for (const odd of [0, 1]) {
+        pen.fillStyle = rgba(shade[odd], 0.95)
+        for (let i = 0; i < N; i++) {
+          if (chrom[i].c % 2 !== odd || chrom[i].u > head) continue
+          const v = test(i, n)
+          if (v > LINE) { over.push([i, v]); continue }
+          pen.fillRect(X(i) - 1.2, Y(v) - 1.2, 2.4, 2.4) // 점이 많아 동그라미 대신 작은 네모로 그린다
+        }
+      }
+      pen.fillStyle = rgba(TEAL)
+      for (const [i, v] of over) {
+        pen.beginPath()
+        pen.arc(X(i), Y(v), 2.7, 0, 7)
+        pen.fill()
+      }
+      if (head < 1) {
+        pen.fillStyle = rgba(MARK, 0.8)
+        pen.fillRect(plot.x + head * plot.w - 1.5, plot.y - LINE * plot.unit * 0.75, 3, LINE * plot.unit * 0.75 + 9)
+      }
+      const found = big.filter((b) => over.some(([i]) => Math.abs(i - b) < 60)).length
+      const right = plot.x + plot.w
+      const say = phase(time, GROW[0], GROW[0] + 0.5)
+      const y = narrow ? 160 : 144
+      text(pen, L('기준선을 넘은 자리 ', 'Places above the line: ') + found + L('곳', ''), narrow ? plot.x - 18 : plot.x + 2, y, { size: 13.5, weight: 700, color: TEAL, a: say })
+      text(pen, L('모의 데이터', 'Simulated data'), right, y, { size: 11, a: 0.75 * phase(time, SWEEP[0], SWEEP[0] + 0.5), align: 'right' })
+      text(pen, L('사람 그림 하나가 500명', 'one figure = 500 people'), narrow ? right : P.W - 20, narrow ? 24 : P.crowd[1].y, { size: 11, a: 0.75 * phase(time, SWEEP[0], SWEEP[0] + 0.5), align: 'right' })
+    }
+
+    /* 처음에 견준 자리를 끝까지 따라간다 */
+    const u = phase(time, DOT, DOT + 1.3)
+    const small = head > chrom[TRACK].u ? test(TRACK, n) : FIRST
+    const ease = phase(time, SWEEP[0] + chrom[TRACK].u * (SWEEP[1] - SWEEP[0]), SWEEP[0] + chrom[TRACK].u * (SWEEP[1] - SWEEP[0]) + 0.4)
+    const from = narrow ? { x: 175, y: 556 } : { x: 361, y: 300 }
+    const x = mix(from.x, X(TRACK), u)
+    const y = mix(from.y, Y(mix(FIRST, small, ease)), u)
+    pen.fillStyle = rgba(MARK)
+    pen.beginPath()
+    pen.arc(x, y, mix(11, 6.5, u), 0, 7)
+    pen.fill()
+    pen.fillStyle = rgba(TEAL)
+    pen.beginPath()
+    pen.arc(x, y, mix(6, 3.2, u), 0, 7)
+    pen.fill()
+    text(pen, L('방금 견준 자리', 'the place just compared'), x, y - 20, { size: 12, weight: 600, align: 'center', a: u * (1 - phase(time, SWEEP[0], SWEEP[0] + 0.6)) })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 640] : [722, 460]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < STOP) return L('자폐 진단군과 대조군의 DNA를 나란히 놓고 한 자리씩 글자를 견준다. 대부분의 자리에서는 모두 글자가 같다.', 'DNA from the autism group and the control group is lined up and compared one place at a time. At most places everyone has the same letter.')
+      if (time < DOT) return L('사람마다 글자가 다른 자리에서는 두 묶음의 비율을 센다. 열 명 중 한 명 차이는 우연히도 자주 생긴다.', 'Where people differ, we count the letters in each group. A difference of one in ten often arises by chance.')
+      if (time < SWEEP[0]) return L('비교 하나가 점 하나가 된다. 우연으로 보기 어려울수록 점이 높이 올라간다.', 'One comparison becomes one dot. The harder it is to explain by chance, the higher the dot.')
+      if (time < GROW[0]) return L('같은 비교를 염색체의 모든 자리에서 한다. 1,000명쯤으로는 기준선에 닿는 점이 없다.', 'The same comparison runs across every chromosome. With about 1,000 people, no dot reaches the line.')
+      if (time < GROW[1]) return L('사람이 늘어나면 우연한 차이는 낮게 남고, 실제로 차이가 있는 자리만 점점 솟아오른다.', 'As people are added, chance differences stay low and only the places with a real difference keep rising.')
+      return L('Grove et al. (2019) 연구는 이 규모에 추가 집단의 결과를 더해 처음으로 5곳을 찾았다. 기준선에 닿지 못한 작은 효과는 더 많은 사람이 모여야 보인다.', 'At this size, plus results from follow-up groups, Grove et al. (2019) found five such places for the first time. Smaller effects below the line need even more people.')
+    },
+    alt: ({ L }) => L('두 묶음의 DNA 글자를 자리마다 견주어 점으로 찍고, 사람이 1,000명에서 46,350명으로 늘어나는 동안 실제 차이가 있는 다섯 자리의 점이 기준선 위로 솟는 애니메이션', 'Animation comparing DNA letters between two groups at every place and plotting each as a dot; as people grow from 1,000 to 46,350, five places with real differences rise above the threshold'),
+  })
+})()
+</script>
+</body>
+</html>

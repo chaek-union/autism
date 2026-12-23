@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>작은 효과 수천 개가 더해져 키가 되는 과정</title>
+</head>
+<body>
+<noscript><img src="height-from-many-variants.png" alt="키를 높이는 변이와 낮추는 변이가 더해진 180명의 키 분포" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 13장. 양적유전 구조를 키로 설명한다.
+ *
+ * 한 사람의 염색체 22쌍을 차례로 읽는다. 변이가 있는 자리 2,000곳의 두 벌, 모두 4,000개의 글자가 저마다 키를
+ * 1mm 높이거나 낮춘다. 줄자의 눈금이 1mm씩 움직이다가 다 읽으면 그 사람의 키가 된다. 180명을 같은 방법으로
+ * 계산해 키 순서대로 세우면 종 모양이 된다. 마지막에는 키가 작은 사람, 중간인 사람, 큰 사람의 염색체를 견준다.
+ *
+ * 모의 데이터: 자리마다 높이는 글자의 빈도는 50%, 효과는 모두 1mm, 기준은 170cm이고 환경의 영향은 넣지 않았다.
+ *   표준편차는 sqrt(4000) = 63mm다. 염색체의 길이는 GRCh38의 실제 비율이다. 글자 서열은 예시다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const UP = [45, 122, 118]
+  const DOWN = [176, 142, 196]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const comma = (n) => n.toLocaleString('en-US')
+
+  const MB = [248, 242, 198, 190, 182, 171, 159, 145, 138, 134, 135, 133, 114, 107, 102, 90, 83, 80, 59, 64, 47, 51]
+  const SITES = 2000
+  const PEOPLE = 180
+  const total = MB.reduce((a, b) => a + b)
+  const count = MB.map((m) => Math.round((SITES * m) / total))
+  count[0] += SITES - count.reduce((a, b) => a + b)
+
+  // 시각(초)
+  const SLOW = [1.4, 7.4] // 글자 여섯 개를 하나씩 읽는 때
+  const FAST = 12.2 // 4,000개를 다 읽는 때
+  const LINE = 13.2 // 첫 사람이 줄에 서는 때
+  const CROWD = 25 // 180명이 다 서는 때
+  const LAST = 26.2 // 세 사람을 견주는 때
+  const END = 30
+
+  // 사람마다 글자 4,000개. true이면 키를 높이는 글자다.
+  const random = seeded(29)
+  const people = Array.from({ length: PEOPLE }, () => {
+    const up = new Uint8Array(SITES * 2)
+    let n = 0
+    for (let i = 0; i < up.length; i++) n += up[i] = random() < 0.5 ? 1 : 0
+    return { up, n, mm: 1700 + 2 * n - SITES * 2 }
+  })
+  // 첫 사람: 평균보다 조금 큰 사람
+  const near = (mm) => people.reduce((a, b) => (Math.abs(b.mm - mm) < Math.abs(a.mm - mm) ? b : a))
+  const lead = near(1742)
+  people.splice(people.indexOf(lead), 1)
+  people.unshift(lead)
+  // 천천히 읽는 여섯 글자는 오르내림이 다 보이게 앞으로 옮긴다
+  const wish = [1, 0, 1, 1, 0, 1]
+  wish.forEach((w, i) => {
+    if (lead.up[i] === w) return
+    let j = 40 + i
+    while (lead.up[j] !== w) j++
+    lead.up[j] = lead.up[i]
+    lead.up[i] = w
+  })
+  const run = [0]
+  for (const u of lead.up) run.push(run[run.length - 1] + (u ? 1 : -1))
+  const upto = [0]
+  for (const u of lead.up) upto.push(upto[upto.length - 1] + u)
+
+  // 줄에 서는 시각: 처음 셋은 천천히, 나머지는 점점 빠르게
+  people.forEach((p, i) => {
+    p.t = i < 3 ? LINE + 1.5 * i : LINE + 4.2 + (CROWD - LINE - 4.9) * Math.pow((i - 3) / (PEOPLE - 4), 0.62)
+  })
+  const BIN = 20
+  const LOW = 1500
+  const HIGH = 1900
+  const stack = {}
+  for (const p of people) {
+    p.bin = Math.max(0, Math.min((HIGH - LOW) / BIN - 1, Math.floor((p.mm - LOW) / BIN)))
+    p.row = stack[p.bin] = (stack[p.bin] ?? -1) + 1
+  }
+  const trio = [near(1580), near(1700), near(1830)]
+
+  // 서열 조각. 가운데 글자가 변이다.
+  const snippets = Array.from({ length: 40 }, () => Array.from({ length: 11 }, () => 'ACGT'[Math.floor(random() * 4)]))
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 640, k: { x: 14, y: 42, step: 27.2, rod: 8, s: 0.33, gap: 22 }, card: { x: 14, y: 220, w: 322, h: 78 }, tally: { x: 14, y: 318, w: 322 }, foot: 606, man: { x: 86, s: 1.28 }, lens: { x: 244, y: 452, r: 72 }, axis: { x: 15, w: 320, y: 606 }, fig: 9.4, trio: { x: 14, y: 22, w: 322, dy: 102 }, bell: 366 }
+      : { W: 722, H: 460, k: { x: 22, y: 52, step: 26, rod: 8, s: 0.43, gap: 24 }, card: { x: 22, y: 262, w: 312, h: 84 }, tally: { x: 22, y: 384, w: 312 }, foot: 428, man: { x: 430, s: 2 }, lens: { x: 600, y: 150, r: 92 }, axis: { x: 366, w: 340, y: 428 }, fig: 15.2, trio: { x: 22, y: 42, w: 312, dy: 136 }, bell: 60 }
+    P.narrow = narrow
+    P.font = font
+  }
+
+  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
+    if (a <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.textBaseline = 'middle'
+    pen.fillStyle = rgba(color, a)
+    pen.fillText(s, x, y)
+  }
+  function card(pen, x, y, w, h, a) {
+    if (a <= 0) return
+    pen.save()
+    pen.globalAlpha = a
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 14
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 3)
+    pen.fill()
+    pen.restore()
+  }
+  /** 발이 (x, y)에 닿는 사람 */
+  function person(pen, x, y, h, color, a = 1) {
+    if (a <= 0) return
+    pen.fillStyle = rgba(color, a)
+    if (h > 90) {
+      // 크게 볼 때는 팔과 다리를 나눈다
+      const at = (dx, dy, w, k, round) => pen.roundRect(x + dx * h, y - dy * h, w * h, k * h, round * h)
+      pen.beginPath()
+      pen.arc(x, y - h * 0.92, h * 0.08, 0, 7)
+      at(-0.098, 0.82, 0.196, 0.4, 0.045)
+      at(-0.153, 0.815, 0.046, 0.36, 0.023)
+      at(0.107, 0.815, 0.046, 0.36, 0.023)
+      at(-0.098, 0.5, 0.092, 0.5, 0.03)
+      at(0.006, 0.5, 0.092, 0.5, 0.03)
+      pen.fill()
+      return
+    }
+    pen.beginPath()
+    pen.arc(x, y - h * 0.855, h * 0.145, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - h * 0.19, y - h * 0.68, h * 0.38, h * 0.68, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
+    pen.fill()
+  }
+
+  /** 염색체 22쌍. read까지 읽은 글자를 가로줄로 칠한다. */
+  function karyotype(pen, p, read, a, { x, y, step, rod, s, gap }, single, label) {
+    if (a <= 0) return
+    let i = 0
+    let now = null
+    pen.save()
+    pen.globalAlpha = a
+    MB.forEach((mb, c) => {
+      const second = !single && c >= 12
+      const col = second ? c - 12 : c
+      const top = second ? y + MB[0] * s + gap + 4 : y
+      const h = mb * s
+      const n = count[c]
+      for (const copy of [0, 1]) {
+        const left = x + col * step + copy * (rod + 1.6)
+        pen.save()
+        pen.beginPath()
+        pen.roundRect(left, top, rod, h, rod / 2)
+        pen.fillStyle = '#fff'
+        pen.fill()
+        pen.clip()
+        const from = i
+        const line = h / n
+        for (let k = 0; k < n && from + k < read; k++) {
+          pen.fillStyle = rgba(p.up[from + k] ? UP : DOWN)
+          pen.fillRect(left, top + k * line, rod, line + 0.25)
+        }
+        if (read > from && read < from + n) now = [left, top + (read - from) * line]
+        i += n
+        pen.restore()
+        pen.strokeStyle = rgba(INK, 0.28)
+        pen.lineWidth = 0.8
+        pen.beginPath()
+        pen.roundRect(left, top, rod, h, rod / 2)
+        pen.stroke()
+      }
+      if (label) text(pen, String(c + 1), x + col * step + rod + 0.8, top + h + 9, { size: 11, align: 'center', a: 0.65 })
+    })
+    if (now) {
+      pen.fillStyle = rgba(MARK)
+      pen.fillRect(now[0] - 3, now[1] - 2, rod + 6, 4)
+    }
+    pen.restore()
+  }
+
+  /** 높이는 글자와 낮추는 글자의 수 */
+  function tally(pen, up, all, a, { x, y, w }, L, h = 16) {
+    if (a <= 0) return
+    const cut = (w * up) / (SITES * 2)
+    pen.save()
+    pen.globalAlpha = a
+    pen.fillStyle = '#fff'
+    pen.fillRect(x, y, w, h)
+    pen.fillStyle = rgba(UP)
+    pen.fillRect(x, y, cut, h)
+    pen.fillStyle = rgba(DOWN)
+    pen.fillRect(x + w - (w * (all - up)) / (SITES * 2), y, (w * (all - up)) / (SITES * 2), h)
+    pen.fillStyle = '#fff'
+    if (all === SITES * 2) pen.fillRect(x + w / 2 - 0.75, y - 3, 1.5, h + 6)
+    pen.restore()
+    text(pen, L('높이는 변이 ', 'raising ') + comma(up), x, y + h + 11, { a, weight: 600, color: UP, size: 12 })
+    text(pen, L('낮추는 변이 ', 'lowering ') + comma(all - up), x + w, y + h + 11, { a, weight: 600, color: [128, 92, 150], size: 12, align: 'right' })
+  }
+
+  function readAt(time) {
+    if (time <= SLOW[0]) return 0
+    if (time < SLOW[1]) return ((time - SLOW[0]) / (SLOW[1] - SLOW[0])) * 6
+    const u = clamp((time - SLOW[1]) / (FAST - SLOW[1]))
+    return 6 + (SITES * 2 - 6) * u * u * (1.7 - 0.7 * u)
+  }
+
+  /** 머리 높이의 줄자를 크게 본다. 가운데 선이 머리 끝이다. */
+  function lens(pen, mm, a) {
+    if (a <= 0) return
+    const { x, y, r } = P.lens
+    const px = 5
+    pen.save()
+    pen.globalAlpha = a
+    pen.shadowColor = 'rgba(28,52,56,0.25)'
+    pen.shadowBlur = 16
+    pen.shadowOffsetY = 3
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.arc(x, y, r, 0, 7)
+    pen.fill()
+    pen.shadowColor = 'transparent'
+    pen.clip()
+    // 머리
+    pen.fillStyle = rgba(TEAL, 0.9)
+    pen.beginPath()
+    pen.arc(x - r * 0.62, y + r * 0.95, r * 0.95, 0, 7)
+    pen.fill()
+    // 줄자
+    const rx = x + r * (P.narrow ? -0.06 : 0.12)
+    pen.fillStyle = '#f6e9c4'
+    pen.fillRect(rx, y - r, r, r * 2)
+    for (let m = Math.ceil(mm - r / px); m <= mm + r / px; m++) {
+      const ty = y - (m - mm) * px
+      const ten = m % 10 === 0
+      pen.fillStyle = rgba(INK, ten ? 0.85 : 0.45)
+      pen.fillRect(rx, ty - 0.6, ten ? 20 : m % 5 === 0 ? 14 : 9, 1.2)
+      if (ten) text(pen, String(m / 10), rx + 25, ty, { size: P.narrow ? 12 : 13, weight: 600 })
+    }
+    // 머리 끝을 재는 막대
+    pen.fillStyle = rgba(INK, 0.95)
+    pen.fillRect(x - r, y - 1.5, r * 1.12 + 22, 3)
+    pen.restore()
+    pen.strokeStyle = rgba(INK, 0.45 * a)
+    pen.lineWidth = 1.6
+    pen.beginPath()
+    pen.arc(x, y, r, 0, 7)
+    pen.stroke()
+  }
+
+  const place = (p) => ({ x: P.axis.x + (p.bin + 0.5) * (P.axis.w / ((HIGH - LOW) / BIN)), y: P.axis.y - 3 - p.row * (P.fig + (P.narrow ? 0.4 : 0.6)) })
+
+  function paint(pen, time, view) {
+    const { L, narrow } = view
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+
+    const read = readAt(time)
+    const whole = Math.min(SITES * 2, Math.floor(read))
+    const last = phase(time, LAST, LAST + 0.8)
+    const first = 1 - phase(time, LINE - 0.1, LINE + 0.6)
+    const left = 1 - last
+
+    /* 지금 읽는 사람의 염색체 */
+    let now = 0
+    while (now + 1 < PEOPLE && people[now + 1].t - 0.55 <= time) now++
+    const p = people[now]
+    const got = now ? SITES * 2 : read
+    text(pen, now ? L('다음 사람의 염색체 22쌍', 'The next person: 22 chromosome pairs') : L('한 사람의 염색체 22쌍', 'One person: 22 chromosome pairs'), P.k.x, P.k.y - 22, { size: 13, weight: 600, a: left * phase(time, 0, 0.5) })
+    karyotype(pen, p, got, left * phase(time, 0, 0.5), P.k, false, true)
+    tally(pen, now ? p.n : upto[whole], now ? SITES * 2 : whole, left * phase(time, 0.8, 1.3), { ...P.tally, y: mix(P.tally.y, P.card.y + (narrow ? 26 : 34), 1 - first) }, L)
+
+    if (now) text(pen, `${(p.mm / 10).toFixed(1)} cm`, P.k.x + P.tally.w / 2, P.card.y + (narrow ? 82 : 98), { size: 19, weight: 700, align: 'center', a: left * phase(time, LINE + 1, LINE + 1.4) })
+
+    /* 글자 하나를 가까이 본다 */
+    const near = (1 - phase(time, LINE - 0.6, LINE - 0.1)) * phase(time, 0.8, 1.3)
+    if (near > 0) {
+      const c = P.card
+      card(pen, c.x, c.y, c.w, c.h, near)
+      const i = Math.min(SITES * 2 - 1, whole)
+      const slow = time < SLOW[1]
+      const s = snippets[(slow ? i : Math.floor(time * 18)) % snippets.length]
+      const cell = 18
+      const x0 = c.x + 12
+      const y = c.y + c.h / 2 + 2
+      const lit = time > SLOW[0]
+      pen.fillStyle = rgba(MARK, near * (lit ? 0.9 : 0))
+      pen.fillRect(x0 + 5 * cell, y - 17, cell, 32)
+      s.forEach((b, k) => text(pen, b, x0 + (k + 0.5) * cell, y, { size: k === 5 ? 21 : 15, weight: k === 5 ? 700 : 400, color: BASE[b], a: near * (k === 5 ? 1 : 0.55), align: 'center' }))
+      if (lit && whole < SITES * 2) {
+        const u = slow ? phase((read % 1), 0.08, 0.3) : 1
+        const up = lead.up[i]
+        const ax = c.x + c.w - 82
+        const dir = up ? -1 : 1
+        pen.fillStyle = rgba(up ? UP : [128, 92, 150], near * u)
+        pen.beginPath()
+        pen.moveTo(ax - 8, y - dir * 4)
+        pen.lineTo(ax + 8, y - dir * 4)
+        pen.lineTo(ax, y + dir * 9)
+        pen.fill()
+        text(pen, up ? '+1 mm' : '−1 mm', ax + 16, y, { size: 16, weight: 700, color: up ? UP : [128, 92, 150], a: near * u })
+      }
+    }
+
+    /* 줄자 앞에 선 첫 사람 */
+    const step = Math.floor(read)
+    const frac = read < 6 ? phase(read % 1, 0.25, 0.6) : 0
+    const mm = 1700 + (step >= SITES * 2 ? run[SITES * 2] : mix(run[step], run[step + 1], read < 6 ? frac : read % 1))
+    const size = (P.man.s * mm) / 10
+    const go = phase(time, LINE, LINE + 0.9)
+    const spot = place(lead)
+    const wall = first * phase(time, 0.1, 0.6)
+    if (wall > 0) {
+      const rx = P.man.x + (narrow ? 40 : 58)
+      const s = P.man.s
+      pen.globalAlpha = wall
+      pen.fillStyle = '#f6e9c4'
+      pen.fillRect(rx, P.foot - 190 * s, 11, 190 * s)
+      pen.fillStyle = rgba(INK, 0.5)
+      for (let cm = 0; cm <= 190; cm += 10) pen.fillRect(rx, P.foot - cm * s - 0.5, cm % 50 ? 5 : 11, 1)
+      pen.fillStyle = rgba(INK, 0.9)
+      pen.fillRect(P.man.x - 22, P.foot - size - 1.5, rx - P.man.x + 33, 2.5)
+      pen.globalAlpha = 1
+      // 줄자의 이 부분을 크게 본다
+      pen.strokeStyle = rgba(INK, 0.3 * wall)
+      pen.lineWidth = 1
+      const e = [rx + 11, P.foot - size]
+      const { x, y, r } = P.lens
+      pen.beginPath()
+      pen.moveTo(...e)
+      pen.lineTo(x - r * 0.75, y - r * 0.66)
+      pen.moveTo(...e)
+      pen.lineTo(x - r * 0.75, y + r * 0.66)
+      pen.stroke()
+      pen.fillStyle = rgba(INK, 0.35 * wall)
+      pen.fillRect(P.man.x - 40, P.foot, (rx - P.man.x) + 70, 1)
+    }
+    lens(pen, mm, wall)
+    text(pen, `${(mm / 10).toFixed(1)} cm`, P.lens.x, P.lens.y + P.lens.r + 20, { size: 19, weight: 700, align: 'center', a: wall })
+
+    /* 키 순서대로 선 사람들 */
+    const line = phase(time, LINE, LINE + 0.8)
+    if (line > 0) {
+      const { x, w, y } = P.axis
+      pen.fillStyle = rgba(INK, 0.55 * line)
+      pen.fillRect(x, y, w, 1)
+      for (let cm = 150; cm <= 190; cm += 10) {
+        const tx = x + (w * (cm - 150)) / 40
+        pen.fillRect(tx - 0.5, y, 1, 5)
+        text(pen, cm === 190 ? '190 cm' : String(cm), tx, y + 15, { size: 11.5, align: cm === 190 ? 'right' : cm === 150 ? 'left' : 'center', a: line })
+      }
+      people.forEach((q, i) => {
+        if (time < q.t) return
+        const to = place(q)
+        const h = (P.fig * q.mm) / 1760
+        const mark = trio.includes(q) ? last : 0
+        const color = i === 0 && last < 1 ? TEAL : [122, 146, 148]
+        if (i === 0) return
+        const u = phase(time, q.t, q.t + 0.55)
+        const from = narrow ? { x: 175, y: P.axis.y - 260 } : { x: 336, y: 300 }
+        person(pen, mix(from.x, to.x, u), mix(from.y, to.y, u) - 14 * Math.sin(Math.PI * u), h, color, clamp(u * 3) * (1 - mark))
+        if (mark) person(pen, to.x, to.y, h, INK, mark)
+      })
+      // 종 모양의 윤곽
+      const bell = phase(time, CROWD + 0.1, CROWD + 1)
+      if (bell > 0) {
+        const sd = Math.sqrt(SITES * 2)
+        const peak = ((PEOPLE * BIN) / (sd * Math.sqrt(2 * Math.PI))) * (P.fig + (narrow ? 0.4 : 0.6))
+        pen.strokeStyle = rgba(TEAL, 0.9)
+        pen.lineWidth = 2
+        pen.beginPath()
+        for (let v = LOW; v <= mix(LOW, HIGH, bell); v += 4) pen.lineTo(x + (w * (v - LOW)) / (HIGH - LOW), y - 3 - peak * Math.exp(-0.5 * ((v - 1700) / sd) ** 2))
+        pen.stroke()
+      }
+      text(pen, L('같은 방법으로 계산한 사람 ', 'People so far: ') + comma(people.filter((q) => time >= q.t).length) + L('명', ''), narrow ? x : x + 2, P.bell - (narrow ? 12 : 30), { size: 13, weight: 600, a: line })
+      text(pen, L('모의 데이터', 'Simulated data'), x + w, P.bell - (narrow ? 12 : 30), { size: 11, a: 0.75 * line, align: 'right' })
+    }
+    // 첫 사람은 줄자에서 줄로 옮겨 간다
+    const to = place(lead)
+    const h = mix(size, (P.fig * lead.mm) / 1760, go)
+    person(pen, mix(P.man.x, to.x, go), mix(P.foot, to.y, go), h, last ? [122, 146, 148] : TEAL, phase(time, 0.1, 0.6))
+
+    /* 세 사람의 염색체를 견준다 */
+    trio.forEach((q, i) => {
+      const a = phase(time, LAST + 0.5 + 0.5 * i, LAST + 1.1 + 0.5 * i)
+      if (a <= 0) return
+      const t = P.trio
+      const y = t.y + t.dy * i
+      const s = narrow ? 0.14 : 0.2
+      person(pen, t.x + 11, y + 50 * (s / 0.2) * 1, (q.mm / 1700) * (narrow ? 34 : 48), INK, a)
+      text(pen, `${(q.mm / 10).toFixed(1)} cm`, t.x, y - 8, { size: 13, weight: 700, a })
+      karyotype(pen, q, SITES * 2, a, { x: t.x + 34, y, step: (t.w - 34) / 22, rod: narrow ? 4.8 : 4.8, s, gap: 0 }, true, false)
+      tally(pen, q.n, SITES * 2, a, { x: t.x + 34, y: y + MB[0] * s + 8, w: t.w - 36 }, L, 12)
+      const at = place(q)
+      const tip = at.y - P.fig - 3
+      pen.strokeStyle = rgba(INK, a * 0.7)
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.arc(at.x, at.y - P.fig / 2, P.fig * 0.72, 0, 7)
+      pen.stroke()
+    })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 640] : [722, 460]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SLOW[0]) return L('키에 영향을 주는 유전 변이는 수천 곳에 흩어져 있다. 한 사람의 염색체에서 이 자리를 차례로 읽는다.', 'Variants that influence height are scattered over thousands of places. We read them one by one along one person’s chromosomes.')
+      if (time < SLOW[1]) return L('변이 하나는 키를 1mm쯤 높이거나 낮춘다. 하나만으로는 거의 눈에 띄지 않는다.', 'Each variant raises or lowers height by about 1 mm. One alone hardly shows.')
+      if (time < LINE) return L('자리 2,000곳의 두 벌, 모두 4,000개의 작은 효과를 더하면 이 사람의 키가 나온다.', 'Two copies at 2,000 places make 4,000 small effects. Added together, they give this person’s height.')
+      if (time < CROWD) return L('사람마다 변이의 조합이 다르다. 한 사람씩 계산해 키 순서대로 세운다.', 'Everyone carries a different combination. We add up each person and line them up by height.')
+      return L('키가 큰 사람은 높이는 변이를 조금 더 많이 가졌을 뿐이고, 많은 사람이 모이면 종 모양이 된다. 자폐와 관련된 일반 변이도 이렇게 수천 개가 더해진다.', 'Tall people simply carry slightly more raising variants, and many people together form a bell shape. Common variants linked to autism add up in the same way, by the thousands.')
+    },
+    alt: ({ L }) => L('한 사람의 염색체에서 키를 1mm씩 높이거나 낮추는 변이 4,000개를 더해 키를 계산하고, 180명을 키 순서대로 세우면 종 모양 분포가 되는 애니메이션', 'Animation adding 4,000 variants that each raise or lower height by 1 mm, then lining up 180 people by height into a bell-shaped distribution'),
+  })
+})()
+</script>
+</body>
+</html>

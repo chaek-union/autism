@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같은 부모에게서 서로 다른 양적유전점수가 나오는 과정</title>
+</head>
+<body>
+<noscript><img src="same-parents-different-scores.png" alt="같은 부모에게서 나온 열두 가지 염색체 조합과 양적유전점수" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 13장. 부모의 점수가 높아도 자녀의 점수가 반드시 높지 않은 까닭.
+ *
+ * 어머니와 아버지의 1번 염색체 한 쌍씩을 가까이 본다. 생식세포가 만들어질 때 한 쌍이 조각을 맞바꾸고 그 가운데
+ * 하나만 자녀에게 간다. 점수를 높이는 변이(진한 줄)도 조각을 따라 옮겨 간다. 같은 일이 22쌍 모두에서 일어나 자녀의
+ * 점수가 정해진다. 같은 부모에게서 나올 수 있는 열두 가지 조합을 점수의 자리에 놓으면 부모 평균의 양쪽으로 퍼진다.
+ *
+ * 모의 데이터: 변이 자리 2,000곳, 빈도 50%, 효과는 모두 같다. 부모의 점수는 인구 평균보다 각각 약 1.1, 0.7 표준편차
+ *   높은 사람으로 골랐다. 난수의 씨앗은 열두 조합의 평균과 퍼진 정도가 이론값(부모의 평균, 표준편차 0.71)에 가까운 것을 골랐다. 자녀는 염색체마다 교차를 뽑아(긴 염색체 1~3번, 짧은 염색체 0~2번) 부모의 두 벌에서
+ *   이어 붙이고 실제로 더해 점수를 구한다. 염색체 길이는 GRCh38의 비율이다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  // 어머니의 두 벌, 아버지의 두 벌
+  const HUE = [[214, 106, 84], [240, 184, 164], [92, 126, 178], [172, 192, 222]]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  const MB = [248, 242, 198, 190, 182, 171, 159, 145, 138, 134, 135, 133, 114, 107, 102, 90, 83, 80, 59, 64, 47, 51]
+  const total = MB.reduce((a, b) => a + b)
+  const SITES = 2000
+  const count = MB.map((m) => Math.round((SITES * m) / total))
+  count[0] += SITES - count.reduce((a, b) => a + b)
+  const from = [0]
+  count.forEach((n) => from.push(from[from.length - 1] + n))
+  const SD = Math.sqrt(SITES * 2 * 0.25)
+  const KIDS = 12
+
+  // 시각(초)
+  const SWAP = [3, 5] // 어머니의 한 쌍이 조각을 맞바꾸는 때
+  const PASS = [5.4, 6.6] // 그 하나가 자녀에게 가는 때
+  const DAD = 4.4 // 아버지는 이만큼 늦다
+  const ALL = [11.6, 14.4] // 22쌍 모두에서 일어나는 때
+  const LAND = 15 // 첫 조합이 점수의 자리에 놓이는 때
+  const MORE = [16.6, 26]
+  const END = 31
+
+  const random = seeded(369)
+  const copy = () => Uint8Array.from({ length: SITES }, () => (random() < 0.5 ? 1 : 0))
+  const sum = (c) => c.reduce((a, b) => a + b, 0)
+  const parent = (z) => {
+    for (;;) {
+      const pair = [copy(), copy()]
+      const s = (sum(pair[0]) + sum(pair[1]) - SITES) / SD
+      if (Math.abs(s - z) < 0.04) return { pair, z: s }
+    }
+  }
+  const mom = parent(1.1)
+  const dad = parent(0.7)
+  const middle = (mom.z + dad.z) / 2
+
+  /** 염색체마다 어느 벌에서 왔는지를 조각의 목록으로 준다: [끝 위치(0~1), 벌] */
+  const gamete = (fixed) => MB.map((mb, c) => {
+    if (c === 0 && fixed) return fixed
+    const n = Math.floor(random() * 3) + (mb > 130 ? 1 : 0)
+    const cuts = Array.from({ length: n }, () => 0.06 + 0.88 * random()).sort((a, b) => a - b)
+    let side = random() < 0.5 ? 0 : 1
+    return [...cuts, 1].map((end) => { const piece = [end, side]; side = 1 - side; return piece })
+  })
+  const side = (pieces, u) => pieces.find(([end]) => u <= end)[1]
+  const child = (one, two) => {
+    const egg = gamete(one)
+    const sperm = gamete(two)
+    let s = 0
+    for (let c = 0; c < 22; c++) for (let i = 0; i < count[c]; i++) {
+      const u = (i + 0.5) / count[c]
+      s += mom.pair[side(egg[c], u)][from[c] + i] + dad.pair[side(sperm[c], u)][from[c] + i]
+    }
+    return { egg, sperm, z: (s - SITES) / SD }
+  }
+  const CUT = [[[0.34, 0], [0.74, 1], [1, 0]], [[0.52, 1], [1, 0]]]
+  const kids = [child(...CUT)]
+  while (kids.length < KIDS) kids.push(child())
+  kids.forEach((k, i) => { k.t = i ? MORE[0] + ((MORE[1] - MORE[0] - 0.8) * Math.pow((i - 1) / (KIDS - 2), 0.72)) : LAND })
+
+  // 가까이 볼 1번 염색체의 변이. 170여 곳 가운데 고르게 16곳만 그린다.
+  const SHOWN = Array.from({ length: 16 }, (_, i) => Math.floor(((i + 0.5) * count[0]) / 16))
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 640, big: { h: 190, y: 92, w: 17 }, mom: 62, dad: 288, kid: 175, kidY: 330, axis: { x: 14, w: 322, y: 590 }, card: { w: 60, h: 40 }, all: { x: 47, y: 330, s: 1 } }
+      : { W: 722, H: 460, big: { h: 230, y: 92, w: 22 }, mom: 130, dad: 592, kid: 361, kidY: 126, axis: { x: 26, w: 670, y: 410 }, card: { w: 90, h: 55 }, all: { x: 361, y: 126, s: 1 } }
+    P.narrow = narrow
+    P.font = font
+    const lo = narrow ? -1.2 : -1.35
+    const hi = narrow ? 2.5 : 2.75
+    P.lo = lo
+    P.hi = hi
+    P.X = (z) => P.axis.x + (P.axis.w * (z - lo)) / (hi - lo)
+    // 조합을 점수의 자리에 겹치지 않게 쌓는다
+    const { w, h } = P.card
+    const placed = []
+    for (const k of kids) {
+      const x = P.X(k.z)
+      let r = 0
+      while (placed.some((q) => q.r === r && Math.abs(q.x - x) < w + 5)) r++
+      k.r = r
+      k.x = x
+      k.y = P.axis.y - 12 - h - r * (h + 6)
+      placed.push(k)
+    }
+  }
+
+  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
+    if (a <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.textBaseline = 'middle'
+    pen.fillStyle = rgba(color, a)
+    pen.fillText(s, x, y)
+  }
+  function person(pen, x, y, h, color, a = 1) {
+    if (a <= 0) return
+    pen.fillStyle = rgba(color, a)
+    pen.beginPath()
+    pen.arc(x, y - h * 0.85, h * 0.15, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - h * 0.2, y - h * 0.67, h * 0.4, h * 0.67, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
+    pen.fill()
+  }
+  function rod(pen, x, y, w, h, a) {
+    pen.save()
+    pen.globalAlpha = a
+    pen.shadowColor = 'rgba(28,52,56,0.25)'
+    pen.shadowBlur = 8
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x - w / 2, y, w, h, w / 2)
+    pen.fill()
+    pen.restore()
+  }
+
+  /**
+   * 1번 염색체 한 벌. pieces의 [끝, 벌]에 따라 색을 칠하고 점수를 높이는 변이를 진한 줄로 그린다.
+   * offset(u)은 그 위치의 조각이 옆으로 옮겨 간 거리다.
+   */
+  function big(pen, x, y, pair, hues, pieces, a, offset = () => 0) {
+    if (a <= 0) return
+    const { w, h } = P.big
+    let top = 0
+    if (!pieces.some(([end], i) => offset(end - 0.01))) rod(pen, x, y, w, h, a)
+    for (const [end, s] of pieces) {
+      const dx = offset((top + end) / 2)
+      pen.save()
+      pen.globalAlpha = a
+      pen.beginPath()
+      pen.rect(x - w + dx, y + top * h, w * 2, (end - top) * h + 0.3)
+      pen.clip()
+      pen.beginPath()
+      pen.roundRect(x - w / 2 + dx, y, w, h, w / 2)
+      pen.fillStyle = rgba(hues[s])
+      pen.fill()
+      pen.fillStyle = rgba(INK)
+      for (const i of SHOWN) {
+        const u = (i + 0.5) / count[0]
+        if (u > top && u <= end && pair[s][i]) pen.fillRect(x - w / 2 + dx + 2, y + u * h - 1.7, w - 4, 3.4)
+      }
+      pen.restore()
+      top = end
+    }
+  }
+
+  /** 부모 한 명의 1번 염색체 한 쌍이 조각을 맞바꾸고 하나를 넘긴다. */
+  function meiosis(pen, time, who, a, L) {
+    const late = who ? DAD : 0
+    const cx = who ? P.dad : P.mom
+    const me = who ? dad : mom
+    const hues = who ? HUE.slice(2) : HUE.slice(0, 2)
+    const cut = CUT[who]
+    const { y, w, h } = P.big
+    const gap = w * 0.95
+    const u = phase(time, SWAP[0] + late, SWAP[1] + late)
+    const go = phase(time, PASS[0] + late, PASS[1] + late)
+    person(pen, cx - gap * 2.9, y - 14, 38, hues[0], a)
+    text(pen, who ? L('아버지', 'Father') : L('어머니', 'Mother'), cx - gap * 1.8, y - 32, { size: 14, weight: 700, a })
+    text(pen, L('1번 염색체', 'chromosome 1'), cx, y + h + 16, { size: 12, align: 'center', a: 0.8 * a })
+
+    // 왼쪽에서 시작해 넘어갈 조각들. 다른 벌에서 오는 조각이 옆으로 건너간다.
+    const flip = cut.map(([end, s]) => [end, 1 - s])
+    const at = (s) => cx + (s ? gap : -gap)
+    const home = cut[0][1] // 넘어갈 염색체가 머무는 쪽
+    const move = (s, stay) => () => (s === stay ? 0 : (stay ? 1 : -1) * 2 * gap * u)
+    const draw = (pieces, stay, dx, dy, alpha) => {
+      let top = 0
+      if (u >= 1) rod(pen, at(stay) + dx, y + dy, w, h, alpha)
+      for (const [end, s] of pieces) {
+        const x = at(s) + move(s, stay)() + dx
+        pen.save()
+        pen.beginPath()
+        pen.rect(x - w, y + dy + top * h, w * 2, (end - top) * h + 0.3)
+        pen.clip()
+        big(pen, x, y + dy, me.pair, hues, [[1, s]], alpha)
+        pen.restore()
+        top = end
+      }
+    }
+    if (u <= 0) {
+      big(pen, at(0), y, me.pair, hues, [[1, 0]], a)
+      big(pen, at(1), y, me.pair, hues, [[1, 1]], a)
+    } else draw(flip, 1 - home, 0, 0, a * mix(1, 0.4, go))
+    // 넘어가는 하나
+    const kidX = P.kid + (who ? 1 : -1) * w * 0.75
+    if (u > 0) draw(cut, home, (kidX - at(home)) * go, (P.kidY - y) * go, a)
+    // 맞바꾸는 자리
+    const lit = phase(time, SWAP[0] + late - 0.6, SWAP[0] + late - 0.1) * (1 - phase(time, SWAP[1] + late, SWAP[1] + late + 0.4))
+    pen.fillStyle = rgba(MARK, lit * a)
+    for (const [end] of cut) if (end < 1) pen.fillRect(cx - gap - w * 0.8, y + end * h - 1.5, 2 * gap + w * 1.6, 3)
+  }
+
+  /** 22쌍을 작게 그린다. 왼쪽은 어머니, 오른쪽은 아버지에게서 온 것이다. */
+  function mini(pen, k, x, y, w, h, a, filled = 22) {
+    if (a <= 0) return
+    pen.save()
+    pen.globalAlpha = a
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = Math.min(12, w / 8)
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 3)
+    pen.fill()
+    pen.shadowColor = 'transparent'
+    const pad = w * 0.045
+    const cols = 11
+    const step = (w - 2 * pad) / cols
+    const s = (h - 2 * pad - h * 0.07) / (MB[0] + MB[11])
+    const rw = step * 0.36
+    for (let c = 0; c < 22; c++) {
+      const cx = x + pad + step * (c % cols)
+      const cy = c < cols ? y + pad : y + pad + MB[0] * s + h * 0.07
+      ;[k.egg[c], k.sperm[c]].forEach((pieces, who) => {
+        const show = clamp(filled - c)
+        let top = 0
+        pen.save()
+        if (w > 150) {
+          pen.beginPath()
+          pen.roundRect(cx + who * (rw + step * 0.05), cy, rw, MB[c] * s, rw / 2)
+          pen.clip()
+        }
+        for (const [end, sd] of pieces) {
+          pen.fillStyle = rgba(HUE[who * 2 + sd], show)
+          pen.fillRect(cx + who * (rw + step * 0.05), cy + top * MB[c] * s, rw, (end - top) * MB[c] * s)
+          top = end
+        }
+        pen.restore()
+      })
+    }
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    const { L, narrow } = view
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+
+    const near = phase(time, 0, 0.5) * (1 - phase(time, ALL[0] - 0.7, ALL[0]))
+    if (near > 0) {
+      meiosis(pen, time, 0, near, L)
+      meiosis(pen, time, 1, near, L)
+      person(pen, P.kid - 24, P.kidY - 14, 30, INK, near)
+      text(pen, L('자녀', 'Child'), P.kid - 8, P.kidY - 26, { size: 14, weight: 700, a: near })
+      // 아직 비어 있는 두 벌의 자리
+      pen.strokeStyle = rgba(INK, 0.3 * near)
+      pen.lineWidth = 1
+      pen.setLineDash([4, 4])
+      for (const k of [-1, 1]) {
+        if (time > PASS[1] + (k > 0 ? DAD : 0)) continue
+        pen.beginPath()
+        pen.roundRect(P.kid + k * P.big.w * 0.75 - P.big.w / 2, P.kidY, P.big.w, P.big.h, P.big.w / 2)
+        pen.stroke()
+      }
+      pen.setLineDash([])
+      // 진한 줄의 뜻
+      const y = narrow ? 30 : 34
+      pen.fillStyle = rgba(INK, near)
+      pen.fillRect(P.kid - (narrow ? 62 : 72), y - 1.7, 16, 3.4)
+      text(pen, L('점수를 높이는 변이', 'raises the score'), P.kid - (narrow ? 41 : 50), y, { size: 12, a: near })
+    }
+
+    /* 22쌍 전체 */
+    const open = phase(time, ALL[0] - 0.3, ALL[0] + 0.3)
+    const board = narrow ? { w: 300, h: 190, x: 25, y: 170 } : { w: 380, h: 236, x: 171, y: 96 }
+    const down = phase(time, LAND, LAND + 1)
+    const show = phase(time, LAND, LAND + 0.7)
+    const { axis, card } = P
+
+    /* 점수의 눈금 */
+    if (show > 0) {
+      // 인구 전체의 분포
+      const peak = narrow ? 200 : 150
+      pen.fillStyle = rgba([150, 168, 170], 0.3 * show)
+      pen.beginPath()
+      pen.moveTo(axis.x, axis.y)
+      for (let i = 0; i <= 120; i++) {
+        const x = axis.x + (axis.w * i) / 120
+        const z = P.lo + ((P.hi - P.lo) * i) / 120
+        pen.lineTo(x, axis.y - peak * Math.exp(-0.5 * z * z))
+      }
+      pen.lineTo(axis.x + axis.w, axis.y)
+      pen.fill()
+      pen.fillStyle = rgba(INK, 0.6 * show)
+      pen.fillRect(axis.x, axis.y, axis.w, 1)
+      text(pen, L('← 낮음', '← lower'), axis.x, axis.y + 34, { size: 12, a: 0.85 * show })
+      text(pen, L('양적유전점수', 'Polygenic score'), narrow ? P.W / 2 : P.X(-0.55), axis.y + 34, { size: 12.5, weight: 700, a: show, align: 'center' })
+      text(pen, L('높음 →', 'higher →'), axis.x + axis.w, axis.y + 34, { size: 12, a: 0.85 * show, align: 'right' })
+      text(pen, L('인구 전체', 'population'), axis.x + 8, axis.y - (narrow ? 82 : 16), { size: 11, a: 0.7 * show })
+      // 부모와 인구의 평균
+      const line = (z, color, dash, top) => {
+        pen.strokeStyle = rgba(color, 0.9 * show)
+        pen.lineWidth = 1.5
+        pen.setLineDash(dash)
+        pen.beginPath()
+        pen.moveTo(P.X(z), axis.y)
+        pen.lineTo(P.X(z), top)
+        pen.stroke()
+        pen.setLineDash([])
+      }
+      const roof = narrow ? 96 : 66
+      line(0, [110, 128, 130], [3, 4], roof)
+      line(middle, TEAL, [], roof)
+      text(pen, L('인구 평균', 'population average'), P.X(0), roof - 12, { size: 12, weight: 600, color: [92, 110, 112], a: show, align: narrow ? 'center' : 'center' })
+      text(pen, L('두 부모의 평균', 'average of the parents'), P.X(middle), roof - 12 - (narrow ? 20 : 0), { size: 12, weight: 700, color: TEAL, a: show, align: 'center' })
+      person(pen, P.X(mom.z), axis.y + 22, 20, HUE[0], show)
+      person(pen, P.X(dad.z), axis.y + 22, 20, HUE[2], show)
+      text(pen, L('어머니', 'mother'), P.X(mom.z) + 9, axis.y + 14, { size: 11, a: show })
+      text(pen, L('아버지', 'father'), P.X(dad.z) - 9, axis.y + 14, { size: 11, a: show, align: 'right' })
+    }
+
+    if (open > 0) {
+      const k = kids[0]
+      const filled = 1 + 21 * clamp((time - ALL[0] - 0.2) / (ALL[1] - ALL[0] - 0.4))
+      mini(pen, k, mix(board.x, k.x - card.w / 2, down), mix(board.y, k.y, down), mix(board.w, card.w, down), mix(board.h, card.h, down), open, filled)
+      const a = open * (1 - phase(time, LAND - 0.4, LAND))
+      text(pen, L('자녀의 염색체 22쌍', 'The child’s 22 chromosome pairs'), P.W / 2, board.y - 22, { size: 14, weight: 700, align: 'center', a })
+      const y = board.y + board.h + 22
+      ;[[0, L('어머니의 두 벌', 'mother’s two copies')], [2, L('아버지의 두 벌', 'father’s two copies')]].forEach(([h, s], i) => {
+        const x = board.x + 6 + i * board.w * 0.5
+        pen.fillStyle = rgba(HUE[h], a)
+        pen.fillRect(x, y - 6, 12, 12)
+        pen.fillStyle = rgba(HUE[h + 1], a)
+        pen.fillRect(x + 13, y - 6, 12, 12)
+        text(pen, s, x + 31, y, { size: 12, a })
+      })
+    }
+    kids.forEach((k, i) => {
+      if (!i || time < k.t) return
+      const u = phase(time, k.t, k.t + 0.75)
+      const w = mix(card.w * 1.7, card.w, u)
+      const h = mix(card.h * 1.7, card.h, u)
+      mini(pen, k, mix(P.X(middle), k.x, u) - w / 2, mix(narrow ? 110 : 76, k.y, u), w, h, clamp(u * 4))
+    })
+    text(pen, L('모의 데이터', 'Simulated data'), P.W - 14, narrow ? 24 : 20, { size: 11, a: 0.75 * show, align: 'right' })
+    const n = kids.filter((k) => time >= k.t).length
+    text(pen, L(`같은 부모, 가능한 조합 ${n}가지`, `Same parents, ${n} ${narrow ? '' : 'possible '}combination${n > 1 ? 's' : ''}`), 14, narrow ? 24 : 20, { size: 13.5, weight: 700, a: show })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 640] : [722, 460]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < SWAP[0] - 0.6) return L('부모는 염색체를 두 벌씩 가진다. 점수를 조금씩 높이는 변이가 두 벌에 흩어져 있다.', 'Each parent has two copies of every chromosome. Variants that slightly raise the score are scattered over both copies.')
+      if (time < PASS[0]) return L('난자가 만들어질 때 두 벌이 조각을 맞바꾸고, 변이도 조각을 따라 옮겨 간다.', 'When an egg forms, the two copies swap pieces, and the variants move along with them.')
+      if (time < SWAP[0] + DAD - 0.3) return L('섞인 염색체 하나만 자녀에게 전달된다. 부모가 가진 변이의 절반은 전달되지 않는다.', 'Only one reshuffled chromosome is passed on. Half of what the parent carries is not.')
+      if (time < ALL[0] - 0.3) return L('아버지의 정자가 만들어질 때도 같은 일이 일어난다.', 'The same happens when the father’s sperm forms.')
+      if (time < LAND) return L('22쌍 모두에서 조각이 무작위로 섞인다. 이 조합의 변이를 모두 더하면 점수 하나가 나온다.', 'Pieces are shuffled at random in all 22 pairs. Adding up the variants in this combination gives one score.')
+      if (time < MORE[1]) return L('같은 부모에게서도 섞일 때마다 다른 조합과 다른 점수가 나온다.', 'Even with the same parents, every shuffle gives a different combination and a different score.')
+      return L('자녀의 점수는 두 부모의 평균 양쪽으로 넓게 퍼진다. 무엇이 전달될지는 우연이 정하며, 이 점수로 한 아이의 진단을 알 수는 없다.', 'The children’s scores spread widely on both sides of their parents’ average. Chance decides what is passed on, and the score cannot tell whether a child will have a diagnosis.')
+    },
+    alt: ({ L }) => L('부모의 염색체 두 벌이 조각을 맞바꾸어 하나씩 자녀에게 전달되고, 같은 부모에게서 나온 열두 가지 조합의 양적유전점수가 부모 평균의 양쪽으로 퍼지는 애니메이션', 'Animation of parental chromosomes swapping pieces and passing one copy to a child, and of twelve combinations from the same parents spreading on both sides of the parental average polygenic score'),
+  })
+})()
+</script>
+</body>
+</html>
