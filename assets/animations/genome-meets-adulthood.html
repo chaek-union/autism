@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유전체 자료와 성인기 기록이 한 사람에게서 만나는 과정</title>
+</head>
+<body>
+<noscript><img src="genome-meets-adulthood.png" alt="유전체 자료만 있는 코호트, 성인기 기록만 있는 코호트, 두 자료가 한 사람에게 모두 있는 코호트" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 7장 '이 다섯 전환을 거치며' 문단의 역설.
+ *
+ * 한 줄이 한 사람이다. 왼쪽은 그 사람의 DNA 글자, 오른쪽은 나이를 따라 남은 생활 기록이다. 첫째 코호트에는
+ * 글자가 있지만 어른이 된 뒤의 기록이 거의 없고, 둘째 코호트에는 기록이 있지만 글자가 부족하다. 셋째처럼
+ * 두 자료가 같은 사람에게 있어야 같은 글자를 가진 사람들을 모아 그들의 성인기를 볼 수 있다.
+ * 글자와 기록은 설명을 위해 만든 것이고, 기록의 종류에 좋고 나쁨이 없다.
+ */
+(() => {
+  const { mix, phase, seeded, clamp } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const GREY = [150, 164, 166]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  // 묶음마다 [시작, 걷기 시작, 걷기 끝, 살펴보기]
+  const TIME = [[1.6, 3.2, 5.4, 6.2], [9.6, 10.6, 14.2, 15], [18.2, 19.4, 23.6, 24.4]]
+  const END = 32
+  const ADULT = 0.36 // 성인기가 시작하는 자리
+  const ROWS = 4
+  const SITE = 2 // 사람마다 다른 글자가 있는 자리
+  const WORD = 'GTCAG'
+  const HAS = [[1, 0, 0, 1], [0, 1, 0, 1], [0, 1, 0, 1]] // 노란 글자 A를 가진 사람
+
+  /** 나이를 따라 남는 기록. 어린 시절에는 학교, 성인기에는 일과 집과 건강이 섞인다. */
+  const LIFE = [0, 1, 2].map((b) => Array.from({ length: ROWS }, (_, r) => {
+    const random = seeded(40 + 7 * b + r)
+    const out = [0.07, 0.17, 0.27].map((at) => ({ at: at + 0.03 * (random() - 0.5), kind: 0 }))
+    let last = 0
+    for (let i = 0; i < 6; i++) {
+      let kind = 1 + Math.floor(3 * random())
+      if (kind === last) kind = 1 + (kind % 3)
+      last = kind
+      out.push({ at: ADULT + 0.06 + 0.1 * i + 0.035 * (random() - 0.5), kind })
+    }
+    return out
+  }))
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 610, x: 8, w: 334, top: 34, bh: 176, gap: 8, dna: 18, size: 14, first: 1, count: 3, from: 82, to: 330, row: 28, head: 44 }
+      : { W: 722, H: 486, x: 14, w: 694, top: 32, bh: 134, gap: 8, dna: 28, size: 17, first: 0, count: 5, from: 158, to: 692, row: 25, head: 30 }
+    P.narrow = narrow
+    P.font = view.font
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function box(pen, x, y, w, h, r, fill) {
+    pen.fillStyle = fill
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, r)
+    pen.fill()
+  }
+  function person(pen, x, y, s, alpha = 1) {
+    pen.fillStyle = rgba(TEAL, alpha)
+    pen.beginPath()
+    pen.arc(x, y - 5.6 * s, 4 * s, 0, 7)
+    pen.fill()
+    box(pen, x - 5.4 * s, y - 0.8 * s, 10.8 * s, 10.4 * s, 4 * s, rgba(TEAL, alpha))
+  }
+
+  /** 기록의 그림. 0 학교, 1 일, 2 집, 3 건강 */
+  function record(pen, kind, x, y, s, alpha) {
+    if (alpha <= 0) return
+    const color = [BASE.C, [150, 112, 168], [92, 112, 116], BASE.T][kind]
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    if (kind === 0) {
+      // 펼친 책
+      pen.moveTo(0, -4); pen.quadraticCurveTo(-4, -7, -8, -5); pen.lineTo(-8, 5); pen.quadraticCurveTo(-4, 3, 0, 6)
+      pen.quadraticCurveTo(4, 3, 8, 5); pen.lineTo(8, -5); pen.quadraticCurveTo(4, -7, 0, -4)
+    } else if (kind === 1) {
+      // 가방
+      pen.roundRect(-8, -3.5, 16, 10, 1.6)
+      pen.roundRect(-3.6, -6.6, 7.2, 2.2, 1)
+      pen.rect(-3.6, -6, 1.6, 3); pen.rect(2, -6, 1.6, 3)
+    } else if (kind === 2) {
+      pen.moveTo(-8, 0); pen.lineTo(0, -7.5); pen.lineTo(8, 0); pen.lineTo(5.6, 0); pen.lineTo(5.6, 6.5); pen.lineTo(-5.6, 6.5); pen.lineTo(-5.6, 0)
+    } else {
+      pen.moveTo(0, 6.8); pen.bezierCurveTo(-13, -2, -6, -10, 0, -4); pen.bezierCurveTo(6, -10, 13, -2, 0, 6.8)
+    }
+    pen.fill()
+    pen.fillStyle = `rgba(255,255,255,${0.9 * alpha})`
+    if (kind === 0) pen.fillRect(-0.6, -3.6, 1.2, 8.6)
+    if (kind === 1) pen.fillRect(-8, 0.6, 16, 1.1)
+    if (kind === 2) pen.fillRect(-1.6, 1.8, 3.2, 4.7)
+    pen.restore()
+  }
+
+  const px = (v) => mix(P.from, P.to, v)
+
+  function band(pen, b, time, view) {
+    const { L } = view
+    const [t0, go, stop, look] = TIME[b]
+    const y = P.top + b * (P.bh + P.gap)
+    const come = phase(time, t0 - 0.3, t0 + 0.4)
+    const { narrow, size, row } = P
+    pen.save()
+    pen.shadowColor = `rgba(28,52,56,${0.06 + 0.1 * come})`
+    pen.shadowBlur = 10
+    pen.shadowOffsetY = 3
+    box(pen, P.x, y, P.w, P.bh, 6, `rgba(255,255,255,${0.5 + 0.5 * come})`)
+    pen.restore()
+    const name = [
+      [L('유전체 자료가 풍부한 코호트', 'Cohorts rich in genome data'), 'SSC, SPARK, MSSNG'],
+      [L('성인기를 오래 추적하는 코호트', 'Cohorts that follow adults for years'), L('UK Biobank, 덴마크 등록 체계', 'UK Biobank, Danish registers')],
+      [L('두 자료가 함께 있는 코호트', 'A cohort that holds both'), L('앞으로의 과제', 'A task for the future')],
+    ][b]
+    const dim = 0.35 + 0.65 * come
+    text(pen, P.x + 12, y + 20, name[0], dim, { size: 13.5, weight: 600 })
+    if (narrow) text(pen, P.x + 12, y + 36, name[1], 0.8 * dim, { size: 12 })
+    else {
+      pen.font = `600 13.5px ${P.font}`
+      text(pen, P.x + 24 + pen.measureText(name[0]).width, y + 20, name[1], 0.8 * dim, { size: 12.5 })
+    }
+    if (come <= 0) return
+    pen.save()
+    pen.globalAlpha = come
+    const y0 = y + P.head + row / 2
+    // 성인기
+    box(pen, px(ADULT), y + P.head - 1, P.to - px(ADULT) + 6, ROWS * row + 3, 4, rgba(TEAL, 0.07))
+
+    // 셋째 묶음에서는 같은 글자를 가진 사람끼리 모인다.
+    const sort = b === 2 ? phase(time, look, look + 1.6) : 0
+    const order = HAS[b].map((v, r) => [v ? 0 : 1, r]).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(([, r]) => r)
+    const rowY = (r) => y0 + row * mix(r, order.indexOf(r), sort)
+    const seen = phase(time, look + 1.6, look + 2.4)
+    if (b === 2 && seen > 0) {
+      // 글자에서 그 사람들의 성인기까지 이어진다.
+      const x = P.dna - 6
+      box(pen, x, y0 - row / 2 + 0.5, (P.to + 5 - x) * phase(time, look + 1.6, look + 3.6), 2 * row - 1, 5, rgba(MARK, 0.55))
+    }
+
+    // 걷는 거리. 첫째 묶음은 성인기의 문턱에서 기록이 끝난다.
+    const far = b ? 1 : ADULT + 0.02
+    for (let r = 0; r < ROWS; r++) {
+      const cy = rowY(r)
+      const lag = 0.18 * r
+      const at = far * phase(time, go + lag, stop + lag)
+      // 글자
+      for (let i = 0; i < P.count; i++) {
+        const k = i + P.first
+        const x = P.dna + size / 2 + i * (size + 2)
+        const ch = k === SITE && HAS[b][r] ? 'A' : WORD[k]
+        const show = phase(time, t0 + 0.5 + 0.08 * i + 0.1 * r, t0 + 0.8 + 0.08 * i + 0.1 * r)
+        if (b === 1) {
+          pen.strokeStyle = rgba(GREY, 0.85 * show)
+          pen.lineWidth = 1
+          pen.setLineDash([2.5, 2.5])
+          pen.beginPath()
+          pen.roundRect(x - size / 2 + 0.5, cy - size / 2 + 0.5, size - 1, size - 1, 3)
+          pen.stroke()
+          pen.setLineDash([])
+          continue
+        }
+        const mine = k === SITE && HAS[b][r]
+        const glow = mine ? (b ? seen : phase(time, look, look + 0.6)) : 0
+        if (glow > 0) box(pen, x - size / 2 - 2.5, cy - size / 2 - 2.5, size + 5, size + 5, 4, rgba(MARK, glow))
+        box(pen, x - size / 2, cy - size / 2, size, size, 3, rgba(BASE[ch], show * (k === SITE ? 1 : 0.45)))
+        text(pen, x, cy + 4.2, ch, show, { size: narrow ? 11 : 12.5, weight: 600, align: 'center', color: [255, 255, 255] })
+      }
+      // 지나온 길과 기록
+      pen.fillStyle = rgba(INK, 0.28)
+      pen.fillRect(px(0), cy - 0.6, px(at) - px(0), 1.2)
+      if (b === 0) {
+        const rest = phase(time, stop + 0.4, stop + 1)
+        pen.strokeStyle = rgba(GREY, 0.7 * rest)
+        pen.lineWidth = 1
+        pen.setLineDash([3, 5])
+        pen.beginPath()
+        pen.moveTo(px(far) + 12, cy)
+        pen.lineTo(P.to, cy)
+        pen.stroke()
+        pen.setLineDash([])
+      }
+      for (const e of LIFE[b][r]) {
+        if (e.at > far - 0.03 || (narrow && e.at > 0.9)) continue
+        const drop = phase(at, e.at + 0.012, e.at + 0.04)
+        const strong = b === 2 && seen > 0 && !HAS[b][r] ? 1 - 0.6 * seen : 1
+        record(pen, e.kind, px(e.at), cy - 7 * (1 - drop), narrow ? 0.72 : 0.95, drop * strong)
+      }
+      person(pen, px(at) + (at >= 0.999 ? -5 : 0), cy - 1, narrow ? 0.92 : 1)
+    }
+    // 비어 있는 곳
+    const tell = phase(time, look, look + 0.6)
+    if (b === 0) {
+      const mid = (px(far) + 14 + P.to) / 2
+      const label = L('성인기의 기록이 거의 없다', 'Almost no adult records')
+      pen.font = `600 13px ${P.font}`
+      const w = pen.measureText(label).width + 18
+      box(pen, mid - w / 2, y0 + 1.5 * row - 12, w, 24, 12, `rgba(255,255,255,${tell})`)
+      text(pen, mid, y0 + 1.5 * row + 4.5, label, tell, { size: 13, weight: 600, align: 'center' })
+    }
+    if (b === 1) {
+      const mid = P.dna + (P.count * (size + 2) - 2) / 2
+      const lines = narrow ? [L('유전체', 'Little'), L('자료', 'genome'), L('부족', 'data')] : [L('유전체 자료가', 'Little'), L('부족하다', 'genome data')]
+      const h = 17 * lines.length + 8
+      const w = narrow ? 50 : 92
+      box(pen, mid - w / 2, y0 + 1.5 * row - h / 2, w, h, 5, `rgba(255,255,255,${0.94 * tell})`)
+      lines.forEach((l, i) => text(pen, mid, y0 + 1.5 * row - h / 2 + 17 + 17 * i, l, tell, { size: narrow ? 12 : 13, weight: 600, align: 'center' }))
+    }
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, narrow } = P
+    const { L } = view
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    text(pen, P.dna - 4, 21, 'DNA', 1, { size: 12.5, weight: 600 })
+    text(pen, px(0) - 4, 21, L('어린 시절', 'Childhood'), 0.9, { size: 12.5, weight: 600 })
+    text(pen, px(ADULT) + 4, 21, L('성인기', 'Adulthood'), 0.9, { size: 12.5, weight: 600 })
+    if (!narrow) text(pen, P.to + 4, 21, L('한 줄이 한 사람', 'Each row is one person'), 0.75, { size: 12, align: 'right' })
+    for (let b = 0; b < 3; b++) band(pen, b, time, view)
+    // 기록의 종류
+    const y = H - 16
+    const names = [L('학교', 'School'), L('일', 'Work'), L('집', 'Home'), L('건강', 'Health')]
+    let x = P.x + 14
+    names.forEach((n, i) => {
+      record(pen, i, x, y - 4, 0.85, 1)
+      text(pen, x + 12, y, n, 0.9, { size: 12 })
+      pen.font = `400 12px ${P.font}`
+      x += pen.measureText(n).width + (narrow ? 33 : 38)
+    })
+    text(pen, W - 12, y, narrow ? L('설명용 예시', 'Example') : L('설명을 위해 만든 예시', 'Made-up example'), 0.7, { size: 12, align: 'right' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 610] : [722, 486]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < TIME[0][0]) return L('유전 변이를 아는 아이가 어른이 되어 어떤 삶을 사는지 알려면 두 가지 자료가 필요하다.', 'To learn what adult life is like for a child with a known variant, two kinds of data are needed.')
+      if (time < TIME[1][0] - 0.3) return L('유전체 자료가 풍부한 코호트에서는 누가 어떤 글자를 가졌는지 안다. 그러나 이들이 어른이 된 뒤의 기록은 거의 없다.', 'Cohorts rich in genome data show who carries which letter. They hold almost no records of what happens after these people grow up.')
+      if (time < TIME[2][0] - 0.3) return L('성인기를 오래 추적하는 코호트에는 생활 기록이 쌓여 있다. 그러나 유전체를 자세히 읽은 자료가 부족하다.', 'Cohorts that follow adults have years of life records. They lack detailed genome data.')
+      if (time < TIME[2][3]) return L('유전체를 읽은 사람을 어른이 될 때까지 따라가면 두 자료가 한 사람에게서 만난다.', 'When people whose genomes were read are followed into adulthood, both kinds of data meet in the same person.')
+      return L('그러면 같은 글자를 가진 사람들을 모아 이들의 성인기를 볼 수 있다. 같은 글자를 가져도 삶은 저마다 다르다.', 'Then people who share a letter can be grouped and their adult lives seen. Even with the same letter, each life is different.')
+    },
+    alt: ({ L }) => L('유전체 자료가 풍부한 코호트에는 성인기 기록이 거의 없고, 성인기를 추적하는 코호트에는 유전체 자료가 부족하며, 두 자료가 한 사람에게 있을 때 같은 글자를 가진 사람들의 성인기를 볼 수 있는 모습', 'Cohorts rich in genome data hold almost no adult records, cohorts that follow adults lack genome data, and only when both belong to the same people can the adult lives of those sharing a letter be seen'),
+  })
+})()
+</script>
+</body>
+</html>

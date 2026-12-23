@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>집에서 보낸 침이 유전체 자료가 되는 과정</title>
+</head>
+<body>
+<noscript><img src="saliva-by-mail.png" alt="여러 집에서 연구 기관으로 가는 우편 봉투와, 침 속의 구강 세포에서 뽑아 읽은 DNA" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 7장 SPARK의 모집.
+ *
+ * 왼쪽은 여러 지역의 집과 기관, 오른쪽 둥근 창은 지금 일이 일어나는 곳을 크게 본 모습이다.
+ * 앞부분은 SSC다. 가족이 12개 대학 의료 기관으로 찾아가므로 가까운 집만 참여한다. 뒷부분은 SPARK다.
+ * 집에서 가입하고 우편으로 받은 용기에 침을 담아 보낸다. 창은 용기에서 구강 세포, 핵, DNA로 들어간다.
+ * 집과 기관의 자리는 실제 지도가 아니다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const BLUE = [92, 126, 178]
+  const GREY = [150, 164, 166]
+  const SKIN = [226, 178, 160]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const PAIR = { A: 'T', T: 'A', C: 'G', G: 'C' }
+  const SEQ = 'GATTACCGTAGCTGACATGCAAGTCCTGAG' // 앞의 스무 글자를 읽는다
+  const READ = 20
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const lit = (t, a, b, f = 0.5) => phase(t, a, a + f) * (1 - phase(t, b, b + f))
+
+  // 시각(초)
+  const VISIT = 1 // 가족이 기관으로 간다
+  const SWITCH = 7
+  const JOIN = 8
+  const SHIP = 11.6 // 키트가 집으로 간다
+  const SPIT = 13.4
+  const PACK = 17.4
+  const SEND = 18.4 // 봉투가 기관으로 간다
+  const TUBE = 21.6
+  const CELL = 23.8
+  const DNA = 27
+  const END = 34
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 612 : 424
+    const map = narrow ? { x: 8, y: 8, w: 334, h: 244 } : { x: 14, y: 14, w: 372, h: 396 }
+    const lens = narrow ? { x: 175, y: 422, r: 136 } : { x: 558, y: 196, r: 150 }
+    const random = seeded(21)
+    const lab = [map.x + map.w - 40, map.y + map.h * (narrow ? 0.52 : 0.5)]
+    const taken = [[...lab, 50]]
+    const spread = (n, gap) => {
+      const out = []
+      for (let i = 0; i < n; i++) {
+        let best = -1e9
+        let at
+        for (let c = 0; c < 80; c++) {
+          const p = [map.x + 18 + random() * (map.w - 36), map.y + 20 + random() * (map.h - 72)]
+          const d = Math.min(...taken.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) - q[2]))
+          if (d > best) [best, at] = [d, p]
+        }
+        taken.push([...at, gap])
+        out.push(at)
+      }
+      return out
+    }
+    const hospitals = spread(12, 5)
+    const near = narrow ? 31 : 41
+    const homes = spread(narrow ? 46 : 62, 0).map((p, i) => {
+      let h = hospitals[0]
+      for (const q of hospitals) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < Math.hypot(p[0] - h[0], p[1] - h[1])) h = q
+      const d = Math.hypot(p[0] - h[0], p[1] - h[1])
+      return { p, h, d, i, visit: false, joins: i % 9 !== 4, a: random(), b: random() }
+    })
+    ;[...homes].sort((a, b) => a.d - b.d).filter((o) => o.d < near).slice(0, narrow ? 11 : 14).forEach((o) => (o.visit = true))
+    // 크게 보는 집은 어느 기관에서나 먼 집이다.
+    const hero = [...homes].filter((o) => o.p[0] < map.x + map.w * 0.7 && o.p[1] > map.y + map.h * 0.25).sort((a, b) => b.d - a.d)[0]
+    hero.joins = true
+    const seen = homes.find((o) => o.visit && o.h[0] > map.x + map.w * 0.35) || homes.find((o) => o.visit)
+    P = { W, H, map, lens, lab, hospitals, homes, hero, seen, narrow, r0: 150 }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function shape(pen, fill, stroke, width, path) {
+    pen.beginPath()
+    path()
+    if (fill) (pen.fillStyle = fill), pen.fill()
+    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+  }
+
+  /* ---- 왼쪽: 집과 기관 ---- */
+
+  function house(pen, [x, y], on, hue, big = 1) {
+    const s = (P.narrow ? 0.88 : 1) * big
+    const fill = on > 0 ? rgba(hue.map((v, i) => mix(255, v, on))) : '#fff'
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(s, s)
+    shape(pen, fill, rgba(INK, 0.6), 1, () => {
+      pen.moveTo(-8, 0); pen.lineTo(0, -8); pen.lineTo(8, 0); pen.lineTo(6, 0); pen.lineTo(6, 8); pen.lineTo(-6, 8); pen.lineTo(-6, 0); pen.closePath()
+    })
+    pen.fillStyle = on > 0.5 ? 'rgba(255,255,255,.85)' : rgba(INK, 0.4)
+    pen.fillRect(-1.8, 3, 3.6, 5)
+    pen.restore()
+  }
+  function hospital(pen, [x, y], alpha) {
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.translate(x, y)
+    shape(pen, rgba(BLUE), null, 0, () => pen.roundRect(-9, -11, 18, 21, 2))
+    pen.fillStyle = '#fff'
+    pen.fillRect(-1.5, -8.5, 3, 9)
+    pen.fillRect(-4.5, -5.5, 9, 3)
+    pen.fillRect(-2, 5, 4, 5)
+    pen.restore()
+  }
+  function labSite(pen, [x, y], alpha, view) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.translate(x, y)
+    shape(pen, rgba(TEAL), null, 0, () => pen.roundRect(-21, -20, 42, 36, 3))
+    pen.fillStyle = 'rgba(255,255,255,.88)'
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) pen.fillRect(-16.5 + 9 * c, -14 + 10 * r, 6, 6)
+    pen.fillRect(-4, 7, 8, 9)
+    text(pen, 0, 30, view.L('연구 기관', 'Research lab'), 1, { size: 12, weight: 600 })
+    pen.restore()
+  }
+  function family(pen, x, y, alpha) {
+    pen.fillStyle = rgba(INK, alpha)
+    for (const dx of [-6.6, -2.2, 2.2, 6.6]) {
+      pen.beginPath(); pen.arc(x + dx, y - 3.4, 1.7, 0, 7); pen.fill()
+      pen.beginPath(); pen.roundRect(x + dx - 1.8, y - 1.3, 3.6, 5.4, 1.6); pen.fill()
+    }
+  }
+  function letter(pen, x, y, s, alpha) {
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    shape(pen, '#fff', rgba(INK, 0.75), 0.9, () => pen.rect(-6.5, -4.5, 13, 9))
+    shape(pen, null, rgba(INK, 0.75), 0.9, () => { pen.moveTo(-6.5, -4.5); pen.lineTo(0, 1); pen.lineTo(6.5, -4.5) })
+    pen.restore()
+  }
+  function parcel(pen, x, y, alpha) {
+    pen.save()
+    pen.globalAlpha = alpha
+    shape(pen, 'rgb(222,196,152)', rgba(INK, 0.6), 0.8, () => pen.rect(x - 4.5, y - 4, 9, 8))
+    pen.fillStyle = rgba(INK, 0.45)
+    pen.fillRect(x - 0.7, y - 4, 1.4, 8)
+    pen.restore()
+  }
+  const arc = (a, b, t, up) => [mix(a[0], b[0], t), mix(a[1], b[1], t) - up * Math.sin(Math.PI * t)]
+
+  function drawMap(pen, time, view) {
+    const { map, homes, hospitals, lab, hero } = P
+    /** 기관의 이름표에 가까워진 우편물은 옅어져 글자를 가리지 않는다. */
+    const clear = ([x, y]) => {
+      const dx = Math.max(0, Math.abs(x - lab[0]) - (view.lang === 'ko' ? 25 : 37) - 7)
+      const dy = Math.max(0, Math.abs(y - lab[1] - 26) - 7 - 5)
+      return clamp(Math.hypot(dx, dy) / 6)
+    }
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 12
+    pen.shadowOffsetY = 3
+    shape(pen, '#fbfcfb', null, 0, () => pen.roundRect(map.x, map.y, map.w, map.h, 8))
+    pen.restore()
+    const ssc = 1 - phase(time, SWITCH - 0.4, SWITCH + 0.5)
+    // 가족이 찾아올 수 있는 범위
+    pen.save()
+    pen.beginPath(); pen.roundRect(map.x, map.y, map.w, map.h, 8); pen.clip()
+    for (const h of hospitals) shape(pen, rgba(BLUE, 0.1 * ssc + 0.05), null, 0, () => pen.arc(h[0], h[1], P.narrow ? 31 : 41, 0, 7))
+    pen.restore()
+    for (const h of hospitals) hospital(pen, h, mix(0.3, 1, ssc))
+    for (const o of homes) {
+      const go = VISIT + 0.4 + 1.8 * o.a
+      const old = o.visit ? phase(time, go, go + 0.4) * ssc : 0
+      const join = JOIN + 0.5 + 3 * o.b
+      const now = o.joins ? phase(time, o === hero ? JOIN + 2 : join, (o === hero ? JOIN + 2 : join) + 0.4) : 0
+      if (o === hero) {
+        const ring = lit(time, SWITCH + 0.4, TUBE - 0.5)
+        if (ring > 0) shape(pen, rgba(MARK, 0.9 * ring), null, 0, () => pen.arc(...o.p, 14, 0, 7))
+      }
+      house(pen, o.p, Math.max(old, now), now > 0 ? TEAL : BLUE)
+      if (o.visit) {
+        const t = phase(time, go, go + 1.5)
+        const alpha = phase(time, go - 0.2, go) * ssc
+        if (alpha > 0) family(pen, mix(o.p[0], o.h[0] + 2, t), mix(o.p[1] - 1, o.h[1] + 16, t), alpha)
+      }
+    }
+    for (const o of homes) {
+      if (!o.joins) continue
+      const ship = SHIP + (o === hero ? 0 : 1.7 * o.a)
+      const s = (time - ship) / 1.6
+      if (s > 0 && s < 1) {
+        const at = arc(lab, o.p, phase(s, 0, 1), 12)
+        parcel(pen, ...at, clear(at) * Math.min(1, 6 * s, 6 * (1 - s)))
+      }
+    }
+    // 여러 가족의 봉투는 계속 이어진다.
+    for (const o of homes) {
+      if (!o.joins) continue
+      const first = SEND + (o === hero ? 0 : 4 * o.b)
+      for (let k = 0; k < 4; k++) {
+        const s = (time - first - k * 5.2) / 2.4
+        if (s <= 0 || s >= 1) continue
+        const at = arc(o.p, lab, phase(s, 0, 1), 16)
+        letter(pen, ...at, 0.95, clear(at) * Math.min(1, 6 * s, 6 * (1 - s)))
+      }
+    }
+    // 봉투는 건물 안으로 들어간다.
+    labSite(pen, lab, phase(time, SWITCH, SWITCH + 0.8), view)
+    // 범례
+    const y = map.y + map.h - 11
+    const legend = 1 - ssc
+    pen.fillStyle = 'rgba(251,252,251,.92)'
+    pen.fillRect(map.x + 4, y - 15, map.w - 8, 22)
+    pen.save()
+    pen.translate(map.x + 16, y - 4)
+    pen.scale(0.75, 0.75)
+    house(pen, [0, 0], 1, ssc > 0.5 ? BLUE : TEAL)
+    pen.restore()
+    text(pen, map.x + 27, y, view.L('참여한 가족의 집', 'Home of a family taking part'), 0.9, { size: 11.5, align: 'left' })
+    pen.save()
+    pen.translate(map.x + (view.lang === 'ko' ? 138 : 194), y - 4)
+    pen.scale(0.72, 0.72)
+    hospital(pen, [0, 0], mix(1, 0.45, legend))
+    pen.restore()
+    text(pen, map.x + (view.lang === 'ko' ? 149 : 205), y, view.L('대학 의료 기관 12곳', '12 university clinics'), mix(0.9, 0.55, legend), { size: 11.5, align: 'left' })
+  }
+
+  /* ---- 오른쪽: 크게 본 모습. 원점이 창의 가운데, 반지름은 150 ---- */
+
+  function person(pen, x, y, s, color = GREY) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(s, s)
+    shape(pen, rgba(color), null, 0, () => pen.arc(0, -26, 12, 0, 7))
+    shape(pen, rgba(color), null, 0, () => pen.roundRect(-16, -11, 32, 46, 14))
+    pen.restore()
+  }
+  function check(pen, x, y, t, color = TEAL, s = 1) {
+    if (t <= 0) return
+    pen.save()
+    pen.lineCap = 'round'
+    shape(pen, null, rgba(color, t), 2.4 * s, () => { pen.moveTo(x - 5 * s, y); pen.lineTo(x - 1.4 * s, y + 4 * s); pen.lineTo(x + 5.6 * s, y - 5 * s) })
+    pen.restore()
+  }
+
+  function visitView(pen, time) {
+    // 평가하는 사람과 참여자가 탁자를 사이에 두고 만난다.
+    person(pen, -68, 2, 1.5, GREY)
+    person(pen, 68, 2, 1.5, BLUE)
+    shape(pen, 'rgb(232,220,200)', rgba(INK, 0.35), 1, () => pen.roundRect(-112, 40, 224, 15, 5))
+    pen.fillStyle = 'rgb(210,196,172)'
+    pen.fillRect(-92, 55, 9, 62)
+    pen.fillRect(83, 55, 9, 62)
+    // 탁자 위의 놀잇감과 기록지
+    const lift = 7 * Math.max(0, Math.sin(2.1 * time))
+    ;[[34, BASE.T], [54, BASE.G], [44, BASE.A]].forEach(([x, c], i) => shape(pen, rgba(c), null, 0, () => pen.roundRect(x - 8, (i === 2 ? 9 - lift : 24), 16, 16, 2)))
+    pen.save()
+    pen.translate(-34, 14)
+    shape(pen, '#fff', rgba(INK, 0.5), 1, () => pen.roundRect(-16, -21, 34, 46, 2))
+    for (let i = 0; i < 4; i++) {
+      pen.fillStyle = rgba(INK, 0.35)
+      pen.fillRect(-1, -14 + 10 * i, 14, 2)
+      check(pen, -8, -13 + 10 * i, phase(time, VISIT + 1.6 + 0.8 * i, VISIT + 1.9 + 0.8 * i), BLUE, 0.6)
+    }
+    pen.restore()
+  }
+
+  function laptopView(pen, time, view) {
+    pen.save()
+    pen.translate(0, -8)
+    shape(pen, rgba(INK), null, 0, () => pen.roundRect(-104, -78, 208, 140, 8))
+    shape(pen, '#fff', null, 0, () => pen.rect(-96, -70, 192, 124))
+    shape(pen, 'rgb(176,188,190)', null, 0, () => { pen.moveTo(-104, 62); pen.lineTo(104, 62); pen.lineTo(126, 78); pen.lineTo(-126, 78); pen.closePath() })
+    text(pen, -84, -50, view.L('참여 신청', 'Sign up'), 1, { size: 14, weight: 600, align: 'left' })
+    for (let i = 0; i < 2; i++) {
+      shape(pen, '#f3f6f6', rgba(INK, 0.3), 0.8, () => pen.rect(-84, -40 + 18 * i, 116, 12))
+      const t = clamp((time - JOIN - 0.3 - 0.6 * i) / 0.55)
+      pen.fillStyle = rgba(INK, 0.55)
+      pen.fillRect(-80, -36 + 18 * i, [74, 92][i] * t, 4)
+    }
+    text(pen, -84, 10, view.L('설문', 'Questionnaire'), 1, { size: 12.5, weight: 600, align: 'left' })
+    for (let i = 0; i < 3; i++) {
+      const y = 21 + 12 * i
+      pen.fillStyle = rgba(INK, 0.35)
+      pen.fillRect(-84, y - 1.5, [96, 78, 88][i], 3)
+      for (let k = 0; k < 4; k++) shape(pen, '#fff', rgba(INK, 0.45), 0.9, () => pen.arc(32 + 16 * k, y, 4, 0, 7))
+      const t = phase(time, JOIN + 1.6 + 0.45 * i, JOIN + 1.8 + 0.45 * i)
+      if (t > 0) shape(pen, rgba(TEAL, t), null, 0, () => pen.arc(32 + 16 * [1, 3, 2][i], y, 4 * t, 0, 7))
+    }
+    pen.restore()
+  }
+
+  /** 침을 담는 용기. 가운데가 원점이고 full은 채운 정도, cap은 뚜껑을 닫은 정도 */
+  function tube(pen, full, cap, cells = false) {
+    const outline = () => { pen.moveTo(-23, -52); pen.lineTo(-23, 48); pen.quadraticCurveTo(-23, 74, 0, 74); pen.quadraticCurveTo(23, 74, 23, 48); pen.lineTo(23, -52); pen.closePath() }
+    shape(pen, 'rgba(255,255,255,.92)', null, 0, outline)
+    pen.save()
+    pen.beginPath(); outline(); pen.clip()
+    const top = mix(76, -4, full)
+    pen.fillStyle = 'rgb(200,224,230)'
+    pen.fillRect(-24, top, 48, 90)
+    pen.fillStyle = 'rgba(255,255,255,.7)'
+    pen.fillRect(-24, top, 48, 2)
+    if (full > 0.1) {
+      const random = seeded(4)
+      for (let i = 0; i < 12; i++) {
+        const x = -18 + 36 * random()
+        const y = 4 + 62 * random()
+        if (y > top + 5) shape(pen, rgba(SKIN), null, 0, () => pen.arc(x, y, 2.6, 0, 7))
+      }
+    }
+    pen.restore()
+    shape(pen, null, rgba(INK, 0.65), 1.6, outline)
+    pen.fillStyle = rgba(INK, 0.4)
+    for (let i = 0; i < 4; i++) pen.fillRect(13, 4 + 15 * i, 8, 1.2)
+    if (cap > 0) shape(pen, rgba(TEAL, Math.min(1, cap * 3)), null, 0, () => pen.roundRect(-27, mix(-120, -70, cap), 54, 22, 4))
+  }
+
+  function kitView(pen, time) {
+    const open = phase(time, SPIT - 1, SPIT - 0.3)
+    // 상자에서 용기가 나온다.
+    pen.save()
+    pen.translate(0, 34 + 130 * phase(time, SPIT - 0.3, SPIT + 0.4))
+    if (time < SPIT + 0.4) {
+      pen.save()
+      pen.beginPath(); pen.rect(-160, -300, 320, 300 + 4); pen.clip()
+      pen.translate(0, mix(66, -44, open))
+      tube(pen, 0, 0)
+      pen.restore()
+    }
+    shape(pen, 'rgb(222,196,152)', rgba(INK, 0.5), 1.2, () => pen.rect(-68, 0, 136, 76))
+    shape(pen, 'rgb(208,180,134)', rgba(INK, 0.5), 1.2, () => { pen.moveTo(-68, 0); pen.lineTo(mix(0, -98, open), mix(0, -26, open)); pen.lineTo(mix(0, -92, open), mix(3, -20, open)); pen.lineTo(-68, 5); pen.closePath() })
+    shape(pen, 'rgb(208,180,134)', rgba(INK, 0.5), 1.2, () => { pen.moveTo(68, 0); pen.lineTo(mix(0, 98, open), mix(0, -26, open)); pen.lineTo(mix(0, 92, open), mix(3, -20, open)); pen.lineTo(68, 5); pen.closePath() })
+    pen.restore()
+    if (time >= SPIT + 0.4) {
+      const at = phase(time, SPIT + 0.4, SPIT + 0.8)
+      pen.save()
+      pen.translate(0, mix(-10, 28, at))
+      const full = clamp((time - SPIT - 1) / 2)
+      tube(pen, full, phase(time, SPIT + 3.1, SPIT + 3.7))
+      // 입을 대는 곳과 떨어지는 침
+      const funnel = at * (1 - phase(time, SPIT + 2.9, SPIT + 3.2))
+      if (funnel > 0) {
+        pen.globalAlpha = funnel
+        shape(pen, 'rgba(255,255,255,.85)', rgba(INK, 0.6), 1.4, () => { pen.moveTo(-46, -92); pen.lineTo(46, -92); pen.lineTo(21, -52); pen.lineTo(-21, -52); pen.closePath() })
+        for (let i = 0; i < 6; i++) {
+          const s = (time - SPIT - 0.85 - 0.34 * i) / 0.55
+          if (s <= 0 || s >= 1) continue
+          const y = mix(-136, mix(70, 0, full), s * s)
+          shape(pen, 'rgb(168,206,216)', rgba(INK, 0.35), 0.8, () => { pen.moveTo(0, y - 10); pen.quadraticCurveTo(7, y, 0, y + 6); pen.quadraticCurveTo(-7, y, 0, y - 10) })
+        }
+        pen.globalAlpha = 1
+      }
+      pen.restore()
+    }
+  }
+
+  function packView(pen, time) {
+    const into = phase(time, PACK + 0.3, PACK + 1.4)
+    const shut = phase(time, PACK + 1.5, PACK + 2)
+    pen.save()
+    pen.translate(0, 20)
+    if (shut < 1) shape(pen, 'rgb(240,238,230)', rgba(INK, 0.5), 1.2, () => { pen.moveTo(-96, -34); pen.lineTo(0, mix(-108, 26, shut)); pen.lineTo(96, -34); pen.closePath() })
+    if (into < 1) {
+      pen.save()
+      pen.beginPath(); pen.rect(-160, -260, 320, 240); pen.clip()
+      pen.translate(0, mix(-52, 60, into))
+      pen.scale(0.72, 0.72)
+      tube(pen, 1, 1)
+      pen.restore()
+    }
+    shape(pen, '#fff', rgba(INK, 0.6), 1.4, () => pen.rect(-96, -34, 192, 104))
+    if (shut > 0.4) shape(pen, null, rgba(INK, 0.6 * shut), 1.4, () => { pen.moveTo(-96, -34); pen.lineTo(0, mix(-34, 26, shut)); pen.lineTo(96, -34) })
+    else {
+      pen.fillStyle = rgba(INK, 0.35)
+      for (let i = 0; i < 3; i++) pen.fillRect(-26, 12 + 13 * i, [78, 64, 70][i], 3)
+    }
+    pen.restore()
+  }
+
+  /** 구강 세포. 납작하고 가장자리가 고르지 않으며 가운데에 작은 핵이 있다. */
+  function cell(pen, x, y, r, seed, nucleus = 1) {
+    const random = seeded(seed)
+    const pts = Array.from({ length: 9 }, (_, i) => {
+      const a = (i / 9) * Math.PI * 2 + 0.25 * random()
+      const d = r * (0.84 + 0.26 * random())
+      return [x + d * Math.cos(a), y + d * Math.sin(a)]
+    })
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+    shape(pen, rgba(SKIN, 0.78), rgba([176, 118, 100], 0.9), Math.max(1, r * 0.02), () => {
+      pen.moveTo(...mid(pts[8], pts[0]))
+      pts.forEach((p, i) => pen.quadraticCurveTo(...p, ...mid(p, pts[(i + 1) % 9])))
+      pen.closePath()
+    })
+    if (nucleus) shape(pen, rgba([150, 112, 168], 0.9), null, 0, () => pen.ellipse(x, y, r * 0.24, r * 0.2, 0.3, 0, 7))
+  }
+  function salivaView(pen, time) {
+    const into = phase(time, TUBE + 0.7, CELL)
+    if (into < 1) {
+      pen.save()
+      pen.globalAlpha *= 1 - phase(into, 0.45, 0.95)
+      const s = mix(1.35, 9, into ** 2)
+      pen.scale(s, s)
+      pen.translate(0, mix(0, -30, phase(into, 0, 0.6)))
+      tube(pen, 1, 1)
+      pen.restore()
+    }
+    const show = phase(into, 0.4, 0.95)
+    if (show <= 0) return
+    pen.save()
+    pen.globalAlpha *= show
+    pen.fillStyle = 'rgb(212,231,236)'
+    pen.fillRect(-160, -160, 320, 320)
+    const deep = phase(time, DNA - 1.2, DNA + 0.3)
+    const z = mix(0.6, 1, show) * mix(1, 9, deep ** 2)
+    pen.scale(z, z)
+    const sway = (i) => 3 * Math.sin(0.9 * time + i)
+    ;[[-96, -62, 40, 2], [88, -88, 34, 3], [104, 40, 42, 5], [-88, 82, 38, 6], [34, 112, 30, 8]].forEach(([x, y, r, k], i) => cell(pen, x + sway(i), y + sway(i + 2), r, k))
+    cell(pen, 0, 0, 62, 11)
+    pen.restore()
+  }
+
+  function dnaView(pen, time, view) {
+    const show = phase(time, DNA - 0.3, DNA + 0.5)
+    pen.save()
+    pen.globalAlpha *= show
+    pen.fillStyle = 'rgb(240,236,244)'
+    pen.fillRect(-160, -160, 320, 320)
+    const step = 21
+    const flat = phase(time, DNA + 0.5, DNA + 1.6) // 꼬인 사다리가 펴진다
+    const drift = -9 * step * clamp((time - DNA - 1.6) / (END - DNA - 1.6))
+    const cy = -52
+    const spot = (i, side) => {
+      const turn = Math.cos((i / 10) * Math.PI * 2 + 0.6)
+      return [-150 + step * i + drift, cy + side * mix(30 * turn, 27, flat)]
+    }
+    for (const side of [-1, 1]) {
+      shape(pen, null, rgba(side < 0 ? TEAL : INK, 0.55), 5, () => {
+        for (let k = 0; k <= 200; k++) pen[k ? 'lineTo' : 'moveTo'](...spot((k * 29) / 200, side))
+      })
+    }
+    const read = 0.5 + (time - DNA - 1.8) * 4
+    for (let i = 0; i < SEQ.length; i++) {
+      const [x, a] = spot(i, -1)
+      const [, b] = spot(i, 1)
+      const m = (a + b) / 2
+      if (Math.abs(x) > 158) continue
+      const now = i < READ ? lit(read, i, i + 1, 0.2) : 0
+      if (now > 0 && flat >= 1) shape(pen, rgba(MARK, 0.95 * now), null, 0, () => pen.roundRect(x - 10.5, cy - 36, 21, 72, 4))
+      for (const [letterOf, from] of [[SEQ[i], a], [PAIR[SEQ[i]], b]]) {
+        shape(pen, null, rgba(BASE[letterOf]), 9, () => { pen.moveTo(x, from); pen.lineTo(x, m) })
+        if (flat > 0.6) {
+          const y = mix(from, m, 0.5)
+          shape(pen, rgba(BASE[letterOf], phase(flat, 0.6, 1)), null, 0, () => pen.roundRect(x - 8.5, y - 9.5, 17, 19, 3))
+          text(pen, x, y + 4.6, letterOf, phase(flat, 0.6, 1), { size: 13, weight: 600, color: [255, 255, 255] })
+        }
+      }
+    }
+    // 읽은 글자가 자료에 적힌다.
+    const paper = phase(time, DNA + 1.4, DNA + 2)
+    if (paper > 0) {
+      pen.globalAlpha *= paper
+      pen.save()
+      pen.shadowColor = 'rgba(28,52,56,.2)'
+      pen.shadowBlur = 10
+      pen.shadowOffsetY = 3
+      shape(pen, '#fff', null, 0, () => pen.roundRect(-92, 12, 184, 92, 3))
+      pen.restore()
+      text(pen, -80, 31, view.L('유전체 자료', 'Genome data'), 1, { size: 12.5, weight: 600, align: 'left' })
+      for (let i = 0; i < READ; i++) {
+        const t = phase(read, i + 0.6, i + 1.3)
+        text(pen, -73 + 16.2 * (i % 10), 57 + 22 * Math.floor(i / 10), SEQ[i], t, { size: 15, weight: 600, color: BASE[SEQ[i]] })
+      }
+    }
+    pen.restore()
+  }
+
+  function drawLens(pen, time, view) {
+    const { lens, hero, seen, lab } = P
+    const stages = [
+      [0.4, SWITCH - 0.3, seen.h, visitView, view.L('직접 만나서 하는 평가', 'Assessment in person')],
+      [SWITCH + 0.5, SPIT - 1.6, hero.p, laptopView, view.L('집에서 하는 가입과 설문', 'Sign-up and survey at home')],
+      [SPIT - 1.4, PACK - 0.2, hero.p, kitView, view.L('우편으로 받은 용기에 침을 담는다', 'Saliva goes into a mailed tube')],
+      [PACK, TUBE - 0.4, hero.p, packView, view.L('봉투에 넣어 보낸다', 'The tube is mailed back')],
+      [TUBE - 0.2, DNA - 0.1, lab, salivaView, view.L('침에 섞인 구강 세포', 'Cheek cells in the saliva')],
+      [DNA - 0.2, 99, lab, dnaView, view.L('세포에서 뽑아 읽은 DNA', 'DNA taken from the cells and read')],
+    ]
+    const on = stages.map(([a, b], i) => phase(time, a, a + 0.4) * (1 - phase(time, b, b + 0.4)))
+    const all = Math.max(...on)
+    // 어디를 크게 본 것인지 잇는 부채꼴
+    stages.forEach(([, , from], i) => {
+      if (on[i] <= 0) return
+      const d = Math.atan2(lens.y - from[1], lens.x - from[0])
+      const n = [-Math.sin(d) * lens.r, Math.cos(d) * lens.r]
+      shape(pen, rgba(MARK, 0.2 * on[i]), null, 0, () => { pen.moveTo(...from); pen.lineTo(lens.x + n[0], lens.y + n[1]); pen.lineTo(lens.x - n[0], lens.y - n[1]); pen.closePath() })
+    })
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.2)'
+    pen.shadowBlur = 16
+    pen.shadowOffsetY = 4
+    shape(pen, '#f7f9f8', null, 0, () => pen.arc(lens.x, lens.y, lens.r, 0, 7))
+    pen.restore()
+    pen.save()
+    pen.beginPath(); pen.arc(lens.x, lens.y, lens.r, 0, 7); pen.clip()
+    pen.translate(lens.x, lens.y)
+    pen.scale(lens.r / 150, lens.r / 150)
+    stages.forEach(([, , , draw], i) => {
+      if (on[i] <= 0) return
+      pen.save()
+      pen.globalAlpha = on[i]
+      draw(pen, time, view)
+      pen.restore()
+    })
+    pen.restore()
+    shape(pen, null, rgba(INK, 0.55), 2, () => pen.arc(lens.x, lens.y, lens.r, 0, 7))
+    const y = lens.y + lens.r + (P.narrow ? 27 : 32)
+    stages.forEach(([, , , , label], i) => text(pen, lens.x, y, label, on[i] * all, { size: P.narrow ? 13.5 : 14.5, weight: 600 }))
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 598] : [722, 424]),
+    setup(view) {
+      setup(view)
+      P.font = view.font
+    },
+    paint(pen, time, view) {
+      pen.globalAlpha = 1
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      drawMap(pen, time, view)
+      drawLens(pen, time, view)
+    },
+    caption(time, { L }) {
+      if (time < SWITCH) return L('SSC에서는 가족이 12개 대학 의료 기관을 찾아가 직접 평가를 받았다. 기관에서 먼 곳에 사는 가족은 참여하기 어려웠다.', 'For the SSC, families travelled to one of 12 university clinics to be assessed in person. Families living far away could rarely take part.')
+      if (time < SPIT - 1.4) return L('SPARK에서는 가족이 기관을 찾아가지 않아도 된다. 집에서 온라인으로 가입하고 설문에 답한다.', 'With SPARK, families do not have to travel. They sign up online and answer a questionnaire at home.')
+      if (time < TUBE) return L('침을 담는 용기가 우편으로 오고, 가족은 침을 담아 다시 우편으로 보낸다. 사는 곳이 멀어도 참여할 수 있다.', 'A saliva tube arrives by mail, and the family mails it back. Distance no longer keeps a family out.')
+      if (time < DNA) return L('침에는 입안에서 떨어져 나온 구강 세포가 섞여 있다. 세포마다 핵 안에 DNA가 들어 있다.', 'Saliva carries cells shed from the inside of the mouth. Each cell holds DNA in its nucleus.')
+      return L('구강 세포에서 뽑은 DNA의 글자를 읽으면 유전체 자료가 된다. 이렇게 SPARK는 5만 가족을 목표로 모집했다.', 'Reading the letters of that DNA gives genome data. This is how SPARK set out to recruit 50,000 families.')
+    },
+    alt: ({ L }) => L('SSC에서는 가까운 가족이 대학 의료 기관을 찾아가고, SPARK에서는 여러 지역의 가족이 침을 우편으로 보내며, 침 속의 구강 세포에서 DNA를 뽑아 읽는 과정', 'Families near a clinic visit it for the SSC, families everywhere mail saliva for SPARK, and DNA is taken from cheek cells in the saliva and read'),
+  })
+})()
+</script>
+</body>
+</html>
