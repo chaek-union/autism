@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAF 복합체가 모이는 과정과 ARID1B의 자리</title>
+</head>
+<body>
+<noscript><img src="baf-arid1b-seat.png" alt="여러 단백질이 모인 BAF 복합체에서 ARID1B가 있는 자리와, ARID1B 유전자 한 벌만 작동할 때 복합체의 구성" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 38장. 여러 단백질이 모인 BAF 복합체와 ARID1B의 자리.
+ *
+ * 바탕을 이루는 단백질이 먼저 모이고, 그 한가운데에 ARID1B가 들어간 뒤에 ATP로 움직이는 부분이 붙는다
+ * (Mashtalir et al. 2018). 완성된 복합체는 히스톤에 감긴 DNA를 위아래에서 끼우고 DNA를 끌어당긴다(He et al. 2020).
+ * ARID1B의 자리에는 ARID1A가 대신 들어갈 수 있고 둘이 함께 들어가지는 않는다.
+ *
+ * 복합체 모양은 단순화했고 단백질의 수도 실제보다 적게 그렸다. 오른쪽의 복합체 열두 개는 설명을 위한 수다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const GENE = [58, 142, 128]
+  const REMODEL = [150, 112, 168]
+  const FACTOR = [92, 126, 178]
+  const CORD = [138, 156, 159]
+  const HISTONE = [226, 208, 168]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const dark = (c, k = 0.7) => c.map((v) => v * k)
+  const light = (c, k = 0.5) => c.map((v) => v + (255 - v) * k)
+  let FONT
+  function tag(pen, x, y, str, alpha = 1, { size = 13, weight = 600, align = 'center', color = INK, halo = '233,238,238' } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${FONT}`
+    pen.textAlign = align
+    pen.textBaseline = 'alphabetic'
+    pen.lineWidth = 4
+    pen.lineJoin = 'round'
+    pen.strokeStyle = `rgba(${halo},${0.9 * alpha})`
+    pen.strokeText(str, x, y)
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  /** 여러 타원을 하나의 덩어리로 그린다: [x, y, rx, ry, 기울기] */
+  function lump(pen, parts, color, { edge = 1.3, alpha = 1 } = {}) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    for (const [c, grow] of [[dark(color), edge], [color, 0]]) {
+      pen.fillStyle = rgba(c)
+      pen.beginPath()
+      for (const [x, y, rx, ry, turn = 0] of parts) {
+        pen.moveTo(x + (rx + grow) * Math.cos(turn), y + (rx + grow) * Math.sin(turn))
+        pen.ellipse(x, y, rx + grow, ry + grow, turn, 0, 2 * Math.PI)
+      }
+      pen.fill()
+    }
+    pen.restore()
+  }
+  /**
+   * 히스톤에 감긴 DNA. DNA의 자리는 글자 쌍 번호 b로 정하고, 히스톤은 처음 자리에서 n쌍만큼 왼쪽으로 간다.
+   * 감긴 147쌍은 히스톤을 두 바퀴 가까이 돈다. 이어지는 DNA(b가 바깥)는 화면에서 움직이지 않는다.
+   * o = { x, y, R, n, from, to, color(b) }
+   */
+  const HALF = 73.5
+  const TILT = 0.33
+  const scaleOf = (R) => (2 * Math.PI * R) / HALF
+  function spot(o, b) {
+    const { x, y, R, n } = o
+    const k = scaleOf(R)
+    const u = b + n
+    const rise = R * 0.64
+    const th = clamp((u + HALF) / (2 * HALF)) * 4 * Math.PI
+    const out = u > HALF ? u - HALF : u < -HALF ? u + HALF : 0
+    return { u, th, x: x - n * k + (out ? out * k : R * Math.sin(th)), z: out ? R : R * Math.cos(th), y: y - (rise * Math.max(-HALF, Math.min(HALF, u))) / HALF, out }
+  }
+  const flat = (o, p) => [p.x, p.y + p.z * Math.sin(TILT)]
+  function nucleosome(pen, o, between) {
+    const { R, from, to, color } = o
+    const a = R * 0.2
+    const back = []
+    const front = []
+    const at = (b, turn) => {
+      const p = spot(o, b)
+      const w = (2 * Math.PI * b) / 10.5 + turn
+      const [er, ey] = [a * Math.cos(w), a * Math.sin(w)]
+      const sx = p.out ? 0 : Math.sin(p.th)
+      const sz = p.out ? 1 : Math.cos(p.th)
+      const q = { x: p.x + er * sx, y: p.y + ey, z: p.z + er * sz }
+      return [...flat(o, q), q.z, p.z]
+    }
+    const step = 0.5
+    // DNA의 두께
+    for (let b = from; b < to; b += 1) {
+      const [p, q] = [spot(o, b), spot(o, b + 1.1)]
+      ;(p.z < 0 ? back : front).push([p.z - a * 1.2, flat(o, p), flat(o, q), color(b), 0.74, 2])
+    }
+    for (const turn of [0, 2.5]) {
+      let last = at(from, turn)
+      for (let b = from + step; b <= to; b += step) {
+        const now = at(b, turn)
+        ;(now[3] < 0 ? back : front).push([now[2], last, now, color(b), turn ? 0.22 : 0, 1])
+        last = now
+      }
+    }
+    for (let b = Math.ceil(from); b <= to; b++) {
+      const [p, q] = [at(b, 0), at(b, 2.5)]
+      ;(p[3] < 0 ? back : front).push([(p[2] + q[2]) / 2, p, q, color(b), 0.45, 0])
+    }
+    const thick = Math.max(1.6, R * 0.055)
+    const draw = (list, fade) => {
+      list.sort((p, q) => p[0] - q[0])
+      for (const [, p, q, c, pale, strand] of list) {
+        pen.lineCap = strand === 2 ? 'butt' : 'round'
+        pen.beginPath()
+        pen.moveTo(p[0], p[1])
+        pen.lineTo(q[0], q[1])
+        pen.strokeStyle = rgba(light(c, clamp(pale + fade)))
+        pen.lineWidth = strand === 2 ? 2 * a : strand ? thick : thick * 0.45
+        pen.stroke()
+      }
+      pen.lineCap = 'butt'
+    }
+    draw(back, 0.25)
+    core(pen, o)
+    between?.()
+    draw(front, 0)
+  }
+  /** 히스톤 여덟 개가 뭉친 실패 */
+  function core(pen, o) {
+    const { R } = o
+    const x = o.x - o.n * scaleOf(R)
+    const r = R * 0.8
+    const h = R * 0.82
+    const e = r * Math.sin(TILT)
+    const g = pen.createLinearGradient(x - r, 0, x + r, 0)
+    g.addColorStop(0, rgba(dark(HISTONE, 0.86)))
+    g.addColorStop(0.35, rgba(HISTONE))
+    g.addColorStop(1, rgba(dark(HISTONE, 0.82)))
+    pen.fillStyle = g
+    pen.strokeStyle = rgba([150, 128, 84], 0.8)
+    pen.lineWidth = 1.1
+    pen.beginPath()
+    pen.ellipse(x, o.y + h, r, e, 0, 0, Math.PI)
+    pen.lineTo(x - r, o.y - h)
+    pen.ellipse(x, o.y - h, r, e, 0, Math.PI, 2 * Math.PI)
+    pen.closePath()
+    pen.fill()
+    pen.stroke()
+    pen.fillStyle = rgba(light(HISTONE, 0.35))
+    pen.beginPath()
+    pen.ellipse(x, o.y - h, r, e, 0, 0, 2 * Math.PI)
+    pen.fill()
+    pen.stroke()
+    // 맞물린 히스톤의 경계
+    pen.strokeStyle = rgba([150, 128, 84], 0.35)
+    pen.beginPath()
+    pen.moveTo(x - r * 0.72, o.y - h - e * 0.68)
+    pen.quadraticCurveTo(x, o.y - h, x + r * 0.72, o.y - h + e * 0.68)
+    pen.moveTo(x + r * 0.72, o.y - h - e * 0.68)
+    pen.quadraticCurveTo(x, o.y - h, x - r * 0.72, o.y - h + e * 0.68)
+    pen.stroke()
+  }
+  const ARID1B = [214, 106, 84]
+  const ARID1A = [58, 142, 128]
+  const OTHER = [172, 186, 198]
+  const BRIDGE = [146, 164, 180]
+  const GATHER = [0.8, 3.2]
+  const TRY = [3.8, 5.2] // ARID1B 없이 움직이는 부분이 붙으려다 떨어진다
+  const SEAT = [6, 7.6]
+  const DOCK = [8.4, 10]
+  const LIFT = [10.6, 12]
+  const SLIDE = [12.4, 16.4]
+  const ASIDE = [17, 18.6]
+  const CROWD = [18.4, 20.2]
+  const STOP = [22, 23]
+  const FEWER = [23.4, 25.4]
+  const END = 28
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    FONT = view.font
+    const R = narrow ? 40 : 50
+    const W = narrow ? 350 : 722
+    P = { narrow, W, H: narrow ? 520 : 420, R, x: narrow ? 222 : 278, y: narrow ? 90 : 136, bp: 24, shift: narrow ? 0 : 150, low: narrow ? 58 : 76 }
+  }
+  /* 복합체의 조각. 좌표는 히스톤 중심에서 잰 거리이고 R = 46일 때의 크기다 */
+  const BASE = [
+    [[[-62, 84, 27, 21, 0.2], [-44, 104, 24, 17]], [-150, 60]],
+    [[[60, 88, 28, 20, -0.2]], [150, 40]],
+    [[[34, 112, 27, 17, 0.1]], [60, 120]],
+    [[[-8, 118, 24, 16]], [-60, 130]],
+    [[[82, 68, 13, 17, -0.3]], [170, -30]],
+  ]
+  const SEAT_SHAPE = [[-14, 84, 31, 19, 0.05], [20, 80, 18, 15], [-40, 66, 13, 12]]
+  const MOTOR = [[-84, 0, 20, 33], [-66, -24, 25, 16, 0.18], [-66, 26, 24, 15, -0.18]]
+  const ARP = [[-92, 44, 17, 15], [-82, 62, 14, 12]]
+  const place = (parts, x, y, k) => parts.map(([a, b, rx, ry, t]) => [x + a * k, y + b * k, rx * k, ry * k, t])
+
+  function complex(pen, x, y, k, { gather = 1, seat = 1, seatColor = ARID1B, dock = 1, tease = 0, bite = 0, hole = 0, edge = 1.3 } = {}) {
+    // 뒤쪽 조각부터
+    for (const [parts, far] of BASE) lump(pen, place(parts, x + far[0] * k * (1 - gather), y + far[1] * k * (1 - gather), k), OTHER, { edge })
+    if (hole > 0) {
+      const s = place(SEAT_SHAPE, x, y, k)
+      pen.save()
+      pen.globalAlpha = hole
+      pen.fillStyle = '#e9eeee'
+      pen.beginPath()
+      for (const [a, b, rx, ry, t] of s) {
+        pen.moveTo(a + rx, b)
+        pen.ellipse(a, b, rx, ry, t, 0, 2 * Math.PI)
+      }
+      pen.fill()
+      pen.restore()
+    }
+    const away = [-70 * (1 - dock) + 40 * tease, -52 * (1 - dock) + 36 * tease]
+    const m = [x + away[0] * k, y + away[1] * k]
+    lump(pen, place(ARP, ...m, k), BRIDGE, { edge })
+    const parts = place(MOTOR, ...m, k)
+    parts[1][1] += 3 * bite * k
+    parts[2][1] -= 3 * bite * k
+    lump(pen, parts, REMODEL, { edge })
+    if (seat > 0) lump(pen, place(SEAT_SHAPE, x + 60 * k * (1 - seat), y + 88 * k * (1 - seat), k), seatColor, { edge, alpha: phase(seat, 0, 0.15) })
+  }
+
+  function big(pen, time, view) {
+    const { L, narrow } = view
+    const { R, x, y, bp, shift, low, W } = P
+    const k = R / 46
+    const n = bp * phase(time, ...SLIDE)
+    const lift = phase(time, ...LIFT)
+    const dx = shift * (1 - phase(time, ...ASIDE))
+    const cx = x + dx - n * scaleOf(R)
+    const drop = narrow ? 84 * (1 - phase(time, ...ASIDE)) : 0
+    const top = y + drop
+    const cy = top + low * (1 - lift)
+    const right = narrow ? W : mix(W, 440, phase(time, ...ASIDE))
+    pen.save()
+    pen.beginPath()
+    pen.rect(0, 0, right, 1000)
+    pen.clip()
+    const o = { x: x + dx, y: top, R, n, from: -HALF - (x + dx + 20) / scaleOf(R), to: HALF + (W - x - dx + 20) / scaleOf(R), color: () => CORD }
+    nucleosome(pen, o)
+    pen.restore()
+    const busy = time > SLIDE[0] && time < SLIDE[1]
+    const tease = phase(time, TRY[0], TRY[0] + 0.6) * (1 - phase(time, TRY[1] - 0.5, TRY[1]))
+    const seat = phase(time, ...SEAT)
+    complex(pen, cx - (1 - lift) * 0, cy, k, {
+      gather: phase(time, ...GATHER), seat, dock: phase(time, ...DOCK), tease,
+      bite: busy ? 0.5 + 0.5 * Math.sin(12 * time) : 0, hole: phase(time, GATHER[1] - 0.5, GATHER[1]) * (1 - seat), edge: 1.4,
+    })
+    // 빈 자리
+    const empty = phase(time, GATHER[1] - 0.3, GATHER[1] + 0.2) * (1 - phase(time, SEAT[1] - 0.5, SEAT[1]))
+    const size = narrow ? 12.5 : 14
+    if (empty > 0) {
+      const s = place(SEAT_SHAPE, cx, cy, k)
+      pen.save()
+      pen.globalAlpha = empty
+      pen.setLineDash([4, 3])
+      pen.strokeStyle = rgba(dark(ARID1B))
+      pen.lineWidth = 1.5
+      pen.beginPath()
+      pen.ellipse(s[0][0] + 4 * k, s[0][1] - 1 * k, 43 * k, 21 * k, 0, 0, 2 * Math.PI)
+      pen.stroke()
+      pen.restore()
+    }
+    const lab = phase(time, 0.6, 1.4)
+    // 이름표
+    const seatAt = [cx + 60 * k * (1 - seat) - 2 * k, cy + 84 * k + 88 * k * (1 - seat)]
+    tag(pen, seatAt[0], seatAt[1] + 5, 'ARID1B', seat > 0.12 ? 1 : 0, { size: narrow ? 12 : 13.5, color: [255, 255, 255], halo: '168,74,56' })
+    const d = phase(time, ...DOCK)
+    const mx = cx + (-84 - 70 * (1 - d) + 40 * tease) * k
+    const my = cy + (-52 * (1 - d) + 36 * tease) * k
+    const done = phase(time, DOCK[1], DOCK[1] + 0.5)
+    const words = [L('ATP로 움직이는 부분', 'Part powered by ATP')]
+    tag(pen, Math.max(narrow ? 66 : 80, mx - 12), my - 47 * k, words[0], lab, { size, color: dark(REMODEL, 0.78) })
+    tag(pen, cx + 6 * k, cy + 152 * k, L('바탕을 이루는 단백질', 'Base proteins'), lab * phase(time, GATHER[0], GATHER[1]) * (seat > 0.02 && seat < 0.9 ? 0 : 1), { size, color: [86, 102, 116] })
+    tag(pen, narrow ? cx + 62 * k : cx + 104 * k, top - (narrow ? 1.34 : 0.98) * R, L('히스톤에 감긴 DNA', 'DNA around histones'), lab * (1 - phase(time, LIFT[0], LIFT[0] + 0.6)), { size: narrow ? 12 : 13, align: 'left', color: [122, 100, 54], ...(narrow ? { align: 'center' } : {}) })
+    tag(pen, narrow ? 16 : cx + 104 * k, narrow ? top - 68 : top - 0.98 * R, L('BAF 복합체', 'BAF complex'), done * phase(time, LIFT[0] + 0.6, LIFT[1]), { size: size + 2, align: 'left' })
+  }
+
+  /** 세포 안의 여러 BAF 복합체 */
+  function crowd(pen, time, view) {
+    const { L, narrow } = view
+    const show = phase(time, ...CROWD)
+    if (!show) return
+    const { W } = P
+    const x0 = narrow ? 8 : 442
+    const y0 = narrow ? 276 : 14
+    const w = narrow ? W - 16 : W - x0 - 14
+    const h = narrow ? 236 : 392
+    pen.save()
+    pen.globalAlpha = show
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x0, y0, w, h, 9)
+    pen.fill()
+    const halo = '255,255,255'
+    const size = narrow ? 12.5 : 13.5
+    // ARID1B 유전자 두 벌
+    const off = phase(time, ...STOP)
+    const gx = x0 + (narrow ? 18 : 22)
+    const gy = y0 + 14
+    const gh = narrow ? 46 : 56
+    for (let c = 0; c < 2; c++) {
+      const cx = gx + c * 24
+      pen.fillStyle = 'rgb(206,214,215)'
+      pen.beginPath()
+      pen.roundRect(cx, gy, 12, gh, 6)
+      pen.fill()
+      pen.fillStyle = rgba(ARID1B, c ? 1 - off : 1)
+      pen.fillRect(cx, gy + 13, 12, 12)
+      if (c && off > 0) {
+        pen.setLineDash([3, 2.5])
+        pen.fillStyle = `rgba(255,255,255,${off})`
+        pen.strokeStyle = rgba(INK, off)
+        pen.lineWidth = 1.3
+        pen.fillRect(cx, gy + 13, 12, 12)
+        pen.strokeRect(cx - 0.5, gy + 12.5, 13, 13)
+        pen.setLineDash([])
+      }
+    }
+    tag(pen, gx + 50, gy + 22, L('ARID1B 유전자', 'ARID1B gene'), 1, { size, align: 'left', halo, color: dark(ARID1B, 0.78) })
+    tag(pen, gx + 50, gy + 41, off < 0.5 ? L('두 벌이 작동', 'Two working copies') : L('한 벌만 작동', 'One working copy'), Math.abs(2 * off - 1), { size, align: 'left', halo })
+    // 복합체 열두 개: 위 여섯은 ARID1B, 아래 여섯은 ARID1A
+    const fewer = phase(time, ...FEWER)
+    const k = narrow ? 0.232 : 0.33
+    const cols = narrow ? 6 : 3
+    const rowsOf = 6 / cols
+    const rh = narrow ? 58 : 62
+    const block = rowsOf * rh + (narrow ? 26 : 26)
+    for (let i = 0; i < 12; i++) {
+      const g = i < 6 ? 0 : 1
+      const j = i % 6
+      const px = x0 + (w / cols) * ((j % cols) + 0.5) + 4 * (narrow ? 1 : 1)
+      const py = gy + gh + (narrow ? 32 : 36) + g * block + Math.floor(j / cols) * rh
+      const gone = g === 0 && j % 2 ? fewer : 0
+      pen.save()
+      pen.globalAlpha = show * (1 - gone)
+      if (gone < 1) complex(pen, px, py - 10, k, { seatColor: g ? ARID1A : ARID1B, edge: 0.9 })
+      pen.restore()
+      if (gone > 0) {
+        pen.save()
+        pen.globalAlpha = show * gone
+        pen.setLineDash([3, 3])
+        pen.strokeStyle = rgba(CORD)
+        pen.lineWidth = 1.3
+        pen.beginPath()
+        pen.roundRect(px - 106 * k, py - 10 - 42 * k, 200 * k, 168 * k, 8)
+        pen.stroke()
+        pen.restore()
+      }
+    }
+    for (const g of [0, 1]) tag(pen, x0 + w / 2, gy + gh + (narrow ? 32 : 36) + g * block + (rowsOf - 1) * rh + (narrow ? 45 : 51), g ? L('ARID1A가 들어간 복합체', 'Complexes with ARID1A') : L('ARID1B가 들어간 복합체', 'Complexes with ARID1B'), 1, { size, halo, color: dark(g ? ARID1A : ARID1B, 0.78) })
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    big(pen, time, view)
+    crowd(pen, time, view)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: () => (innerWidth < 560 ? [350, 520] : [722, 420]),
+    setup, paint,
+    caption(time, { L }) {
+      if (time < 3.4) return L('CHD8은 혼자서도 히스톤을 밀지만, BAF는 여러 단백질이 모여야 일하는 복합체다. 바탕을 이루는 단백질이 먼저 모인다.', 'CHD8 can push histones on its own, but BAF is a complex that needs many proteins. The base proteins gather first.')
+      if (time < SEAT[0]) return L('가운데 자리가 비어 있으면 ATP로 움직이는 부분이 다가와도 붙지 못한다.', 'While the middle seat is empty, the part powered by ATP cannot attach.')
+      if (time < LIFT[0]) return L('ARID1B가 그 자리에 들어가 바탕을 단단히 잇는다. 그제야 움직이는 부분이 붙어 복합체가 완성된다.', 'ARID1B takes the seat and holds the base together. Only then can the powered part attach and complete the complex.')
+      if (time < ASIDE[0]) return L('완성된 복합체는 히스톤에 감긴 DNA를 붙들고 ATP를 써서 히스톤을 민다.', 'The finished complex holds the wrapped DNA and uses ATP to push the histones.')
+      if (time < STOP[0]) return L('세포에는 이런 복합체가 많다. 같은 자리에 ARID1B 대신 ARID1A가 들어간 것도 있다.', 'A cell has many of these complexes. In some, ARID1A takes the seat instead of ARID1B.')
+      return L('ARID1B 유전자 한 벌이 기능을 잃으면 ARID1B가 들어간 복합체가 줄어든다. 남은 복합체와 ARID1A가 들어간 복합체는 계속 일한다.', 'When one ARID1B copy stops working, there are fewer complexes with ARID1B. The remaining ones and those with ARID1A keep working.')
+    },
+    alt: ({ L }) => L('단백질이 모여 BAF 복합체가 되고, 가운데 자리에 ARID1B가 들어가야 ATP로 움직이는 부분이 붙어 히스톤을 미는 애니메이션', 'Proteins gather into a BAF complex; once ARID1B takes the middle seat, the part powered by ATP attaches and the complex pushes histones'),
+  })
+})()
+</script>
+</body>
+</html>

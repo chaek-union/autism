@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHD8의 양이 줄 때 변화가 여러 유전자로 번지는 과정</title>
+</head>
+<body>
+<noscript><img src="chd8-many-genes.png" alt="CHD8 유전자 한 벌만 작동하는 마우스의 앞뇌에서 발현이 달라진 유전자를 유전자 11,936개 가운데 표시한 그림" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 38장. CHD8의 양이 줄면 변화가 여러 유전자로 번진다.
+ *
+ * 왼쪽 위의 CHD8 유전자 두 벌 가운데 한 벌이 멈추면 CHD8 단백질이 줄고, CHD8이 앞에 붙던 유전자의 RNA가 먼저 달라진다.
+ * 그 가운데 하나(유전자 B)는 다른 유전자를 조절하는 단백질을 만든다. 그래서 CHD8이 붙지 않는 유전자도 이어서 달라진다.
+ * 늘어나는 유전자도 줄어드는 유전자도 있고 그대로인 유전자도 있다.
+ *
+ * 끝의 네모는 Gompers et al. (2017)에서 검정한 유전자 11,936개다. 510개는 FDR 0.05 기준, 99.5%는 변화가 1.5배 미만이다.
+ * 위쪽 유전자 아홉 개와 RNA의 수, 네모에서 색칠한 자리는 설명을 위한 것이다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const GENE = [58, 142, 128]
+  const REMODEL = [150, 112, 168]
+  const FACTOR = [92, 126, 178]
+  const CORD = [138, 156, 159]
+  const HISTONE = [226, 208, 168]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const dark = (c, k = 0.7) => c.map((v) => v * k)
+  const light = (c, k = 0.5) => c.map((v) => v + (255 - v) * k)
+  let FONT
+  function tag(pen, x, y, str, alpha = 1, { size = 13, weight = 600, align = 'center', color = INK, halo = '233,238,238' } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${FONT}`
+    pen.textAlign = align
+    pen.textBaseline = 'alphabetic'
+    pen.lineWidth = 4
+    pen.lineJoin = 'round'
+    pen.strokeStyle = `rgba(${halo},${0.9 * alpha})`
+    pen.strokeText(str, x, y)
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  /** 여러 타원을 하나의 덩어리로 그린다: [x, y, rx, ry, 기울기] */
+  function lump(pen, parts, color, { edge = 1.3, alpha = 1 } = {}) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    for (const [c, grow] of [[dark(color), edge], [color, 0]]) {
+      pen.fillStyle = rgba(c)
+      pen.beginPath()
+      for (const [x, y, rx, ry, turn = 0] of parts) {
+        pen.moveTo(x + (rx + grow) * Math.cos(turn), y + (rx + grow) * Math.sin(turn))
+        pen.ellipse(x, y, rx + grow, ry + grow, turn, 0, 2 * Math.PI)
+      }
+      pen.fill()
+    }
+    pen.restore()
+  }
+  const RNA = [58, 142, 128]
+  const CHANGED = [214, 106, 84]
+  const STOP = [6, 7]
+  const FEWER = [7.2, 9]
+  const DIRECT = [9.4, 11.4]
+  const SECOND = [13, 14.6] // 유전자 B가 만드는 단백질이 준다
+  const INDIRECT = [15, 17]
+  const OUT = [19, 21.2]
+  const FILL = [22, 26.5]
+  const END = 28
+  const TOTAL = 11936
+  const HIT = 510
+  // 유전자마다 [CHD8이 붙는가, 처음 RNA, 나중 RNA, 달라지는 단계]
+  const GENES = [
+    ['A', 1, 5, 3, 1], ['B', 1, 5, 2, 1], ['C', 1, 3, 3, 0],
+    ['D', 0, 4, 4, 0], ['E', 2, 5, 3, 2], ['F', 0, 3, 3, 0],
+    ['G', 2, 2, 4, 2], ['H', 1, 4, 4, 0], ['I', 2, 4, 2, 2],
+  ]
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    FONT = view.font
+    const W = narrow ? 350 : 722
+    const H = narrow ? 500 : 450
+    const left = narrow ? 14 : 170
+    const gap = narrow ? 10 : 14
+    const top = narrow ? 128 : 26
+    const w = (W - left - 14 - 2 * gap) / 3
+    const h = narrow ? 104 : 122
+    const cells = GENES.map((g, i) => ({ x: left + (i % 3) * (w + gap), y: top + Math.floor(i / 3) * (h + gap), w, h }))
+    // 유전자 네모
+    const cols = narrow ? 110 : 152
+    const rows = Math.ceil(TOTAL / cols)
+    const s = narrow ? 3 : 4.5
+    const rand = motion.seeded(38)
+    const order = [...Array(TOTAL).keys()]
+    for (let i = 0; i < HIT; i++) {
+      const j = i + Math.floor(rand() * (TOTAL - i))
+      ;[order[i], order[j]] = [order[j], order[i]]
+    }
+    P = { narrow, W, H, cells, cols, rows, s, fx: (W - cols * s) / 2, fy: narrow ? 40 : 26, hits: order.slice(0, HIT), w, h }
+  }
+
+  const amount = (g, time) => {
+    const span = g[4] === 1 ? DIRECT : INDIRECT
+    return g[4] ? mix(g[2], g[3], phase(time, ...span)) : g[2]
+  }
+  function squiggle(pen, x, y, len, alpha, color = RNA) {
+    if (alpha <= 0) return
+    pen.strokeStyle = rgba(color, alpha)
+    pen.lineWidth = 2.2
+    pen.lineCap = 'round'
+    pen.beginPath()
+    for (let s = 0; s <= len; s += 1) pen.lineTo(x + s, y + 2.2 * Math.sin(s / 3.2))
+    pen.stroke()
+    pen.lineCap = 'butt'
+  }
+  const chd8 = (pen, x, y, k, alpha) => lump(pen, [[x - 6 * k, y, 6 * k, 9 * k], [x + 1 * k, y - 6.5 * k, 8 * k, 5 * k, 0.2], [x + 1 * k, y + 6.5 * k, 8 * k, 5 * k, -0.2]], REMODEL, { alpha })
+  const pair = (pen, x, y, k, alpha) => {
+    for (const s of [-1, 1]) lump(pen, [[x + s * 4.6 * k, y, 4.6 * k, 8 * k, s * 0.25]], FACTOR, { alpha })
+  }
+
+  function gene(pen, i, time) {
+    const g = GENES[i]
+    const { x, y, w, h } = P.cells[i]
+    const span = g[4] === 1 ? DIRECT : INDIRECT
+    const lit = g[4] ? phase(time, span[0], span[0] + 0.6) : 0
+    pen.save()
+    pen.shadowColor = 'rgba(60,80,84,0.16)'
+    pen.shadowBlur = 5
+    pen.shadowOffsetY = 1
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 7)
+    pen.fill()
+    pen.restore()
+    if (lit > 0) {
+      pen.strokeStyle = rgba(CHANGED, lit)
+      pen.lineWidth = 2
+      pen.stroke()
+    }
+    const base = y + h - (P.narrow ? 24 : 28)
+    const start = x + w * 0.42
+    // DNA와 유전자
+    pen.strokeStyle = rgba(CORD)
+    pen.lineWidth = 3
+    pen.beginPath()
+    pen.moveTo(x + 8, base)
+    pen.lineTo(x + w - 8, base)
+    pen.stroke()
+    pen.fillStyle = rgba(GENE)
+    pen.fillRect(start, base - 5, w * 0.58 - 14, 10)
+    tag(pen, start + (w * 0.58 - 14) / 2, base + 19, `${P.view.L('유전자', 'Gene')} ${g[0]}`, 1, { size: P.narrow ? 11.5 : 12.5, halo: '255,255,255' })
+    // RNA
+    const n = amount(g, time)
+    const step = P.narrow ? 9.6 : 12
+    for (let k = 0; k < Math.max(g[2], Math.ceil(n)); k++) {
+      const len = Math.min(44, w * 0.42)
+      const yy = base - 15 - k * step
+      if (k < g[2]) squiggle(pen, start + 2, yy, len, 0.55 * (1 - clamp(n - k)), [196, 206, 208]) // 처음에 있던 RNA
+      squiggle(pen, start + 2, yy, len, clamp(n - k))
+    }
+    if (lit > 0) tag(pen, x + 10, y + (P.narrow ? 19 : 22), g[3] < g[2] ? P.view.L('줄었다', 'Less') : P.view.L('늘었다', 'More'), lit, { size: P.narrow ? 11 : 12.5, align: 'left', color: dark(CHANGED, 0.8), halo: '255,255,255' })
+    // 앞에 붙는 단백질
+    const k = P.narrow ? 0.78 : 1
+    const px = x + w * 0.24
+    if (g[1] === 1) {
+      const gone = i === 0 || i === 1 ? phase(time, ...FEWER) : 0
+      chd8(pen, px - 4 * gone, base - 2 - 26 * gone, k, 1 - gone)
+    }
+    if (g[1] === 2) {
+      const gone = i === 4 || i === 6 || i === 8 ? phase(time, ...SECOND) * (i === 6 ? 1 : 0.999) : 0
+      pair(pen, px, base - 3 - 26 * gone, k, (1 - gone) * phase(time, 4.8, 5))
+    }
+    return lit
+  }
+  /** CHD8 유전자 두 벌과 단백질 */
+  function source(pen, time, L) {
+    const { narrow } = P
+    const [x, y] = narrow ? [24, 22] : [54, 60]
+    const off = phase(time, ...STOP)
+    for (let c = 0; c < 2; c++) {
+      const cx = x + c * 30
+      pen.fillStyle = 'rgb(206,214,215)'
+      pen.beginPath()
+      pen.roundRect(cx, y, 14, narrow ? 62 : 74, 7)
+      pen.fill()
+      const gy = y + 18
+      pen.fillStyle = rgba(REMODEL, c ? 1 - off : 1)
+      pen.fillRect(cx, gy, 14, 14)
+      if (c && off > 0) {
+        pen.fillStyle = `rgba(255,255,255,${off})`
+        pen.fillRect(cx, gy, 14, 14)
+        pen.setLineDash([3, 2.5])
+        pen.strokeStyle = rgba(INK, off)
+        pen.lineWidth = 1.4
+        pen.strokeRect(cx - 0.5, gy - 0.5, 15, 15)
+        pen.setLineDash([])
+      }
+    }
+    const size = narrow ? 12.5 : 13.5
+    tag(pen, x + 22, y + (narrow ? 80 : 94), L('CHD8 유전자', 'CHD8 gene'), 1, { size, color: dark(REMODEL, 0.78) })
+    const label = off < 0.5 ? L('두 벌이 작동', 'Two working copies') : L('한 벌만 작동', 'One working copy')
+    if (narrow) tag(pen, 122, 18 + 12, label, Math.abs(2 * off - 1), { size, align: 'left' })
+    else tag(pen, x + 22, 40, label, Math.abs(2 * off - 1), { size })
+    // 단백질: 여덟 개에서 네 개로
+    const fewer = phase(time, ...FEWER)
+    for (let i = 0; i < 8; i++) {
+      const [px, py] = narrow ? [136 + (i % 8) * 25, 60] : [36 + (i % 4) * 28, 196 + Math.floor(i / 4) * 32]
+      chd8(pen, px, py, narrow ? 0.85 : 0.95, i % 2 ? 1 - fewer : 1)
+    }
+    tag(pen, narrow ? 122 : x + 22, narrow ? 94 : 262, L('CHD8 단백질', 'CHD8 protein'), 1, { size, align: narrow ? 'left' : 'center', color: dark(REMODEL, 0.78) })
+    // 유전자 B가 만드는 단백질
+    if (!narrow) {
+      const less = phase(time, ...SECOND)
+      const show = phase(time, 2.4, 3.2)
+      for (let i = 0; i < 4; i++) pair(pen, 38 + i * 26, 322, 0.95, show * (i % 2 ? 1 - less : 1))
+      tag(pen, x + 22, 354, L('유전자 B의 단백질', 'Protein from gene B'), show, { size: 12.5, color: dark(FACTOR, 0.78) })
+    }
+  }
+  /** 유전자 B의 단백질이 다른 유전자 앞으로 간다 */
+  function link(pen, time) {
+    const from = P.cells[1]
+    const go = clamp((time - 2.6) / 2.4)
+    if (go <= 0 || go >= 1) return
+    for (const i of [4, 6, 8]) {
+      const c = P.cells[i]
+      const e = phase(go, 0, 1)
+      const a = [from.x + from.w * 0.6, from.y + from.h - 34]
+      const b = [c.x + c.w * 0.24, c.y + c.h - (P.narrow ? 27 : 31)]
+      pair(pen, mix(a[0], b[0], e), mix(a[1], b[1], e) - 20 * Math.sin(Math.PI * e), P.narrow ? 0.78 : 1, 1)
+    }
+  }
+  function field(pen, time, L) {
+    const { s, cols, fx, fy, hits, rows, W, narrow } = P
+    const show = phase(time, OUT[0] + 0.8, OUT[1])
+    if (!show) return
+    pen.save()
+    pen.globalAlpha = show
+    pen.fillStyle = 'rgb(190,201,203)'
+    for (let i = 0; i < TOTAL; i++) pen.fillRect(fx + (i % cols) * s, fy + Math.floor(i / cols) * s, s - 1, s - 1)
+    const n = Math.round(HIT * phase(time, ...FILL))
+    pen.fillStyle = rgba(CHANGED)
+    for (let i = 0; i < n; i++) pen.fillRect(fx + (hits[i] % cols) * s - 0.4, fy + Math.floor(hits[i] / cols) * s - 0.4, s - 0.2, s - 0.2)
+    pen.restore()
+    const y = fy + rows * s
+    const a = show
+    const size = narrow ? 12.5 : 14
+    const sw = (x, yy, c) => {
+      pen.fillStyle = rgba(c, a)
+      pen.fillRect(x, yy - 9, 9, 9)
+    }
+    sw(fx, y + 25, [190, 201, 203])
+    tag(pen, fx + 16, y + 25, L('네모 하나가 유전자 하나, 모두 11,936개', 'One square is one gene, 11,936 in all'), a, { size, align: 'left', weight: 400 })
+    sw(fx, y + 52, CHANGED)
+    tag(pen, fx + 16, y + 52, L(`발현이 달라진 유전자 ${n}개`, `${n} genes with changed expression`), a, { size: size + 2, align: 'left', color: dark(CHANGED, 0.8) })
+    tag(pen, narrow ? fx : W - fx, y + (narrow ? 76 : 25), L('CHD8 한 벌만 작동하는 마우스의 앞뇌', 'Forebrain of mice with one working copy of CHD8'), a, { size: narrow ? 12 : 13, align: narrow ? 'left' : 'right', weight: 400 })
+  }
+
+  function paint(pen, time, view) {
+    P.view = view
+    const { W, H } = P
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const out = phase(time, ...OUT)
+    if (out < 1) {
+      // 유전자 아홉 개가 작아져 전체 유전자 속으로 들어간다
+      const z = mix(1, 0.05, out)
+      const c = [W / 2, P.fy + (P.rows * P.s) / 2]
+      pen.save()
+      pen.globalAlpha = 1 - phase(time, OUT[0] + 1.2, OUT[1])
+      pen.translate(c[0], c[1])
+      pen.scale(z, z)
+      pen.translate(-c[0], -c[1])
+      source(pen, time, view.L)
+      GENES.forEach((_, i) => gene(pen, i, time))
+      link(pen, time)
+      pen.restore()
+    }
+    field(pen, time, view.L)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: () => (innerWidth < 560 ? [350, 500] : [722, 450]),
+    setup, paint,
+    caption(time, { L }) {
+      if (time < 2.6) return L('CHD8은 여러 유전자의 앞에 붙는다. 물결선은 유전자마다 만들어지는 RNA다.', 'CHD8 sits in front of many genes. Wavy lines are the RNA each gene makes.')
+      if (time < 6) return L('CHD8이 붙는 유전자 가운데는 다른 유전자를 조절하는 단백질을 만드는 것도 있다. 여기서는 유전자 B가 그렇다.', 'Some genes that CHD8 sits on make proteins that control other genes. Here that is gene B.')
+      if (time < DIRECT[0]) return L('CHD8 유전자 두 벌 가운데 한 벌이 기능을 잃으면 CHD8 단백질이 줄어든다.', 'When one of the two CHD8 copies stops working, there is less CHD8 protein.')
+      if (time < SECOND[0]) return L('CHD8이 붙던 유전자 A와 B의 RNA가 먼저 달라진다. 유전자 C와 H처럼 달라지지 않는 것도 있다.', 'RNA from genes A and B, where CHD8 used to sit, changes first. Others, such as C and H, stay the same.')
+      if (time < OUT[0]) return L('유전자 B의 단백질이 줄면서 그 단백질이 조절하던 유전자 E, G, I도 달라진다. 줄어드는 것도 있고 늘어나는 것도 있다.', 'With less protein from gene B, the genes it controls, E, G and I, change too. Some go down and some go up.')
+      return L('마우스의 앞뇌에서 유전자 11,936개를 살핀 연구에서는 510개의 발현이 달라졌다. 하나하나의 변화는 대부분 1.5배에 못 미칠 만큼 작았다.', 'In a study of 11,936 genes in the mouse forebrain, 510 changed in expression. Almost every single change was small, less than 1.5-fold.')
+    },
+    alt: ({ L }) => L('CHD8 유전자 한 벌이 기능을 잃자 CHD8이 붙던 유전자와 그 유전자가 조절하던 유전자의 RNA가 차례로 달라지고, 마우스 앞뇌의 유전자 11,936개 가운데 510개가 달라진 것을 보여 주는 애니메이션', 'After one CHD8 copy stops working, RNA changes first in genes CHD8 sits on and then in genes they control; in the mouse forebrain 510 of 11,936 genes changed'),
+  })
+})()
+</script>
+</body>
+</html>

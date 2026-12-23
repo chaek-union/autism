@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHD8이 히스톤을 밀어 가려진 DNA를 드러내는 과정</title>
+</head>
+<body>
+<noscript><img src="chd8-histone-slide.png" alt="히스톤이 옆으로 밀려나 드러난 DNA에 전사 조절 인자가 붙고 유전자가 읽히는 모습" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 38장. 크로마틴 리모델러 하나가 히스톤을 미는 과정.
+ *
+ * DNA는 제자리에 있고, CHD8이 ATP를 쓸 때마다 히스톤이 글자 한 쌍만큼씩 DNA를 따라 옮겨 간다.
+ * 한쪽에서 DNA를 끌어 감고 다른 쪽으로 풀어 내므로 감긴 길이(147쌍)는 그대로이고 감긴 자리만 바뀐다.
+ * 감겨 있던 자리가 드러나면 전사 조절 인자가 붙는다.
+ *
+ * 히스톤과 DNA의 비율, 글자 10.5쌍마다 한 바퀴인 꼬임은 실제 비율에 가깝다. CHD8, 전사 조절 인자의 모양은 단순화했다.
+ * ATP 하나에 한 쌍은 같은 무리의 효모 단백질 Chd1에서 나온 모형(Winger et al. 2018)이다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const GENE = [58, 142, 128]
+  const REMODEL = [150, 112, 168]
+  const FACTOR = [92, 126, 178]
+  const CORD = [138, 156, 159]
+  const HISTONE = [226, 208, 168]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const dark = (c, k = 0.7) => c.map((v) => v * k)
+  const light = (c, k = 0.5) => c.map((v) => v + (255 - v) * k)
+  let FONT
+  function tag(pen, x, y, str, alpha = 1, { size = 13, weight = 600, align = 'center', color = INK, halo = '233,238,238' } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${FONT}`
+    pen.textAlign = align
+    pen.textBaseline = 'alphabetic'
+    pen.lineWidth = 4
+    pen.lineJoin = 'round'
+    pen.strokeStyle = `rgba(${halo},${0.9 * alpha})`
+    pen.strokeText(str, x, y)
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  /** 여러 타원을 하나의 덩어리로 그린다: [x, y, rx, ry, 기울기] */
+  function lump(pen, parts, color, { edge = 1.3, alpha = 1 } = {}) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    for (const [c, grow] of [[dark(color), edge], [color, 0]]) {
+      pen.fillStyle = rgba(c)
+      pen.beginPath()
+      for (const [x, y, rx, ry, turn = 0] of parts) {
+        pen.moveTo(x + (rx + grow) * Math.cos(turn), y + (rx + grow) * Math.sin(turn))
+        pen.ellipse(x, y, rx + grow, ry + grow, turn, 0, 2 * Math.PI)
+      }
+      pen.fill()
+    }
+    pen.restore()
+  }
+  /**
+   * 히스톤에 감긴 DNA. DNA의 자리는 글자 쌍 번호 b로 정하고, 히스톤은 처음 자리에서 n쌍만큼 왼쪽으로 간다.
+   * 감긴 147쌍은 히스톤을 두 바퀴 가까이 돈다. 이어지는 DNA(b가 바깥)는 화면에서 움직이지 않는다.
+   * o = { x, y, R, n, from, to, color(b) }
+   */
+  const HALF = 73.5
+  const TILT = 0.33
+  const scaleOf = (R) => (2 * Math.PI * R) / HALF
+  function spot(o, b) {
+    const { x, y, R, n } = o
+    const k = scaleOf(R)
+    const u = b + n
+    const rise = R * 0.64
+    const th = clamp((u + HALF) / (2 * HALF)) * 4 * Math.PI
+    const out = u > HALF ? u - HALF : u < -HALF ? u + HALF : 0
+    return { u, th, x: x - n * k + (out ? out * k : R * Math.sin(th)), z: out ? R : R * Math.cos(th), y: y - (rise * Math.max(-HALF, Math.min(HALF, u))) / HALF, out }
+  }
+  const flat = (o, p) => [p.x, p.y + p.z * Math.sin(TILT)]
+  function nucleosome(pen, o, between) {
+    const { R, from, to, color } = o
+    const a = R * 0.2
+    const back = []
+    const front = []
+    const at = (b, turn) => {
+      const p = spot(o, b)
+      const w = (2 * Math.PI * b) / 10.5 + turn
+      const [er, ey] = [a * Math.cos(w), a * Math.sin(w)]
+      const sx = p.out ? 0 : Math.sin(p.th)
+      const sz = p.out ? 1 : Math.cos(p.th)
+      const q = { x: p.x + er * sx, y: p.y + ey, z: p.z + er * sz }
+      return [...flat(o, q), q.z, p.z]
+    }
+    const step = 0.5
+    // DNA의 두께
+    for (let b = from; b < to; b += 1) {
+      const [p, q] = [spot(o, b), spot(o, b + 1.1)]
+      ;(p.z < 0 ? back : front).push([p.z - a * 1.2, flat(o, p), flat(o, q), color(b), 0.74, 2])
+    }
+    for (const turn of [0, 2.5]) {
+      let last = at(from, turn)
+      for (let b = from + step; b <= to; b += step) {
+        const now = at(b, turn)
+        ;(now[3] < 0 ? back : front).push([now[2], last, now, color(b), turn ? 0.22 : 0, 1])
+        last = now
+      }
+    }
+    for (let b = Math.ceil(from); b <= to; b++) {
+      const [p, q] = [at(b, 0), at(b, 2.5)]
+      ;(p[3] < 0 ? back : front).push([(p[2] + q[2]) / 2, p, q, color(b), 0.45, 0])
+    }
+    const thick = Math.max(1.6, R * 0.055)
+    const draw = (list, fade) => {
+      list.sort((p, q) => p[0] - q[0])
+      for (const [, p, q, c, pale, strand] of list) {
+        pen.lineCap = strand === 2 ? 'butt' : 'round'
+        pen.beginPath()
+        pen.moveTo(p[0], p[1])
+        pen.lineTo(q[0], q[1])
+        pen.strokeStyle = rgba(light(c, clamp(pale + fade)))
+        pen.lineWidth = strand === 2 ? 2 * a : strand ? thick : thick * 0.45
+        pen.stroke()
+      }
+      pen.lineCap = 'butt'
+    }
+    draw(back, 0.25)
+    core(pen, o)
+    between?.()
+    draw(front, 0)
+  }
+  /** 히스톤 여덟 개가 뭉친 실패 */
+  function core(pen, o) {
+    const { R } = o
+    const x = o.x - o.n * scaleOf(R)
+    const r = R * 0.8
+    const h = R * 0.82
+    const e = r * Math.sin(TILT)
+    const g = pen.createLinearGradient(x - r, 0, x + r, 0)
+    g.addColorStop(0, rgba(dark(HISTONE, 0.86)))
+    g.addColorStop(0.35, rgba(HISTONE))
+    g.addColorStop(1, rgba(dark(HISTONE, 0.82)))
+    pen.fillStyle = g
+    pen.strokeStyle = rgba([150, 128, 84], 0.8)
+    pen.lineWidth = 1.1
+    pen.beginPath()
+    pen.ellipse(x, o.y + h, r, e, 0, 0, Math.PI)
+    pen.lineTo(x - r, o.y - h)
+    pen.ellipse(x, o.y - h, r, e, 0, Math.PI, 2 * Math.PI)
+    pen.closePath()
+    pen.fill()
+    pen.stroke()
+    pen.fillStyle = rgba(light(HISTONE, 0.35))
+    pen.beginPath()
+    pen.ellipse(x, o.y - h, r, e, 0, 0, 2 * Math.PI)
+    pen.fill()
+    pen.stroke()
+    // 맞물린 히스톤의 경계
+    pen.strokeStyle = rgba([150, 128, 84], 0.35)
+    pen.beginPath()
+    pen.moveTo(x - r * 0.72, o.y - h - e * 0.68)
+    pen.quadraticCurveTo(x, o.y - h, x + r * 0.72, o.y - h + e * 0.68)
+    pen.moveTo(x + r * 0.72, o.y - h - e * 0.68)
+    pen.quadraticCurveTo(x, o.y - h, x - r * 0.72, o.y - h + e * 0.68)
+    pen.stroke()
+  }
+  const ARRIVE = [3, 4.6]
+  const STEPS = [5.6, 7.6, 9.6] // ATP를 하나씩 쓰는 순간
+  const RUN = [11, 18.2]
+  const LEAVE = [18.6, 20]
+  const BIND = [20.4, 22]
+  const READ = [22.6, 28]
+  const END = 29
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    FONT = view.font
+    const R = narrow ? 45 : 64
+    const k = scaleOf(R)
+    const total = narrow ? 33 : 44
+    const x = narrow ? 226 : 452
+    const site = [HALF - (narrow ? 20 : 26), HALF - (narrow ? 10 : 16)] // 전사 조절 인자가 붙는 열 쌍
+    P = { narrow, R, k, total, x, y: narrow ? 182 : 226, W: narrow ? 350 : 722, H: narrow ? 330 : 390, site, gene: HALF + (narrow ? 0 : 3) }
+    P.from = -HALF - (x + 20) / k
+    P.to = HALF + (P.W - x + 20) / k
+  }
+  function moved(time) {
+    let n = 0
+    for (const t of STEPS) n += phase(time, t, t + 0.35)
+    const t = clamp((time - RUN[0]) / (RUN[1] - RUN[0]))
+    // 천천히 시작해서 일정하게 가다가 멈춘다
+    const e = t < 0.25 ? (t * t) / 0.25 / 1.75 : t > 0.9 ? 1 - ((1 - t) * (1 - t)) / 0.1 / 1.75 / 1 : (2 * t - 0.25) / 1.75
+    return n + (P.total - STEPS.length) * clamp(e)
+  }
+  const color = (b) => (b >= P.site[0] && b <= P.site[1] ? [214, 150, 20] : b > P.gene + 12 ? GENE : CORD)
+  const level = (up) => P.y - (up ? 1 : -1) * P.R * 0.64 + P.R * Math.sin(TILT)
+  const bx = (b) => P.x + (b - HALF) * P.k // 풀린 DNA에서 글자 쌍 b의 자리
+
+  /** ATP를 쥐면 닫히고 놓으면 열린다 */
+  function grip(time) {
+    let g = 0
+    for (const t of STEPS) g = Math.max(g, phase(time, t - 0.25, t) * (1 - phase(time, t + 0.5, t + 0.9)))
+    if (time > RUN[0] && time < RUN[1]) g = 0.5 + 0.5 * Math.sin((time - RUN[0]) * 13)
+    return g
+  }
+  function remodelerAt(time, n) {
+    const { x, y, R, k } = P
+    const hold = [x - n * k - R * 1.06, y + 0.12 * R]
+    const come = phase(time, ...ARRIVE)
+    const go = phase(time, ...LEAVE)
+    const far = [mix(P.W * 0.27, 1.3 * R, go), 1.22 * R]
+    const s = come * (1 - go)
+    return { p: [mix(far[0], hold[0], s), mix(far[1], hold[1], s) + (1 - s) * 2 * Math.sin(1.4 * time)], s }
+  }
+  function remodeler(pen, time, n) {
+    const { R } = P
+    const { p: [x, y] } = remodelerAt(time, n)
+    const g = 0.07 * R * grip(time)
+    const alpha = phase(time, 0.4, 1.2)
+    const parts = [
+      [x - 0.72 * R, y, 0.44 * R, 0.66 * R],
+      [x - 0.26 * R, y - 0.5 * R + g, 0.52 * R, 0.33 * R, 0.18],
+      [x - 0.26 * R, y + 0.5 * R - g, 0.5 * R, 0.31 * R, -0.18],
+    ]
+    lump(pen, parts, REMODEL, { alpha, edge: 1.6 })
+    return [x, y]
+  }
+  function pill(pen, x, y, str, alpha, on) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha = alpha
+    pen.fillStyle = on ? rgba(MARK) : '#fff'
+    pen.strokeStyle = on ? rgba([176, 130, 20]) : rgba(CORD)
+    pen.lineWidth = 1.1
+    pen.beginPath()
+    pen.roundRect(x - 17, y - 9.5, 34, 19, 9.5)
+    pen.fill()
+    pen.stroke()
+    pen.restore()
+    pen.font = `600 11px ${FONT}`
+    pen.textAlign = 'center'
+    pen.fillStyle = rgba(INK, alpha)
+    pen.fillText(str, x, y + 4)
+  }
+  function fuel(pen, time, n) {
+    const { R } = P
+    const { p: [x, y] } = remodelerAt(time, n)
+    const seat = [x - 0.62 * R, y]
+    const from = [x - 0.5 * R, y - 1.75 * R]
+    for (const t of STEPS) {
+      if (time < t - 1.2 || time > t + 1.3) continue
+      const come = phase(time, t - 1.1, t - 0.2)
+      const out = phase(time, t + 0.4, t + 1.2)
+      const p = [mix(from[0], seat[0], come), mix(from[1], seat[1], come)]
+      if (time < t + 0.4) pill(pen, p[0], p[1], 'ATP', phase(time, t - 1.2, t - 0.9), true)
+      else pill(pen, seat[0] - 0.3 * R * out, seat[1] + 1.25 * R * out, 'ADP', 1 - phase(time, t + 0.8, t + 1.2), false)
+    }
+    if (time > RUN[0] && time < RUN[1]) pill(pen, ...seat, 'ATP', 1, Math.sin((time - RUN[0]) * 13) > -0.2)
+  }
+  function factor(pen, time) {
+    const { site, R, k, W } = P
+    const x = bx((site[0] + site[1]) / 2)
+    const y = level(true)
+    const s = phase(time, ...BIND)
+    const c = R * 0.02
+    const home = [Math.min(W - (P.narrow ? 72 : 40), x + 2.3 * R), y - 1.75 * R + 2.5 * Math.sin(1.2 * time)]
+    const p = [mix(home[0], x, s), mix(home[1], y - 0.1 * R, s)]
+    lump(pen, [[p[0] - 13 * c, p[1] - 6 * c, 12 * c, 21 * c, -0.25]], FACTOR, { alpha: phase(time, 0.6, 1.4) })
+    lump(pen, [[p[0] + 13 * c, p[1] - 6 * c, 12 * c, 21 * c, 0.25]], FACTOR, { alpha: phase(time, 0.6, 1.4) })
+    return p
+  }
+  function reader(pen, time) {
+    const { gene, R, W } = P
+    const show = phase(time, READ[0] - 0.4, READ[0] + 0.2)
+    if (!show) return
+    const y = level(true)
+    const a = bx(gene + 13)
+    const x = mix(a, W - 34, clamp((time - READ[0]) / (READ[1] - READ[0])))
+    pen.save()
+    pen.globalAlpha = show
+    pen.strokeStyle = rgba(GENE)
+    pen.lineWidth = 2.6
+    pen.lineCap = 'round'
+    pen.beginPath()
+    const len = (x - a) * 0.8
+    for (let s = 0; s <= len; s += 1) pen.lineTo(x - 4 - 0.55 * s + 2.6 * Math.sin(s / 4 + time), y - 12 - 0.62 * s)
+    pen.stroke()
+    pen.fillStyle = rgba([104, 124, 128])
+    pen.strokeStyle = 'rgba(255,255,255,0.9)'
+    pen.lineWidth = 1.4
+    pen.beginPath()
+    pen.ellipse(x, y, 0.32 * R, 0.29 * R, 0, 0, 2 * Math.PI)
+    pen.fill()
+    pen.stroke()
+    pen.restore()
+    pen.lineCap = 'butt'
+  }
+
+  function paint(pen, time, view) {
+    const { L, narrow } = view
+    const { W, H, R, x, y, k, site, gene, total } = P
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const n = moved(time)
+    const o = { x, y, R, n, from: P.from, to: P.to, color }
+    const after = phase(time, RUN[1], RUN[1] + 0.8)
+
+    // 처음 히스톤이 있던 자리
+    if (n > 6) {
+      pen.save()
+      pen.globalAlpha = phase(n, 6, 16)
+      pen.setLineDash([5, 4])
+      pen.strokeStyle = rgba([150, 128, 84])
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      pen.roundRect(x - 0.84 * R, y - 1.04 * R, 1.68 * R, 2.1 * R, 0.3 * R)
+      pen.stroke()
+      pen.restore()
+    }
+    // 감겨 있던 자리의 형광
+    if (after > 0) {
+      pen.fillStyle = rgba(MARK, 0.45 * after)
+      pen.beginPath()
+      pen.roundRect(bx(site[0]) - 5, level(true) - 0.33 * R, (site[1] - site[0]) * k + 10, 0.66 * R, 6)
+      pen.fill()
+    }
+    nucleosome(pen, o)
+    remodeler(pen, time, n)
+    fuel(pen, time, n)
+    reader(pen, time)
+    const f = factor(pen, time)
+
+    // 이름표
+    const { p: [rx, ry], s } = remodelerAt(time, n)
+    const cx = x - n * k
+    const early = 1 - phase(time, RUN[0] - 0.4, RUN[0] + 0.3)
+    const late = phase(time, LEAVE[1] - 0.4, LEAVE[1] + 0.4)
+    const size = narrow ? 12.5 : 14
+    const both = phase(time, 0.6, 1.4)
+    tag(pen, cx, y + 1.62 * R, L('히스톤', 'Histones'), both, { size, color: [122, 100, 54] })
+    const nameY = s > 0.5 ? ry - 1.02 * R : ry + 1.16 * R
+    tag(pen, narrow ? Math.max(34, rx - 0.45 * R) : rx - 0.45 * R, nameY, 'CHD8', both * (0.35 + 0.65 * Math.abs(2 * s - 1)), { size, color: dark(REMODEL, 0.78) })
+    tag(pen, f[0], f[1] - 0.66 * R, L('전사 조절 인자', 'Transcription factor'), both, { size, color: dark(FACTOR, 0.78) })
+    const sx = bx((site[0] + site[1]) / 2)
+    tag(pen, sx, level(true) + (narrow ? 0.7 : 0.62) * R, L('드러난 자리', 'Now exposed'), late, { size, color: [140, 94, 0] })
+    // 유전자가 시작하는 자리
+    const gx = bx(gene + 12.5)
+    const gy = level(true) + 0.36 * R
+    pen.strokeStyle = rgba(GENE, both)
+    pen.fillStyle = rgba(GENE, both)
+    pen.lineWidth = 2
+    tag(pen, narrow ? W - 8 : gx + 4, level(true) + (narrow ? 1.12 : 0.62) * R, L('유전자', 'Gene'), both, { size, color: dark(GENE, 0.78), align: narrow ? 'right' : 'left' })
+    // 처음에는 감긴 자리를 가리킨다
+    if (early > 0) {
+      const q = spot(o, (site[0] + site[1]) / 2)
+      const [px, py] = flat(o, q)
+      const a = both * early
+      const lx = narrow ? 178 : px - 18
+      const ly = y - (narrow ? 1.62 : 1.62) * R
+      if (time < 3.4) {
+        const b = a * (1 - phase(time, 2.7, 3.3))
+        pen.strokeStyle = rgba([140, 94, 0], b)
+        pen.lineWidth = 1.3
+        pen.beginPath()
+        pen.moveTo(lx + 8, ly + 6)
+        pen.lineTo(px - 2, py - 0.26 * R)
+        pen.stroke()
+        tag(pen, lx, ly, L('감겨서 가려진 자리', 'Covered by the wrap'), b, { size, color: [140, 94, 0] })
+      }
+    }
+    // 히스톤이 간 거리
+    const d = phase(n, 0.5, 1)
+    if (d > 0) {
+      const ay = y + 1.98 * R
+      pen.strokeStyle = rgba(INK, d)
+      pen.fillStyle = rgba(INK, d)
+      pen.lineWidth = 1.6
+      pen.beginPath()
+      pen.moveTo(x, ay - 6)
+      pen.lineTo(x, ay + 6)
+      pen.moveTo(x, ay)
+      pen.lineTo(cx + (n > 3 ? 6 : 0), ay)
+      pen.stroke()
+      if (n > 3) {
+        pen.beginPath()
+        pen.moveTo(cx, ay)
+        pen.lineTo(cx + 9, ay - 5)
+        pen.lineTo(cx + 9, ay + 5)
+        pen.fill()
+      }
+      tag(pen, x + 10, ay + 5, L(`글자 ${Math.round(n)}쌍`, `${Math.round(n)} base pair${Math.round(n) > 1 ? 's' : ''}`), d, { size, align: 'left' })
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: () => (innerWidth < 560 ? [350, 330] : [722, 390]),
+    setup, paint,
+    caption(time, { L }) {
+      if (time < 3.2) return L('유전자 앞쪽의 DNA가 히스톤에 두 바퀴 가까이 감겨 있다. 전사 조절 인자가 붙을 자리도 가려져 있다.', 'DNA just before a gene is wrapped almost twice around histones. The spot a transcription factor needs is covered.')
+      if (time < 5.2) return L('크로마틴 리모델러 CHD8이 히스톤 옆에서 DNA를 붙든다.', 'The chromatin remodeler CHD8 grips the DNA at the side of the histones.')
+      if (time < RUN[0]) return L('CHD8은 ATP라는 연료를 하나 쓸 때마다 DNA를 글자 한 쌍만큼 끌어당긴다. 그만큼 히스톤이 옆으로 간다.', 'Each time CHD8 uses one unit of fuel, ATP, it pulls the DNA by about one base pair. The histones shift by the same amount.')
+      if (time < RUN[1]) return L('같은 일을 되풀이하면 한쪽에서는 DNA가 새로 감기고 다른 쪽에서는 풀려난다. DNA는 제자리에 있고 히스톤만 옮겨 간다.', 'As this repeats, DNA winds on at one side and comes off at the other. The DNA stays in place and only the histones move.')
+      if (time < READ[0]) return L('가려져 있던 자리가 드러나고, 전사 조절 인자가 그 자리에 붙는다.', 'The covered spot is now exposed, and the transcription factor binds there.')
+      return L('히스톤이 옆으로 밀려나 유전자를 읽을 수 있게 되었다. DNA의 글자는 하나도 바뀌지 않았다.', 'With the histones moved aside, the gene can be read. Not a single letter of the DNA has changed.')
+    },
+    alt: ({ L }) => L('CHD8이 ATP를 써서 히스톤을 DNA를 따라 밀고, 가려져 있던 자리가 드러나 전사 조절 인자가 붙는 애니메이션', 'CHD8 uses ATP to slide histones along DNA, exposing a covered spot where a transcription factor binds'),
+  })
+})()
+</script>
+</body>
+</html>

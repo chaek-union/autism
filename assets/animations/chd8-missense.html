@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHD8의 미스센스 변이 세 가지가 하는 일의 비교</title>
+</head>
+<body>
+<noscript><img src="chd8-missense.png" alt="변이가 없는 CHD8과 미스센스 변이가 있는 CHD8 세 가지가 히스톤을 미는 모습의 비교" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 38장. CHD8 단백질의 아미노산 하나가 바뀌는 미스센스 변이 세 가지와 변이가 없는 단백질의 비교.
+ *
+ * Shiraishi et al. (2024)이 시험한 변이 가운데 세 가지다.
+ *   R910Q  히스톤을 미는 힘과 마우스의 행동이 기준과 다르지 않았다.
+ *   R1242Q 히스톤을 미는 활성이 거의 사라졌다. DNA와 뉴클레오솜에는 거의 그대로 붙는다.
+ *   L1072F 미는 활성은 그대로이고, 보통은 붙지 않는 자리에도 붙었다. 행동의 차이는 수컷에서 나타났다.
+ * 밀리는 거리와 유전체의 자리는 설명을 위한 것이다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MARK = [255, 205, 72]
+  const GENE = [58, 142, 128]
+  const REMODEL = [150, 112, 168]
+  const FACTOR = [92, 126, 178]
+  const CORD = [138, 156, 159]
+  const HISTONE = [226, 208, 168]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const dark = (c, k = 0.7) => c.map((v) => v * k)
+  const light = (c, k = 0.5) => c.map((v) => v + (255 - v) * k)
+  let FONT
+  function tag(pen, x, y, str, alpha = 1, { size = 13, weight = 600, align = 'center', color = INK, halo = '233,238,238' } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${FONT}`
+    pen.textAlign = align
+    pen.textBaseline = 'alphabetic'
+    pen.lineWidth = 4
+    pen.lineJoin = 'round'
+    pen.strokeStyle = `rgba(${halo},${0.9 * alpha})`
+    pen.strokeText(str, x, y)
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  /** 여러 타원을 하나의 덩어리로 그린다: [x, y, rx, ry, 기울기] */
+  function lump(pen, parts, color, { edge = 1.3, alpha = 1 } = {}) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    for (const [c, grow] of [[dark(color), edge], [color, 0]]) {
+      pen.fillStyle = rgba(c)
+      pen.beginPath()
+      for (const [x, y, rx, ry, turn = 0] of parts) {
+        pen.moveTo(x + (rx + grow) * Math.cos(turn), y + (rx + grow) * Math.sin(turn))
+        pen.ellipse(x, y, rx + grow, ry + grow, turn, 0, 2 * Math.PI)
+      }
+      pen.fill()
+    }
+    pen.restore()
+  }
+  const DOT = [214, 106, 84]
+  const COME = [3.2, 5]
+  const PUSH = [5.6, 10.6]
+  const LATER = [12.4, 15] // 다른 CHD8 분자가 옆 유전자로 간다
+  const RESULT = [18.6, 19.6]
+  const END = 24
+  const ROWS = [
+    { name: ['변이 없음', 'No variant'], at: null, push: 1, stray: 0, dot: null, mouse: ['비교의 기준', 'Reference'] },
+    { name: ['영향이 없던 변이', 'No effect found'], at: ['910번째 아미노산', 'Amino acid 910'], push: 1, stray: 0, dot: [-0.62, -0.3], mouse: ['기준과 비슷하다', 'Similar to reference'] },
+    { name: ['밀지 못하는 변이', 'Cannot push'], at: ['1,242번째 아미노산', 'Amino acid 1,242'], push: 0, stray: 0, dot: [-0.72, 0.28], mouse: ['달라졌다', 'Changed'] },
+    { name: ['다른 자리에도 붙는 변이', 'Binds extra places'], at: ['1,072번째 아미노산', 'Amino acid 1,072'], push: 1, stray: 1, dot: [0.1, -0.62], mouse: ['달라졌다(수컷)', 'Changed (males)'] },
+  ]
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    FONT = view.font
+    const W = narrow ? 350 : 722
+    const top = narrow ? 34 : 46
+    const h = narrow ? 126 : 100
+    const lane = narrow ? [10, 340] : [196, 566]
+    const u = (lane[1] - lane[0]) / 370
+    P = { narrow, W, H: top + 4 * h + (narrow ? 0 : 4), top, h, lane, u, at: (x) => lane[0] + x * u, move: 52 }
+  }
+
+  /** DNA가 두 바퀴 감긴 히스톤 */
+  function bead(pen, x, y, k = 1) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(k, k)
+    pen.fillStyle = rgba(HISTONE)
+    pen.strokeStyle = rgba([150, 128, 84], 0.8)
+    pen.lineWidth = 1
+    pen.beginPath()
+    pen.roundRect(-13, -16, 26, 32, 8)
+    pen.fill()
+    pen.stroke()
+    pen.strokeStyle = rgba(CORD)
+    pen.lineWidth = 4
+    pen.lineCap = 'round'
+    for (const o of [-6, 5]) {
+      pen.beginPath()
+      pen.moveTo(-14, o + 4)
+      pen.quadraticCurveTo(0, o + 5, 14, o - 4)
+      pen.stroke()
+    }
+    pen.restore()
+  }
+  function chd8(pen, x, y, k, row, { alpha = 1, bite = 0, big = false } = {}) {
+    const g = 1.2 * bite
+    lump(pen, [[x - 9 * k, y, 6 * k, 11 * k], [x - 1 * k, y - (8.5 - g) * k, 11 * k, 6 * k, 0.18], [x - 1 * k, y + (8.5 - g) * k, 11 * k, 6 * k, -0.18]], REMODEL, { alpha })
+    if (row.dot) {
+      pen.fillStyle = rgba(DOT, alpha)
+      pen.strokeStyle = `rgba(255,255,255,${alpha})`
+      pen.lineWidth = 1.2
+      pen.beginPath()
+      pen.arc(x + row.dot[0] * 13 * k, y + row.dot[1] * 13 * k, big ? 4 : 3.2, 0, 2 * Math.PI)
+      pen.fill()
+      pen.stroke()
+    }
+  }
+
+  function row(pen, i, time, view) {
+    const r = ROWS[i]
+    const { L } = view
+    const { narrow, top, h, at, u, W, move } = P
+    const y0 = top + i * h
+    const y = y0 + (narrow ? 74 : 54)
+    const size = narrow ? 12.5 : 13.5
+    // 바탕
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(narrow ? 6 : 10, y0 + 3, W - (narrow ? 12 : 20), h - 8, 8)
+    pen.fill()
+    const halo = '255,255,255'
+    // 이름
+    if (narrow) {
+      chd8(pen, 28, y0 + 24, 0.78, r, { big: true })
+      tag(pen, 46, y0 + 22, L(...r.name), 1, { size, align: 'left', halo })
+      if (r.at) tag(pen, 46, y0 + 37, L(...r.at), 1, { size: 11, weight: 400, align: 'left', halo })
+    } else {
+      chd8(pen, 38, y, 1, r, { big: true })
+      tag(pen, 60, y + (r.at ? -2 : 5), L(...r.name), 1, { size: L(0, 1) ? 13 : 12.5, align: 'left', halo })
+      if (r.at) tag(pen, 60, y + 15, L(...r.at), 1, { size: 11.5, weight: 400, align: 'left', halo })
+    }
+    // 크로마틴
+    const slid = r.push * move * phase(time, ...PUSH)
+    const open = phase(time, PUSH[1] - 0.6, PUSH[1] + 0.4) * r.push
+    const cover = 112
+    if (open > 0) {
+      pen.fillStyle = rgba(MARK, 0.6 * open)
+      pen.beginPath()
+      pen.roundRect(at(cover) - 15 * u, y - 12, 30 * u, 24, 5)
+      pen.fill()
+    }
+    pen.strokeStyle = rgba(CORD)
+    pen.lineWidth = 4
+    pen.beginPath()
+    pen.moveTo(at(0), y)
+    pen.lineTo(at(370), y)
+    pen.stroke()
+    const geneBar = (a, b, name) => {
+      pen.fillStyle = rgba(GENE)
+      pen.fillRect(at(a), y - 6, (b - a) * u, 12)
+      tag(pen, at((a + b) / 2), y + 25, name, 1, { size: 11.5, halo, color: dark(GENE, 0.78) })
+    }
+    geneBar(134, 184, L('유전자 A', 'Gene A'))
+    geneBar(310, 360, L('유전자 B', 'Gene B'))
+    pen.strokeStyle = rgba([186, 140, 30])
+    pen.lineWidth = 5
+    pen.beginPath()
+    pen.moveTo(at(cover) - 9 * u, y)
+    pen.lineTo(at(cover) + 9 * u, y)
+    pen.stroke()
+    const k = narrow ? 0.84 : 0.94
+    bead(pen, at(14), y, k)
+    for (const x of [208, 243]) bead(pen, at(x), y, k)
+    const hx = at(cover - slid)
+    bead(pen, hx, y, k)
+    const told = phase(time, PUSH[1], PUSH[1] + 0.6)
+    tag(pen, at(cover - (narrow ? 14 : 5)), y + (narrow ? 32 : 30), r.push ? (narrow ? L('드러남', 'Open') : L('드러났다', 'Open')) : narrow ? L('가려짐', 'Covered') : L('가려진 채다', 'Covered'), told, { size: 11.5, halo, color: r.push ? [140, 94, 0] : dark(DOT, 0.8) })
+    // 붙어서 미는 CHD8. 밀지 못하는 것도 붙어 있다
+    const c = phase(time, ...COME)
+    const busy = time > PUSH[0] && time < PUSH[1]
+    const bite = busy ? 0.5 + 0.5 * Math.sin(12 * time) : 0
+    const from = [at(narrow ? 176 : 62), y - (narrow ? 34 : 32)]
+    const k2 = narrow ? 0.86 : 0.98
+    chd8(pen, mix(from[0], hx - 15 * u, c), mix(from[1] + 1.5 * Math.sin(1.6 * time + i), y, c), k2, r, { bite: r.push ? bite : 0.35 * bite, alpha: phase(time, 0.5, 1.2) })
+    // 다른 CHD8 분자
+    const late = phase(time, LATER[0] - 0.8, LATER[0])
+    if (late > 0) {
+      const p = phase(time, LATER[0], LATER[1])
+      const stay = r.stray
+      const back = stay ? 0 : phase(time, LATER[1], LATER[1] + 2)
+      const px = mix(at(226), at(290), p)
+      const py = mix(y - 34, stay ? y : y - 27, p) - 9 * back + (stay ? 0 : 1.5 * Math.sin(1.6 * time + i))
+      chd8(pen, mix(px, at(236), back), py, k2, r, { alpha: late * (stay ? 1 : 1 - 0.0 * back) })
+      if (stay) {
+        const a = phase(time, LATER[1] - 0.2, LATER[1] + 0.5)
+        pen.strokeStyle = rgba(DOT, a)
+        pen.lineWidth = 2
+        pen.setLineDash([4, 3])
+        pen.beginPath()
+        pen.arc(at(290) - 1, y, 21, 0, 2 * Math.PI)
+        pen.stroke()
+        pen.setLineDash([])
+      }
+    }
+    // 마우스의 행동
+    const a = phase(time, ...RESULT)
+    const changed = i > 1
+    if (narrow) tag(pen, W - 16, y0 + 22, L(...r.mouse), a, { size: 12, align: 'right', halo, color: changed ? dark(DOT, 0.8) : INK })
+    else tag(pen, 640, y + 5, L(...r.mouse), a, { size: 13, halo, color: changed ? dark(DOT, 0.8) : INK })
+  }
+
+  function paint(pen, time, view) {
+    const { L, narrow } = view
+    const { W, H, at, top } = P
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const size = narrow ? 12 : 13
+    const y = top - (narrow ? 13 : 16)
+    const a = phase(time, ...RESULT)
+    if (!narrow) {
+      tag(pen, 24, y, L('CHD8 단백질', 'CHD8 protein'), 1, { size, align: 'left', color: dark(REMODEL, 0.78) })
+      tag(pen, at(112), y, L('CHD8이 붙는 자리', 'Where CHD8 binds'), 1, { size })
+      tag(pen, at(292), y, L('보통은 붙지 않는 자리', 'Where it usually does not'), phase(time, LATER[0] - 0.8, LATER[0]), { size })
+      tag(pen, 640, y, L('마우스의 행동', 'Mouse behavior'), a, { size })
+    } else {
+      tag(pen, at(0), y, L('CHD8이 붙는 자리', 'Where CHD8 binds'), 1 - a, { size, align: 'left' })
+      tag(pen, at(330), y, L('보통은 붙지 않는 자리', 'Where it usually does not'), phase(time, LATER[0] - 0.8, LATER[0]) * (1 - a), { size, align: 'right' })
+      tag(pen, W - 16, y, L('마우스의 행동', 'Mouse behavior'), a, { size, align: 'right' })
+    }
+    for (let i = 0; i < 4; i++) row(pen, i, time, view)
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: () => (innerWidth < 560 ? [350, 538] : [722, 450]),
+    setup, paint,
+    caption(time, { L }) {
+      if (time < COME[0]) return L('CHD8 단백질의 아미노산 하나가 바뀐 변이 세 가지를 변이가 없는 단백질과 견준다. 붉은 점이 바뀐 곳이다.', 'Three variants, each changing one amino acid of CHD8, next to the protein without a variant. Red dots mark the change.')
+      if (time < PUSH[0]) return L('네 단백질 모두 히스톤에 감긴 DNA에 붙는다.', 'All four proteins attach to DNA wrapped around histones.')
+      if (time < LATER[0] - 0.4) return L('셋은 히스톤을 밀어 가려진 DNA를 드러낸다. 1,242번째 아미노산이 바뀐 단백질은 붙어 있어도 거의 밀지 못한다.', 'Three of them push the histones and uncover the DNA. The protein changed at amino acid 1,242 stays attached but can hardly push.')
+      if (time < RESULT[0]) return L('1,072번째 아미노산이 바뀐 단백질은 잘 밀지만, 보통은 붙지 않는 자리에도 붙는다.', 'The protein changed at amino acid 1,072 pushes well but also attaches where CHD8 usually does not.')
+      return L('마우스의 행동은 아래 두 변이에서만 달라졌다. 자폐 진단을 받은 사람에게서 발견된 변이라도 모두 원인은 아니다.', 'Mouse behavior changed only with the lower two variants. Not every variant found in an autistic person is the cause.')
+    },
+    alt: ({ L }) => L('변이가 없는 CHD8, 영향이 없던 변이, 히스톤을 밀지 못하는 변이, 다른 자리에도 붙는 변이를 나란히 비교하는 애니메이션', 'CHD8 without a variant compared with a variant without effect, one that cannot push histones and one that binds extra places'),
+  })
+})()
+</script>
+</body>
+</html>
