@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같은 진단을 받은 사람들의 변이가 한 유전자에 모이는 경우와 여러 자리로 흩어지는 경우</title>
+</head>
+<body>
+<noscript><img src="one-gene-or-many.png" alt="낭포성 섬유증 진단을 받은 열두 사람의 변이는 모두 7번 염색체의 CFTR에 있고, 자폐 진단을 받은 열두 사람의 변이는 저마다 다른 염색체에 있다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 18장. 유전적 이질성의 규모와 치료.
+ *
+ * 진단이 같은 열두 사람에게서 변이가 있는 자리를 찾는다. 낭포성 섬유증은 모두 CFTR 한 곳이고,
+ * 자폐스펙트럼장애는 열두 곳이다. 이어서 알려진 자폐 위험 유전자 185개를 모두 표시하고,
+ * 유전자 하나를 겨냥한 약이 몇 사람에게 해당하는지 견준다.
+ *
+ * 염색체의 길이, 동원체와 유전자의 자리는 GRCh38의 실제 비율이다. 185개는 Fu et al. (2022)의
+ * 보충 표 11에서 ASD185로 표시된 유전자이고, 자리는 Ensembl에서 얻은 유전자의 가운데다.
+ * 이 목록에는 X와 Y 염색체의 유전자가 없어 1번부터 22번까지만 그린다. 염색체는 한 쌍을 한 가닥으로 줄여 그렸다.
+ * 열두 사람은 설명을 위한 예시다.
+ */
+(() => {
+  const { mix, phase, flash, clamp } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const DX = [58, 142, 128]
+  const CF = [92, 126, 178]
+  const ROD = [176, 190, 206]
+  const VAR = [214, 106, 84]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  // 1번부터 22번의 [길이, 동원체 자리](백만 글자)
+  const CHRS = [[249, 123.4], [242.2, 93.9], [198.3, 90.9], [190.2, 50], [181.5, 48.8], [170.8, 59.8], [159.3, 60.1], [145.1, 45.2], [138.4, 43], [133.8, 39.8], [135.1, 53.4], [133.3, 35.5], [114.4, 17.7], [107, 17.2], [102, 19], [90.3, 36.8], [83.3, 25.1], [80.4, 18.5], [58.6, 26.2], [64.4, 28.1], [46.7, 12], [50.8, 15]]
+  // 알려진 자폐 위험 유전자 185개의 자리
+  const KNOWN = [[2.3,3.3,10.3,15.9,27.6,35.8,43.6,151.4,153.8,155.4,161.1,164.7,181.6,202.8,226.1,228.3],[2.1,25.3,27.1,32.1,47.8,50.6,61.5,79.9,147.9,148.3,161.4,162.6,165.3,166.1,183,199.4,206,224.5,229.8,239.2],[9.4,10.5,11,41.2,53.6,71.3,114.7,122.5,123.4,124,127,177.1,179.2],[6.6,82.4,113.1,139.4,157.3],[0.5,14.8,37,88.8,138.4,150.3,157.3,161.9],[33.4,33.7,41.8,85.6,87.2,131.6,157,170.3],[40,70.2,76.3,100.7,129,151,152.3],[26.6,102.3,132.3],[2.1,3.4,36.9,74.6,79.6,90.9,93.5,93.6,98.5,106.9,127.6,132.9,136.9,137.7],[0.2,0.5,11.1,28.6,77.3,87.9,113.1,129.9],[0.7,1.4,6.4,34.1,46,46.6,47.5,60.9,62.7,63.9,66.2,68.2,70.9,118.5,126.3],[11,13.7,56.2,77.8,79.2,112.1,112.3,116.1,122.1],[20],[21.4,77,79,102],[26.7,37,43,70.1,75.4,93],[1.7,2.2,3.8,9.1,30.2,50.8,55.7,67.6,89.4],[5,7.2,7.8,7.9,17.7,28.9,29.1,29.5,31.2,31.5,32.5,41.9,44.9,50.1,58,62,62.5,67.4],[33.7,55.4],[13.1,35.6,42,46.8,49.6],[0.5,38.5,47.3,49.4,50.9,62],[17.6,33.8,37.4,40.4,46.5],[38.3,42.3,50.7]]
+  const TOTAL = KNOWN.reduce((s, a) => s + a.length, 0) // 185
+
+  // 열두 사람의 [이름, 염색체, 자리]
+  const ONE = Array.from({ length: 12 }, () => ['CFTR', 7, 117.5])
+  const MANY = [['POGZ', 1, 151.4], ['SCN2A', 2, 165.3], ['FOXP1', 3, 71.3], ['SYNGAP1', 6, 33.4], ['STXBP1', 9, 127.6], ['PTEN', 10, 87.9], ['GRIN2B', 12, 13.7], ['CHD8', 14, 21.4], ['16p11.2', 16, 29.9], ['ADNP', 20, 50.9], ['DYRK1A', 21, 37.4], ['SHANK3', 22, 50.7]]
+  const GROUPS = [ONE, MANY]
+  const CURE = [null, 3] // 약이 겨냥하는 사람. null은 모두
+
+  // 시각(초)
+  const COME = [0.2, 9.2]
+  const FIND = [[2.8, 7.4], [11.2, 17]]
+  const FILL = [18.8, 22.4]
+  const PILL = [24.6, 28]
+  const END = 33
+
+  let P
+
+  function setup(view) {
+    const n = view.narrow
+    const W = n ? 350 : 722
+    const panel = n ? 306 : 236
+    const gap = 8
+    const H = 2 * panel + 3 * gap
+    const pitch = n ? 15.1 : 30.6
+    const w = n ? 8 : 13
+    const x0 = n ? 17 : 40
+    const perMb = (n ? 104 : 94) / 249
+    const top = n ? 166 : 114
+    const people = Array.from({ length: 12 }, (_, i) => (n ? [32 + 26 * i, i % 2 ? 114 : 60] : [54 + 55.8 * i, 58]))
+    const y0 = [gap, 2 * gap + panel]
+    const wires = GROUPS.map((group, g) =>
+      group.map(([, c, mb], i) => {
+        const [px, py] = people[i]
+        const a = [px, y0[g] + py + (n ? 34 : 35)]
+        const low = y0[g] + (n ? 148 : 93)
+        const side = x0 + pitch * (c - 1) - w / 2 - (n ? 2.4 : 5)
+        const t = y0[g] + top
+        const at = [side, t + clamp(mb / CHRS[c - 1][0]) * (CHRS[c - 1][0] * perMb - 4) + 2]
+        // 사람 아래로 내려와 염색체 위쪽으로 휘고, 염색체 옆을 따라 변이의 자리까지 간다
+        const pts = [a, [px, low]]
+        for (let k = 1; k <= 24; k++) {
+          const u = k / 24
+          const v = 1 - u
+          const end = t - 3
+          const mid = (low + end) / 2
+          pts.push([v ** 3 * px + 3 * v * v * u * px + 3 * v * u * u * side + u ** 3 * side, v ** 3 * low + 3 * v * v * u * mid + 3 * v * u * u * mid + u ** 3 * end])
+        }
+        pts.push(at, [side + (n ? 2.4 : 5), at[1]])
+        let sum = 0
+        const len = pts.map((p, k) => (sum += k ? Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]) : 0))
+        return { pts, len, sum }
+      })
+    )
+    P = { W, H, n, panel, gap, pitch, w, x0, perMb, top, people, y0, wires, font: view.font }
+  }
+
+  /* ---- 그리는 도구 ---- */
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, s, color, alpha, halo = 0) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    const body = (grow, fill) => {
+      pen.fillStyle = fill
+      pen.beginPath()
+      pen.arc(0, -20, 9.5 + grow, 0, Math.PI * 2)
+      pen.fill()
+      pen.beginPath()
+      pen.roundRect(-14 - grow, -7 - grow, 28 + 2 * grow, 36 + 2 * grow, [12 + grow, 12 + grow, 6 + grow, 6 + grow])
+      pen.fill()
+    }
+    if (halo > 0) body(6, rgba(MARK, halo))
+    body(0, rgba(color, 1))
+    pen.restore()
+  }
+  /** 선의 from부터 to까지(0~1)를 긋고 끝점을 돌려준다 */
+  function wire(pen, { pts, len, sum }, from, to, color, width) {
+    if (to <= from) return pts[0]
+    const at = (d) => {
+      let k = 1
+      while (k < pts.length - 1 && len[k] < d) k++
+      const u = clamp((d - len[k - 1]) / (len[k] - len[k - 1] || 1))
+      return [mix(pts[k - 1][0], pts[k][0], u), mix(pts[k - 1][1], pts[k][1], u)]
+    }
+    const a = from * sum
+    const b = to * sum
+    pen.strokeStyle = color
+    pen.lineWidth = width
+    pen.lineJoin = 'round'
+    pen.beginPath()
+    pen.moveTo(...at(a))
+    pts.forEach((p, k) => { if (len[k] > a && len[k] < b) pen.lineTo(...p) })
+    const end = at(b)
+    pen.lineTo(...end)
+    pen.stroke()
+    return end
+  }
+  function chromosome(pen, g, c, marks) {
+    const { x0, pitch, w, perMb, y0, top } = P
+    const [mb, center] = CHRS[c]
+    const x = x0 + pitch * c
+    const y = y0[g] + top
+    const len = mb * perMb
+    const cen = center * perMb
+    const r = w / 2
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(x - r, y, w, cen, [r, r, r / 2, r / 2])
+    pen.roundRect(x - r, y + cen, w, len - cen, [r / 2, r / 2, r, r])
+    pen.fillStyle = rgba(ROD, 1)
+    pen.fill()
+    pen.clip()
+    marks(x - r, y)
+    pen.restore()
+  }
+  function pill(pen, x, y, s, alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.rotate(-0.5)
+    pen.scale(s, s)
+    pen.shadowColor = 'rgba(28,52,56,0.35)'
+    pen.shadowBlur = 4
+    pen.shadowOffsetY = 1.5
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(-13, -6, 26, 12, 6)
+    pen.fill()
+    pen.shadowColor = 'transparent'
+    pen.fillStyle = rgba(MARK, 1)
+    pen.beginPath()
+    pen.roundRect(-13, -6, 13, 12, [6, 0, 0, 6])
+    pen.fill()
+    pen.strokeStyle = rgba(INK, 0.75)
+    pen.lineWidth = 1.1
+    pen.beginPath()
+    pen.roundRect(-13, -6, 26, 12, 6)
+    pen.moveTo(0, -6)
+    pen.lineTo(0, 6)
+    pen.stroke()
+    pen.restore()
+  }
+
+  /* ---- 장면 ---- */
+
+  const begin = (g, i) => mix(FIND[g][0], FIND[g][1] - 1, i / 11)
+
+  function group(pen, g, time, view) {
+    const { n, W, x0, pitch, w, perMb, top, people, y0, wires, panel, gap } = P
+    const { L } = view
+    const on = phase(time, COME[g] - 0.2, COME[g] + 0.5)
+    if (on <= 0) return
+    const color = g ? DX : CF
+    const Y = y0[g]
+    pen.save()
+    pen.globalAlpha = on
+    pen.fillStyle = 'rgba(255,255,255,0.72)'
+    pen.beginPath()
+    pen.roundRect(gap, Y, W - 2 * gap, panel, 10)
+    pen.fill()
+    text(pen, 20, Y + 21, g ? L('자폐스펙트럼장애 진단을 받은 사람', 'People with an autism diagnosis') : L('낭포성 섬유증 진단을 받은 사람', 'People with cystic fibrosis'), 1, { size: n ? 13 : 14.5, weight: 600, align: 'left', color })
+
+    // 염색체와 자리
+    CHRS.forEach(([mb], c) => {
+      chromosome(pen, g, c, (x, y) => {
+        const strip = (at, tall, fill) => {
+          pen.fillStyle = fill
+          pen.fillRect(x, y + clamp(at / mb) * (mb * perMb - tall), w, tall)
+        }
+        if (g) {
+          KNOWN[c].forEach((at) => {
+            const t = FILL[0] + (FILL[1] - FILL[0] - 0.4) * ((c + at / mb) / 22)
+            const k = phase(time, t, t + 0.3)
+            if (k > 0) strip(at, 1.5, rgba(TEAL, k))
+            const glow = flash(time, t, 0.7)
+            if (glow > 0.03) strip(at, 3, rgba(MARK, glow))
+          })
+        }
+        GROUPS[g].forEach(([, chr, at], i) => {
+          if (chr !== c + 1) return
+          const k = phase(time, begin(g, i) + 0.8, begin(g, i) + 1)
+          if (k > 0) strip(at, n ? 3.6 : 4, rgba(VAR, k))
+        })
+      })
+      const bold = GROUPS[g].some(([, chr], i) => chr === c + 1 && time > begin(g, i) + 0.8)
+      if (!n || c % 2 === 0) text(pen, x0 + pitch * c, Y + top + mb * perMb + 13, String(c + 1), bold ? 1 : 0.6, { size: 11, weight: bold ? 600 : 400 })
+    })
+
+    // 사람마다 변이의 자리를 찾는다
+    const drug = PILL[g]
+    GROUPS[g].forEach(([name], i) => {
+      const [px, py] = people[i]
+      const t = begin(g, i)
+      const go = phase(time, t, t + 0.85)
+      const mine = CURE[g] === null || CURE[g] === i
+      const back = mine ? phase(time, drug + 1, drug + 2.2) : 0
+      if (go > 0) {
+        wire(pen, wires[g][i], 0, go, rgba(VAR, 0.62), n ? 1 : 1.3)
+        if (go < 1) {
+          const [x, y] = wire(pen, wires[g][i], Math.max(0, go - 0.16), go, rgba(MARK, 1), 3.4)
+          pen.fillStyle = rgba(MARK, 1)
+          pen.beginPath()
+          pen.arc(x, y, 3.6, 0, Math.PI * 2)
+          pen.fill()
+        }
+        if (back > 0) {
+          wire(pen, wires[g][i], 1 - back, 1, rgba(MARK, 1), n ? 3 : 3.6)
+          wire(pen, wires[g][i], 0, 1, rgba(VAR, 0.62), n ? 1 : 1.3)
+        }
+      }
+      const come = phase(time, COME[g] + 0.3 + 0.07 * i, COME[g] + 0.7 + 0.07 * i)
+      const look = go > 0 && go < 1 ? 0.9 : 0
+      person(pen, px, Y + py, n ? 0.52 : 0.62, color, come, Math.max(look, phase(back, 0.85, 1)))
+      text(pen, px, Y + py + (n ? 29 : 33), name, phase(time, t + 0.8, t + 1.1), { size: n ? 10.9 : 11.5, weight: 600, color: VAR })
+    })
+
+    // 아래쪽 빈자리의 문구
+    const tx = n ? W - 18 : W - 24
+    const ty = Y + panel - (n ? 42 : 38)
+    const small = { size: n ? 11.5 : 13, align: 'right' }
+    const found = phase(time, FIND[g][1] + 0.1, FIND[g][1] + 0.7)
+    const all = g ? phase(time, FILL[0], FILL[0] + 0.6) : 0
+    text(pen, tx, ty, g ? L('변이의 자리 12곳', '12 different places') : L('모두 같은 유전자', 'All in one gene'), found * (1 - all), { ...small, weight: 600, color: VAR })
+    if (all > 0) {
+      const count = Math.round(TOTAL * phase(time, FILL[0], FILL[1]))
+      text(pen, tx, ty, L(`알려진 자폐 위험 유전자 ${count}개`, `${count} known autism genes`), all, { ...small, weight: 600, color: TEAL })
+    }
+    const said = phase(time, drug + 2.2, drug + 2.8)
+    text(pen, tx, ty + (n ? 17 : 19), g ? L('SYNGAP1을 겨냥한 약이 나온다면: 1명', 'A drug for SYNGAP1, if made: 1 person') : L('CFTR을 겨냥한 약: 12명', 'A drug for CFTR: 12 people'), said, { ...small, weight: 600 })
+
+    // 약
+    const [, chr, at] = GROUPS[g][CURE[g] ?? 0]
+    const fall = phase(time, drug, drug + 1)
+    const gx = x0 + pitch * (chr - 1) + (n ? 9 : 13)
+    const gy = Y + top + at * perMb
+    pill(pen, mix(gx + (n ? 50 : 90), gx, fall), mix(gy + (n ? 60 : 60), gy, fall), n ? 0.72 : 0.92, phase(time, drug, drug + 0.4))
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    group(pen, 0, time, view)
+    group(pen, 1, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < FIND[0][0] - 0.2) return L('낭포성 섬유증 진단을 받은 열두 사람이 있다. 아래는 1번부터 22번까지의 염색체다.', 'Here are twelve people with cystic fibrosis. Below them are chromosomes 1 to 22.')
+    if (time < COME[1] - 0.2) return L('한 사람씩 변이가 있는 자리를 찾는다. 열두 사람 모두 7번 염색체의 CFTR 유전자다.', 'The variant is located for each person in turn. For all twelve it lies in one gene, CFTR on chromosome 7.')
+    if (time < FIND[1][0] - 0.2) return L('이번에는 자폐스펙트럼장애 진단을 받은 열두 사람이다. 효과가 큰 희귀 변이가 확인된 사람만 모았다.', 'Now twelve people with an autism diagnosis. Only people with a known rare variant of large effect are shown.')
+    if (time < FILL[0] - 0.2) return L('진단은 같지만 변이의 자리는 저마다 다르다. 16p11.2는 여러 유전자가 함께 빠진 구간이다.', 'The diagnosis is the same, but the variants lie in different places. 16p11.2 is a region where several genes are missing together.')
+    if (time < PILL[0] - 0.2) return L('지금까지 확인된 자폐 위험 유전자 185개를 모두 표시하면 염색체 곳곳에 퍼져 있다. 전체 수는 약 1,000개로 추정된다.', 'All 185 autism genes identified so far are spread across the chromosomes. The total is estimated at about 1,000.')
+    if (time < PILL[1] - 0.2) return L('CFTR의 기능을 돕는 약은 열두 사람에게 공통된 유전자를 겨냥한다. 변이의 종류에 따라 듣지 않는 사람도 있다.', 'A drug that supports CFTR targets the gene all twelve have in common. It does not work for every type of CFTR variant.')
+    return L('자폐에서는 유전자 하나를 겨냥한 약이 나와도 열두 사람 가운데 한 사람에게만 해당한다. 사람은 설명을 위한 예시다.', 'In autism, a drug for one gene, if it existed, would apply to only one of these twelve. The twelve people are an illustration.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => (view.narrow ? [350, 636] : [722, 496]),
+    setup,
+    paint,
+    caption,
+    alt: ({ L }) => L('낭포성 섬유증 진단을 받은 열두 사람의 변이는 모두 7번 염색체의 CFTR에 모이고, 자폐 진단을 받은 열두 사람의 변이는 서로 다른 염색체의 열두 자리로 흩어지는 과정', 'Variants of twelve people with cystic fibrosis all lie in CFTR on chromosome 7, while variants of twelve people with an autism diagnosis spread over twelve places on different chromosomes.'),
+  })
+})()
+</script>
+</body>
+</html>

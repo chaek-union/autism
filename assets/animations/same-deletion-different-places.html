@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같은 16p11.2 결실을 가진 사람들의 특징이 달라지는 까닭</title>
+</head>
+<body>
+<noscript><img src="same-deletion-different-places.png" alt="같은 16p11.2 결실이 네 사람을 같은 쪽으로 옮기지만 출발한 자리가 달라 도착한 자리도 다르다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 18장. 가변적 표현도(variable expressivity).
+ *
+ * 네 사람은 일반 변이의 배경이 저마다 달라 인지 기능과 자폐 특성의 자리가 다르다. 네 사람에게 같은
+ * 16p11.2 결실이 있으면 같은 쪽으로 비슷한 만큼 옮겨진다. 환경과 발달 과정의 우연도 자리를 조금 바꾼다.
+ * 출발한 자리가 달랐으므로 도착한 자리도 다르다.
+ *
+ * 염색체의 길이, 동원체와 16p11.2의 자리는 GRCh38의 실제 비율이고, 결실은 보이게 크게 그렸다.
+ * 일반 변이의 자리, 사람의 자리, 옮겨지는 정도와 경계는 모두 모의 데이터다.
+ */
+(() => {
+  const { mix, phase, seeded, clamp } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const DX = [58, 142, 128]
+  const BLUE = [92, 126, 178]
+  const ROD = [203, 212, 220]
+  const SPOT = [92, 112, 172]
+  const VAR = [214, 106, 84]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const CHRS = [[249, 123.4], [242.2, 93.9], [198.3, 90.9], [190.2, 50], [181.5, 48.8], [170.8, 59.8], [159.3, 60.1], [145.1, 45.2], [138.4, 43], [133.8, 39.8], [135.1, 53.4], [133.3, 35.5], [114.4, 17.7], [107, 17.2], [102, 19], [90.3, 36.8], [83.3, 25.1], [80.4, 18.5], [58.6, 26.2], [64.4, 28.1], [46.7, 12], [50.8, 15]]
+  const SUM = CHRS.reduce((s, [n]) => s + n, 0)
+  const AT = 29.9 // 16p11.2
+
+  // 인지 기능(가로)과 자폐 특성(세로), 0~1
+  const SHIFT = [-0.19, 0.2]
+  const LINE = { autism: 0.66, id: 0.3 }
+  const FOUR = [
+    { name: 'A', from: [0.6, 0.57], chance: [0.06, 0.05] },
+    { name: 'B', from: [0.4, 0.29], chance: [0.02, -0.1] },
+    { name: 'C', from: [0.82, 0.24], chance: [0.1, 0.035] },
+    { name: 'D', from: [0.4, 0.6], chance: [-0.09, 0.04] },
+  ]
+  FOUR.forEach((p, i) => {
+    p.moved = [p.from[0] + SHIFT[0], p.from[1] + SHIFT[1]]
+    p.to = [p.moved[0] + p.chance[0], p.moved[1] + p.chance[1]]
+    const random = seeded(31 + 7 * i)
+    p.spots = Array.from({ length: 260 }, () => {
+      let v = random() * SUM
+      let c = 0
+      while (v > CHRS[c][0]) v -= CHRS[c++][0]
+      return { c, v: Math.max(3, Math.min(CHRS[c][0] - 4, v)), t: random() }
+    }).filter((s) => s.c !== 15 || Math.abs(s.v - AT) > 14)
+  })
+  // 같은 결실을 가진 다른 사람들
+  const OTHERS = (() => {
+    const random = seeded(12)
+    const bell = () => (random() + random() + random() + random() - 2) / 0.577
+    const list = []
+    while (list.length < 46) {
+      const from = [0.61 + 0.125 * bell(), 0.4 + 0.125 * bell()]
+      const moved = [from[0] + SHIFT[0], from[1] + SHIFT[1]]
+      const to = [moved[0] + 0.04 * bell(), moved[1] + 0.04 * bell()]
+      const near = (p, q, d) => Math.hypot((p[0] - q[0]) * 1.15, p[1] - q[1]) < d
+      if (Math.min(...to, ...from) < 0.05 || Math.max(...to, ...from) > 0.95) continue
+      if (list.some((o) => near(o.to, to, 0.055)) || FOUR.some((o) => near(o.to, to, 0.1) || near(o.from, to, 0.085) || near(o.moved, to, 0.06))) continue
+      list.push({ from, moved, to })
+    }
+    return list
+  })()
+
+  // 시각(초)
+  const RAIN = [0.4, 3.6]
+  const PLACE = [4.8, 7.4]
+  const DELETE = 9.8
+  const MOVE = [12, 14.4]
+  const CHANCE = [16.4, 17.8]
+  const NAME = 19.4
+  const MANY = [22.8, 26.6]
+  const END = 31
+
+  let P
+
+  function setup(view) {
+    const n = view.narrow
+    const W = n ? 350 : 722
+    const H = n ? 622 : 474
+    const cards = FOUR.map((_, i) => (n ? [8 + 169 * (i % 2), 8 + 116 * Math.floor(i / 2), 165, 110] : [8, 8 + 115.5 * i, 270, 111]))
+    const plane = n ? [34, 246, 308, 340] : [312, 12, 398, 430]
+    P = { W, H, n, cards, plane, font: view.font, strip: n ? { x: 40, pitch: 5.55, w: 3.9, k: 72 / 249 } : { x: 58, pitch: 9.5, w: 6.4, k: 72 / 249 } }
+  }
+  const spot = ([u, v]) => {
+    const [x, y, w, h] = P.plane
+    return [x + u * w, y + (1 - v) * h]
+  }
+
+  /* ---- 그리는 도구 ---- */
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function person(pen, x, y, s, color, alpha, name) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.fillStyle = rgba(color, 1)
+    pen.beginPath()
+    pen.arc(0, -20, 9.5, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(-14, -7, 28, 36, [12, 12, 6, 6])
+    pen.fill()
+    if (name) {
+      pen.font = `600 19px ${P.font}`
+      pen.textAlign = 'center'
+      pen.fillStyle = '#fff'
+      pen.fillText(name, 0, 18)
+    }
+    pen.restore()
+  }
+  function arrow(pen, a, b, t, color, width, dash = []) {
+    if (t <= 0) return
+    const end = [mix(a[0], b[0], t), mix(a[1], b[1], t)]
+    pen.strokeStyle = color
+    pen.lineWidth = width
+    pen.setLineDash(dash)
+    pen.beginPath()
+    pen.moveTo(...a)
+    pen.lineTo(...end)
+    pen.stroke()
+    pen.setLineDash([])
+  }
+
+  /* ---- 장면 ---- */
+
+  function card(pen, i, time, view) {
+    const { L } = view
+    const { cards, n } = P
+    const [x, y, w, h] = cards[i]
+    const p = FOUR[i]
+    pen.fillStyle = 'rgba(255,255,255,0.78)'
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 9)
+    pen.fill()
+    person(pen, x + (n ? 20 : 30), y + (n ? 62 : 64), n ? 0.72 : 0.95, TEAL, 1, p.name)
+    const { x: sx, pitch, w: cw, k } = P.strip
+    const top = y + 28
+    const cut = phase(time, DELETE, DELETE + 0.9)
+    const glow = phase(time, DELETE - 0.8, DELETE - 0.3) * (1 - phase(time, MOVE[1], MOVE[1] + 0.8))
+    CHRS.forEach(([mb, center], c) => {
+      const cx = x + sx + pitch * c + cw / 2
+      const r = cw / 2
+      const cen = center * k
+      const len = mb * k
+      const shape = (g) => {
+        pen.beginPath()
+        pen.roundRect(cx - r - g, top - g, cw + 2 * g, cen + g, r + g)
+        pen.roundRect(cx - r - g, top + cen, cw + 2 * g, len - cen + g, r + g)
+      }
+      if (c === 15 && glow > 0) {
+        pen.fillStyle = rgba(MARK, glow)
+        shape(2.6)
+        pen.fill()
+      }
+      pen.fillStyle = rgba(ROD, 1)
+      shape(0)
+      pen.fill()
+      p.spots.forEach((s) => {
+        if (s.c !== c) return
+        const t = mix(RAIN[0], RAIN[1], s.t)
+        const a = phase(time, t, t + 0.25)
+        if (a <= 0) return
+        pen.fillStyle = rgba(SPOT, 0.8 * a)
+        pen.fillRect(cx - r, top + s.v * k - 0.6, cw, 1.3)
+      })
+      if (c === 15 && cut > 0) {
+        const gy = top + AT * k
+        const g = 3.4 * cut
+        pen.fillStyle = '#fff'
+        pen.fillRect(cx - r - 0.5, gy - g, cw + 1, 2 * g)
+        pen.strokeStyle = rgba(VAR, cut)
+        pen.lineWidth = 1.6
+        pen.beginPath()
+        for (const e of [-g, g]) {
+          pen.moveTo(cx - r - 1.5, gy + e)
+          pen.lineTo(cx + r + 1.5, gy + e)
+        }
+        pen.stroke()
+      }
+    })
+    const lx = x + sx + pitch * 15 + cw / 2
+    const ly = y + h - (n ? 9 : 13)
+    pen.strokeStyle = rgba(VAR, 0.8 * cut)
+    pen.lineWidth = 1
+    pen.beginPath()
+    pen.moveTo(lx, top + 90.3 * k + 3)
+    pen.lineTo(lx, ly - 12)
+    pen.stroke()
+    text(pen, n ? x + w - 7 : lx + 52, ly, L('16p11.2 결실', '16p11.2 deletion'), cut, { size: n ? 11 : 12, weight: 600, align: 'right', color: VAR })
+
+    const result = [
+      L('자폐 진단', 'Autism diagnosis'),
+      L('지적장애', 'Intellectual disability'),
+      L('평균 범위의 인지 기능', 'Average-range cognition'),
+      n ? L('자폐 진단과 지적장애', 'Both diagnoses') : L('자폐 진단과 지적장애', 'Autism and intellectual disability'),
+    ][i]
+    const say = phase(time, NAME + 0.35 * i, NAME + 0.4 + 0.35 * i)
+    text(pen, x + (n ? 10 : 14), y + 18, L(`사람 ${p.name}`, `Person ${p.name}`), 1 - say, { size: n ? 11.5 : 13, weight: 600, align: 'left', color: TEAL })
+    text(pen, x + (n ? 10 : 14), y + 18, `${p.name}  ${result}`, say, { size: n ? 11.5 : 13, weight: 600, align: 'left' })
+  }
+
+  function plane(pen, time, view) {
+    const { L } = view
+    const { n } = P
+    const [x, y, w, h] = P.plane
+    const on = phase(time, PLACE[0] - 0.7, PLACE[0])
+    if (on <= 0) return
+    pen.save()
+    pen.globalAlpha = on
+    pen.fillStyle = '#fff'
+    pen.fillRect(x, y, w, h)
+    const show = phase(time, NAME - 0.9, NAME - 0.2)
+    const ay = y + (1 - LINE.autism) * h
+    const ix = x + LINE.id * w
+    pen.fillStyle = rgba(DX, 0.15 * show)
+    pen.fillRect(x, y, w, ay - y)
+    pen.fillStyle = rgba(BLUE, 0.15 * show)
+    pen.fillRect(x, y, ix - x, h)
+    text(pen, x + w - 9, y + 18, L('자폐 진단', 'Autism diagnosis'), show, { size: n ? 12 : 13, weight: 600, align: 'right', color: DX })
+    text(pen, x + 9, y + h - 11, L('지적장애', 'Intellectual disability'), show, { size: n ? 12 : 13, weight: 600, align: 'left', color: BLUE })
+    pen.strokeStyle = rgba(INK, 0.45)
+    pen.lineWidth = 1.2
+    pen.beginPath()
+    pen.moveTo(x, y)
+    pen.lineTo(x, y + h)
+    pen.lineTo(x + w, y + h)
+    pen.stroke()
+    const label = { size: n ? 11.5 : 12.5 }
+    text(pen, x + w / 2, y + h + 19, L('인지 기능', 'Cognitive function'), 1, { ...label, weight: 600 })
+    text(pen, x, y + h + 19, L('낮음', 'Lower'), 0.8, { ...label, align: 'left' })
+    text(pen, x + w, y + h + 19, L('높음', 'Higher'), 0.8, { ...label, align: 'right' })
+    const up = (str, at, opt) => {
+      pen.save()
+      pen.translate(x - 9, at)
+      pen.rotate(-Math.PI / 2)
+      text(pen, 0, 0, str, opt.alpha ?? 1, { ...label, ...opt })
+      pen.restore()
+    }
+    up(L('자폐 특성', 'Autistic traits'), y + h / 2, { weight: 600 })
+    if (view.lang === 'ko') {
+      text(pen, x - 5, y + h, '적음', 0.8, { ...label, align: 'right' })
+      text(pen, x - 5, y + 11, '많음', 0.8, { ...label, align: 'right' })
+    } else {
+      up('Fewer', y + h, { align: 'left', alpha: 0.8 })
+      up('More', y, { align: 'right', alpha: 0.8 })
+    }
+
+    // 같은 결실을 가진 다른 사람들. 저마다의 자리에서 함께 옮겨진다
+    const seen = phase(time, MANY[0], MANY[0] + 0.7)
+    if (seen > 0) {
+      const go = phase(time, MANY[0] + 1.2, MANY[1] - 0.6)
+      const settle = phase(time, MANY[1] - 0.4, MANY[1] + 0.8)
+      OTHERS.forEach((o) => {
+        const a = spot(o.from)
+        const b = spot(o.moved)
+        const c = spot(o.to)
+        arrow(pen, a, b, go, rgba(VAR, 0.3 * seen * (1 - settle)), 1)
+        person(pen, mix(mix(a[0], b[0], go), c[0], settle), mix(mix(a[1], b[1], go), c[1], settle), n ? 0.27 : 0.33, [150, 170, 172], 0.85 * seen)
+      })
+    }
+
+    // 네 사람
+    FOUR.forEach((p, i) => {
+      const e = phase(time, PLACE[0] + 0.3 * i, PLACE[0] + 1.4 + 0.3 * i)
+      if (e <= 0) return
+      const [cx, cy] = P.cards[i]
+      const a = spot(p.from)
+      const b = spot(p.moved)
+      const c = spot(p.to)
+      const go = phase(time, ...MOVE)
+      const luck = phase(time, ...CHANCE)
+      const s = n ? 0.6 : 0.74
+      if (go > 0) {
+        person(pen, a[0], a[1], s * 0.8, TEAL, 0.4 * Math.min(1, go * 4), p.name)
+        arrow(pen, a, b, go, rgba(VAR, 0.95), 2.6)
+        arrow(pen, b, c, luck, rgba(INK, 0.7), 1.8, [3, 2.4])
+      }
+      const home = [cx + (n ? 20 : 30), cy + (n ? 62 : 64)]
+      let q = [mix(home[0], a[0], e), mix(home[1], a[1], e)]
+      if (go > 0) q = [mix(mix(a[0], b[0], go), c[0], luck), mix(mix(a[1], b[1], go), c[1], luck)]
+      person(pen, q[0], q[1], mix(n ? 0.72 : 0.95, s, e), TEAL, 1, p.name)
+    })
+
+    // 붉은 선과 점선의 이름
+    const key = phase(time, MOVE[1], MOVE[1] + 0.6)
+    const key2 = phase(time, CHANCE[0], CHANCE[0] + 0.6)
+    const kx = n ? x + w - 152 : x + w - 160
+    const ky = y + h - (n ? 32 : 34)
+    arrow(pen, [kx, ky - 4], [kx + 20, ky - 4], key, rgba(VAR, 0.95 * key), 2.6)
+    text(pen, kx + 27, ky, L('결실로 옮겨진 거리', 'Shift by the deletion'), key, { size: n ? 11 : 11.5, align: 'left' })
+    arrow(pen, [kx, ky + 14], [kx + 20, ky + 14], key2, rgba(INK, 0.7 * key2), 1.8, [3, 2.4])
+    text(pen, kx + 27, ky + 18, L('환경, 발달 과정의 우연', 'Environment, chance'), key2, { size: n ? 11 : 11.5, align: 'left' })
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    FOUR.forEach((_, i) => card(pen, i, time, view))
+    plane(pen, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < PLACE[0] - 0.6) return L('네 사람의 1번부터 22번까지의 염색체다. 파란 줄은 효과가 작은 일반 변이이고 사람마다 다르게 섞여 있다.', 'Chromosomes 1 to 22 of four people. Blue lines are common variants of small effect, mixed differently in each person.')
+    if (time < DELETE - 0.8) return L('이 배경이 다르면 인지 기능과 자폐 특성도 사람마다 다른 자리에서 출발한다.', 'With different backgrounds, people start from different places in cognitive function and autistic traits.')
+    if (time < MOVE[0] - 0.2) return L('네 사람 모두 16번 염색체의 같은 자리, 16p11.2가 빠져 있다고 해 보자.', 'Suppose all four are missing the same place on chromosome 16, called 16p11.2.')
+    if (time < CHANCE[0] - 0.2) return L('같은 결실은 네 사람을 같은 쪽으로 비슷한 만큼 옮긴다.', 'The same deletion moves all four in the same direction by a similar amount.')
+    if (time < NAME - 0.8) return L('환경과 발달 과정의 우연도 자리를 조금씩 바꾼다.', 'Environment and chance during development also change each place a little.')
+    if (time < MANY[0] - 0.2) return L('출발한 자리가 달랐으므로 도착한 자리도 다르다. 결실은 같지만 진단과 특징은 저마다 다르다.', 'They started in different places, so they end in different places. The deletion is the same, but diagnoses and traits differ.')
+    return L('같은 결실을 가진 사람을 더 모아도 한곳에 모이지 않고 넓게 퍼진다. 사람의 자리와 경계는 모의 데이터다.', 'With more people who share the deletion, they spread widely and do not gather in one place. Positions and boundaries are simulated data.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => (view.narrow ? [350, 622] : [722, 474]),
+    setup,
+    paint,
+    caption,
+    alt: ({ L }) => L('일반 변이의 배경이 다른 네 사람이 서로 다른 자리에서 출발하고, 같은 16p11.2 결실로 같은 쪽으로 옮겨져 서로 다른 자리에 도착하는 과정', 'Four people with different backgrounds of common variants start in different places, are moved in the same direction by the same 16p11.2 deletion, and end in different places.'),
+  })
+})()
+</script>
+</body>
+</html>
