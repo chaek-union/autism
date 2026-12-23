@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>횟수가 정해진 서비스와 필요할 때 드나드는 서비스</title>
+</head>
+<body>
+<noscript><img src="in-and-out-support.png" alt="같은 사람에게 필요한 도움의 높낮이와, 두 가지 서비스에서 지원을 받은 때" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 47장 '가족이 원하는 것은 무엇인가?' 문단의 '필요할 때 들어가고 나올 수 있는 유연한 서비스 모델'.
+ *
+ * 위아래 두 줄은 같은 사람의 같은 18개월이다. 곡선은 필요한 도움의 정도이고, 칠한 부분은 지원과 이어져 있던 때다.
+ * 위는 네 번으로 끝나는 서비스여서 다시 신청하고 기다린다. 아래는 문이 늘 열려 있어 필요에 따라 만나는 횟수가
+ * 달라진다. 곡선, 횟수와 기다린 기간은 설명을 위해 만든 모의 자료다.
+ */
+(() => {
+  const { clamp, mix, phase } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const TEAL = [45, 106, 106]
+  const SELF = [214, 106, 84]
+  const STAFF = [92, 126, 178]
+  const HOME = [196, 160, 116]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  const MONTHS = 18
+  const START = 0.6
+  const STOP = 28
+  const END = 31
+  const FIRST = 1.4 // 두 서비스가 시작한 달
+  const CLOSE = 5.5
+  const APPLY = 9.9
+  const REOPEN = 14.5
+  const LANES = [
+    { visits: [2, 3, 4, 5, 15, 16, 17], on: (m) => (m >= FIRST && m <= CLOSE) || m >= REOPEN },
+    { visits: [2, 3, 4, 5, 7.4, 9.2, 10.4, 11.4, 12.4, 13.4, 15.2, 17], on: (m) => m >= FIRST },
+  ]
+  const bump = (m, at, w) => Math.exp(-(((m - at) / w) ** 2))
+  const need = (m) => 0.2 + 0.03 * Math.sin(1.7 * m) + 0.6 * bump(m, 3.1, 1.7) + 0.66 * bump(m, 12, 1.9)
+
+  let P
+  function setup(view) {
+    const { narrow } = view
+    P = narrow
+      ? { W: 350, H: 494, lane: 246, y: 8, scene: [10, 24, 330, 92], chart: [10, 122, 330, 104], s: 0.78 }
+      : { W: 722, H: 386, lane: 188, y: 10, scene: [14, 26, 232, 150], chart: [256, 26, 452, 150], s: 1.12 }
+    P.narrow = narrow
+    P.font = view.font
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function shape(pen, fill, stroke, width, path) {
+    pen.beginPath()
+    path()
+    if (fill) (pen.fillStyle = fill), pen.fill()
+    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+  }
+  function person(pen, x, y, h, color, alpha = 1) {
+    shape(pen, rgba(color, alpha), null, 0, () => pen.arc(x, y - 0.83 * h, 0.17 * h, 0, 7))
+    shape(pen, rgba(color, alpha), null, 0, () => pen.roundRect(x - 0.26 * h, y - 0.62 * h, 0.52 * h, 0.62 * h, [0.2 * h, 0.2 * h, 0.05 * h, 0.05 * h]))
+  }
+
+  /** 집과 서비스 기관 사이를 오가는 정도. 0은 집, 1은 기관 안 */
+  function away(lane, m) {
+    let out = 0
+    for (const v of LANES[lane].visits) out = Math.max(out, phase(m, v - 0.46, v - 0.16) * (1 - phase(m, v + 0.16, v + 0.46)))
+    // 다시 신청하러 갔다가 문 앞에서 돌아온다.
+    if (lane === 0) out = Math.max(out, 0.74 * phase(m, APPLY - 0.1, APPLY + 0.4) * (1 - phase(m, APPLY + 0.9, APPLY + 1.4)))
+    return out
+  }
+
+  function scene(pen, lane, m, { L }) {
+    const [x, y, w, h] = P.scene
+    const s = P.s
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, 6)
+    pen.clip()
+    pen.fillStyle = '#fbfaf6'
+    pen.fillRect(x, y, w, h)
+    const ground = y + h - (P.narrow ? 14 : 26)
+    pen.fillStyle = 'rgb(222,228,220)'
+    pen.fillRect(x, ground - 4, w, h)
+    const hx = x + 40 * s
+    const cx = x + w - 48 * s
+    // 집
+    shape(pen, rgba(HOME), null, 0, () => pen.rect(hx - 24 * s, ground - 46 * s, 48 * s, 46 * s))
+    shape(pen, 'rgb(150,116,84)', null, 0, () => { pen.moveTo(hx - 31 * s, ground - 45 * s); pen.lineTo(hx, ground - 74 * s); pen.lineTo(hx + 31 * s, ground - 45 * s) })
+    pen.fillStyle = 'rgb(246,236,216)'
+    pen.fillRect(hx - 13 * s, ground - 40 * s, 26 * s, 40 * s)
+    // 기관
+    const open = lane === 1 ? phase(m, FIRST - 0.3, FIRST) : Math.max(phase(m, FIRST - 0.3, FIRST) * (1 - phase(m, CLOSE, CLOSE + 0.3)), phase(m, REOPEN - 0.1, REOPEN + 0.1))
+    shape(pen, rgba(TEAL), null, 0, () => pen.roundRect(cx - 38 * s, ground - 86 * s, 76 * s, 86 * s, [4, 4, 0, 0]))
+    pen.fillStyle = 'rgba(255,255,255,.8)'
+    for (let i = 0; i < 4; i++) pen.fillRect(cx - 31 * s + 17 * s * i, ground - 78 * s, 11 * s, 11 * s)
+    pen.fillStyle = mix(0, 1, open) > 0.5 ? 'rgb(255,240,200)' : 'rgb(246,236,216)'
+    pen.fillRect(cx - 27 * s, ground - 52 * s, 54 * s, 52 * s)
+    if (open > 0.02) person(pen, cx + 13 * s, ground, 44 * s, STAFF, open)
+    const at = away(lane, m)
+    const sx = mix(hx, cx - 12 * s, at)
+    const behind = lane === 0 && open < 0.5
+    const me = () => person(pen, sx, ground + (at > 0.02 && at < 0.98 ? 2 : 0), 44 * s, SELF)
+    if (!behind) me()
+    // 닫힌 문
+    if (open < 0.98) {
+      const dw = 54 * s * (1 - open)
+      shape(pen, 'rgb(150,164,166)', null, 0, () => pen.rect(cx - 27 * s, ground - 52 * s, dw, 52 * s))
+      if (open < 0.4) {
+        const word = m < FIRST ? '' : m < APPLY + 0.5 ? L('종결', 'Ended') : L('대기', 'Waiting')
+        if (word) {
+          const tw = P.narrow ? L(34, 50) : L(36, 52)
+          shape(pen, '#fff', null, 0, () => pen.roundRect(cx - tw / 2, ground - 38 * s, tw, 18, 3))
+          text(pen, cx, ground - 38 * s + 13, word, 1, { size: 11.5, weight: 600, align: 'center' })
+        }
+      }
+    }
+    if (behind) {
+      me()
+      // 손에 든 신청서
+      const hold = phase(m, APPLY - 0.2, APPLY) * (1 - phase(m, APPLY + 0.75, APPLY + 0.9))
+      if (hold > 0) {
+        pen.save()
+        pen.globalAlpha = hold
+        shape(pen, '#fff', rgba(INK, 0.7), 1, () => pen.rect(sx + 9 * s, ground - 28 * s, 12 * s, 15 * s))
+        for (let i = 0; i < 3; i++) { pen.fillStyle = rgba(INK, 0.5); pen.fillRect(sx + 11.5 * s, ground - 24.5 * s + 4 * s * i, 7 * s, 1.2) }
+        pen.restore()
+      }
+    }
+    pen.restore()
+  }
+
+  function chart(pen, lane, m, view) {
+    const { L } = view
+    const [x, y, w, h] = P.chart
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,.16)'
+    pen.shadowBlur = 8
+    pen.shadowOffsetY = 2
+    shape(pen, '#fff', null, 0, () => pen.roundRect(x, y, w, h, 3))
+    pen.restore()
+    const left = x + 12
+    const right = x + w - 12
+    const base = y + h - (P.narrow ? 30 : 36)
+    const tall = h - (P.narrow ? 52 : 64)
+    const X = (a) => mix(left, right, a / MONTHS)
+    const Y = (a) => base - tall * need(a) * 1.08
+    text(pen, x + 10, y + 16, L('필요한 도움의 정도', 'How much help is needed'), 0.9, { size: 11.5 })
+    text(pen, x + w - 10, y + 16, L('모의 자료', 'Simulated data'), 0.7, { size: 11, align: 'right' })
+    // 지원과 이어진 때
+    const step = 0.05
+    let run = null
+    const flush = (to) => {
+      if (run === null) return
+      const from = run
+      shape(pen, rgba([120, 178, 170]), null, 0, () => {
+        pen.moveTo(X(from), base)
+        for (let a = from; a < to; a += step) pen.lineTo(X(a), Y(a))
+        pen.lineTo(X(to), Y(to))
+        pen.lineTo(X(to), base)
+      })
+      run = null
+    }
+    for (let a = 0; a <= m; a += step) {
+      const on = LANES[lane].on(a)
+      if (on && run === null) run = a
+      if (!on && run !== null) flush(a)
+    }
+    flush(m)
+    // 기다리는 동안
+    if (lane === 0 && m > APPLY + 0.5) {
+      const to = Math.min(m, REOPEN)
+      const live = 1 - phase(m, REOPEN, REOPEN + 0.4)
+      shape(pen, rgba(MARK, mix(0.28, 0.55, live)), null, 0, () => {
+        pen.moveTo(X(APPLY + 0.5), base)
+        for (let a = APPLY + 0.5; a < to; a += step) pen.lineTo(X(a), Y(a))
+        pen.lineTo(X(to), Y(to))
+        pen.lineTo(X(to), base)
+      })
+      text(pen, X((APPLY + 0.5 + REOPEN) / 2), base - 8, L('기다림', 'Waiting'), phase(m, 12.6, 13.2), { size: 12, weight: 600, align: 'center' })
+    }
+    // 축과 곡선
+    pen.fillStyle = rgba(INK, 0.5)
+    pen.fillRect(left, base, right - left, 1.2)
+    shape(pen, null, rgba(INK, 0.9), 2, () => {
+      pen.moveTo(X(0), Y(0))
+      for (let a = 0; a <= m; a += step) pen.lineTo(X(a), Y(a))
+    })
+    if (m < MONTHS) {
+      shape(pen, rgba(SELF), '#fff', 1.4, () => pen.arc(X(m), Y(m), 5, 0, 7))
+    }
+    // 만난 때
+    const dot = base + (P.narrow ? 9 : 11)
+    for (const v of LANES[lane].visits) {
+      const t = phase(m, v - 0.05, v + 0.15)
+      if (t > 0) shape(pen, rgba(TEAL, t), null, 0, () => pen.arc(X(v), dot, (P.narrow ? 3.4 : 4) * t, 0, 7))
+    }
+    for (const a of [6, 12, 18]) text(pen, X(a), y + h - (P.narrow ? 6 : 8), L(`${a}개월`, `${a} mo`), 0.8, { size: 11, align: a === 18 ? 'right' : 'center' })
+  }
+
+  function paint(pen, time, view) {
+    const { L } = view
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, P.W, P.H)
+    const m = MONTHS * clamp((time - START) / (STOP - START))
+    const names = [L('횟수가 정해진 서비스', 'A fixed number of sessions'), L('필요할 때 드나드는 서비스', 'In and out as needed')]
+    for (const lane of [0, 1]) {
+      pen.save()
+      pen.translate(0, P.y + lane * P.lane)
+      text(pen, P.scene[0] + 1, 15, names[lane], 1, { size: 13.5, weight: 600, color: TEAL })
+      // 범례는 도표 위 오른쪽
+      if (lane === 0) {
+        const right = P.chart[0] + P.chart[2] - 2
+        const word = L('만난 때', 'Meeting')
+        text(pen, right, 15, word, 0.95, { size: 11.5, align: 'right' })
+        const a = right - pen.measureText(word).width - 9
+        shape(pen, rgba(TEAL), null, 0, () => pen.arc(a, 11, 4, 0, 7))
+        const gap = P.narrow ? 12 : 18
+        const word2 = L('지원과 이어진 때', P.narrow ? 'Supported' : 'Connected to support')
+        text(pen, a - gap, 15, word2, 0.95, { size: 11.5, align: 'right' })
+        const b = a - gap - pen.measureText(word2).width - 17
+        shape(pen, rgba([120, 178, 170]), null, 0, () => pen.rect(b, 6, 12, 10))
+      }
+      scene(pen, lane, m, view)
+      chart(pen, lane, m, view)
+      pen.restore()
+    }
+  }
+
+  const at = (m) => START + (m / MONTHS) * (STOP - START)
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 494] : [722, 386]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < at(5.6)) return L('같은 사람의 18개월을 두 서비스로 견준다. 위는 네 번만 만나기로 정해져 있고, 아래는 횟수를 정하지 않았다.', 'The same 18 months of one person under two services. The upper one is limited to four sessions; the lower one sets no number.')
+      if (time < at(9.8)) return L('필요한 도움이 줄어들면 위에서는 문이 닫힌다. 아래에서는 만나는 횟수만 줄이고 계속 이어진다.', 'When less help is needed, the upper door closes. The lower service only meets less often and stays connected.')
+      if (time < at(14.5)) return L('도움이 다시 많이 필요해졌다. 위에서는 새로 신청하고 기다려야 하지만, 아래에서는 바로 더 자주 만난다.', 'More help is needed again. Above, the person must apply again and wait; below, the meetings become more frequent at once.')
+      return L('위에서는 힘든 때가 지나간 뒤에야 문이 다시 열렸다. 아래에서는 드물게라도 이어져 있어서 필요할 때 바로 늘렸다.', 'Above, the door reopens only after the hard period. Below, light contact had continued, so support could grow right away.')
+    },
+    alt: ({ L }) =>
+      L(
+        '같은 사람에게 필요한 도움이 18개월 동안 두 번 높아진다. 횟수가 정해진 서비스는 네 번 만나고 끝나서, 두 번째로 힘들 때 다시 신청하고 기다린다. 드나드는 서비스는 힘들 때 자주, 잔잔할 때 드물게 만나며 계속 이어진다. 모의 자료다.',
+        'The help one person needs rises twice in 18 months. The service with a fixed number of sessions ends after four, so in the second hard period the person applies again and waits. The in-and-out service meets often in hard periods and rarely in calm ones, and stays connected. Simulated data.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
