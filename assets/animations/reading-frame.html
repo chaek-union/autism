@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>글자가 빠질 때 읽기 틀이 밀리는 과정</title>
+</head>
+<body>
+<noscript><img src="reading-frame.png" alt="원래 서열, 한 글자가 빠진 서열, 세 글자가 빠진 서열과 거기서 만들어지는 아미노산 사슬" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 10장 삽입결실. 읽기 틀 이동과 읽기 틀 유지.
+ *
+ * 세 글자 칸은 제자리에 있고 글자만 당겨진다. 리보솜이 칸을 하나씩 지나며 아미노산을 잇는다.
+ * 한 글자가 빠지면 뒤의 칸이 모두 다른 글자로 채워지고, 세 글자가 빠지면 칸 하나만큼만 당겨진다.
+ * 서열은 사람 헤모글로빈 베타 유전자(HBB, NM_000518)의 13번째 코돈부터이고 아미노산은 표준 유전 부호로 계산한다.
+ */
+(() => {
+  const { mix, phase, clamp } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const CORAL = [214, 106, 84]
+  const MARK = [255, 205, 72]
+  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  /* ---- 서열과 유전 부호 ---- */
+  const DNA = 'ACTGCCCTGTGGGGCAAGGTGAACGTGGAT'
+  const SHOWN = 7 // 화면에 보이는 칸의 수
+  const CUT = 6 // 여기서부터 글자가 빠진다
+  const AMINO = 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG'
+  const amino = (codon) => AMINO[16 * 'TCAG'.indexOf(codon[0]) + 4 * 'TCAG'.indexOf(codon[1]) + 'TCAG'.indexOf(codon[2])]
+  const translate = (s) => {
+    const out = []
+    for (let i = 0; i < SHOWN; i++) {
+      out.push(amino(s.slice(3 * i, 3 * i + 3)))
+      if (out[i] === '*') break
+    }
+    return out
+  }
+  const NAME = {
+    T: ['트레오닌', 'Threonine', 'Thr'], A: ['알라닌', 'Alanine', 'Ala'], L: ['류신', 'Leucine', 'Leu'], W: ['트립토판', 'Tryptophan', 'Trp'],
+    G: ['글라이신', 'Glycine', 'Gly'], K: ['라이신', 'Lysine', 'Lys'], V: ['발린', 'Valine', 'Val'], N: ['아스파라진', 'Asparagine', 'Asn'],
+    C: ['시스테인', 'Cysteine', 'Cys'], R: ['아르지닌', 'Arginine', 'Arg'], '*': ['종결', 'Stop', 'Stop'],
+  }
+  const whole = translate(DNA)
+
+  // 시각(초). born 나타남, pick 빠질 글자, shift 당겨짐, read 읽기 시작, pace 칸 하나에 걸리는 시간
+  const ROWS = [
+    { lost: 0, born: 0, read: 1.2, pace: 0.9 },
+    { lost: 1, born: 8.6, pick: 9.8, shift: 11.6, read: 13.8, pace: 0.85 },
+    { lost: 3, born: 21, pick: 22, shift: 23.6, read: 25.4, pace: 0.62 },
+  ]
+  for (const r of ROWS) {
+    r.seq = DNA.slice(0, CUT) + DNA.slice(CUT + r.lost)
+    r.chain = translate(r.seq)
+    const skip = r.lost % 3 === 0 ? r.lost / 3 : 0
+    r.same = r.chain.map((a, i) => a === (skip && i >= CUT / 3 ? translate(DNA.slice(CUT + r.lost)) [i - CUT / 3] : whole[i]))
+    r.end = r.read + r.pace * r.chain.length
+  }
+  const END = 31.5
+
+  let P
+  function setup({ narrow }) {
+    const W = narrow ? 350 : 722
+    const cw = narrow ? 47 : 91
+    P = { W, H: narrow ? 388 : 410, cw, x0: (W - SHOWN * cw) / 2, lw: cw / 3, size: narrow ? 15 : 21, top: narrow ? [26, 137, 266] : [28, 143, 278], bead: 38, tape: narrow ? 72 : 75, th: narrow ? 28 : 32 }
+  }
+
+  const slot = (i) => P.x0 + P.lw * (i + 0.5)
+
+  function letter(pen, ch, x, y, alpha, size = P.size) {
+    if (alpha <= 0) return
+    pen.font = `600 ${size}px ui-monospace, Menlo, Consolas, monospace`
+    pen.textAlign = 'center'
+    pen.textBaseline = 'middle'
+    pen.fillStyle = rgba(BASE[ch], alpha)
+    pen.fillText(ch, x, y + 1)
+  }
+
+  function ribosome(pen, x, y, alpha) {
+    if (alpha <= 0) return
+    const w = P.cw * 0.66
+    pen.save()
+    pen.globalAlpha = alpha
+    // 큰 덩어리는 사슬 쪽, 작은 덩어리는 서열 아래쪽에 있다.
+    pen.fillStyle = 'rgba(120,146,150,0.34)'
+    pen.beginPath()
+    pen.ellipse(x, y + P.bead + 1, w, 29, 0, 0, 7)
+    pen.fill()
+    pen.fillStyle = 'rgba(120,146,150,0.5)'
+    pen.beginPath()
+    pen.ellipse(x, y + P.tape + P.th / 2 + 1, w * 0.92, 11, 0, 0, 7)
+    pen.fill()
+    pen.restore()
+  }
+
+  function bead(pen, view, a, same, x, y, t) {
+    if (t <= 0) return
+    const s = 0.5 + 0.5 * t
+    const w = P.cw - (view.narrow ? 5 : 13)
+    const text = view.lang === 'ko' ? NAME[a][0] : NAME[a][view.narrow ? 2 : 1]
+    pen.save()
+    pen.globalAlpha = t
+    pen.translate(x, y)
+    pen.scale(s, s)
+    pen.fillStyle = a === '*' ? rgba(INK) : rgba(same ? TEAL : CORAL)
+    pen.beginPath()
+    if (a === '*') {
+      for (let i = 0; i < 8; i++) pen.lineTo(19 * Math.cos(Math.PI * (i + 0.5) / 4), 19 * Math.sin(Math.PI * (i + 0.5) / 4))
+    } else pen.roundRect(-w / 2, -14, w, 28, 14)
+    pen.fill()
+    pen.fillStyle = '#fff'
+    pen.textAlign = 'center'
+    pen.textBaseline = 'middle'
+    pen.font = `600 ${view.narrow ? 11 : 12.5}px ${view.font}`
+    if (pen.measureText(text).width > w - 2) {
+      pen.fillText(text.slice(0, 3), 0, -5.5)
+      pen.fillText(text.slice(3), 0, 6.5)
+    } else pen.fillText(text, 0, 1)
+    pen.restore()
+  }
+
+  function row(pen, view, time, k) {
+    const { L, narrow } = view
+    const r = ROWS[k]
+    const alpha = k ? phase(time, r.born, r.born + 0.7) : 1
+    if (alpha <= 0) return
+    const top = P.top[k] - (1 - alpha) * 16
+    const y = top + P.tape
+    pen.save()
+    pen.globalAlpha = alpha
+
+    // 지금 읽는 칸
+    const at = (time - r.read) / r.pace
+    const n = r.chain.length
+    const step = Math.min(n - 1, Math.floor(Math.max(0, at)))
+    const pos = at < 0 ? 0 : step + (step < n - 1 ? phase(at - step, 0.68, 1) : 0)
+    const on = phase(time, r.read - 0.6, r.read) * (1 - phase(time, r.end + 0.3, r.end + 0.9))
+
+    ribosome(pen, P.x0 + P.cw * (pos + 0.5), top, on * alpha)
+
+    // 이름표
+    const label = [L('원래 서열', 'Original sequence'), L('한 글자가 빠진 서열', 'One letter missing'), L('세 글자가 빠진 서열', 'Three letters missing')][k]
+    const kind = ['', L('읽기 틀 이동', 'frameshift'), L('읽기 틀 유지', 'in-frame')][k]
+    pen.textBaseline = 'alphabetic'
+    pen.textAlign = 'left'
+    pen.font = `600 14px ${view.font}`
+    pen.fillStyle = rgba(INK)
+    pen.fillText(label, P.x0, top)
+    const w = pen.measureText(label).width
+    if (kind) {
+      pen.fillStyle = rgba(TEAL, phase(time, r.shift + 0.8, r.shift + 1.4))
+      pen.fillText(kind, P.x0 + w + 12, top)
+    } else if (!narrow || view.lang === 'ko') {
+      pen.font = `400 12px ${view.font}`
+      pen.fillStyle = rgba(INK, 0.7)
+      pen.fillText(L('헤모글로빈 유전자의 한 부분', 'part of a hemoglobin gene'), P.x0 + w + 12, top)
+    }
+
+    // 서열 띠와 세 글자 칸
+    const x1 = P.x0 - 8
+    const x2 = P.x0 + SHOWN * P.cw + 8
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.18)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 2
+    pen.fillStyle = '#fff'
+    pen.fillRect(x1, y - P.th / 2, x2 - x1, P.th)
+    pen.restore()
+    if (on > 0) {
+      pen.fillStyle = rgba(MARK, 0.6 * on)
+      pen.fillRect(P.x0 + P.cw * pos + 2, y - P.th / 2 + 2, P.cw - 4, P.th - 4)
+    }
+    pen.strokeStyle = rgba(INK, 0.42)
+    pen.lineWidth = 1.2
+    for (let i = 0; i < SHOWN; i++) {
+      pen.beginPath()
+      pen.roundRect(P.x0 + P.cw * i + 2, y - P.th / 2 + 2, P.cw - 4, P.th - 4, 4)
+      pen.stroke()
+    }
+
+    // 글자. 빠진 자리 뒤의 글자가 왼쪽으로 당겨진다.
+    const pull = r.lost ? phase(time, r.shift, r.shift + 1.3) : 0
+    const out = r.lost ? phase(time, r.pick + 0.8, r.pick + 1.6) : 0
+    pen.save()
+    pen.beginPath()
+    pen.rect(x1, y - P.th / 2, x2 - x1, P.th)
+    pen.clip()
+    for (let i = 0; i < DNA.length; i++) {
+      if (i >= CUT && i < CUT + r.lost) continue
+      const x = slot(i - (i >= CUT ? r.lost * pull : 0))
+      letter(pen, DNA[i], x, y, alpha * clamp((x2 - x) / 9))
+    }
+    pen.restore()
+    if (r.lost) {
+      // 빠진 글자는 띠 아래로 내려와 빠진 자리에 머문다.
+      const small = 14
+      const lit = phase(time, r.pick, r.pick + 0.3) * (1 - phase(time, r.shift, r.shift + 1))
+      const mid = P.x0 + P.lw * CUT
+      const py = y + P.th / 2 + 15
+      for (let i = 0; i < r.lost; i++) {
+        const x = mix(slot(CUT + i), mid + 13 * (i - (r.lost - 1) / 2), out)
+        const ly = mix(y, py, out)
+        pen.fillStyle = rgba(MARK, 0.8 * lit)
+        pen.fillRect(x - P.lw / 2 + 1, ly - P.th / 2 + 3, P.lw - 2, P.th - 6)
+        letter(pen, DNA[CUT + i], x, ly, alpha, mix(P.size, small, out))
+      }
+      pen.strokeStyle = rgba(INK, 0.6 * out)
+      pen.lineWidth = 1.2
+      pen.beginPath()
+      pen.moveTo(mid, y + P.th / 2 + 1)
+      pen.lineTo(mid, y + P.th / 2 + 7)
+      pen.stroke()
+      pen.font = `400 12px ${view.font}`
+      pen.textAlign = 'left'
+      pen.textBaseline = 'middle'
+      pen.fillStyle = rgba(INK, 0.8 * out)
+      pen.fillText(L('빠짐', 'removed'), mid + 13 * r.lost / 2 + 6, py + 1)
+    }
+
+    // 아미노산 사슬
+    const by = top + P.bead - 6
+    const grown = (i) => phase(time, r.read + r.pace * i + 0.12, r.read + r.pace * i + 0.42)
+    const cx = (i) => P.x0 + P.cw * (i + 0.5)
+    for (let i = 1; i < n; i++) {
+      if (r.chain[i] === '*') break
+      pen.strokeStyle = rgba(INK, 0.55 * grown(i))
+      pen.lineWidth = 3
+      pen.beginPath()
+      pen.moveTo(cx(i - 1), by)
+      pen.lineTo(cx(i), by)
+      pen.stroke()
+    }
+    r.chain.forEach((a, i) => bead(pen, view, a, r.same[i], cx(i), by, alpha * grown(i)))
+    pen.restore()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 388] : [722, 410]),
+    setup,
+    paint(pen, time, view) {
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      ROWS.forEach((_, k) => row(pen, view, time, k))
+    },
+    caption(time, { L }) {
+      const [, one, three] = ROWS
+      if (time < one.born) return L('세포는 DNA 글자를 세 개씩 끊어 읽는다. 단백질을 만드는 리보솜이 한 칸씩 지날 때마다 그 세 글자가 정한 아미노산이 하나씩 이어진다.', 'A cell reads DNA letters three at a time. As the ribosome, which builds proteins, moves one frame along, it adds the amino acid those three letters specify.')
+      if (time < one.shift) return L('같은 서열에서 글자 하나가 빠진다.', 'One letter drops out of the same sequence.')
+      if (time < one.read - 0.4) return L('세 글자 칸은 그대로인데 뒤의 글자가 한 자리씩 당겨진다. 빠진 자리부터 모든 칸의 글자가 달라진다.', 'The three-letter frames stay where they are, but every later letter moves up by one. From the gap onward, each frame holds different letters.')
+      if (time < three.born) return L('빠진 자리부터 다른 아미노산이 이어지다가 종결 신호를 만나 단백질 합성이 일찍 끊긴다.', 'From the gap onward different amino acids are added, until a stop signal ends the protein early.')
+      if (time < three.end) return L('세 글자가 빠지면 뒤의 글자가 꼭 한 칸만큼 당겨진다. 칸마다 들어 있는 글자 묶음은 그대로다.', 'When three letters drop out, the later letters move up by exactly one frame, so each group of three stays together.')
+      return L('한 글자가 빠지면 그 뒤의 아미노산이 모두 달라지고 합성이 일찍 끊긴다. 세 글자가 빠지면 아미노산 하나(여기서는 류신)만 없어지고 나머지는 같다.', 'One missing letter changes every amino acid after it and ends the protein early. Three missing letters remove one amino acid (here leucine) and leave the rest the same.')
+    },
+    alt: ({ L }) => L('헤모글로빈 유전자의 서열을 세 글자씩 읽는 그림. 한 글자가 빠지면 뒤의 아미노산이 모두 달라지고 종결 신호가 일찍 나온다. 세 글자가 빠지면 류신 하나만 없어진다.', 'A hemoglobin gene sequence read three letters at a time. With one letter missing, all later amino acids change and a stop signal comes early. With three missing, only one leucine is lost.'),
+  })
+})()
+</script>
+</body>
+</html>

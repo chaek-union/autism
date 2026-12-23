@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부모와 자녀를 견주어 신생 구조 변이를 찾는 과정</title>
+</head>
+<body>
+<noscript><img src="de-novo-cnv.png" alt="아버지, 어머니, 자녀의 칩 신호를 염색체 위치 순서로 견준 그림" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 10장 산발적 자폐에서의 첫 번째 발견. 어레이 비교 유전체 혼성화(aCGH)와 가족 비교.
+ *
+ * 자녀의 DNA와 기준 DNA가 함께 칩에 붙고, 점마다 붙은 두 DNA의 비율이 색이 된다. 점을 염색체의 위치 순서로
+ * 늘어놓으면 복사본의 수가 보인다. 부모의 칩도 같은 방법으로 읽어 자녀에게서 달라진 구간을 부모와 견준다.
+ * 붙는 가닥의 수, 점의 색과 높이는 모두 COPIES에서 계산한다. 높이의 잡음은 모의 값이다.
+ */
+(() => {
+  const { mix, phase, clamp, seeded } = motion
+  const INK = [38, 56, 58]
+  const TEAL = [45, 106, 106]
+  const MINE = [214, 106, 84] // 참여자의 DNA
+  const REF = [92, 126, 178] // 기준 DNA
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+
+  const N = 24 // 칩의 점. 점 하나가 염색체의 한 구간이다
+  const GIVEN = [4, 7] // 아버지와 자녀에게 모두 있는 중복
+  const NEW = [15, 18] // 자녀에게만 있는 결실
+  const within = (i, [a, b]) => i >= a && i <= b
+  const WHO = ['father', 'mother', 'child']
+  const COPIES = {
+    father: Array.from({ length: N }, (_, i) => (within(i, GIVEN) ? 3 : 2)),
+    mother: Array.from({ length: N }, () => 2),
+    child: Array.from({ length: N }, (_, i) => (within(i, GIVEN) ? 3 : within(i, NEW) ? 1 : 2)),
+  }
+  const noise = (() => {
+    const random = seeded(11)
+    return Object.fromEntries(WHO.map((w) => [w, Array.from({ length: N }, () => 0.26 * (random() - 0.5))]))
+  })()
+  /** 두 DNA의 비율이 정하는 색. 같으면 가운데 색이다. */
+  const tone = (copies) => blend(REF, MINE, clamp(0.5 + 0.48 * Math.log2(copies / 2)))
+
+  // 시각(초)
+  const BIND = [1.2, 6.2]
+  const LIGHT = 7 // 붙은 가닥이 점의 색으로 바뀌는 때
+  const SORT = [9.2, 11.4]
+  const PARENTS = [12.8, 14.4]
+  const CHECK = [[17, 21.4], [21.8, 26.4]] // 달라진 구간을 부모와 견주는 때
+  const END = 31
+
+  const random = seeded(5)
+  const place = Array.from({ length: N }, (_, i) => i) // 칩 위의 자리는 염색체의 순서와 다르다
+  for (let i = N - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[place[i], place[j]] = [place[j], place[i]]
+  }
+  /** 점마다 기준 DNA 네 가닥과, 복사본 하나에 두 가닥씩 참여자의 DNA가 붙는다. */
+  const strands = []
+  for (let i = 0; i < N; i++) {
+    const own = [...Array(4).fill('ref'), ...Array(2 * COPIES.child[i]).fill('mine')]
+    for (let j = own.length - 1; j > 0; j--) {
+      const k = Math.floor(random() * (j + 1))
+      ;[own[j], own[k]] = [own[k], own[j]]
+    }
+    own.forEach((kind, k) => strands.push({ i, kind, k, n: own.length, at: mix(BIND[0], BIND[1] - 1.5, random()), sway: random() * 6.3, a: random(), b: random() }))
+  }
+
+  let P
+  function setup({ narrow }) {
+    const W = narrow ? 350 : 722
+    const H = narrow ? 446 : 428
+    const cols = narrow ? 6 : 8
+    const rows = N / cols
+    const chip = narrow ? { x: 18, y: 146, w: 314, h: 268 } : { x: 190, y: 62, w: 498, h: 316 }
+    const r = narrow ? 20 : 23
+    const spot = (i) => {
+      const p = place[i]
+      return [chip.x + ((p % cols) + 0.5) * ((chip.w - 20) / cols) + 10, chip.y + (Math.floor(p / cols) + 0.5) * ((chip.h - 20) / rows) + 10]
+    }
+    const plot = narrow ? { x0: 34, x1: 340 } : { x0: 176, x1: 700 }
+    const gap = (plot.x1 - plot.x0) / N
+    const lane = narrow ? [66, 196, 326] : [68, 194, 320] // 복사본 2개의 높이
+    P = { W, H, chip, r, spot, plot, gap, lane, unit: 27, px: (i) => plot.x0 + gap * (i + 0.5), dot: narrow ? 4.4 : 6.5, narrow }
+  }
+
+  function person(pen, x, y, s, colour) {
+    pen.fillStyle = colour
+    pen.beginPath()
+    pen.arc(x, y - 9 * s, 5.6 * s, 0, 7)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 9 * s, y - 1.5 * s, 18 * s, 13 * s, [8 * s, 8 * s, 2 * s, 2 * s])
+    pen.fill()
+  }
+
+  /** 짧은 DNA 가닥. 두 줄이 꼬인 모양이다. */
+  function strand(pen, x, y, len, turn, colour, alpha) {
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.rotate(turn)
+    pen.lineWidth = 1.7
+    for (const side of [1, -1]) {
+      pen.strokeStyle = rgba(colour, side > 0 ? 1 : 0.6)
+      pen.beginPath()
+      for (let k = 0; k <= 12; k++) pen.lineTo(len * (k / 12 - 0.5), side * 2.6 * Math.sin((k / 12) * Math.PI * 2))
+      pen.stroke()
+    }
+    pen.restore()
+  }
+
+  function tube(pen, x, y, colour, level) {
+    const w = 26
+    const h = 58
+    pen.save()
+    pen.beginPath()
+    pen.roundRect(x, y, w, h, [2, 2, 13, 13])
+    pen.fillStyle = 'rgba(255,255,255,0.85)'
+    pen.fill()
+    pen.save()
+    pen.clip()
+    pen.fillStyle = rgba(colour, 0.8)
+    pen.fillRect(x, y + h * (1 - level), w, h)
+    pen.restore()
+    pen.strokeStyle = rgba(INK, 0.5)
+    pen.lineWidth = 1.3
+    pen.stroke()
+    pen.beginPath()
+    pen.roundRect(x - 3, y - 4, w + 6, 5, 2)
+    pen.fillStyle = rgba(INK, 0.45)
+    pen.fill()
+    pen.restore()
+  }
+
+  function drawChip(pen, view, time) {
+    const { L } = view
+    const gone = phase(time, SORT[0], SORT[0] + 0.9)
+    if (gone >= 1) return
+    const { chip, r } = P
+    pen.save()
+    pen.globalAlpha = 1 - gone
+    // 유리 칩
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = 16
+    pen.shadowOffsetY = 4
+    const glass = pen.createLinearGradient(chip.x, chip.y, chip.x + chip.w, chip.y + chip.h)
+    glass.addColorStop(0, '#ffffff')
+    glass.addColorStop(0.5, '#f2f7f8')
+    glass.addColorStop(1, '#fbfdfd')
+    pen.fillStyle = glass
+    pen.beginPath()
+    pen.roundRect(chip.x, chip.y, chip.w, chip.h, 5)
+    pen.fill()
+    pen.restore()
+    pen.strokeStyle = rgba(INK, 0.2)
+    pen.lineWidth = 1
+    pen.beginPath()
+    pen.roundRect(chip.x, chip.y, chip.w, chip.h, 5)
+    pen.stroke()
+    const used = phase(time, ...BIND)
+    const level = 0.72 - 0.55 * used
+    const tubes = P.narrow ? [[24, 38], [190, 38]] : [[70, 82], [70, 238]]
+    tubes.forEach(([x, y], k) => tube(pen, x, y, k ? REF : MINE, level))
+    pen.fillStyle = rgba(INK, 0.75)
+    pen.font = `400 12px ${view.font}`
+    pen.textAlign = 'left'
+    pen.textBaseline = 'alphabetic'
+    pen.fillText(L('유리 칩', 'Glass chip'), chip.x + 2, chip.y - 8)
+
+    const light = phase(time, LIGHT, LIGHT + 1.2)
+    for (let i = 0; i < N; i++) {
+      const [x, y] = P.spot(i)
+      pen.fillStyle = '#dde5e6'
+      pen.beginPath()
+      pen.arc(x, y, r, 0, 7)
+      pen.fill()
+    }
+    for (const s of strands) {
+      const t = (time - s.at) / 1.5
+      if (t <= 0) continue
+      const e = phase(t, 0, 1)
+      const [cx, cy] = P.spot(s.i)
+      const ang = (s.k / s.n) * Math.PI * 2 + s.i
+      const rr = r * (s.k % 2 ? 0.62 : 0.4)
+      const [fx, fy] = tubes[s.kind === 'mine' ? 0 : 1]
+      const from = [fx + 13, fy + 14]
+      const x = mix(from[0], cx + rr * Math.cos(ang), e)
+      const y = mix(from[1], cy + rr * Math.sin(ang), e) - Math.sin(Math.PI * e) * (30 + 26 * s.a)
+      strand(pen, x, y, 13, ang + 1.2 + (1 - e) * 5 * (s.b - 0.5), s.kind === 'mine' ? MINE : REF, Math.min(1, t * 5) * (1 - light))
+    }
+    // 이름표는 날아가는 가닥에 가리지 않게 마지막에 쓴다.
+    const names = [L('자녀의 DNA', 'Child’s DNA'), L('기준 DNA', 'Reference DNA')]
+    pen.font = `600 13.5px ${view.font}`
+    pen.lineJoin = 'round'
+    pen.lineWidth = 6
+    pen.strokeStyle = '#e9eeee'
+    pen.fillStyle = rgba(INK)
+    pen.textAlign = P.narrow ? 'left' : 'center'
+    tubes.forEach(([x, y], k) => {
+      const at = P.narrow ? [x + 36, y + 36] : [x + 13, y + 80]
+      pen.strokeText(names[k], ...at)
+      pen.fillText(names[k], ...at)
+    })
+    pen.restore()
+  }
+
+  /** 칩에서 나와 염색체의 순서로 늘어서는 점. 자녀의 점은 칩에서 오고 부모의 점은 차례로 나타난다. */
+  function dotAt(who, i, time) {
+    const lane = P.lane[WHO.indexOf(who)]
+    const tx = P.px(i)
+    const ty = lane - P.unit * (COPIES[who][i] - 2 + noise[who][i])
+    if (who !== 'child') return { x: tx, y: ty, r: P.dot, a: phase(time, PARENTS[0] + 0.05 * i + (who === 'mother' ? 0.4 : 0), PARENTS[0] + 0.05 * i + (who === 'mother' ? 0.8 : 0.4)) }
+    const e = phase(time, SORT[0] + 0.035 * i, SORT[1] - 0.8 + 0.035 * i)
+    const [x, y] = P.spot(i)
+    return { x: mix(x, tx, e), y: mix(y, ty, e), r: mix(P.r, P.dot, e), a: phase(time, LIGHT, LIGHT + 1.2) }
+  }
+
+  function drawLanes(pen, view, time) {
+    const { L } = view
+    const { plot, unit } = P
+    const names = [L('아버지', 'Father'), L('어머니', 'Mother'), L('자녀', 'Child')]
+    WHO.forEach((who, k) => {
+      const alpha = who === 'child' ? phase(time, SORT[0] + 0.7, SORT[1]) : phase(time, PARENTS[0] - 0.6, PARENTS[0])
+      if (alpha <= 0) return
+      const y = P.lane[k]
+      pen.save()
+      pen.globalAlpha = alpha
+      pen.fillStyle = '#fff'
+      pen.beginPath()
+      pen.roundRect(plot.x0 - 24, y - unit - 15, plot.x1 - plot.x0 + 30, unit * 2 + 30, 4)
+      pen.fill()
+      // 복사본의 수
+      pen.textAlign = 'right'
+      pen.textBaseline = 'middle'
+      for (const c of [1, 2, 3]) {
+        const cy = y - unit * (c - 2)
+        pen.strokeStyle = rgba(INK, c === 2 ? 0.34 : 0.14)
+        pen.lineWidth = 1
+        pen.beginPath()
+        pen.moveTo(plot.x0, cy)
+        pen.lineTo(plot.x1, cy)
+        pen.stroke()
+        pen.font = `${c === 2 ? 600 : 400} 11.5px ${view.font}`
+        pen.fillStyle = rgba(INK, 0.8)
+        pen.fillText(L(`${c}개`, `${c}`), plot.x0 - 4, cy + 0.5)
+      }
+      // 이름
+      pen.textBaseline = 'alphabetic'
+      pen.font = `600 14.5px ${view.font}`
+      person(pen, P.narrow ? 18 : 36, P.narrow ? y - unit - 27 : y, P.narrow ? 0.62 : 1.25, rgba(INK, 0.6))
+      pen.fillStyle = rgba(INK)
+      if (P.narrow) {
+        pen.textAlign = 'left'
+        pen.fillText(names[k], 31, y - unit - 21)
+      } else {
+        pen.textAlign = 'left'
+        pen.fillText(names[k], 58, y + 6)
+      }
+      if (k === 0) {
+        pen.font = `400 12px ${view.font}`
+        pen.fillStyle = rgba(INK, 0.75)
+        pen.textAlign = P.narrow ? 'right' : 'left'
+        pen.fillText(L('구간마다 센 복사본의 수(모의 데이터)', 'Copies of each region (simulated data)'), P.narrow ? P.W - 4 : plot.x0 - 22, y - unit - 21)
+      }
+      pen.restore()
+    })
+  }
+
+  /** 점을 늘어놓는 기준이 되는 염색체 */
+  function drawChromosome(pen, view, time) {
+    const a = phase(time, SORT[0] + 0.2, SORT[0] + 1)
+    if (a <= 0) return
+    const { plot } = P
+    const y = P.H - (P.narrow ? 16 : 20)
+    const mid = mix(plot.x0, plot.x1, 0.38)
+    pen.save()
+    pen.globalAlpha = a
+    pen.fillStyle = '#b4c5c6'
+    for (const [x0, x1] of [[plot.x0, mid], [mid, plot.x1]]) {
+      pen.beginPath()
+      pen.roundRect(x0, y - 6, x1 - x0, 12, 6)
+      pen.fill()
+    }
+    ;[GIVEN, NEW].forEach((range, c) => {
+      const [x, , w] = box(range, 2)
+      pen.fillStyle = rgba(c ? MINE : TEAL, phase(time, CHECK[c][0], CHECK[c][0] + 0.4))
+      pen.fillRect(x + 2, y - 6, w - 4, 12)
+    })
+    pen.fillStyle = rgba(INK)
+    pen.textBaseline = 'middle'
+    pen.textAlign = P.narrow ? 'right' : 'left'
+    pen.font = `${P.narrow ? 400 : 600} ${P.narrow ? 11 : 13.5}px ${view.font}`
+    if (P.narrow) pen.fillText(view.L('염색체', 'Chr.'), plot.x0 - 2, y + 0.5)
+    else pen.fillText(view.L('염색체', 'Chromosome'), 26, y + 0.5)
+    pen.restore()
+  }
+
+  const box = (range, k, pad = 0) => {
+    const x = P.px(range[0]) - P.gap / 2 - 1
+    return [x, P.lane[k] - P.unit - 11 - pad, P.gap * (range[1] - range[0] + 1) + 2, 2 * P.unit + 22 + 2 * pad]
+  }
+
+  function drawChecks(pen, time) {
+    ;[GIVEN, NEW].forEach((range, c) => {
+      const [t0, t1] = CHECK[c]
+      if (time < t0) return
+      // 자녀의 구간에서 시작해 어머니, 아버지의 같은 자리로 올라간다.
+      const up = phase(time, t0 + 0.6, t0 + 2.4)
+      const off = phase(time, t1 - 0.7, t1)
+      const low = box(range, 2)
+      const top = mix(low[1], box(range, 0)[1], up)
+      pen.fillStyle = rgba(MARK, 0.45 * phase(time, t0, t0 + 0.4) * (1 - off))
+      pen.fillRect(low[0], top, low[2], low[1] + low[3] - top)
+    })
+  }
+
+  function drawVerdicts(pen, view, time) {
+    const { L } = view
+    ;[GIVEN, NEW].forEach((range, c) => {
+      const [t0] = CHECK[c]
+      const colour = c ? MINE : TEAL
+      WHO.forEach((who, k) => {
+        const has = COPIES[who][range[0]] !== 2
+        const at = t0 + [2.4, 1.6, 0][k]
+        const a = phase(time, at, at + 0.4)
+        if (a <= 0) return
+        const [x, y, w, h] = box(range, k)
+        pen.strokeStyle = has ? rgba(colour, a) : rgba(INK, 0.45 * a)
+        pen.lineWidth = has ? 2.2 : 1.3
+        pen.setLineDash(has ? [] : [4, 4])
+        pen.beginPath()
+        pen.roundRect(x, y, w, h, 5)
+        pen.stroke()
+        pen.setLineDash([])
+      })
+      const a = phase(time, t0 + 3, t0 + 3.5)
+      if (a <= 0) return
+      const [x, y, w, h] = box(range, 2)
+      pen.font = `600 13.5px ${view.font}`
+      pen.textAlign = 'center'
+      pen.textBaseline = 'middle'
+      pen.fillStyle = rgba(c ? [176, 74, 54] : TEAL, a)
+      pen.fillText(c ? L('자녀에게만 있음: 신생변이', 'Only in the child: de novo') : L('아버지에게도 있음: 유전된 변이', 'Also in the father: inherited'), clampX(pen, c ? L('자녀에게만 있음: 신생변이', 'Only in the child: de novo') : L('아버지에게도 있음: 유전된 변이', 'Also in the father: inherited'), x + w / 2), y + h + (P.narrow ? 12 + 17 * c : 17))
+    })
+  }
+  /** 이름표가 그림 밖으로 나가지 않게 한다. */
+  const clampX = (pen, text, x) => {
+    const half = pen.measureText(text).width / 2
+    return Math.max(P.plot.x0 - 22 + half, Math.min(P.W - 6 - half, x))
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 446] : [722, 428]),
+    setup,
+    paint(pen, time, view) {
+      pen.fillStyle = '#e9eeee'
+      pen.fillRect(0, 0, P.W, P.H)
+      drawChip(pen, view, time)
+      drawLanes(pen, view, time)
+      drawChromosome(pen, view, time)
+      drawChecks(pen, time)
+      for (const who of WHO) {
+        for (let i = 0; i < N; i++) {
+          const d = dotAt(who, i, time)
+          if (d.a <= 0) continue
+          pen.fillStyle = rgba(tone(COPIES[who][i]), d.a)
+          pen.beginPath()
+          pen.arc(d.x, d.y, d.r, 0, 7)
+          pen.fill()
+        }
+      }
+      drawVerdicts(pen, view, time)
+    },
+    caption(time, { L }) {
+      if (time < BIND[0] + 1.6) return L('칩의 점마다 염색체의 한 구간에 해당하는 DNA가 붙어 있다.', 'Each spot on the chip holds DNA from one region of the chromosomes.')
+      if (time < LIGHT - 0.4) return L('자녀의 DNA와 기준 DNA를 다른 색으로 물들여 함께 부으면 저마다 맞는 점에 달라붙는다.', 'The child’s DNA and reference DNA, dyed different colors, are poured on together and stick to the matching spots.')
+      if (time < SORT[0]) return L('자녀의 DNA가 적게 붙은 점은 파란 쪽으로, 많이 붙은 점은 붉은 쪽으로 기운다.', 'Spots that caught less of the child’s DNA turn bluer, and spots that caught more turn redder.')
+      if (time < PARENTS[0] - 0.4) return L('점을 염색체의 위치 순서로 늘어놓는다. 복사본은 보통 두 개인데, 세 개인 구간(중복)과 한 개인 구간(결실)이 보인다.', 'The spots are lined up in chromosome order. There are usually two copies, but one region has three (a duplication) and another has one (a deletion).')
+      if (time < CHECK[0][0]) return L('아버지와 어머니의 DNA도 같은 방법으로 읽는다.', 'The father’s and mother’s DNA are read in the same way.')
+      if (time < CHECK[1][0]) return L('자녀의 중복을 부모와 견준다. 아버지의 같은 자리에도 중복이 있으므로 물려받은 변이다.', 'The child’s duplication is compared with the parents. The father has it at the same place, so it was inherited.')
+      if (time < CHECK[1][1] + 0.4) return L('자녀의 결실을 부모와 견준다. 부모 두 사람은 모두 복사본이 두 개이므로 자녀에게서 새로 생긴 변이다.', 'The child’s deletion is compared with the parents. Both parents have two copies there, so it arose new in the child.')
+      return L('부모에게는 없고 자녀에게서 새로 확인된 결실과 중복이 신생 구조 변이다. 신생변이는 누구의 자녀에게나 우연히 생긴다.', 'A deletion or duplication found in the child but in neither parent is a de novo structural variant. De novo variants arise by chance in anyone’s children.')
+    },
+    alt: ({ L }) => L('아버지, 어머니, 자녀의 염색체 복사본 수를 위치 순서로 늘어놓은 그림. 자녀의 중복은 아버지에게도 있어 유전된 변이이고, 자녀의 결실은 부모 모두에게 없어 신생변이다.', 'Copy numbers along a chromosome for a father, mother and child. The child’s duplication is also in the father, so it is inherited. The deletion is in neither parent, so it is de novo.'),
+  })
+})()
+</script>
+</body>
+</html>
