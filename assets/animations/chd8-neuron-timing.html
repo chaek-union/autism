@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHD8 변이가 있을 때 두 뉴런이 만들어지는 시기</title>
+</head>
+<body>
+<noscript><img src="chd8-neuron-timing.png" alt="CHD8 변이가 있는 오가노이드에서는 억제성 뉴런이 더 일찍, 흥분성 뉴런이 더 늦게 만들어진다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 30장. CHD8 유전자 두 벌 가운데 하나가 작동하지 않는 뇌 오가노이드(Villa et al. 2022).
+ *
+ * 같은 줄기세포에서 만든 두 오가노이드를 같은 날짜에 나란히 본다. 논문은 20, 60, 120일에 세포를 읽었고,
+ * CHD8 변이 쪽에서 억제성 뉴런이 먼저 늘고(60일) 흥분성 뉴런은 늦게 만들어졌다. 120일에는 자른 면의
+ * 넓이가 약 1.5배였다. 만들어지는 시기의 곡선과 세포 수는 이 방향에 맞춘 모의 데이터다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const GLIA = [58, 142, 128]
+  const EXC = [92, 126, 178]
+  const INH = [214, 106, 84]
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const TAU = Math.PI * 2
+
+  // 시각(초)과 배양 날짜
+  const DAYS = [[4.4, 0], [8, 20], [14.6, 60], [18.4, 60], [25.4, 120]]
+  const END = 32
+  function dayAt(time) {
+    if (time <= DAYS[0][0]) return 0
+    for (let i = 1; i < DAYS.length; i++) {
+      const [[a, p], [b, q]] = [DAYS[i - 1], DAYS[i]]
+      if (time <= b) return mix(p, q, (time - a) / (b - a))
+    }
+    return 120
+  }
+
+  // 만들어지는 양의 곡선: [가운데 날짜, 폭]. 모의 데이터.
+  const KINDS = [
+    { key: 'inh', color: INH, peaks: [[80, 20], [55, 19]] },
+    { key: 'exc', color: EXC, peaks: [[56, 21], [78, 20]] },
+  ]
+  const bell = (d, [mid, wide]) => Math.exp(-0.5 * ((d - mid) / wide) ** 2)
+  const total = (day, peak) => 1 / (1 + Math.exp((-1.7 * (day - peak[0])) / peak[1]))
+
+  // 두 오가노이드의 자른 면
+  const FULL = 78 // 비교 쪽의 120일 반지름
+  const SIDES = [
+    { seed: 3, count: 124, grow: 1 },
+    { seed: 14, count: 186, grow: Math.sqrt(1.5) },
+  ].map((side, n) => {
+    const random = seeded(side.seed)
+    const top = FULL * side.grow
+    const list = []
+    for (let tries = 0; tries < 20000 && list.length < side.count; tries++) {
+      const q = random() * TAU
+      const r = top * mix(0.37, 0.94, Math.sqrt(random()))
+      const c = { x: (r * Math.cos(q)) / top, y: (r * Math.sin(q)) / top, q, order: random(), turn: random() }
+      if (list.some((o) => Math.hypot(o.x - c.x, o.y - c.y) * top < 8.4)) continue
+      list.push(c)
+    }
+    // 억제성과 흥분성 뉴런의 비율은 두 쪽에서 같게 둔다.
+    const sorted = [...list].sort((a, b) => a.turn - b.turn)
+    sorted.forEach((c, i) => {
+      const kind = i < list.length * 0.32 ? 0 : 1
+      const peak = KINDS[kind].peaks[n]
+      c.kind = kind
+      // 누적 곡선을 거꾸로 풀어 태어나는 날을 정한다.
+      const u = 0.02 + 0.93 * c.order
+      c.day = Math.min(117, peak[0] + (peak[1] / 1.7) * Math.log(u / (1 - u)))
+    })
+    return { ...side, top, list }
+  })
+  const radius = (n, day) => {
+    const base = mix(0.2, 1, phase(day, -25, 125))
+    return FULL * base * mix(1, SIDES[n].grow, phase(day, 45, 120))
+  }
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 608, at: [[90, 176], [256, 176]], k: 0.82, chart: [22, 366, 306], lane: 84, narrow, font }
+      : { W: 722, H: 478, at: [[196, 160], [526, 160]], k: 1, chart: [136, 326, 540], lane: 58, narrow, font }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 염색체 한 쌍과 CHD8의 자리. off이면 한 벌의 띠가 비어 있다. */
+  function pair(pen, x, y, k, off, fade) {
+    for (const s of [0, 1]) {
+      const px = x + (s ? 9 : -9) * k
+      const [w, h] = [9 * k, 40 * k]
+      pen.beginPath()
+      pen.roundRect(px - w / 2, y - h / 2, w, h, w / 2)
+      pen.fillStyle = 'rgb(206,214,215)'
+      pen.fill()
+      pen.fillStyle = 'rgb(206,214,215)'
+      const band = [px - w / 2, y - 9 * k, w, 9 * k]
+      if (off && s) {
+        pen.fillStyle = `rgba(255,255,255,${fade})`
+        pen.fillRect(...band)
+        pen.strokeStyle = rgba(INK, 0.75 * fade)
+        pen.lineWidth = 1.3
+        pen.setLineDash([2.4, 2])
+        pen.strokeRect(...band)
+        pen.setLineDash([])
+        if (fade < 1) {
+          pen.fillStyle = rgba([150, 112, 168], 1 - fade)
+          pen.fillRect(...band)
+        }
+      } else {
+        pen.fillStyle = rgba([150, 112, 168], 1)
+        pen.fillRect(...band)
+      }
+    }
+  }
+
+  function organoid(pen, n, time, day) {
+    const { at, k } = P
+    const R = radius(n, day)
+    pen.save()
+    pen.translate(...at[n])
+    pen.scale(k, k)
+    const shape = (r) => {
+      pen.beginPath()
+      for (let i = 0; i <= 72; i++) {
+        const a = (TAU * i) / 72
+        const d = r * (1 + 0.02 * Math.sin(2 * a + 1 + n) + 0.018 * Math.sin(3 * a + 2 * n))
+        pen[i ? 'lineTo' : 'moveTo'](d * Math.cos(a), d * Math.sin(a))
+      }
+      pen.closePath()
+    }
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = 9
+    pen.shadowOffsetY = 3
+    shape(R + 3)
+    pen.fillStyle = '#fff'
+    pen.fill()
+    pen.restore()
+    pen.strokeStyle = rgba(INK, 0.3)
+    pen.lineWidth = 1.2
+    pen.stroke()
+    // 빈 공간과 방사 글리아
+    const hole = R * 0.13
+    const cells = 22
+    // 처음에는 뭉친 줄기세포이고, 방사 글리아는 며칠 뒤에 나타난다
+    const early = 1 - phase(day, 6, 18)
+    if (early > 0) {
+      for (let i = 0; i < 60; i++) {
+        const [r, q] = [R * 0.92 * Math.sqrt((i + 0.5) / 60), i * 2.399963]
+        pen.fillStyle = rgba([150, 112, 168], 0.75 * early)
+        pen.beginPath()
+        pen.arc(r * Math.cos(q), r * Math.sin(q), R * 0.075, 0, TAU)
+        pen.fill()
+      }
+    }
+    pen.save()
+    pen.globalAlpha = 1 - early
+    for (let i = 0; i < cells; i++) {
+      const q = (TAU * i) / cells
+      const [cos, sin] = [Math.cos(q), Math.sin(q)]
+      const tip = R * 0.36
+      pen.strokeStyle = rgba(GLIA, 0.6)
+      pen.lineWidth = 1.2
+      pen.beginPath()
+      pen.moveTo(hole * cos, hole * sin)
+      pen.lineTo(tip * cos, tip * sin)
+      pen.stroke()
+      pen.fillStyle = rgba(GLIA, 1)
+      pen.beginPath()
+      const d = hole + (tip - hole) * (i % 2 ? 0.55 : 0.25)
+      pen.ellipse(d * cos, d * sin, Math.min(3.8, R * 0.09), Math.min(2, R * 0.05), q, 0, TAU)
+      pen.fill()
+    }
+    pen.fillStyle = '#e9eeee'
+    pen.beginPath()
+    pen.arc(0, 0, hole, 0, TAU)
+    pen.fill()
+    pen.strokeStyle = rgba(GLIA, 0.9)
+    pen.lineWidth = 1.4
+    pen.stroke()
+    pen.restore()
+    // 뉴런. 방사 글리아 곁에서 태어나 바깥으로 나간다.
+    for (const c of SIDES[n].list) {
+      const go = phase(day, c.day - 2, c.day + 9)
+      if (go <= 0) continue
+      const far = Math.hypot(c.x, c.y) * R
+      const d = mix(R * 0.3, far, go)
+      const size = 3.7 * Math.min(1, R / 60)
+      pen.fillStyle = rgba(KINDS[c.kind].color, clamp(go * 4))
+      pen.beginPath()
+      if (c.kind) {
+        // 흥분성 뉴런은 세모꼴
+        const [x, y] = [d * Math.cos(c.q), d * Math.sin(c.q)]
+        for (const [i, a] of [0, 2.2, -2.2].entries()) {
+          const s = size * (i ? 1.12 : 1.45)
+          pen[i ? 'lineTo' : 'moveTo'](x + s * Math.cos(c.q + a), y + s * Math.sin(c.q + a))
+        }
+        pen.closePath()
+      } else pen.arc(d * Math.cos(c.q), d * Math.sin(c.q), size, 0, TAU)
+      pen.fill()
+    }
+    pen.restore()
+  }
+
+  function mark(pen, x, y, kind) {
+    pen.fillStyle = rgba(KINDS[kind].color, 1)
+    pen.beginPath()
+    if (kind) {
+      pen.moveTo(x, y - 6)
+      pen.lineTo(x + 5, y + 3.6)
+      pen.lineTo(x - 5, y + 3.6)
+      pen.closePath()
+    } else pen.arc(x, y - 1, 4.6, 0, TAU)
+    pen.fill()
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, at, k, chart, lane, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const day = dayAt(time)
+    const names = [L('CHD8 두 벌이 작동', 'Two working copies of CHD8'), L('CHD8 한 벌만 작동', 'One working copy of CHD8')]
+    const off = phase(time, 1.4, 2.4)
+    for (const n of [0, 1]) {
+      organoid(pen, n, time, day)
+      const [x] = at[n]
+      if (narrow) {
+        pair(pen, x, 34, 0.86, n === 1, off)
+        text(pen, x, 72, n && off < 0.5 ? names[0] : names[n], 1, { size: L(13, 11) })
+      } else {
+        const px = n ? x + 122 : x - 122
+        pair(pen, px, 70, 1.05, n === 1, off)
+        text(pen, px, 106, 'CHD8', 1, { size: 11.5, color: [120, 84, 140] })
+        text(pen, x, 28, n && off < 0.5 ? names[0] : names[n], 1, { size: 14 })
+      }
+    }
+    // 날짜
+    const dx = narrow ? 175 : 361
+    const dy = narrow ? 296 : 158
+    text(pen, dx, dy, L(`${Math.round(day)}일`, `Day ${Math.round(day)}`), 1, { size: narrow ? 18 : 20 })
+    if (!narrow) text(pen, dx, dy + 18, L('배양한 날', 'in culture'), 0.8, { size: 11.5, weight: 400 })
+
+    // 만들어지는 시기
+    const [x0, y0, w] = chart
+    const X = (d) => x0 + (w * d) / 126
+    const base = y0 + lane * 2 + (narrow ? 30 : 8)
+    const seen = phase(time, 0.3, 1)
+    if (seen <= 0) return
+    // 논문이 세포를 읽은 날
+    for (const d of [20, 60, 120]) {
+      pen.fillStyle = rgba(INK, 0.14 * seen)
+      pen.fillRect(X(d) - 0.5, y0 - 12, 1, base - y0 + 12)
+      text(pen, X(d), base + 16, L(`${d}일`, `Day ${d}`), seen, { size: 11.5 })
+    }
+    KINDS.forEach((kind, i) => {
+      const floor = narrow ? y0 + lane * (i + 1) + 22 * i : y0 + lane * (i + 1) + 4 * i
+      const high = narrow ? 52 : 46
+      pen.fillStyle = rgba(INK, 0.3 * seen)
+      pen.fillRect(x0, floor, w, 1)
+      const name = i ? L('흥분성 뉴런', 'Excitatory') : L('억제성 뉴런', 'Inhibitory')
+      if (narrow) {
+        mark(pen, x0 + 6, floor - high - 17, i)
+        text(pen, x0 + 17, floor - high - 13, name, seen, { size: 12.5, align: 'left' })
+      } else {
+        mark(pen, 30, floor - 17, i)
+        text(pen, 42, floor - 13, name, seen, { size: 13, align: 'left' })
+      }
+      kind.peaks.forEach((peak, n) => {
+        const last = Math.min(day, 120)
+        if (last <= 0) return
+        pen.beginPath()
+        pen.moveTo(X(0), floor)
+        for (let d = 0; d <= last; d += 0.5) pen.lineTo(X(d), floor - high * bell(d, peak))
+        if (n) {
+          pen.lineTo(X(last), floor)
+          pen.closePath()
+          pen.fillStyle = rgba(kind.color, 0.5)
+          pen.fill()
+        } else {
+          pen.strokeStyle = rgba(INK, 0.72)
+          pen.lineWidth = 1.7
+          pen.setLineDash([5, 3.5])
+          pen.stroke()
+          pen.setLineDash([])
+        }
+      })
+      // 앞당겨지거나 늦춰진 방향
+      const show = phase(time, 26 + 0.7 * i, 26.8 + 0.7 * i)
+      if (show > 0) {
+        const [a, b] = [X(kind.peaks[0][0]), X(kind.peaks[1][0])]
+        const y = floor - high - 6
+        const end = mix(a, b, show)
+        const s = Math.sign(b - a)
+        pen.strokeStyle = rgba(INK, 0.85)
+        pen.fillStyle = rgba(INK, 0.85)
+        pen.lineWidth = 1.7
+        pen.beginPath()
+        pen.moveTo(a, y)
+        pen.lineTo(end - 5 * s, y)
+        pen.stroke()
+        pen.beginPath()
+        pen.moveTo(end, y)
+        pen.lineTo(end - 7 * s, y - 4)
+        pen.lineTo(end - 7 * s, y + 4)
+        pen.fill()
+        text(pen, b + 8 * s, y + 4, i ? L('더 늦게', 'Later') : L('더 일찍', 'Earlier'), show, { size: 12.5, align: s > 0 ? 'left' : 'right' })
+      }
+    })
+    // 지금 날짜
+    if (day > 0 && time < 26) {
+      pen.fillStyle = rgba(MARK, 0.95 * (1 - phase(time, 25.4, 26)))
+      pen.fillRect(X(day) - 1.5, y0 - 12, 3, base - y0 + 12)
+    }
+    // 곡선의 뜻
+    const ly = narrow ? 338 : 306
+    const lx = narrow ? 22 : 136
+    text(pen, lx, ly, L('뉴런이 만들어지는 양', 'Neurons being made'), seen, { size: 12, align: 'left' })
+    const [d1, d2] = narrow ? [L(150, 150), L(246, 248)] : [L(286, 296), L(410, 436)]
+    pen.strokeStyle = rgba(INK, 0.72 * seen)
+    pen.lineWidth = 1.7
+    pen.setLineDash([5, 3.5])
+    pen.beginPath()
+    pen.moveTo(d1, ly - 4)
+    pen.lineTo(d1 + 20, ly - 4)
+    pen.stroke()
+    pen.setLineDash([])
+    text(pen, d1 + 26, ly, L('두 벌 작동', narrow ? 'Two copies' : 'Two working copies'), seen, { size: 11.5, align: 'left', weight: 400 })
+    pen.fillStyle = rgba(INH, 0.5 * seen)
+    pen.fillRect(d2, ly - 10, 10, 11)
+    pen.fillStyle = rgba(EXC, 0.5 * seen)
+    pen.fillRect(d2 + 10, ly - 10, 10, 11)
+    text(pen, d2 + 26, ly, L('한 벌만 작동', narrow ? 'One copy' : 'One working copy'), seen, { size: 11.5, align: 'left', weight: 400 })
+    text(pen, narrow ? 328 : 676, narrow ? base + 34 : 306, L('모의 데이터', 'Simulated data'), seen * 0.8, { size: 11, weight: 400, align: 'right' })
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 608] : [722, 478]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 4.4) return L('사람은 CHD8 유전자를 두 벌 가진다. 오른쪽은 한 벌이 작동하지 않는 변이를 넣은 오가노이드다.', 'People carry two copies of the CHD8 gene. The organoid on the right has a variant that stops one copy from working.')
+      if (time < 9.5) return L('두 오가노이드를 같은 날짜에 자른 면으로 견준다. 가운데의 방사 글리아가 뉴런을 만든다.', 'Slices of the two organoids are compared on the same days. Radial glia at the center make the neurons.')
+      if (time < 18.4) return L('60일 무렵, 한 벌만 작동하는 쪽에서는 억제성 뉴런이 먼저 많아지고 흥분성 뉴런은 아직 적다.', 'Around day 60, the side with one working copy already has many inhibitory neurons and still few excitatory ones.')
+      if (time < 26) return L('시간이 지나면 흥분성 뉴런도 늘어난다. 120일에는 한 벌만 작동하는 쪽이 더 크다.', 'Later, excitatory neurons increase as well. By day 120, the side with one working copy is larger.')
+      return L('두 쪽 모두 같은 종류의 뉴런을 만들지만 만드는 시기가 다르다(Villa et al. 2022). 곡선과 세포 수는 모의 데이터다.', 'Both make the same kinds of neurons, at different times (Villa et al. 2022). The curves and cell counts are simulated.')
+    },
+    alt: ({ L }) =>
+      L(
+        'CHD8 두 벌이 작동하는 오가노이드와 한 벌만 작동하는 오가노이드의 비교. 한 벌만 작동하면 억제성 뉴런이 더 일찍, 흥분성 뉴런이 더 늦게 만들어지고 120일에 크기가 더 크다.',
+        'An organoid with two working copies of CHD8 beside one with a single working copy. With one copy, inhibitory neurons are made earlier and excitatory neurons later, and the organoid is larger at day 120.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>피부 세포가 뇌 오가노이드로 자라는 과정</title>
+</head>
+<body>
+<noscript><img src="skin-to-organoid.png" alt="피부 세포, 유도만능줄기세포, 뭉친 세포와 뇌 오가노이드의 단면. 오가노이드는 렌즈콩만 한 조직이다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 30장. 피부 세포에서 유도만능줄기세포를 거쳐 뇌 오가노이드까지.
+ *
+ * 네 전사 인자를 넣은 피부 세포 가운데 하나가 둥근 줄기세포로 되돌아가 나뉘고, 줄기세포가 공처럼 뭉치고,
+ * 그 덩어리가 자라며 빈 공간 둘레의 방사 글리아에서 뉴런이 바깥으로 나간다.
+ * 길이는 실제 크기에 맞춘다. 피부 세포 약 0.1 mm, 뭉친 세포 약 0.4 mm(Lancaster and Knoblich 2014의 0.35~0.6 mm),
+ * 오가노이드 3.5 mm(3~4 mm까지 자란다, Qian et al. 2020). 오가노이드 단면의 세포만 크게 그린다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const GLIA = [58, 142, 128]
+  const NEURON = [92, 126, 178]
+  const NUCLEUS = [146, 166, 200]
+  const STEM = [150, 112, 168]
+  const FACTORS = [
+    ['OCT4', [214, 106, 84]],
+    ['SOX2', [92, 126, 178]],
+    ['KLF4', [214, 150, 20]],
+    ['c-Myc', [58, 142, 128]],
+  ]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const TAU = Math.PI * 2
+
+  // 시각(초)
+  const FLY = 3.6 // 네 인자가 세포로 들어간다
+  const ROUND = 5.6 // 세포 하나가 둥글어진다
+  const DIVIDE = 6.8
+  const BALL = 12
+  const SHRINK = 15.6 // 화면을 넓혀 밀리미터 크기로 본다
+  const GROW = 17
+  const REAL = 26.4
+  const END = 32
+
+  const MM = 86 // 오가노이드 단면에서 1 mm의 길이
+  const BODY = 150 // 다 자란 오가노이드의 반지름(3.5 mm)
+
+  // 배양 접시의 피부 세포
+  const skin = (() => {
+    const random = seeded(12)
+    const list = [{ x: 4, y: 2, a: 0.5, l: 44, w: 8.5 }]
+    for (let tries = 0; tries < 4000 && list.length < 27; tries++) {
+      const r = 172 * Math.sqrt(random())
+      const q = random() * TAU
+      const c = { x: r * Math.cos(q), y: r * Math.sin(q), a: 0.5 + 1.1 * (random() - 0.5), l: 36 + 14 * random(), w: 7 + 3 * random() }
+      if (list.every((o) => {
+        const dx = c.x - o.x
+        const dy = c.y - o.y
+        const along = dx * Math.cos(o.a) + dy * Math.sin(o.a)
+        const across = -dx * Math.sin(o.a) + dy * Math.cos(o.a)
+        return Math.hypot(along / 1.9, across) > 26
+      })) list.push(c)
+    }
+    list.forEach((c) => {
+      c.bend = 9 * (random() - 0.5)
+      c.order = random()
+    })
+    return list
+  })()
+
+  // 줄기세포. 중심에서 바깥으로 촘촘히 자리 잡고, 새 세포는 이미 있는 세포에서 갈라져 나온다.
+  const STEMS = 400
+  const stems = Array.from({ length: STEMS }, (_, i) => {
+    const r = 7 * Math.sqrt(i + 0.35)
+    const q = i * 2.399963
+    return { x: r * Math.cos(q), y: r * Math.sin(q), tilt: (i * 1.7) % 3 }
+  })
+  stems.forEach((c, i) => {
+    let best = 0
+    let near = 1e9
+    for (let k = 0; k < Math.ceil(i / 2); k++) {
+      const d = Math.hypot(stems[k].x - c.x, stems[k].y - c.y)
+      if (d < near) [near, best] = [d, k]
+    }
+    c.from = stems[best]
+    c.born = i < 120 ? DIVIDE + 0.55 * Math.log2(i + 1) : BALL + 0.2 + 1.7 * ((i - 120) / (STEMS - 120))
+  })
+
+  // 오가노이드 단면
+  const edge = (a) => 1 + 0.035 * Math.sin(2 * a + 0.7) + 0.03 * Math.sin(3 * a + 2.1) + 0.018 * Math.sin(5 * a + 4)
+  const rosettes = (() => {
+    const random = seeded(41)
+    return [
+      { x: -62, y: -38, a: 19, k: 25 },
+      { x: 42, y: -68, a: 15, k: 21 },
+      { x: 66, y: 38, a: 18, k: 24 },
+      { x: -28, y: 70, a: 15, k: 21 },
+    ].map((r, n) => ({
+      ...r,
+      squash: 0.82 + 0.1 * random(),
+      turn: random() * 3,
+      start: GROW + 1.2 + 0.25 * n,
+      glia: Array.from({ length: r.k }, (_, i) => ({ q: (TAU * i) / r.k, base: 5 + 7 * (i % 2) + 2 * random(), long: 25 + 4 * random() })),
+      young: Array.from({ length: 30 }, (_, i) => ({ q: (TAU * ((i * 7) % 30)) / 30 + 0.12 * (random() - 0.5), to: r.a + 26 + 9 * random(), born: GROW + 3 + 5 * random() })),
+    }))
+  })()
+  const outer = (() => {
+    const random = seeded(77)
+    const list = []
+    for (let tries = 0; tries < 6000 && list.length < 120; tries++) {
+      const q = random() * TAU
+      const r = BODY * edge(q) * (0.76 + 0.19 * Math.sqrt(random()))
+      const c = { x: r * Math.cos(q), y: r * Math.sin(q), size: 3.1 + 0.7 * random(), tilt: q }
+      if (rosettes.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < o.a + 38)) continue
+      if (list.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 9)) continue
+      const home = [...rosettes].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
+      const away = Math.atan2(c.y - home.y, c.x - home.x)
+      c.sx = home.x + (home.a + 10) * Math.cos(away)
+      c.sy = home.y + (home.a + 10) * Math.sin(away)
+      c.born = GROW + 3.4 + 5 * random()
+      list.push(c)
+    }
+    // 빈 공간 사이의 안쪽
+    for (let tries = 0; tries < 6000 && list.length < 158; tries++) {
+      const q = random() * TAU
+      const r = BODY * 0.7 * Math.sqrt(random())
+      const c = { x: r * Math.cos(q), y: r * Math.sin(q), size: 3.1 + 0.7 * random(), tilt: q, born: GROW + 4 + 5 * random() }
+      if (rosettes.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < o.a + 36)) continue
+      if (list.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 10)) continue
+      const home = [...rosettes].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
+      const away = Math.atan2(c.y - home.y, c.x - home.x)
+      c.sx = home.x + (home.a + 10) * Math.cos(away)
+      c.sy = home.y + (home.a + 10) * Math.sin(away)
+      list.push(c)
+    }
+    return list
+  })()
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow
+      ? { W: 350, H: 612, cx: 175, cy: 164, k: 0.84, r: 154, slots: [[60, 384], [175, 384], [290, 384]], slot: 36, side: [22, 452], real: [30, 550], unit: 9.5, narrow, font }
+      : { W: 722, H: 440, cx: 366, cy: 220, k: 1.12, r: 206, slots: [[74, 66], [74, 206], [74, 346]], slot: 48, side: [596, 46], real: [598, 372], unit: 10.5, narrow, font }
+  }
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  function disc(pen, x, y, r, fill) {
+    pen.fillStyle = fill
+    pen.beginPath()
+    pen.arc(x, y, r, 0, TAU)
+    pen.fill()
+  }
+  function oval(pen, x, y, rx, ry, turn, fill) {
+    pen.fillStyle = fill
+    pen.beginPath()
+    pen.ellipse(x, y, rx, ry, turn, 0, TAU)
+    pen.fill()
+  }
+  /** 세포 위에 놓는 글자의 흰 바탕 */
+  function plate(pen, x, y, w, h, alpha) {
+    pen.fillStyle = `rgba(255,255,255,${0.88 * alpha})`
+    pen.beginPath()
+    pen.roundRect(x - w / 2, y - h / 2, w, h, 5)
+    pen.fill()
+  }
+  /** 길이 막대 */
+  function rule(pen, x, y, length, str, alpha) {
+    if (alpha <= 0) return
+    plate(pen, x, y - 8, 52, 24, alpha)
+    pen.fillStyle = rgba(INK, 0.75 * alpha)
+    pen.fillRect(x - length / 2, y, length, 2.4)
+    text(pen, x, y - 6, str, alpha, { size: 11.5 })
+  }
+
+  /** 납작하고 길쭉한 피부 세포. round가 1이면 둥근 줄기세포가 된다. */
+  function skinCell(pen, c, round, alpha) {
+    const l = mix(c.l, 7, round)
+    const w = mix(c.w, 7, round)
+    const b = c.bend * (1 - round)
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(c.x, c.y)
+    pen.rotate(c.a)
+    pen.beginPath()
+    pen.moveTo(-l, b)
+    pen.bezierCurveTo(mix(-l * 0.4, -l, round), -w * 0.9 - b * 0.3, mix(-w, -w * 0.6, round), -w * 1.15, 0, -w)
+    pen.bezierCurveTo(mix(w, w * 0.6, round), -w * 1.15, mix(l * 0.4, l, round), -w * 0.9 + b * 0.3, l, -b)
+    pen.bezierCurveTo(mix(l * 0.4, l, round), w * 0.9 + b * 0.3, mix(w, w * 0.6, round), w * 1.15, 0, w)
+    pen.bezierCurveTo(mix(-w, -w * 0.6, round), w * 1.15, mix(-l * 0.4, -l, round), w * 0.9 - b * 0.3, -l, b)
+    pen.closePath()
+    pen.fillStyle = `rgb(${mix(243, 233, round)},${mix(226, 224, round)},${mix(210, 238, round)})`
+    pen.fill()
+    pen.strokeStyle = rgba(round > 0.5 ? STEM : [150, 116, 92], 0.75)
+    pen.lineWidth = 1
+    pen.stroke()
+    oval(pen, 0, 0, mix(8, 4.6, round), mix(5, 4.6, round), 0, rgba(round > 0.5 ? STEM : NUCLEUS, 0.95))
+    pen.restore()
+  }
+
+  function stemCells(pen, time, limit = STEMS) {
+    for (let i = 0; i < limit; i++) {
+      const c = stems[i]
+      const g = i ? phase(time, c.born, c.born + 0.7) : 1
+      if (g <= 0) continue
+      const x = mix(c.from.x, c.x, g)
+      const y = mix(c.from.y, c.y, g)
+      disc(pen, x, y, 6.5, 'rgb(233,224,238)')
+      pen.strokeStyle = rgba(STEM, 0.7)
+      pen.lineWidth = 0.9
+      pen.stroke()
+      disc(pen, x, y, 4.1, rgba(STEM, 0.92))
+    }
+  }
+
+  function outline(pen, r) {
+    pen.beginPath()
+    for (let i = 0; i <= 90; i++) {
+      const a = (TAU * i) / 90
+      const d = r * edge(a)
+      pen[i ? 'lineTo' : 'moveTo'](d * Math.cos(a), d * Math.sin(a))
+    }
+    pen.closePath()
+  }
+
+  /** 자라는 오가노이드의 단면. grown은 다 자란 크기에 대한 비율이다. */
+  function organoid(pen, time) {
+    const grown = mix(0.125, 1, phase(time, GROW, GROW + 6))
+    outline(pen, BODY * grown)
+    const seen = phase(time, GROW, GROW + 1)
+    pen.fillStyle = `rgb(${mix(214, 241, seen)},${mix(200, 243, seen)},${mix(224, 240, seen)})`
+    pen.fill()
+    pen.strokeStyle = rgba(INK, 0.38)
+    pen.lineWidth = 1.4
+    pen.stroke()
+    pen.save()
+    pen.scale(grown, grown)
+    for (const r of rosettes) {
+      const come = phase(time, r.start, r.start + 1.6)
+      if (come <= 0) continue
+      pen.save()
+      pen.globalAlpha *= come
+      pen.translate(r.x, r.y)
+      pen.rotate(r.turn)
+      pen.scale(1, r.squash)
+      for (const g of r.glia) {
+        const [cos, sin] = [Math.cos(g.q), Math.sin(g.q)]
+        pen.strokeStyle = rgba(GLIA, 0.6)
+        pen.lineWidth = 1.3
+        pen.beginPath()
+        pen.moveTo(r.a * cos, r.a * sin)
+        pen.lineTo((r.a + g.long * come) * cos, (r.a + g.long * come) * sin)
+        pen.stroke()
+        oval(pen, (r.a + g.base) * cos, (r.a + g.base) * sin, 4.3, 2.3, g.q, rgba(GLIA, 1))
+      }
+      oval(pen, 0, 0, r.a, r.a, 0, '#fff')
+      pen.strokeStyle = rgba(GLIA, 0.9)
+      pen.lineWidth = 1.6
+      pen.stroke()
+      for (const n of r.young) {
+        const go = phase(time, n.born, n.born + 2.2)
+        if (go <= 0) continue
+        const d = mix(r.a + 10, n.to, go)
+        oval(pen, d * Math.cos(n.q), d * Math.sin(n.q), 3.4, 2.9, n.q, rgba(NEURON, clamp(go * 4)))
+      }
+      pen.restore()
+    }
+    for (const n of outer) {
+      const go = phase(time, n.born, n.born + 2.6)
+      if (go <= 0) continue
+      oval(pen, mix(n.sx, n.x, go), mix(n.sy, n.y, go), n.size + 0.4, n.size - 0.3, n.tilt, rgba(NEURON, clamp(go * 4)))
+    }
+    pen.restore()
+  }
+
+  /** 현미경으로 본 둥근 시야 */
+  function lens(pen, x, y, r, draw, zoom) {
+    pen.save()
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.22)'
+    pen.shadowBlur = 10
+    pen.shadowOffsetY = 3
+    disc(pen, x, y, r, '#fff')
+    pen.restore()
+    pen.beginPath()
+    pen.arc(x, y, r, 0, TAU)
+    pen.clip()
+    pen.translate(x, y)
+    pen.scale(zoom, zoom)
+    draw()
+    pen.restore()
+  }
+
+  function skinView(pen, time) {
+    skin.forEach((c, i) => {
+      if (!i) return
+      const gone = phase(time, 8.6 + 1.4 * c.order, 9.8 + 1.4 * c.order)
+      const push = phase(time, 7.4, 10.4)
+      const far = Math.hypot(c.x, c.y)
+      const shift = push * Math.max(0, 96 - far)
+      skinCell(pen, { ...c, x: c.x + (shift * c.x) / far, y: c.y + (shift * c.y) / far }, 0, 1 - gone)
+    })
+    const hero = phase(time, ROUND, ROUND + 1.1)
+    if (time < DIVIDE) skinCell(pen, skin[0], hero, 1)
+    else {
+      pen.save()
+      const settle = phase(time, DIVIDE, DIVIDE + 2)
+      pen.translate(mix(skin[0].x - stems[0].x, 0, settle), mix(skin[0].y - stems[0].y, 0, settle))
+      stemCells(pen, time)
+      pen.restore()
+    }
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, cx, cy, k, r, slots, slot, side, real, unit, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+
+    // 큰 시야
+    const out = mix(1, 0.44, phase(time, BALL, BALL + 2.4))
+    const far = mix(out, 0.125 * BODY / 140, phase(time, SHRINK, GROW))
+    const body = phase(time, GROW - 0.25, GROW)
+    lens(pen, cx, cy, r, () => {
+      if (body < 1) {
+        pen.save()
+        pen.scale(far, far)
+        skinView(pen, time)
+        pen.restore()
+      }
+      if (body > 0) {
+        pen.globalAlpha = body
+        pen.translate(0, -7)
+        pen.scale(0.94, 0.94)
+        organoid(pen, time)
+      }
+    }, k)
+
+    // 지나온 단계
+    const past = [
+      { at: 5.4, name: L('피부 세포', 'Skin cells'), draw: () => skinView(pen, 0), zoom: 1 },
+      { at: 11, name: L('유도만능줄기세포', 'Stem cells (iPSCs)'), draw: () => stemCells(pen, 11.6, 120), zoom: 1.35 },
+      { at: 14.6, name: L('뭉친 세포', 'Cell aggregate'), draw: () => stemCells(pen, 15, STEMS), zoom: 0.78 },
+    ]
+    past.forEach((p, i) => {
+      const go = phase(time, p.at, p.at + 1.1)
+      if (go <= 0) return
+      const size = mix(r * 0.9, slot, go)
+      pen.save()
+      pen.globalAlpha = clamp(go * 2.5)
+      lens(pen, mix(cx, slots[i][0], go), mix(cy, slots[i][1], go), size, p.draw, (size / 180) * p.zoom)
+      pen.restore()
+      text(pen, slots[i][0], slots[i][1] + slot + 18, p.name, phase(time, p.at + 0.8, p.at + 1.3), { size: narrow ? 11.5 : 12.5 })
+    })
+
+    // 큰 시야의 이름과 길이 막대
+    const nameY = cy - r + (narrow ? 26 : 32)
+    const show = (from, to) => phase(time, from, from + 0.5) * (1 - phase(time, to - 0.4, to))
+    const title = { size: narrow ? 13 : 14 }
+    plate(pen, cx, nameY - 5, 92, 24, show(0, 5.2))
+    text(pen, cx, nameY, L('피부 세포', 'Skin cells'), show(0, 5.2), title)
+    text(pen, cx, nameY, L('유도만능줄기세포', 'Induced pluripotent stem cells'), show(8, BALL), title)
+    text(pen, cx, nameY, L('뭉친 세포', 'Cell aggregate'), show(BALL + 0.8, SHRINK), title)
+    const barY = cy + r - (narrow ? 32 : 40)
+    rule(pen, cx, barY, 80 * k, L('0.1 mm', '0.1 mm'), show(0.2, BALL))
+    rule(pen, cx, barY, 80 * k * 5 * 0.44, L('0.5 mm', '0.5 mm'), show(BALL + 2.2, SHRINK + 0.2))
+    rule(pen, cx, cy + r - (narrow ? 11 : 15), MM * k * 0.94, '1 mm', phase(time, GROW, GROW + 0.6))
+
+    // 네 전사 인자
+    FACTORS.forEach(([name, color], n) => {
+      const [fx, fy] = narrow ? [48 + 85 * n, 366] : [side[0] + 12, side[1] + 60 + 44 * n]
+      const alpha = show(2.1 + 0.12 * n, 7)
+      if (alpha > 0) {
+        pen.save()
+        pen.globalAlpha = alpha
+        factor(pen, fx, fy, 9, color, n)
+        pen.restore()
+        text(pen, narrow ? fx : fx + 19, narrow ? fy + 26 : fy + 5, name, alpha, { align: narrow ? 'center' : 'left', size: 13 })
+      }
+      skin.forEach((c, i) => {
+        const start = FLY + 0.9 * c.order * (i ? 1 : 0.2) + 0.1 * n
+        const go = phase(time, start, start + 1)
+        const fade = 1 - phase(time, 5.6, 6.6)
+        if (go <= 0 || fade <= 0) return
+        const tx = cx + k * (c.x + 3.4 * (n % 2 ? 1 : -1))
+        const ty = cy + k * (c.y + 2.6 * (n > 1 ? 1 : -1))
+        if (Math.hypot(tx - cx, ty - cy) > r - 6) return
+        pen.save()
+        pen.globalAlpha = fade * clamp(go * 5)
+        factor(pen, mix(fx, tx, go), mix(fy, ty, go), mix(5, 2.9, go), color, n)
+        pen.restore()
+      })
+    })
+    if (!narrow) text(pen, side[0], side[1] + 26, L('네 전사 인자', 'Four factors'), show(2, 7), { align: 'left', size: 13 })
+    else text(pen, 175, 424, L('네 전사 인자', 'Four transcription factors'), show(2, 7), { size: 12.5 })
+
+    // 단면의 이름표
+    const legend = phase(time, GROW + 2.2, GROW + 2.8)
+    if (legend > 0) {
+      const rows = [
+        [L('뇌실을 닮은', 'Ventricle-like'), L('빈 공간', 'space'), GROW + 2.2],
+        [L('방사 글리아', 'Radial glia'), L('뉴런을 만드는 세포', 'make neurons'), GROW + 2.9],
+        [L('뉴런', 'Neurons'), L('바깥으로 나간다', 'move outward'), GROW + 4.4],
+      ]
+      rows.forEach(([a, b, at], n) => {
+        const alpha = phase(time, at, at + 0.6)
+        const x = narrow ? side[0] + 108 * n : side[0]
+        const y = narrow ? side[1] + 18 : side[1] + 18 + 62 * n
+        pen.save()
+        pen.globalAlpha = alpha
+        if (n === 0) {
+          disc(pen, x + 7, y, 7, '#fff')
+          pen.strokeStyle = rgba(GLIA, 0.9)
+          pen.lineWidth = 1.8
+          pen.stroke()
+        } else if (n === 1) {
+          pen.strokeStyle = rgba(GLIA, 0.7)
+          pen.lineWidth = 1.6
+          pen.beginPath()
+          pen.moveTo(x + 7, y + 9)
+          pen.lineTo(x + 7, y - 12)
+          pen.stroke()
+          oval(pen, x + 7, y + 3, 3, 5.4, 0, rgba(GLIA, 1))
+        } else oval(pen, x + 7, y, 5, 4.4, 0.4, rgba(NEURON, 1))
+        pen.restore()
+        text(pen, x + 20, y - 1, a, alpha, { align: 'left', size: 12.5 })
+        text(pen, x + 20, y + 14, b, alpha * 0.8, { align: 'left', size: 11, weight: 400 })
+      })
+    }
+
+    // 실제 크기를 렌즈콩과 견준다
+    const alpha = phase(time, REAL, REAL + 0.8)
+    if (alpha > 0) {
+      const [x, y] = real
+      pen.save()
+      pen.globalAlpha = alpha
+      const base = narrow ? y + 26 : y
+      pen.fillStyle = rgba(INK, 0.6)
+      const long = narrow ? 12 : 10
+      pen.fillRect(x, base, unit * long, 1.4)
+      for (let i = 0; i <= long; i++) pen.fillRect(x + unit * i - 0.5, base, 1, i % 5 ? 4 : 8)
+      const lx = x + unit * 2.6
+      const oy = base - 4 - unit * 2.5
+      // 렌즈콩: 지름 5 mm
+      const shade = pen.createRadialGradient(lx - 6, oy - 7, 3, lx, oy, unit * 2.6)
+      shade.addColorStop(0, 'rgb(188,170,118)')
+      shade.addColorStop(1, 'rgb(142,122,74)')
+      disc(pen, lx, oy, unit * 2.5, shade)
+      // 오가노이드: 지름 3.5 mm
+      pen.save()
+      pen.translate(x + unit * 7.6, base - 4 - unit * 1.75)
+      outline(pen, unit * 1.75)
+      pen.fillStyle = 'rgb(250,246,238)'
+      pen.fill()
+      pen.strokeStyle = rgba(INK, 0.5)
+      pen.lineWidth = 1.1
+      pen.stroke()
+      pen.restore()
+      pen.restore()
+      text(pen, lx, base - 11 - unit * 5, L('렌즈콩', 'Lentil'), alpha, { size: 11.5 })
+      text(pen, x + unit * (narrow ? 7.9 : 7.8), base - 11 - unit * 3.5, L('오가노이드', 'Organoid'), alpha, { size: 11.5 })
+      if (narrow) {
+        text(pen, x + unit * 13.6, base - 22, L('실제 크기는', 'Real size:'), alpha, { align: 'left', size: 12.5 })
+        text(pen, x + unit * 13.6, base - 4, L('3~4 mm', '3 to 4 mm'), alpha, { align: 'left', size: 15 })
+        text(pen, x + unit * 13.6 , base + 14, L('눈금 한 칸 1 mm', 'Each tick is 1 mm'), alpha * 0.8, { align: 'left', size: 11, weight: 400 })
+      } else {
+        text(pen, x, base - 88, L('실제 크기 비교', 'Real size'), alpha, { align: 'left', size: 13 })
+        text(pen, x, base + 24, L('눈금 한 칸 1 mm', 'Each tick is 1 mm'), alpha * 0.8, { align: 'left', size: 11, weight: 400 })
+      }
+    }
+  }
+
+  /** 전사 인자 단백질. 인자마다 모양이 다르다. */
+  function factor(pen, x, y, r, color, n) {
+    pen.beginPath()
+    for (let i = 0; i <= 24; i++) {
+      const a = (TAU * i) / 24
+      const d = r * (1 + 0.2 * Math.cos((n + 2) * a + n))
+      pen[i ? 'lineTo' : 'moveTo'](x + d * Math.cos(a), y + d * Math.sin(a))
+    }
+    pen.closePath()
+    pen.fillStyle = rgba(color, 1)
+    pen.fill()
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 612] : [722, 440]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < 2) return L('사람에게서 얻은 피부 세포를 접시에서 기른다.', 'Skin cells from a person are grown in a dish.')
+      if (time < ROUND) return L('세포에 네 가지 전사 인자를 넣는다. 전사 인자는 어떤 유전자를 켤지 정하는 단백질이다.', 'Four transcription factors are added to the cells. These proteins set which genes are switched on.')
+      if (time < BALL) return L('일부 세포가 어떤 세포로도 자랄 수 있는 줄기세포로 되돌아간다. 이 세포가 나뉘어 무리를 이룬다.', 'Some cells return to a stem cell state, able to become many cell types. They divide and form a colony.')
+      if (time < GROW) return L('줄기세포를 배양액에 띄워 기르면 서로 뭉쳐 공 모양이 된다.', 'When the stem cells are grown floating in liquid, they gather into a ball.')
+      if (time < GROW + 4) return L('뇌 세포로 자라도록 이끌면 몇 주에 걸쳐 커진다. 잘라서 보면 빈 공간 둘레에 방사 글리아가 늘어선다.', 'Guided toward brain cells, the ball grows over several weeks. In a slice, radial glia line up around hollow spaces.')
+      if (time < REAL) return L('방사 글리아가 만든 뉴런이 바깥으로 나가 자리를 잡는다. 태아의 뇌에서 피질이 생길 때와 비슷한 순서다.', 'Neurons made by the radial glia move outward and settle, in an order similar to early cortex formation before birth.')
+      return L('다 자란 오가노이드는 렌즈콩만 한 조직이다. 뇌 발달의 초기 일부를 보여 줄 뿐 완성된 뇌가 아니다. 단면의 세포는 크게 그렸다.', 'A grown organoid is a piece of tissue about the size of a lentil. It shows part of early development and is not a complete brain. Cells in the slice are drawn enlarged.')
+    },
+    alt: ({ L }) =>
+      L(
+        '피부 세포가 유도만능줄기세포로 되돌아가고, 뭉친 세포를 거쳐 뇌 오가노이드로 자란다. 단면에는 빈 공간 둘레의 방사 글리아와 바깥으로 나간 뉴런이 보인다. 크기는 3~4 mm로 렌즈콩만 하다.',
+        'Skin cells return to induced pluripotent stem cells, gather into a ball and grow into a brain organoid. A slice shows radial glia around hollow spaces and neurons that moved outward. It is 3 to 4 mm wide, about the size of a lentil.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>

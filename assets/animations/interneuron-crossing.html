@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>어셈블로이드에서 억제성 뉴런이 건너가는 과정</title>
+</head>
+<body>
+<noscript><img src="interneuron-crossing.png" alt="맞붙은 두 오가노이드. 배쪽에서 태어난 억제성 뉴런이 등쪽으로 건너가 흥분성 뉴런 사이에 자리를 잡는다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 30장. 전뇌 배쪽과 등쪽을 본뜬 두 오가노이드를 붙인 어셈블로이드.
+ *
+ * 나란히 둔 두 오가노이드는 사흘쯤이면 붙고, 배쪽에서 태어난 억제성 뉴런이 등쪽으로 건너간다.
+ * 반대쪽으로 가는 세포는 드물다. 세포는 돌기를 앞으로 뻗고, 몸통의 앞쪽이 부푼 뒤 핵이 뛰듯 옮겨 가고,
+ * 한동안 멈춘다(Birey et al. 2017). 세포의 수, 자리와 멈추는 시간은 모의로 정한다.
+ * 길이 방향은 u, 폭 방향은 v로 두고 좁은 화면에서는 세로로 세운다.
+ */
+(() => {
+  const { clamp, mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const BORN = [214, 106, 84] // 억제성 뉴런
+  const HOST = [92, 126, 178] // 흥분성 뉴런
+  const MARK = [255, 205, 72]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const TAU = Math.PI * 2
+
+  // 시각(초)
+  const MEET = [2.6, 5.2]
+  const ZOOM = [8.2, 9.6]
+  const BACK = [18.4, 20]
+  const END = 32
+
+  const R = 135
+  const HALF = 121 // 붙은 뒤 두 중심 사이 거리의 절반
+  const edge = (a, k) => 1 + 0.022 * Math.sin(2 * a + k) + 0.02 * Math.sin(3 * a + 2 * k) + 0.012 * Math.sin(5 * a)
+
+  const MM = 90 // 1 mm의 길이. 오가노이드의 지름은 3 mm이다
+
+  const scatter = (seed, count, low, high, gap, skip = () => false) => {
+    const random = seeded(seed)
+    const list = []
+    for (let tries = 0; tries < 9000 && list.length < count; tries++) {
+      const q = random() * TAU
+      const r = R * mix(low, high, Math.sqrt(random()))
+      const c = { u: r * Math.cos(q), v: r * Math.sin(q), tilt: q, size: 0.92 + 0.16 * random(), pick: random() }
+      if (skip(c) || list.some((o) => Math.hypot(o.u - c.u, o.v - c.v) < gap)) continue
+      list.push(c)
+    }
+    return list
+  }
+  const hosts = scatter(5, 92, 0.16, 0.93, 17)
+  let homes = scatter(9, 112, 0.1, 0.92, 15)
+
+  // 건너가는 세포
+  let movers = (() => {
+    const random = seeded(23)
+    const goals = scatter(31, 200, 0.35, 0.94, 13, (c) => hosts.some((o) => Math.hypot(o.u - c.u, o.v - c.v) < 10.5) || c.u < -70)
+    const pool = homes.filter((h) => h.u > -62).sort((a, b) => a.pick - b.pick).slice(0, 40)
+    return pool.map((h, i) => {
+      h.mover = true
+      const best = [...goals].sort((a, b) => Math.abs(a.v - h.v * 1.15) - 26 * a.pick + 0.06 * Math.hypot(a.u, a.v) * -1 - (Math.abs(b.v - h.v * 1.15) - 26 * b.pick + 0.06 * Math.hypot(b.u, b.v) * -1))[0]
+      goals.splice(goals.indexOf(best), 1)
+      const seam = clamp(0.5 + (0.5 * (h.v + best.v)) / 90) * 90 - 45
+      return { from: h, to: best, seam, size: h.size, i, start: 0, beat: 1.1 + 0.2 * random(), steps: 8 + Math.floor(2 * random()), late: random() }
+    })
+  })()
+  // 가까이에서 볼 세포는 가운데를 지난다.
+  const hero = movers.reduce((a, b) => (Math.abs(b.from.v) + 0.3 * Math.abs(b.to.v) < Math.abs(a.from.v) + 0.3 * Math.abs(a.to.v) ? b : a))
+  // 가까이 볼 때 겹치지 않도록 그 길 가까이에 있던 세포를 뺀다.
+  const lane = Array.from({ length: 21 }, (_, i) => track(hero, i / 20))
+  const clear = (h, room) => lane.every((p) => Math.hypot(p.u - (h.u - HALF), p.v - h.v) > room)
+  movers = movers.filter((m) => m === hero || clear(m.from, 13))
+  homes = homes.filter((h) => h === hero.from || movers.some((m) => m.from === h) || (!h.mover && clear(h, 13)))
+  for (const m of movers) {
+    // 이동 주기: [시작, 길이]
+    if (m === hero) m.beats = [[9.8, 3], [12.8, 2.7], [15.5, 2.7], [19, 1.5], [20.5, 1.5], [22, 1.5], [23.5, 1.5]]
+    else {
+      // 가까이 보는 동안 그 길을 가로지르는 세포는 나중에 떠난다
+      const crosses = Array.from({ length: 21 }, (_, i) => track(m, i / 20)).some((p) => lane.some((o) => o.u < 40 && Math.hypot(p.u - o.u, p.v - o.v) < 15))
+      const start = crosses ? 17.8 + 1.6 * m.late : 6.2 + 11 * m.late
+      m.beats = Array.from({ length: m.steps }, (_, k) => [start + k * m.beat, m.beat])
+    }
+  }
+
+  /** 세포의 위치와 모습: 지나온 길의 비율, 뻗은 돌기의 비율, 부푼 정도 */
+  function gait(m, time) {
+    const n = m.beats.length
+    let done = 0
+    let reach = 0
+    let swell = 0
+    m.beats.forEach(([at, long], k) => {
+      const u = (time - at) / long
+      if (u <= 0) return
+      const jump = phase(u, 0.5, 0.72)
+      done += jump / n
+      if (u < 1) {
+        reach = phase(u, 0, 0.42) * (1 - jump)
+        swell = phase(u, 0.36, 0.5) * (1 - phase(u, 0.6, 0.74))
+      }
+    })
+    const last = m.beats[n - 1]
+    const active = phase(time, m.beats[0][0] - 0.7, m.beats[0][0]) * (1 - phase(time, last[0] + last[1] * 0.75, last[0] + last[1] + 0.8))
+    return { done, reach, swell, active, settled: phase(time, last[0] + last[1], last[0] + last[1] + 1.2) }
+  }
+  /** 길 위의 점. 이음매를 지나는 완만한 곡선이다. */
+  function track(m, s) {
+    const a = [-HALF + m.from.u, m.from.v]
+    const b = [HALF + m.to.u, m.to.v]
+    const c = [0, m.seam]
+    const at = [0, 1].map((i) => (1 - s) ** 2 * a[i] + 2 * s * (1 - s) * c[i] + s * s * b[i])
+    const slope = [0, 1].map((i) => 2 * (1 - s) * (c[i] - a[i]) + 2 * s * (b[i] - c[i]))
+    const long = Math.hypot(...slope) || 1
+    return { u: at[0], v: at[1], du: slope[0] / long, dv: slope[1] / long, long }
+  }
+
+  let P
+  function setup({ narrow, font }) {
+    P = narrow ? { W: 350, H: 590, k: 0.93, x: 176, y: 292, gap: 26, narrow, font } : { W: 722, H: 430, k: 1.12, x: 361, y: 226, gap: 44, narrow, font }
+  }
+  /** (u, v)를 화면 좌표로 바꾼다. 좁은 화면에서는 배쪽이 아래에 온다. */
+  const place = (u, v) => (P.narrow ? [v, -u] : [u, v])
+
+  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 흥분성 뉴런: 세모난 몸통과 위로 뻗은 가지 */
+  function pyramid(pen, x, y, k, turn, alpha = 1) {
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(turn)
+    pen.strokeStyle = rgba(HOST, 0.75 * alpha)
+    pen.lineWidth = 1
+    pen.beginPath()
+    pen.moveTo(0, -3 * k)
+    pen.lineTo(0, -10 * k)
+    pen.moveTo(-3 * k, 2.6 * k)
+    pen.lineTo(-6 * k, 5.4 * k)
+    pen.moveTo(3 * k, 2.6 * k)
+    pen.lineTo(6 * k, 5.4 * k)
+    pen.stroke()
+    pen.fillStyle = rgba(HOST, alpha)
+    pen.beginPath()
+    pen.moveTo(0, -5 * k)
+    pen.quadraticCurveTo(4.6 * k, 2 * k, 4 * k, 3.4 * k)
+    pen.quadraticCurveTo(0, 4.6 * k, -4 * k, 3.4 * k)
+    pen.quadraticCurveTo(-4.6 * k, 2 * k, 0, -5 * k)
+    pen.fill()
+    pen.restore()
+  }
+
+  /** 억제성 뉴런. 앞쪽은 +x이다. */
+  function inhibitory(pen, x, y, turn, { reach = 0, swell = 0, active = 0, settled = 0, step = 20, fine = 0, size = 1 }) {
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(turn)
+    pen.scale(size, size)
+    pen.lineCap = 'round'
+    pen.strokeStyle = rgba(BORN, 1)
+    const rest = 9
+    const lead = active * (rest + (step + 4) * reach)
+    if (lead > 0.5) {
+      // 앞으로 뻗는 돌기와 끝의 갈래
+      const wave = 1.6 * Math.sin(lead / 7)
+      pen.lineWidth = 1.7
+      pen.beginPath()
+      pen.moveTo(3, 0)
+      pen.quadraticCurveTo(3 + lead * 0.5, wave, 4 + lead, 0)
+      pen.stroke()
+      pen.lineWidth = 0.9
+      pen.beginPath()
+      for (const s of [-0.75, 0, 0.75]) {
+        pen.moveTo(4 + lead, 0)
+        pen.lineTo(4 + lead + 3.6 * Math.cos(s), 3.6 * Math.sin(s))
+      }
+      pen.stroke()
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.moveTo(-4, 0)
+      pen.lineTo(-4 - 6 * active, 0.8)
+      pen.stroke()
+    }
+    if (settled > 0) {
+      pen.lineWidth = 1
+      pen.beginPath()
+      for (const a of [0.5, 1.9, 3.3, 4.7]) {
+        pen.moveTo(3 * Math.cos(a), 3 * Math.sin(a))
+        pen.quadraticCurveTo(7 * Math.cos(a + 0.2), 7 * Math.sin(a + 0.2), 9.5 * settled * Math.cos(a - 0.1), 9.5 * settled * Math.sin(a - 0.1))
+      }
+      pen.stroke()
+    }
+    // 핵이 들어갈 앞쪽이 먼저 부푼다
+    if (swell > 0) {
+      pen.fillStyle = rgba(BORN, 1)
+      pen.beginPath()
+      pen.ellipse(7.5, 0, 5 * swell, 3.1 * swell, 0, 0, TAU)
+      pen.fill()
+    }
+    pen.fillStyle = rgba(BORN, 1)
+    pen.beginPath()
+    pen.ellipse(0, 0, 4.7 + active * 0.9, 4.2 - active * 0.5, 0, 0, TAU)
+    pen.fill()
+    pen.fillStyle = `rgba(255,236,228,${0.55 + 0.45 * fine})`
+    pen.beginPath()
+    pen.ellipse(0, 0, 2.6, 2.2, 0, 0, TAU)
+    pen.fill()
+    pen.restore()
+  }
+
+  function shell(pen, shift, k, tint) {
+    pen.beginPath()
+    for (let i = 0; i <= 90; i++) {
+      const a = (TAU * i) / 90
+      const d = R * edge(a, k)
+      pen[i ? 'lineTo' : 'moveTo'](...place(shift + d * Math.cos(a), d * Math.sin(a)))
+    }
+    pen.closePath()
+    if (tint) {
+      pen.fillStyle = tint
+      pen.fill()
+    }
+  }
+
+  function world(pen, time, apart, fine) {
+    const left = -HALF - apart
+    const right = HALF + apart
+    // 붙은 뒤에는 이음매에서 두 조직의 색이 이어진다
+    const join = phase(time, MEET[1] - 0.4, MEET[1] + 1.4)
+    const soft = 0.5 + 34 * join
+    const tint = pen.createLinearGradient(...place(-soft, 0), ...place(soft, 0))
+    tint.addColorStop(0, 'rgb(252,238,232)')
+    tint.addColorStop(1, 'rgb(234,240,249)')
+    const both = [[left, 1.4], [right, 4.1]]
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.2)'
+    pen.shadowBlur = 10
+    pen.shadowOffsetY = 3
+    for (const [s, k] of both) shell(pen, s, k, '#fff')
+    pen.restore()
+    pen.strokeStyle = 'rgb(178,186,188)'
+    pen.lineWidth = 2.2
+    for (const [s, k] of both) {
+      shell(pen, s, k)
+      pen.stroke()
+    }
+    for (const [s, k] of both) shell(pen, s, k, tint)
+    for (const c of hosts) {
+      const [x, y] = place(right + c.u, c.v)
+      if (c.u < -HALF + 12) continue
+      // 가지는 겉면 쪽을 향한다
+      const [ox, oy] = place(c.u, c.v)
+      pyramid(pen, x, y, c.size, Math.atan2(oy, ox) + Math.PI / 2 + 0.5 * (c.pick - 0.5))
+    }
+    for (const c of homes) {
+      if (c.mover) continue
+      const [x, y] = place(left + c.u, c.v)
+      inhibitory(pen, x, y, c.tilt, { settled: 0.55, size: c.size })
+    }
+    for (const m of movers) {
+      const g = gait(m, time)
+      const at = track(m, g.done)
+      const slide = g.done > 0 ? 0 : apart
+      const [x, y] = place(at.u - slide, at.v)
+      const [dx, dy] = place(at.du, at.dv)
+      const near = m === hero ? fine : 0
+      if (near > 0) {
+        pen.fillStyle = rgba(MARK, 0.5 * near)
+        pen.beginPath()
+        pen.arc(x, y, 11, 0, TAU)
+        pen.fill()
+      }
+      inhibitory(pen, x, y, Math.atan2(dy, dx), { ...g, step: Math.min(26, (at.long / m.beats.length) * 0.9), fine: near, size: m.size })
+    }
+  }
+
+  function paint(pen, time, { L }) {
+    const { W, H, k, x, y, gap, narrow } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    const apart = gap * (1 - phase(time, ...MEET))
+    const close = phase(time, ...ZOOM) * (1 - phase(time, ...BACK))
+    const zoom = mix(k, narrow ? 4.4 : 5.4, close)
+    // 가까이 볼 때는 화면이 세포를 천천히 따라간다
+    let [fx, fy] = [0, 0]
+    if (close > 0) {
+      let [sum, u, v] = [0, 0, 0]
+      for (let d = -1.4; d <= 1.41; d += 0.2) {
+        const s = Math.max(ZOOM[0], Math.min(BACK[0], time)) + d
+        const at = track(hero, gait(hero, s).done)
+        const w = 1.6 - Math.abs(d)
+        sum += w
+        u += w * at.u
+        v += w * at.v
+      }
+      const [hx, hy] = place(u / sum + 6, v / sum)
+      fx = hx * close
+      fy = hy * close
+    }
+    pen.save()
+    pen.translate(x, mix(y, H / 2, close))
+    pen.scale(zoom, zoom)
+    pen.translate(-fx, -fy)
+    world(pen, time, apart, close)
+    pen.restore()
+
+    // 가까이 본 세포의 이름표
+    if (close > 0.95) {
+      const g = gait(hero, time)
+      const at = track(hero, g.done)
+      const step = Math.min(26, (at.long / hero.beats.length) * 0.9)
+      const put = (d) => {
+        const [px, py] = place(at.u + at.du * d, at.v + at.dv * d)
+        return [x + zoom * (px - fx), H / 2 + zoom * (py - fy)]
+      }
+      const label = (d, str, alpha) => {
+        const [px, py] = put(d)
+        const side = narrow ? 34 : 0
+        const lift = narrow ? 0 : -44
+        pen.strokeStyle = rgba(INK, 0.5 * alpha)
+        pen.lineWidth = 1
+        pen.beginPath()
+        pen.moveTo(px + side * 0.45, py + lift * 0.42)
+        pen.lineTo(px + side, py + lift)
+        pen.stroke()
+        pen.font = `600 13px ${P.font}`
+        const w = pen.measureText(str).width + 12
+        const lx = narrow ? px + side : px - w / 2
+        pen.fillStyle = `rgba(255,255,255,${0.92 * alpha})`
+        pen.beginPath()
+        pen.roundRect(lx, py + lift - 17, w, 22, 5)
+        pen.fill()
+        text(pen, lx + 6, py + lift - 1, str, alpha, { size: 13, align: 'left' })
+      }
+      label(6 + 9 + (step + 4) * g.reach, L('뻗는 돌기', 'Leading process'), clamp(g.reach * 3 - 1))
+      label(0, L('핵', 'Nucleus'), 1 - clamp(g.reach * 3 - 0.6))
+      const pace = [
+        [0, 0.44, L('돌기를 앞으로 뻗는다', 'The process extends')],
+        [0.44, 0.74, L('핵과 몸통이 뒤따라 옮겨 간다', 'The nucleus and cell body follow')],
+        [0.74, 1.01, L('잠시 멈춘다', 'The cell pauses')],
+      ]
+      for (const [at0, long] of hero.beats) {
+        const u = (time - at0) / long
+        if (u < 0 || u >= 1) continue
+        const now = pace.find(([a, b]) => u >= a && u < b)
+        const big = narrow ? 14.5 : 16
+        pen.font = `600 ${big}px ${P.font}`
+        const wide = pen.measureText(now[2]).width + 26
+        pen.fillStyle = 'rgba(255,255,255,0.94)'
+        pen.beginPath()
+        pen.roundRect(W / 2 - wide / 2, narrow ? 24 : 19, wide, 32, 7)
+        pen.fill()
+        text(pen, W / 2, narrow ? 45 : 41, now[2], 1, { size: big })
+      }
+    }
+
+    // 전체 보기의 이름표
+    const wide = 1 - clamp(close * 4)
+    if (wide > 0) {
+      if (narrow) {
+        text(pen, 175, 24, L('등쪽 오가노이드(피질)', 'Dorsal organoid (cortex)'), wide, { size: 13.5 })
+        text(pen, 175, 575, L('배쪽 오가노이드', 'Ventral organoid'), wide, { size: 13.5 })
+      } else {
+        text(pen, x - HALF * k - apart, 34, L('배쪽 오가노이드', 'Ventral organoid'), wide, { size: 14.5 })
+        text(pen, x - HALF * k - apart, 51, L('억제성 뉴런이 태어나는 쪽', 'Where inhibitory neurons are born'), wide * 0.85, { size: 11.5, weight: 400 })
+        text(pen, x + HALF * k + apart, 34, L('등쪽 오가노이드', 'Dorsal organoid'), wide, { size: 14.5 })
+        text(pen, x + HALF * k + apart, 51, L('피질을 본뜬 쪽', 'Modeled on the cortex'), wide * 0.85, { size: 11.5, weight: 400 })
+      }
+      const ly = narrow ? 40 : 414
+      const spots = narrow ? [[16, 575], [16, 553]] : [[20, ly], [20, ly - 21]]
+      pen.save()
+      pen.globalAlpha = wide
+      inhibitory(pen, spots[0][0], spots[0][1] - 4, 0, { settled: 0.5, size: 1.1 })
+      pyramid(pen, spots[1][0], spots[1][1] - 3, 1.1, 0)
+      pen.fillStyle = rgba(INK, 0.75)
+      const bx = narrow ? 252 : 606
+      const by = narrow ? 566 : 416
+      pen.fillRect(bx, by, MM * k, 2.4)
+      pen.restore()
+      text(pen, bx + (MM * k) / 2, by - 6, '1 mm', wide, { size: 11.5 })
+      text(pen, spots[0][0] + 14, spots[0][1], L('억제성 뉴런', 'Inhibitory'), wide, { size: 12, align: 'left' })
+      text(pen, spots[1][0] + 14, spots[1][1], L('흥분성 뉴런', 'Excitatory'), wide, { size: 12, align: 'left' })
+    }
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: ({ narrow }) => (narrow ? [350, 590] : [722, 430]),
+    setup,
+    paint,
+    caption(time, { L }) {
+      if (time < MEET[0]) return L('전뇌의 배쪽과 등쪽을 본뜬 오가노이드를 따로 기른다.', 'Two organoids, modeled on the ventral and dorsal forebrain, are grown separately.')
+      if (time < ZOOM[0]) return L('둘을 나란히 두면 며칠 안에 맞붙는다. 이렇게 붙인 조직을 어셈블로이드라고 한다.', 'Placed side by side, they fuse within days. The joined tissue is called an assembloid.')
+      if (time < BACK[0]) return L('억제성 뉴런 하나를 가까이에서 본다. 돌기를 먼저 뻗고, 핵이 뒤따라 옮겨 가고, 멈추기를 되풀이한다.', 'A close view of one inhibitory neuron. It extends a process, moves its nucleus forward and pauses, again and again.')
+      if (time < 27.5) return L('배쪽에서 태어난 억제성 뉴런이 이렇게 등쪽으로 건너간다. 실제로는 몇 주가 걸린다.', 'Inhibitory neurons born on the ventral side cross to the dorsal side this way. It takes weeks in reality.')
+      return L('억제성 뉴런이 흥분성 뉴런 사이에 자리를 잡는다. 세포의 크기, 수와 자리는 모의로 그렸다.', 'The inhibitory neurons settle among excitatory neurons. Cells are drawn enlarged, with simulated numbers and positions.')
+    },
+    alt: ({ L }) =>
+      L(
+        '배쪽 오가노이드와 등쪽 오가노이드가 맞붙어 있다. 배쪽에서 태어난 억제성 뉴런이 돌기를 뻗고 핵을 옮기며 등쪽으로 건너가 흥분성 뉴런 사이에 자리를 잡는다.',
+        'A ventral and a dorsal organoid are fused. Inhibitory neurons born on the ventral side extend a process, move the nucleus forward, cross to the dorsal side and settle among excitatory neurons.'
+      ),
+  })
+})()
+</script>
+</body>
+</html>
