@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>단발성 가족과 다발성 가족에서 찾기 쉬운 변이</title>
+</head>
+<body>
+<noscript><img src="simplex-multiplex.png" alt="단발성 가족에서는 한 자녀에게만 새로 생긴 변이가 있고, 다발성 가족에서는 부모가 가진 변이를 두 자녀가 함께 물려받았다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 6장. 단발성 가족과 다발성 가족.
+ *
+ * 사람은 염색체를 두 가닥씩 가지고 자녀는 부모에게서 한 가닥씩 받는다. 단발성 가족에서는 부모의
+ * 네 가닥 어디에도 없던 글자가 한 자녀의 가닥에서 새로 생긴다. 다발성 가족에서는 부모의 한 가닥에
+ * 있던 글자가 두 자녀에게 함께 전달된다. 노란색은 지금 보는 글자다.
+ * 부모 가운데 누구인지는 정하지 않으므로 아버지, 어머니로 적지 않는다.
+ */
+(() => {
+  const { mix, phase, flash } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const DEEP = [196, 132, 8]
+  const TEAL = [45, 106, 106]
+  const PLAIN = [150, 164, 166]
+  const DX = [58, 142, 128]
+  const BASE = { C: [92, 126, 178], T: [214, 106, 84] }
+  // 두 부모의 염색체 색. 같은 색의 짙고 옅은 두 가닥이 한 사람의 한 쌍이다.
+  const HUE = [[[126, 152, 194], [180, 197, 222]], [[163, 132, 178], [206, 187, 215]]]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  // 시각(초)
+  const DIAG = 2.4
+  const PAIR = 5
+  const PASS = [8.6, 16.6] // 단발성, 다발성 가족의 전달
+  const TRIP = 3.4
+  const COMPARE = 23
+  const END = 31
+
+  // 가족: 자녀 i가 [첫째 부모의 몇 번째 가닥, 둘째 부모의 몇 번째 가닥]을 받는다.
+  const FAMILY = [
+    { gets: [[0, 1], [1, 0]], dx: [true, false], born: { child: 0, from: 0 } },
+    { gets: [[0, 0], [0, 1]], dx: [true, true], has: { parent: 0, copy: 0 } },
+  ]
+
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 716 : 420
+    const PH = narrow ? 346 : 396
+    const len = narrow ? 74 : 92
+    const panel = narrow ? [[8, 8, 334, PH], [8, 362, 334, PH]] : [[10, 12, 346, PH], [366, 12, 346, PH]]
+    const col = narrow ? [84, 250] : [88, 258]
+    const row = narrow ? [90, 240] : [104, 276]
+    P = { W, H, PH, panel, len, narrow, unit: (f, who, i) => [panel[f][0] + col[i], panel[f][1] + row[who]] }
+  }
+
+  /* ---- 그리는 도구 ---- */
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+
+  /** 사람. 크기와 모양은 모두 같다. */
+  function person(pen, x, y, color, alpha) {
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.fillStyle = rgba(color, 1)
+    pen.beginPath()
+    pen.arc(x, y - 27, 12, 0, Math.PI * 2)
+    pen.fill()
+    pen.beginPath()
+    pen.roundRect(x - 18, y - 11, 36, 48, [16, 16, 7, 7])
+    pen.fill()
+    pen.restore()
+  }
+
+  const RW = 18
+  const CEN = 0.34 // 동원체의 자리
+  const SPOT = 0.68 // 견주는 글자의 자리
+  function outline(pen, x, y, len) {
+    const top = y - len / 2
+    pen.beginPath()
+    pen.roundRect(x - RW / 2, top, RW, len * CEN, [9, 9, 5, 5])
+    pen.roundRect(x - RW / 2, top + len * CEN, RW, len * (1 - CEN), [5, 5, 9, 9])
+  }
+  /** 염색체 한 가닥과 그 위의 글자 하나 */
+  function rod(pen, x, y, color, letter, alpha, glow = 0) {
+    if (alpha <= 0) return
+    const { len } = P
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.25)'
+    pen.shadowBlur = 5
+    pen.shadowOffsetY = 1.5
+    pen.fillStyle = rgba(color, 1)
+    outline(pen, x, y, len)
+    pen.fill()
+    pen.restore()
+    pen.save()
+    outline(pen, x, y, len)
+    pen.clip()
+    pen.fillStyle = 'rgba(38,56,58,0.13)'
+    for (const [at, h] of [[0.09, 0.05], [0.22, 0.06], [0.42, 0.05], [0.89, 0.04]]) pen.fillRect(x - RW, y - len / 2 + len * at, RW * 2, len * h)
+    pen.restore()
+    const cy = y - len / 2 + len * SPOT
+    if (glow > 0) {
+      pen.fillStyle = rgba(MARK, glow)
+      pen.beginPath()
+      pen.arc(x, cy, 14.5, 0, Math.PI * 2)
+      pen.fill()
+    }
+    pen.fillStyle = '#fff'
+    pen.beginPath()
+    pen.roundRect(x - 8, cy - 8, 16, 16, 4)
+    pen.fill()
+    text(pen, x, cy + 4.6, letter, 1, { size: 13, weight: 600, color: BASE[letter] })
+    pen.restore()
+  }
+
+  /** 사람 옆의 두 가닥이 놓이는 자리 */
+  const slot = ([x, y], k) => [x + (k ? 40 : 17), y]
+  const man = ([x, y]) => [x - 21, y]
+  const spotOf = ([x, y]) => [x, y - P.len / 2 + P.len * SPOT]
+
+  /** 부모의 가닥에서 자녀의 자리까지 가는 길 */
+  function route(f, child, from) {
+    return [slot(P.unit(f, 0, from), FAMILY[f].gets[child][from]), slot(P.unit(f, 1, child), from)]
+  }
+  const along = ([a, b], e) => [mix(a[0], b[0], phase(e, 0.02, 0.72)), mix(a[1], b[1], e)]
+  const NEWAT = 0.52 // 길의 어디에서 글자가 새로 바뀌는가
+
+  /** 글자가 지나온 길의 선. 부모 가닥의 아래 끝에서 자녀 가닥의 위 끝까지다. */
+  function curve([a, b], t) {
+    const [y0, y1] = [a[1] + P.len / 2 - 6, b[1] - P.len / 2 + 6]
+    return [mix(a[0], b[0], phase(t, 0, 1)), mix(y0, y1, t)]
+  }
+  const NEWLINE = 0.45
+
+  function trail(pen, way, from, to, alpha) {
+    if (to <= from || alpha <= 0) return
+    pen.strokeStyle = rgba(DEEP, 0.85 * alpha)
+    pen.lineWidth = 2.6
+    pen.lineCap = 'round'
+    pen.beginPath()
+    for (let i = 0; i <= 30; i++) pen[i ? 'lineTo' : 'moveTo'](...curve(way, mix(from, to, i / 30)))
+    pen.stroke()
+  }
+  function burst(pen, [x, y], alpha) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.fillStyle = rgba(MARK, 1)
+    pen.strokeStyle = rgba(DEEP, 1)
+    pen.lineWidth = 1.4
+    pen.beginPath()
+    for (let i = 0; i < 20; i++) {
+      const r = i % 2 ? 6.5 : 12.5
+      pen[i ? 'lineTo' : 'moveTo'](x + r * Math.sin((Math.PI * i) / 10), y - r * Math.cos((Math.PI * i) / 10))
+    }
+    pen.closePath()
+    pen.fill()
+    pen.stroke()
+    pen.restore()
+  }
+  /** 바탕이 있는 짧은 이름표 */
+  function tag(pen, x, y, str, alpha, color, align = 'center') {
+    if (alpha <= 0) return
+    pen.font = `600 12px ${P.font}`
+    const w = pen.measureText(str).width + 14
+    const left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2
+    pen.fillStyle = rgba(color, alpha)
+    pen.beginPath()
+    pen.roundRect(left, y - 10, w, 20, 10)
+    pen.fill()
+    text(pen, left + w / 2, y + 4.2, str, alpha, { weight: 600, color: [255, 255, 255] })
+  }
+
+  /* ---- 가족 하나 ---- */
+
+  function family(pen, f, time, view) {
+    const { L } = view
+    const { panel, len, PH } = P
+    const fam = FAMILY[f]
+    const [px, py, pw] = panel[f]
+    const come = phase(time, 0.2 + 0.5 * f, 1.1 + 0.5 * f)
+    const start = PASS[f]
+    const end = phase(time, COMPARE, COMPARE + 0.8)
+    pen.save()
+    pen.globalAlpha = 1
+    pen.fillStyle = 'rgba(255,255,255,0.62)'
+    pen.beginPath()
+    pen.roundRect(px, py, pw, PH, 12)
+    pen.fill()
+    pen.globalAlpha = come
+    text(pen, px + pw / 2, py + 26, f ? L('다발성 가족', 'Multiplex family') : L('단발성 가족', 'Simplex family'), 1, { size: 15, weight: 600, color: TEAL })
+
+    const parents = [0, 1].map((i) => P.unit(f, 0, i))
+    const kids = [0, 1].map((i) => P.unit(f, 1, i))
+    // 부모와 자녀를 잇는 가계도 선
+    const mid = px + pw / 2 + (P.narrow ? -4 : 0)
+    const low = parents[0][1] + len / 2 + (P.narrow ? 14 : 22)
+    pen.strokeStyle = 'rgba(38,56,58,0.2)'
+    pen.lineWidth = 1.3
+    pen.beginPath()
+    pen.moveTo(mid, parents[0][1] + 8)
+    pen.lineTo(mid, low)
+    pen.moveTo(man(kids[0])[0], kids[0][1] - 44)
+    pen.lineTo(man(kids[0])[0], low)
+    pen.lineTo(man(kids[1])[0], low)
+    pen.lineTo(man(kids[1])[0], kids[1][1] - 44)
+    pen.stroke()
+    text(pen, mid, parents[0][1] - 2, L('부모', 'Parents'), 1, { size: 12.5, weight: 600 })
+    text(pen, mid, kids[0][1] + 4, L('자녀', 'Children'), 1, { size: 12.5, weight: 600 })
+
+    parents.forEach((u) => person(pen, ...man(u), PLAIN, 1))
+    kids.forEach((u, i) => {
+      const known = fam.dx[i] ? phase(time, DIAG + 0.5 * f + 0.25 * i, DIAG + 0.6 + 0.5 * f + 0.25 * i) : 0
+      person(pen, ...man(u), PLAIN.map((v, c) => mix(v, DX[c], known)), 1)
+      tag(pen, u[0] + (P.narrow ? 0 : 2), u[1] + (P.narrow ? 54 : 63), L('자폐 진단', 'Autism diagnosis'), known, DX)
+    })
+
+    // 부모의 두 가닥
+    const pair = phase(time, PAIR, PAIR + 0.8)
+    const seen = fam.has ? Math.max(flash(time, start - 1.4, 3), end) : 0
+    const now = (t) => phase(time, t, t + 0.3) * (1 - phase(time, t + 1.4, t + 2))
+
+    // 전달된 길. 마지막에 두 가족을 견줄 때 남는다.
+    const paths = []
+    fam.gets.forEach((g, child) => {
+      if (fam.born && fam.born.child === child) paths.push([route(f, child, fam.born.from), NEWLINE])
+      if (fam.has && g[fam.has.parent] === fam.has.copy) paths.push([route(f, child, fam.has.parent), 0])
+    })
+    paths.forEach(([way, from]) => trail(pen, way, from, mix(from, 1, phase(time, COMPARE + 0.3, COMPARE + 1.7)), 1))
+
+    parents.forEach((u, i) => [0, 1].forEach((k) => {
+      const mine = fam.has && fam.has.parent === i && fam.has.copy === k
+      rod(pen, ...slot(u, k), HUE[i][k], mine ? 'T' : 'C', pair, mine ? Math.max(now(start - 1.5), end) : 0)
+    }))
+
+    // 자녀에게 가는 가닥
+    fam.gets.forEach((g, child) => g.forEach((k, from) => {
+      const t0 = start + 0.35 * child
+      const e = phase(time, t0, t0 + TRIP)
+      if (e <= 0) return
+      const way = route(f, child, from)
+      const born = fam.born && fam.born.child === child && fam.born.from === from
+      const has = fam.has && fam.has.parent === from && fam.has.copy === k
+      const changed = born && e >= NEWAT
+      const glow = has ? mix(0.9 * (1 - phase(time, t0 + TRIP + 1.2, t0 + TRIP + 2)), 1, end)
+        : changed ? mix(1 - phase(time, t0 + TRIP + 1.2, t0 + TRIP + 2), 1, end) : 0
+      rod(pen, ...along(way, e), HUE[from][k], has || changed ? 'T' : 'C', 1, glow)
+      if (born) {
+        // 글자가 바뀌는 순간
+        const hit = t0 + TRIP * 0.513
+        const pop = phase(time, hit, hit + 0.25) * (1 - phase(time, hit + 0.5, hit + 1))
+        if (pop > 0) {
+          const [x, y] = spotOf(along(way, e))
+          pen.strokeStyle = rgba(DEEP, pop)
+          pen.lineWidth = 2
+          const r = 16 + 9 * phase(time, hit, hit + 0.8)
+          for (let i = 0; i < 8; i++) {
+            const a = (Math.PI * i) / 4 + 0.39
+            pen.beginPath()
+            pen.moveTo(x + r * Math.cos(a), y + r * Math.sin(a))
+            pen.lineTo(x + (r + 7) * Math.cos(a), y + (r + 7) * Math.sin(a))
+            pen.stroke()
+          }
+        }
+      }
+    }))
+
+    if (fam.born) {
+      const at = curve(route(f, fam.born.child, fam.born.from), NEWLINE)
+      burst(pen, at, end)
+      tag(pen, at[0] + 18, at[1], L('새로 생김', 'New'), end, DEEP, 'left')
+    } else {
+      const at = curve(route(f, 0, 0), 0.62)
+      tag(pen, at[0] + 9, at[1], L('물려받음', 'Inherited'), end, DEEP, 'left')
+    }
+
+    const say = phase(time, COMPARE + 1.6, COMPARE + 2.4)
+    text(pen, px + pw / 2, py + PH - 16, f ? L('유전되는 변이를 찾기에 유리하다', 'Good for finding inherited variants') : L('신생변이를 찾기에 유리하다', 'Good for finding de novo variants'), say, { size: 13.5, weight: 600 })
+    pen.restore()
+  }
+
+  function paint(pen, time, view) {
+    const { W, H } = P
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    family(pen, 0, time, view)
+    family(pen, 1, time, view)
+  }
+
+  function caption(time, { L }) {
+    if (time < DIAG) return L('부모 두 명과 자녀 두 명으로 이루어진 두 가족이 있다.', 'Here are two families, each with two parents and two children.')
+    if (time < PAIR) return L('자폐 진단을 받은 사람이 한 명이면 단발성 가족, 두 명 이상이면 다발성 가족이라고 부른다.', 'A family with one person diagnosed with autism is called simplex. A family with two or more is called multiplex.')
+    if (time < PASS[0]) return L('사람은 염색체를 두 가닥씩 가진다. 자녀는 두 부모에게서 한 가닥씩 받는다.', 'Everyone has chromosomes in pairs. A child receives one copy from each parent.')
+    if (time < PASS[1] - 1.6) return L('단발성 가족의 예이다. 한 자녀가 받은 가닥에서 글자 하나가 C에서 T로 바뀌었다. 부모와 형제자매에게는 없는 신생변이이고 우연히 생긴다.', 'An example of a simplex family. In the copy one child received, a letter changed from C to T. This de novo variant is absent from the parents and the sibling, and it arises by chance.')
+    if (time < COMPARE) return L('다발성 가족의 예이다. 부모 한 명이 이미 가지고 있던 T가 두 자녀에게 함께 전달되었다. 이 부모는 자폐 진단을 받지 않았다.', 'An example of a multiplex family. A T that one parent already carried was passed to both children. This parent has no autism diagnosis.')
+    return L('단발성 가족에서는 새로 생긴 변이를, 다발성 가족에서는 전달된 변이를 찾기가 더 쉽다. 가족마다 실제 원인은 다를 수 있다.', 'Simplex families make new variants easier to find, and multiplex families make inherited ones easier to find. The actual cause can differ from family to family.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => (view.narrow ? [350, 716] : [722, 420]),
+    setup(view) { setup(view); P.font = view.font },
+    paint,
+    caption,
+    alt: ({ L }) => L('단발성 가족에서는 부모에게 없던 글자가 한 자녀의 염색체에서 새로 생기고, 다발성 가족에서는 부모의 염색체에 있던 글자가 두 자녀에게 전달되는 과정', 'In a simplex family a letter absent from the parents arises anew on one child’s chromosome. In a multiplex family a letter on a parent’s chromosome is passed to both children.'),
+  })
+})()
+</script>
+</body>
+</html>

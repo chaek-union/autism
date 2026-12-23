@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>표현형 우선과 유전형 우선으로 연구 참여자를 모으는 과정</title>
+</head>
+<body>
+<noscript><img src="two-ways-to-gather.png" alt="진단이 같은 사람을 모으면 변이가 저마다 다르고, 변이가 같은 사람을 모으면 특징이 저마다 다르다" style="width:100%"></noscript>
+<script src="player.js"></script>
+<script>
+/*
+ * 6장. 표현형 우선(SSC)과 유전형 우선(VIP).
+ *
+ * 같은 사람들에서 시작한다. 표현형 우선은 자폐 진단을 받은 사람을 먼저 모은 뒤 염색체를 읽는다.
+ * 유전형 우선은 16번 염색체의 16p11.2가 빠진 사람을 먼저 모은 뒤 특징을 살핀다. 두 묶음에 모두
+ * 들어가는 사람이 한 명 있다. 노란색은 지금 살피는 부분이다.
+ *
+ * 염색체의 길이는 GRCh38 길이의 제곱근에 비례하고, 동원체와 변이의 자리는 실제 비율이다.
+ * 16p11.2 결실은 실제로 염색체의 0.7%쯤이라 보이게 크게 그렸다. 사람 수는 설명을 위해 정했다.
+ */
+(() => {
+  const { mix, phase, seeded } = motion
+  const INK = [38, 56, 58]
+  const MARK = [255, 205, 72]
+  const DEEP = [196, 132, 8]
+  const TEAL = [45, 106, 106]
+  const PLAIN = [150, 164, 166]
+  const DX = [58, 142, 128]
+  const ROD = [146, 164, 196]
+  const VAR = [214, 106, 84]
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  // 염색체: 길이(백만 글자), 동원체의 끝, 변이의 자리
+  const CHR = {
+    2: { mb: 242.2, cen: 93.9, at: 165.3 },
+    14: { mb: 107.0, cen: 17.2, at: 21.4 },
+    16: { mb: 90.3, cen: 36.8, at: 29.9 }, // 16p11.2, 29.6~30.2
+    22: { mb: 50.8, cen: 15.0, at: 50.7 },
+  }
+
+  // 시각(초)
+  const DIAG = 2.6
+  const LEFT = 5
+  const READ = [7.6, 11.4]
+  const SCAN = [14.6, 18.2]
+  const RIGHT = 19
+  const TEST = [21.6, 25.4]
+  const BOTH = 28.6
+  const END = 34
+
+  // 모인 사람. 첫째 값은 군중에서의 번호다.
+  const PHENO = [2, 14, 16, 0, 22, 0] // 0은 아직 찾지 못한 경우
+  const GENO = [0, 1, 1, 2, 2, 2] // 0 자폐 진단, 1 지적장애, 2 평균 범위의 인지 기능
+  const SHARED = 2 // PHENO의 순번. GENO의 0번과 같은 사람이다
+
+  let P
+
+  function setup(view) {
+    const { narrow } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 734 : 456
+    const cols = narrow ? 10 : 6
+    const rows = narrow ? 3 : 7
+    const field = narrow ? [29, 334, 31.6, 40] : [272, 76, 34, 54]
+    const random = seeded(21)
+    const crowd = []
+    for (let i = 0; i < cols * rows; i++) {
+      crowd.push([field[0] + field[2] * (i % cols) + 5 * (random() - 0.5), field[1] + field[3] * Math.floor(i / cols) + 7 * (random() - 0.5)])
+    }
+    // 군중에서의 자리
+    const pheno = narrow ? [3, 17, 24, 11, 26, 8] : [6, 21, 20, 2, 33, 37]
+    const geno = narrow ? [24, 5, 12, 19, 13, 28] : [20, 4, 11, 16, 28, 41]
+    const cell = (side, i) => {
+      if (narrow) return [61 + 114 * (i % 3), (side ? 529 : 92) + (side ? 101 : 98) * Math.floor(i / 3)]
+      return [(side ? 536 : 64) + 114 * (i % 2), 102 + 114 * Math.floor(i / 2)]
+    }
+    const box = narrow ? [[8, 8, 334, 278], [8, 446, 334, 280]] : [[8, 10, 236, 436], [478, 10, 236, 436]]
+    P = { W, H, crowd, pheno, geno, cell, box, narrow }
+  }
+
+  /* ---- 그리는 도구 ---- */
+
+  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
+    if (alpha <= 0) return
+    pen.font = `${weight} ${size}px ${P.font}`
+    pen.textAlign = align
+    pen.fillStyle = rgba(color, alpha)
+    pen.fillText(str, x, y)
+  }
+  /** 사람. 크기와 모양은 모두 같다. s는 군중에서 0.5, 모인 뒤 1이다. */
+  function person(pen, x, y, s, color, alpha, halo = 0) {
+    if (alpha <= 0) return
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.translate(x, y)
+    pen.scale(s, s)
+    const body = (grow, fill) => {
+      pen.fillStyle = fill
+      pen.beginPath()
+      pen.arc(0, -20, 9.5 + grow, 0, Math.PI * 2)
+      pen.fill()
+      pen.beginPath()
+      pen.roundRect(-14 - grow, -7 - grow, 28 + 2 * grow, 36 + 2 * grow, [12 + grow, 12 + grow, 6 + grow, 6 + grow])
+      pen.fill()
+    }
+    if (halo > 0) body(3.5 + 1.5 / s, rgba(MARK, halo))
+    body(0, rgba(color, 1))
+    pen.restore()
+  }
+  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+
+  /** 염색체 한 가닥. shown은 변이 표시, gap은 16p11.2가 빠진 모습 */
+  function chromosome(pen, x, y, n, { shown = 0, gap = false, alpha = 1, scale = 1, read = -1 } = {}) {
+    if (alpha <= 0) return
+    const c = CHR[n]
+    const len = 4.3 * Math.sqrt(c.mb) * scale
+    const w = 13 * scale
+    const top = y - len / 2
+    const cen = len * (c.cen / c.mb)
+    const at = len * (c.at / c.mb)
+    const shape = () => {
+      pen.beginPath()
+      pen.roundRect(x - w / 2, top, w, cen, [w / 2, w / 2, w / 4, w / 4])
+      pen.roundRect(x - w / 2, top + cen, w, len - cen, [w / 4, w / 4, w / 2, w / 2])
+    }
+    pen.save()
+    pen.globalAlpha *= alpha
+    pen.save()
+    pen.shadowColor = 'rgba(28,52,56,0.25)'
+    pen.shadowBlur = 4
+    pen.shadowOffsetY = 1.2
+    pen.fillStyle = rgba(ROD, 1)
+    shape()
+    pen.fill()
+    pen.restore()
+    pen.save()
+    shape()
+    pen.clip()
+    pen.fillStyle = 'rgba(38,56,58,0.14)'
+    for (const k of [0.1, 0.24, 0.5, 0.63, 0.86]) pen.fillRect(x - w, top + len * k, 2 * w, len * 0.045)
+    if (gap) {
+      // 빠진 구간. 배경색으로 비우고 점선으로 자리를 남긴다.
+      pen.fillStyle = '#fff'
+      pen.fillRect(x - w, top + at - 3.4 * scale, 2 * w, 6.8 * scale)
+    } else if (shown > 0) {
+      pen.fillStyle = rgba(VAR, shown)
+      pen.fillRect(x - w, Math.min(top + at - 2.2, top + len - 4.4), 2 * w, 4.4)
+    }
+    if (read >= 0 && read <= 1) {
+      pen.fillStyle = rgba(MARK, 0.9)
+      pen.fillRect(x - w, top + len * read - 4, 2 * w, 8)
+    }
+    pen.restore()
+    if (gap) {
+      pen.strokeStyle = rgba(VAR, 1)
+      pen.lineWidth = 1.4 * Math.sqrt(scale)
+      pen.setLineDash([2.4, 1.8])
+      pen.strokeRect(x - w / 2, top + at - 3.4 * scale, w, 6.8 * scale)
+      pen.setLineDash([])
+    }
+    pen.restore()
+  }
+
+  function lines(pen, x, y, list, alpha, opt) {
+    list.forEach((s, i) => text(pen, x, y + 13.5 * i, s, alpha, opt))
+  }
+
+  /* ---- 장면 ---- */
+
+  const quick = (time, from, to) => phase(time, from, from + 0.4) * (1 - phase(time, to, to + 0.5))
+  const fly = (time, i, start) => phase(time, start + 0.16 * i, start + 1.3 + 0.16 * i)
+
+  function heading(pen, side, time, view) {
+    const { L } = view
+    const [bx, by, bw, bh] = P.box[side]
+    const on = phase(time, side ? SCAN[0] - 1.2 : DIAG - 0.6, side ? SCAN[0] - 0.6 : DIAG)
+    if (on <= 0) return
+    pen.fillStyle = `rgba(255,255,255,${0.62 * on})`
+    pen.beginPath()
+    pen.roundRect(bx, by, bw, bh, 12)
+    pen.fill()
+    const cx = bx + bw / 2
+    text(pen, cx, by + 23, side ? L('유전형 우선', 'Genotype-first') : L('표현형 우선', 'Phenotype-first'), on, { size: 15, weight: 600, color: TEAL })
+    text(pen, cx, by + 41, side ? L('변이가 같은 사람을 모은다', 'Gather people with the same variant') : L('진단이 같은 사람을 모은다', 'Gather people with the same diagnosis'), on, { size: 12 })
+    const done = phase(time, side ? TEST[1] + 0.4 : READ[1] + 0.3, side ? TEST[1] + 1.1 : READ[1] + 1)
+    text(pen, cx, by + bh - 14, side ? L('특징은 저마다 다르다', 'Their traits differ') : L('변이는 저마다 다르다', 'Their variants differ'), done, { size: 13.5, weight: 600 })
+  }
+
+  function paint(pen, time, view) {
+    const { W, H, crowd, pheno, geno, cell, narrow } = P
+    const { L } = view
+    pen.globalAlpha = 1
+    pen.fillStyle = '#e9eeee'
+    pen.fillRect(0, 0, W, H)
+    heading(pen, 0, time, view)
+    heading(pen, 1, time, view)
+
+    // 가운데의 사람들
+    const both = phase(time, BOTH, BOTH + 0.7)
+    const color = phase(time, DIAG, DIAG + 0.8) * (1 - phase(time, READ[1] + 1.6, READ[1] + 2.4))
+    const [a, b] = SCAN
+    const last = Math.max(...crowd.map((p) => p[1]))
+    const first = Math.min(...crowd.map((p) => p[1]))
+    const line = mix(first - 26, last + 30, (time - a) / (b - a))
+    const scanning = time > a && time < b
+    if (scanning) {
+      const [x0, x1] = narrow ? [12, 338] : [254, 468]
+      pen.fillStyle = rgba(MARK, 0.5)
+      pen.fillRect(x0, line - 9, x1 - x0, 18)
+    }
+    crowd.forEach(([x, y], i) => {
+      const come = phase(time, 0.1 + 0.02 * i, 0.6 + 0.02 * i)
+      const dx = pheno.includes(i)
+      const del = geno.includes(i)
+      const mine = pheno[SHARED] === i
+      const found = del ? phase(time, a + ((y - first + 26) / (last - first + 56)) * (b - a), a + 0.3 + ((y - first + 26) / (last - first + 56)) * (b - a)) * (1 - phase(time, RIGHT + 2.6, RIGHT + 3.4)) : 0
+      const passed = phase(time, a - 0.7 + (0.4 * i) / crowd.length, a - 0.3 + (0.4 * i) / crowd.length) * (1 - phase(time, RIGHT + 2.6, RIGHT + 3.4))
+      const picked = dx ? quick(time, DIAG + 0.4, LEFT + 1.2) : 0
+      person(pen, x, y, 0.56, blend(PLAIN, DX, Math.max(dx ? color : 0, mine ? both : 0)), come, Math.max(0.95 * found, 0.9 * picked, mine ? both : 0))
+      chromosome(pen, x + 15, y + 1, 16, { alpha: passed, gap: del, scale: 0.6 })
+    })
+
+    // 표현형 우선: 진단이 같은 사람이 모인 뒤 염색체를 읽는다.
+    pheno.forEach((who, i) => {
+      const e = fly(time, i, LEFT)
+      if (e <= 0) return
+      const [cx, cy] = cell(0, i)
+      const x = mix(crowd[who][0], cx - 17, e)
+      const y = mix(crowd[who][1], cy, e) - 16 * Math.sin(Math.PI * e)
+      person(pen, x, y, mix(0.56, 1, e), DX, 1, i === SHARED ? both : 0)
+      const label = phase(time, LEFT + 1.9, LEFT + 2.5)
+      const kind = PHENO[i]
+      const t0 = mix(READ[0], READ[1] - 1.1, i / 5)
+      const go = (time - t0) / 1
+      const known = phase(time, t0 + 1, t0 + 1.4)
+      chromosome(pen, cx + 19, cy + 4, kind || 16, { alpha: label, shown: kind ? known : 0, gap: kind === 16 && go > 0.33, read: go })
+      const small = { size: 11.5 }
+      if (kind) text(pen, cx, cy + 50, kind === 16 ? L('16번 염색체', 'Chromosome 16') : L(`${kind}번 염색체`, `Chromosome ${kind}`), known, small)
+      else text(pen, cx, cy + 50, L('아직 찾지 못함', 'Not found yet'), known, small)
+    })
+
+    // 유전형 우선: 16p11.2가 빠진 사람이 모인 뒤 특징을 살핀다.
+    geno.forEach((who, i) => {
+      const e = fly(time, i, RIGHT)
+      if (e <= 0) return
+      const [cx, cy] = cell(1, i)
+      const x = mix(crowd[who][0], cx - 17, e)
+      const y = mix(crowd[who][1], cy, e) - 16 * Math.sin(Math.PI * e)
+      const t0 = mix(TEST[0], TEST[1] - 1.1, i / 5)
+      const known = phase(time, t0 + 0.6, t0 + 1)
+      const looking = quick(time, t0, t0 + 0.8)
+      const kind = GENO[i]
+      person(pen, x, y, mix(0.56, 1, e), blend(PLAIN, DX, kind === 0 ? known : 0), 1, Math.max(0.95 * looking, i === 0 ? both : 0))
+      chromosome(pen, cx + 19, cy + 4, 16, { alpha: phase(time, RIGHT + 0.9 + 0.16 * i, RIGHT + 1.4 + 0.16 * i), gap: true })
+      const words = [
+        L(['자폐 진단'], ['Autism', 'diagnosis']),
+        L(['지적장애'], ['Intellectual', 'disability']),
+        L(['평균 범위의', '인지 기능'], ['Average-range', 'cognition']),
+      ][kind]
+      lines(pen, cx, cy + 49, words, known, { size: 11.5, weight: kind ? 400 : 600, color: kind ? INK : DX })
+    })
+
+    // 유전형 우선에서 찾는 변이의 모습
+    const ask = quick(time, SCAN[0] - 0.8, RIGHT + 0.6)
+    if (ask > 0) {
+      const [bx, by, bw, bh] = P.box[1]
+      const cx = bx + bw / 2
+      const cy = by + bh / 2 + 8
+      chromosome(pen, cx - 34, cy, 16, { alpha: ask, gap: true, scale: narrow ? 2.9 : 3.6 })
+      const len = 4.3 * Math.sqrt(90.3) * (narrow ? 2.9 : 3.6)
+      const gy = cy - len / 2 + (len * 29.9) / 90.3
+      text(pen, cx + 0, gy + 0, '16p11.2', ask, { size: 14, weight: 600, align: 'left', color: VAR })
+      text(pen, cx + 0, gy + 17, L('구간이 빠짐', 'deleted'), ask, { size: 12, align: 'left' })
+      text(pen, cx - 34, cy + len / 2 + 19, L('16번 염색체', 'Chromosome 16'), ask, { size: 12 })
+    }
+
+    // 두 묶음에 모두 들어간 사람
+    if (both > 0) {
+      const [x, y] = crowd[pheno[SHARED]]
+      text(pen, narrow ? 175 : 361, narrow ? 306 : 38, L('노란 테두리는 모두 같은 사람', 'Yellow outlines: one person'), both, { size: 12.5, weight: 600 })
+    }
+  }
+
+  function caption(time, { L }) {
+    if (time < DIAG - 0.4) return L('같은 사람들에게서 연구 참여자를 모으는 두 가지 방법이 있다.', 'There are two ways to gather study participants from the same people.')
+    if (time < READ[0] - 0.4) return L('표현형 우선은 자폐 진단을 받은 사람을 먼저 모은다. 사이먼즈 심플렉스 컬렉션(SSC)이 이 방법을 썼다.', 'Phenotype-first gathers people with an autism diagnosis first. The Simons Simplex Collection (SSC) worked this way.')
+    if (time < SCAN[0] - 1.2) return L('모인 사람들의 염색체를 읽는다. 진단은 같지만 변이의 자리(붉은 표시)는 저마다 다르고, 아직 변이를 찾지 못한 사람도 있다.', 'Then their chromosomes are read. The diagnosis is the same, but the variants (red marks) lie in different places, and for some people none has been found yet.')
+    if (time < RIGHT) return L('유전형 우선은 거꾸로 염색체부터 살핀다. 진단과 관계없이 16번 염색체 한 가닥에서 16p11.2 구간이 빠진 사람을 찾는다.', 'Genotype-first starts from the chromosomes. It looks for people missing the 16p11.2 region on one copy of chromosome 16, whatever their diagnosis.')
+    if (time < TEST[0]) return L('변이가 같은 사람이 모인다. 사이먼즈 변이 개인 프로젝트(VIP)가 이 방법을 썼다.', 'People with the same variant are gathered. The Simons Variation in Individuals Project (VIP) worked this way.')
+    if (time < BOTH) return L('모인 사람들의 특징을 살핀다. 변이는 같지만 자폐 진단을 받은 사람, 지적장애만 있는 사람, 인지 기능이 평균 범위인 사람이 함께 있다.', 'Then their traits are assessed. The variant is the same, but some have an autism diagnosis, some have intellectual disability without autism, and some have average-range cognition.')
+    return L('한 사람이 두 묶음에 모두 들어갈 수 있다. 무엇을 먼저 보고 모으는지에 따라 답할 수 있는 질문이 달라진다. 사람 수는 설명을 위해 정한 것이다.', 'One person can belong to both groups. What is looked at first decides which question can be answered. The numbers of people are chosen for illustration.')
+  }
+
+  conceptAnimation({
+    seconds: END,
+    size: (view) => (view.narrow ? [350, 734] : [722, 456]),
+    setup(view) { setup(view); P.font = view.font },
+    paint,
+    caption,
+    alt: ({ L }) => L('같은 사람들에게서 한쪽은 자폐 진단이 같은 사람을 모아 서로 다른 변이를 찾고, 다른 쪽은 16p11.2가 빠진 사람을 모아 서로 다른 특징을 찾는 과정', 'From the same people, one side gathers those with an autism diagnosis and finds different variants. The other gathers those missing 16p11.2 and finds different traits.'),
+  })
+})()
+</script>
+</body>
+</html>
