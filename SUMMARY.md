@@ -27,7 +27,7 @@
 * [13장. 일반 변이와 양적유전 구조](part3/chapter13.md)
 * [14장. 전장 유전체 시퀀싱의 기여](part3/chapter14.md)
 * [15장. 비코딩 유전 변이](part3/chapter15.md)
-* [16장. 반복 서열 — 단축 반복과 구조 변이](part3/chapter16.md)
+* [16장. 반복 서열과 단축 반복의 확장](part3/chapter16.md)
 * [17장. 열성 변이와 동형접합 구간](part3/chapter17.md)
 
 ## 파트 4. 자폐의 다양성
