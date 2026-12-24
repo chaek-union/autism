@@ -20,9 +20,9 @@ Werling et al. (2018) 연구는 이 원칙에 기반한 가장 엄격한 분석 
 *수를 뽑아 만든 모의 자료이며 실제 연구의 결과가 아니다. 범주 하나를 뺀 나머지는 모두 두 집단의 비율을 똑같이 두었는데도, 한 번 검정할 때의 느슨한 기준을 쓰면 2천 개가 넘는 범주가 우연히 켜진다. 검정한 횟수만큼 기준을 엄격하게 하면 이 우연한 신호가 꺼지지만, 실제로 차이가 있는 범주 하나도 함께 꺼진다. 가족이 네 배로 늘면 같은 비율의 차이가 엄격한 기준을 넘는다. 비코딩 변이의 연구에 큰 표본이 필요한 까닭이 여기에 있다.*
 
 
-# 표본이 커지자 보이기 시작한 프로모터 신호
+# 여러 범주를 모으자 보이기 시작한 프로모터 신호
 
-같은 CWAS 프레임워크를 거의 네 배 큰 표본에 적용하자 결과가 달라졌다. An et al. (2018) 연구는 SSC의 1,902개 4인 가족 전장 유전체 시퀀싱 데이터에서, Werling et al.이 도입한 CWAS를 55,143개의 범주로 확장 적용했다. 핵심 결과는 프로모터 영역, 그중에서도 전사 시작 부위(TSS)에서 750~2,000 염기쌍 앞에 위치한 원위 프로모터(distal promoter)에서의 신생변이가 자폐 위험에 유의하게 기여한다는 것이었다. 이 프로모터 영역의 신생변이만으로 자폐 위험의 약 11%가 설명되었고, 코딩 영역의 신생변이가 설명하는 비율에 맞먹는 수치였다. 519가족에서 보이지 않던 신호가 1,902가족에서 보인 사실은, 표본 크기 증가가 검정력 증가로 직결된다는 유전학의 기본 원리를 잘 보여준다.
+같은 CWAS 프레임워크를 거의 네 배 큰 표본에 적용한 연구가 이어졌다. An et al. (2018) 연구는 SSC의 1,902개 4인 가족 전장 유전체 시퀀싱 데이터에서, Werling et al.이 도입한 CWAS를 55,143개의 범주로 확장 적용했다. 범주를 하나씩 검정했을 때는 이번에도 엄격한 기준을 넘은 비코딩 범주가 없었다. 그래서 연구진은 여러 범주의 신생변이를 함께 더한 신생변이 위험 점수(de novo risk score)를 만들었다. 519가족에서 점수를 만들어 나머지 1,383가족에 적용하자, 비코딩 영역의 신생변이도 자폐 위험에 작지만 유의하게 기여한다는 결과가 나왔다. 이 신호는 대부분 프로모터 영역에서 나왔고, 그중에서도 전사 시작 부위(TSS)에서 750~2,000 염기쌍 앞에 위치한 원위 프로모터(distal promoter)에서 가장 강했다. 기여의 크기는 코딩 영역보다 작았다. 자폐 진단군과 형제의 차이 가운데 점수로 설명되는 비율은 단백질 절단 변이를 뺀 코딩 영역에서 약 1.1%, 비코딩 영역에서 약 0.5%였고, 프로모터만 따로 계산해도 약 0.5%였다. 범주를 하나씩 볼 때는 드러나지 않던 신호가 여러 범주를 함께 보았을 때 드러난 것이다.
 
 이 발견은 이렇게 이해할 수 있다. 코딩 영역의 변이가 단백질 설계도 자체를 바꾼다면, 프로모터 변이는 그 설계도를 언제 꺼내 읽을지 결정하는 일정표를 바꾼다. 단백질 자체는 기능을 유지하더라도, 만들어지는 시기나 양이 달라진다. 태아기 뇌 발달에서 특정 유전자가 특정 시점에 켜져야 하는데 프로모터 변이로 시점이 어긋나거나 발현량이 달라지면, 전형적인 발달 프로그램이 교란된다.
 
@@ -47,7 +47,7 @@ Werling et al. (2018) 연구는 이 원칙에 기반한 가장 엄격한 분석 
 
 *인핸서에서 찾은 신생변이가 어느 유전자와 이어지는지 따라간다. 펼친 지도에서는 유전자 A가 가장 가깝지만, DNA가 고리를 이루면 인핸서는 멀리 있는 유전자 B의 프로모터에 닿는다. 이 접촉을 측정하면 변이가 영향을 줄 수 있는 후보로 유전자 B를 고를 수 있다. 접촉은 후보를 알려줄 뿐이고, 변이가 실제로 유전자 B의 발현을 바꾸는지는 실험으로 따로 확인해야 한다. 유전자 A와 B, 서열은 설명을 위한 예다.*
 
-이 연구는 한국 K-ARC 코호트의 242개 단발성 가족에서 전장 유전체 시퀀싱을 수행하고, Hi-C 데이터(DNA의 3차원 접촉을 측정하는 기술)를 통합해 비코딩 신생변이가 크로마틴 상호작용을 거쳐 어떤 유전자에 영향을 미치는지 추적했다. 비유하자면 편지(비코딩 변이)가 발신인(인핸서)에게서 수신인(유전자)에게 전달되는 경로를 따라간 셈이다. 크로마틴 상호작용을 교란하는 비코딩 신생변이가 자폐 진단군에서 유의하게 과잉이라는 결과를 얻었고, IQ가 낮은 하위군에서 효과가 더 강했다. 이 결과는 SSC와 MSSNG에서 독립적으로 재현되었고, 참여자 유래 유도만능줄기세포에서 기능적으로도 검증되었다.
+이 연구는 한국 K-ARC 코호트의 242개 단발성 가족에서 전장 유전체 시퀀싱을 수행하고, Hi-C 데이터(DNA의 3차원 접촉을 측정하는 기술)를 통합해 비코딩 신생변이가 크로마틴 상호작용을 거쳐 어떤 유전자에 영향을 미치는지 추적했다. 비유하자면 편지(비코딩 변이)가 발신인(인핸서)에게서 수신인(유전자)에게 전달되는 경로를 따라간 셈이다. 크로마틴 상호작용이 일어나는 자리에 생긴 비코딩 신생변이는 자폐 진단군에서 형제자매보다 전사인자 결합 부위를 유의하게 더 많이 없앴고, 이런 변이는 자폐 진단군의 낮은 지능지수(IQ)와 연관되었다. 결합 부위의 차이는 MSSNG에서도 나타났고, 지능지수와의 연관은 SSC와 MSSNG에서 비슷하게 나타났다. 참여자 유래 유도만능줄기세포에서 기능 검증도 함께 이루어졌다.
 
 이후 Kim et al. (2024) 연구는 CWAS-Plus라는 개선된 분석 도구를 개발해, 기존 CWAS보다 50배 빠른 속도로 비코딩 변이의 범주별 연관을 검정할 수 있게 했다. 단일 핵 ATAC-seq(single-nucleus ATAC-seq) 데이터를 통합해 세포 유형 특이적 크로마틴 접근성 정보를 활용한 점이 핵심이었다. 비코딩 변이는 특정 세포 유형에서 열려 있는(접근 가능한) 크로마틴 영역에서만 효과를 낸다는 사실을 반영한 설계다. 이 도구를 7,280명의 자폐 표본에 적용한 결과, 전사인자 결합 부위에서의 자폐 신호와 미세아교세포에서 특이적인 알츠하이머 신호가 발견되었다.
 
@@ -64,10 +64,10 @@ An, J.-Y., Lin, K., Zhu, L., Werling, D. M., Dong, S., Brand, H., ... & Sanders,
 
 Turner, T. N., Hormozdiari, F., Duyzend, M. H., McClymont, S. A., Hook, P. W., Iossifov, I., ... & Eichler, E. E. (2016). Genome sequencing of autism-affected families reveals disruption of putative noncoding regulatory DNA. *American Journal of Human Genetics*, 98(1), 58-74. doi:10.1016/j.ajhg.2015.11.023
 
-Kim, S., Trost, B., Engchuan, W., Nguyen, C. Q., Wilfert, A. B., Backstrom, I., ... & An, J.-Y. (2022). Noncoding de novo mutations in chromatin interactions are implicated in autism spectrum disorder. *Molecular Psychiatry*, 27(11), 4680-4694. doi:10.1038/s41380-022-01697-2
+Kim, I. B., Lee, T., Lee, J., Kim, J., Lee, S., Koh, I. G., ... & Lee, J. H. (2022). Non-coding de novo mutations in chromatin interactions are implicated in autism spectrum disorder. *Molecular Psychiatry*, 27(11), 4680-4694. doi:10.1038/s41380-022-01697-2
 
-Kim, Y., Park, J., & An, J.-Y. (2024). CWAS-Plus: An integrative framework for category-wide association study of noncoding variants. *Briefings in Bioinformatics*, 25(4), bbae358. doi:10.1093/bib/bbae358
+Kim, Y., Jeong, M., Koh, I. G., Kim, C., Lee, H., Kim, J. H., ... & An, J.-Y. (2024). CWAS-Plus: Estimating category-wide association of rare noncoding variation from whole-genome sequencing data with cell-type-specific functional data. *Briefings in Bioinformatics*, 25(4), bbae323. doi:10.1093/bib/bbae323
 
 Werling, D. M., Brand, H., An, J.-Y., Stone, M. R., Zhu, L., Glessner, J. T., ... & Sanders, S. J. (2018). An analytical framework for whole genome sequence association studies and its implications for autism spectrum disorder. *Nature Genetics*, 50(5), 727-736. doi:10.1038/s41588-018-0107-y
 
-Williams, S. M., An, J.-Y., Edber, J., Homber, M., Patel, H., Glessner, J. T., ... & Bhatt, S. (2019). An integrative analysis of non-coding regulatory DNA variations associated with autism spectrum disorder. *Molecular Psychiatry*, 24(11), 1707-1719. doi:10.1038/s41380-018-0049-x
+Williams, S. M., An, J.-Y., Edson, J., Watts, M., Murigneux, V., Whitehouse, A. J. O., ... & Claudianos, C. (2019). An integrative analysis of non-coding regulatory DNA variations associated with autism spectrum disorder. *Molecular Psychiatry*, 24(11), 1707-1719. doi:10.1038/s41380-018-0049-x
