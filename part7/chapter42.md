@@ -69,6 +69,6 @@ Kim, J., Hu, C., Moufawad El Achkar, C., et al. (2019). Patient-customized oligo
 
 Kim, S.-W., & An, J.-Y. (2025). Advancing precision diagnosis in autism: Insights from large-scale genomic studies. *Molecules and Cells*, 48(8), 100248. doi:10.1016/j.mocell.2025.100248
 
-Tang, G., Gudsnuk, K., Kuo, S. H., Cotrina, M. L., Rosoklija, G., Sosunov, A., ... & Bhatt, D. (2014). Loss of mTOR-dependent macroautophagy causes autistic-like synaptic pruning deficits. *Neuron*, 83(5), 1131-1143. doi:10.1016/j.neuron.2014.07.040
+Tang, G., Gudsnuk, K., Kuo, S. H., Cotrina, M. L., Rosoklija, G., Sosunov, A., ... & Sulzer, D. (2014). Loss of mTOR-dependent macroautophagy causes autistic-like synaptic pruning deficits. *Neuron*, 83(5), 1131-1143. doi:10.1016/j.neuron.2014.07.040
 
 Young, R. E., Zuccaro, M. V., LeDuc, C. A., Germain, N. D., Kim, T. H., Sarmiere, P., & Chung, W. K. (2025). Pathogenic PPP2R5D variants disrupt neuronal development and neurite outgrowth in patient-derived neurons that are reversed by allele-specific knockdown. *Human Genetics and Genomics Advances*, 6(3), 100450. doi:10.1016/j.xhgg.2025.100450
