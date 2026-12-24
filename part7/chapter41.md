@@ -56,10 +56,10 @@
 |----------|------|------|
 | 유전적 이질성 | 수백 가지 원인을 가진 사람들에게 같은 약을 투여 | 서로 다른 원인을 가진 차들에 같은 부품을 교체 |
 | 발달 시점의 문제 | 태아기에 시작된 회로 변화를 출생 후 약물로 되돌리기 어려움 | 이미 굳은 콘크리트의 형태를 바꾸려는 시도 |
-| 높은 위약 반응 | 위약군 개선율 23~49%, 약물 효과가 희석됨 | 기대 효과가 실제 효과를 가림 |
+| 높은 위약 반응 | 위약군의 19%가 많이 좋아짐, 약물 효과가 희석됨 | 기대 효과가 실제 효과를 가림 |
 | 측정 도구의 한계 | 사회적 소통의 미묘한 변화를 정량화하기 어려움 | 미세한 온도 차이를 체온계 없이 측정 |
 
-자폐스펙트럼장애는 이 책 전체에서 다루어온 것처럼 유전적으로 극도로 이질적이다. 수백 가지의 서로 다른 유전적 원인을 가진 사람들을 하나의 집단으로 묶어 같은 약을 시험하면, 일부 하위 집단에서 효과가 있더라도 전체 평균에서는 효과가 희석된다. 여기에 발달 시점의 문제도 있다. 자폐의 신경생물학적 변화가 태아기에 시작되어 출생 후에는 이미 신경 회로가 형성된 상태이므로, 회로를 재구성하는 일은 분자 수준의 조절보다 훨씬 어렵다. 위약 반응(placebo response)이 높다는 점도 임상시험 해석을 어렵게 한다. 자폐 임상시험에서 위약군의 개선율이 23~49%에 달하는데, 이는 부모와 평가자의 기대 효과가 크게 작용하기 때문이다. 약물군에서 30%가 개선되었다 해도 위약군에서 25%가 개선되었다면 약물의 실제 효과는 5%에 불과하다. 마지막으로 사회적 소통의 미묘한 변화를 정량적으로 측정하는 일 자체가 어렵고, 현재의 측정 도구가 실제 변화를 충분히 포착하지 못할 수 있다.
+자폐스펙트럼장애는 이 책 전체에서 다루어온 것처럼 유전적으로 극도로 이질적이다. 수백 가지의 서로 다른 유전적 원인을 가진 사람들을 하나의 집단으로 묶어 같은 약을 시험하면, 일부 하위 집단에서 효과가 있더라도 전체 평균에서는 효과가 희석된다. 여기에 발달 시점의 문제도 있다. 자폐의 신경생물학적 변화가 태아기에 시작되어 출생 후에는 이미 신경 회로가 형성된 상태이므로, 회로를 재구성하는 일은 분자 수준의 조절보다 훨씬 어렵다. 위약 반응(placebo response)이 높다는 점도 임상시험 해석을 어렵게 한다. Siafis et al. (2020) 연구가 임상시험 57건을 합쳐 보니, 위약을 받은 1,686명 가운데 19%(95% 신뢰구간 16~22%)가 전반적 인상 척도에서 "많이 좋아짐" 이상으로 평가되었다. 임상가보다 보호자가 평가한 척도에서 위약 반응이 더 컸으므로, 부모와 평가자의 기대가 영향을 준 것으로 보인다. 예를 들어 약물군에서 30%가 개선되었다 해도 위약군에서 25%가 개선되었다면 약물의 실제 효과는 5%에 불과하다. 마지막으로 사회적 소통의 미묘한 변화를 정량적으로 측정하는 일 자체가 어렵고, 현재의 측정 도구가 실제 변화를 충분히 포착하지 못할 수 있다.
 
 <iframe src="../assets/animations/drug-and-placebo.html" title="약물군과 위약군이 함께 좋아질 때 약의 효과를 세는 과정" loading="lazy" style="display:block;width:100%;height:483px;margin:1.5em 0 1em;border:0">
 
@@ -90,3 +90,5 @@ Joshi, G., et al. (2025). Memantine to treat social impairment in youths with au
 Jacob, S., Veenstra-VanderWeele, J., Murphy, D., et al. (2022). Efficacy and safety of balovaptan for socialisation and communication difficulties in autistic adults in North America and Europe: A phase 3, randomised, placebo-controlled trial. *The Lancet Psychiatry*, 9(3), 199-210. doi:10.1016/S2215-0366(21)00429-6
 
 Persico, A. M., et al. (2025). The pediatric psychopharmacology of autism spectrum disorder: A systematic review - Part II: The future. *Progress in Neuro-Psychopharmacology and Biological Psychiatry*, 136, 111176. doi:10.1016/j.pnpbp.2024.111176
+
+Siafis, S., Çıray, O., Schneider-Thoma, J., Bighelli, I., Krause, M., Rodolico, A., ... & Leucht, S. (2020). Placebo response in pharmacological and dietary supplement trials of autism spectrum disorder (ASD): systematic review and meta-regression analysis. *Molecular Autism*, 11(1), 66. doi:10.1186/s13229-020-00372-z
