@@ -15,14 +15,14 @@ SHANK 단백질(SHANK1, SHANK2, SHANK3)은 시냅스 후 치밀질의 뼈대 단
 
 위 애니메이션은 SHANK 단백질이 뼈대를 세워 수용체를 붙드는 과정이다. 수용체는 붙드는 것이 없으면 막을 따라 떠다닌다. SHANK가 서로 이어져 막 아래에 뼈대를 세우면, 수용체는 신호 물질이 나오는 자리의 바로 맞은편에 모여 붙들린다. SHANK가 부족하면 뼈대가 작아지고 일부 수용체가 그 자리에서 벗어난다. 그래서 같은 양의 신호 물질이 나와도 뉴런 안으로 전해지는 신호가 작다. 단백질의 수와 신호의 크기는 설명을 위해 정한 모의 데이터다.
 
-SHANK 가족의 세 유전자는 각각 다른 특성을 보인다. SHANK1의 결실은 남성에서만 자폐 표현형이 나타나는 남성 한정 침투도(male-limited penetrance)를 보이며, 20장에서 다룬 성차 문제와 직접 연결된다. SHANK2에 변이가 있는 참여자들은 Silver et al. (2025) 연구에서 체계적으로 기술되었는데, 자폐 진단율이 약 90%로 매우 높고 지적장애가 동반되는 경우가 많다. SHANK3는 22q13.3 영역에 위치하며, 이 영역의 결실은 펠란-맥더미드 증후군(Phelan-McDermid syndrome)을 일으킨다. 이 증후군은 자폐스펙트럼장애, 지적장애, 언어 발달 지연, 근긴장 저하(hypotonia)를 특징으로 한다. SHANK3의 기능 상실 변이 하나만으로 이 증후군의 핵심 특성이 재현될 수 있다는 사실은, SHANK3가 시냅스 기능에 얼마나 중요한 유전자인지 잘 보여준다. 마우스 모델에서 Shank3 유전자를 비활성화하면 사회적 상호작용 감소, 반복 행동 증가, 시냅스 강도 저하가 관찰되고, 시냅스 후 치밀질의 구조가 축소된다. SHANK3 가족 모임은 전 세계에서 가장 활발한 자폐 유전자 가족 모임 중 하나로, 참여자 등록부 운영과 치료 연구 지원에 적극 참여하고 있다.
+SHANK 가족의 세 유전자는 각각 다른 특성을 보인다. SHANK1의 결실은 남성에서만 자폐 표현형이 나타나는 남성 한정 침투도(male-limited penetrance)를 보이며, 20장에서 다룬 성차 문제와 직접 연결된다. SHANK2에 변이가 있는 참여자들은 Silver et al. (2025) 연구에서 체계적으로 기술되었다. 참여한 열 명 가운데 아홉 명이 자폐 진단을 받았다고 부모가 답했다. 지적장애는 직접 검사하지 않았지만 연구진은 일상생활 기능의 점수로 보아 대부분이 지적장애에 해당할 것으로 추정했다. 자폐 때문에 유전자 검사를 받은 사람이 많이 모였을 수 있으므로 실제 자폐 진단 비율은 이보다 낮을 수 있다. SHANK3는 22q13.3 영역에 위치하며, 이 영역의 결실은 펠란-맥더미드 증후군(Phelan-McDermid syndrome)을 일으킨다. 이 증후군은 자폐스펙트럼장애, 지적장애, 언어 발달 지연, 근긴장 저하(hypotonia)를 특징으로 한다. SHANK3의 기능 상실 변이 하나만으로 이 증후군의 핵심 특성이 재현될 수 있다는 사실은, SHANK3가 시냅스 기능에 얼마나 중요한 유전자인지 잘 보여준다. 마우스 모델에서 Shank3 유전자를 비활성화하면 사회적 상호작용 감소, 반복 행동 증가, 시냅스 강도 저하가 관찰되고, 시냅스 후 치밀질의 구조가 축소된다. SHANK3 가족 모임은 전 세계에서 가장 활발한 자폐 유전자 가족 모임 중 하나로, 참여자 등록부 운영과 치료 연구 지원에 적극 참여하고 있다.
 
 
 # NRXN1 — 시냅스의 접착제
 
 NRXN1(뉴렉신 1)은 시냅스에서 신호를 보내는 뉴런(전시냅스)의 표면에 위치하는 접착 단백질을 만드는 유전자다. NRXN1 단백질은 신호를 받는 뉴런(후시냅스) 표면의 뉴롤리긴(neuroligin) 단백질과 결합해, 두 뉴런 사이의 시냅스를 물리적으로 안정시키고 시냅스 형성과 기능을 조절한다. 두 손이 맞잡히듯, 전시냅스의 뉴렉신과 후시냅스의 뉴롤리긴이 만나야 시냅스가 형성되고 유지된다.
 
-NRXN1의 가장 두드러진 특징은 이소체(isoform)의 다양성이다. 하나의 유전자에서 대체 스플라이싱(alternative splicing)을 통해 여러 종류의 단백질이 만들어지는데, Cao et al. (2025) 연구는 긴길이 시퀀싱 기술로 NRXN1에서 50가지 이소체를 확인했고, 이 중 23개는 이전에 보고되지 않은 새로운 것이었다. 이소체 구성은 세포 유형에 따라 달랐다. 어떤 이소체는 흥분성 뉴런에서만 발현되고, 어떤 이소체는 억제성 뉴런에서만 발현된다. 자폐 진단군의 소뇌에서는 특정 변이 이소체가 대조군보다 많이 포함되어 있었다. 이는 같은 유전자라도 어떤 이소체가 만들어지느냐에 따라 기능이 달라질 수 있고, 이소체 수준의 분석이 자폐의 분자적 이해에 필요함을 보여준다. NRXN1 결실은 자폐, 조현병, 뇌전증에서 모두 관찰되므로, NRXN1은 다면발현(pleiotropy) 유전자이기도 하다.
+NRXN1의 가장 두드러진 특징은 이소체(isoform)의 다양성이다. 하나의 유전자에서 대체 스플라이싱(alternative splicing)을 통해 여러 종류의 단백질이 만들어지는데, Cao et al. (2025) 연구는 긴길이 시퀀싱 기술로 NRXN1에서 50가지 이소체를 확인했고, 이 중 23개는 이전에 보고되지 않은 새로운 것이었다. 이소체 구성은 세포 유형에 따라 달랐다. 이소체를 만들 때 어떤 조각을 주로 넣고 어떤 조각을 주로 빼는지가 흥분성 뉴런과 억제성 뉴런에서 서로 달랐다. NRXN1 결실이 있는 자폐인 한 명의 소뇌에서는, 결실 때문에 생긴 변이 이소체가 일부 억제성 뉴런과 성상세포 계열의 세포에 더 많이 들어 있었다. 이것은 대조군과 견준 결과가 아니라 한 사람의 소뇌 안에서 변이 이소체와 결실이 없는 이소체가 어느 세포에 들어 있는지를 견준 결과다. 이 결과들은 같은 유전자라도 어떤 이소체가 만들어지느냐에 따라 기능이 달라질 수 있고, 이소체 수준의 분석이 자폐의 분자적 이해에 필요함을 보여준다. NRXN1 결실은 자폐, 조현병, 뇌전증에서 모두 관찰되므로, NRXN1은 다면발현(pleiotropy) 유전자이기도 하다.
 
 <iframe src="../assets/animations/neurexin-isoforms.html" title="한 유전자에서 여러 모양의 뉴렉신이 만들어져 뉴롤리긴과 맞물리는 과정" loading="lazy" style="display:block;width:100%;height:620px;margin:1.5em 0 1em;border:0">
 
@@ -68,12 +68,12 @@ SHANK, NRXN1, SYNGAP1 같은 시냅스 유전자는 자폐 연구에서 자주 �
 
 ## 참고문헌
 
-Birtele, M., Del Dosso, A., Bhatt, D., et al. (2023). Non-synaptic function of the autism spectrum disorder-associated gene SYNGAP1 in cortical neurogenesis. *Nature Neuroscience*, 26(12), 2090-2103. doi:10.1038/s41593-023-01477-3
+Birtele, M., Del Dosso, A., Xu, T., et al. (2023). Non-synaptic function of the autism spectrum disorder-associated gene SYNGAP1 in cortical neurogenesis. *Nature Neuroscience*, 26(12), 2090-2103. doi:10.1038/s41593-023-01477-3
 
-Cao, L., et al. (2025). NRXN1 isoform usage reveals cell-type-specific splicing programs and mutant enrichment in autism cerebellum. *Nature Neuroscience*. doi:10.1101/2025.11.11.687875
+Cao, L., Fan, Y., Ghorbani, S., et al. (2025). Cell-type-resolved NRXN1 isoforms across human brain tissues and hiPSC organoids. *bioRxiv* (동료 심사를 거치지 않은 사전 공개 논문). doi:10.1101/2025.11.11.687875
 
-Silver, H., et al. (2025). SHANK2-associated neurodevelopmental disorder. *American Journal of Medical Genetics Part A*. doi:10.1186/s11689-025-09600-0
+Silver, H., Greenberg, R., Siper, P. M., et al. (2025). Protein-truncating variants and deletions of SHANK2 are associated with autism spectrum disorder and other neurodevelopmental concerns. *Journal of Neurodevelopmental Disorders*, 17, 25. doi:10.1186/s11689-025-09600-0
 
-Vermaercke, B., Iwata, R., Bhatt, D., et al. (2024). SYNGAP1 controls synaptic neoteny and is required for the protracted maturation of human neurons following xenotransplantation. *Neuron*, 112(9), 1489-1504. doi:10.1016/j.neuron.2024.07.007
+Vermaercke, B., Iwata, R., Wierda, K., et al. (2024). SYNGAP1 deficiency disrupts synaptic neoteny in xenotransplanted human cortical neurons in vivo. *Neuron*, 112(18), 3058-3068. doi:10.1016/j.neuron.2024.07.007
 
-Zhang, J., Xue, G., Wang, X., Rao, X., Chen, J., Fan, L., Liu, L., & Gan, J. (2026). Research progress in SYNGAP1-related neurodevelopmental disorders: from pathogenesis to therapeutic strategies. *Frontiers in Neurology*, 16, 1773363. doi:10.3389/fneur.2026.1773363
+Zhang, J., Xue, G., Wang, X., Rao, X., Chen, J., Fan, L., Liu, L., & Gan, J. (2026). Research progress in SYNGAP1-related neurodevelopmental disorders: from pathogenesis to therapeutic strategies. *Frontiers in Neurology*, 17, 1773363. doi:10.3389/fneur.2026.1773363
