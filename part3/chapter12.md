@@ -33,7 +33,7 @@
 
 이 과잉 부담은 일반 인구에서 기능을 바꾸는 변이가 더 드물게 관찰되는 유전자일수록 커지는 경향을 보였다. 그렇다면 유전된 변이가 나타나는 유전자는 신생변이로 이미 알려진 자폐 위험 유전자와 같을까. 결과는 반대쪽에 가까웠다. 신생 PTV가 많이 발견된 유전자에서는 유전된 PTV가 무작위로 고른 유전자들보다 오히려 적었다. RIMS1처럼 두 종류의 변이가 함께 발견된 유전자도 있었지만, 연구진은 유전된 변이와 신생변이가 서로 다른 유전자에 생기는 경우가 많을 수 있다고 보았다. 변이를 가진 사람에게서도 차이가 보였다. CHD8 같은 유전자의 신생 PTV는 거의 자폐 진단을 받은 자녀에게서만 발견되었지만, 유전된 PTV는 자폐 진단을 받지 않은 부모에게도 있었고 형제에게 전달되기도 했다. 즉 그 변이의 침투도(penetrance), 변이가 있을 때 실제로 표현형이 나타나는 확률이 100%는 아니라는 뜻이 된다. 연구진은 이런 변이가 자폐가 나타날 가능성을 높이며, 다른 유전적 요인이나 유전 이외의 요인이 더해져야 자폐로 이어진다는 가설을 제시했다.
 
-이 연구에서 또 하나 눈에 띄는 발견은 변이를 물려준 부모의 성별이었다. 자폐 진단을 받은 자녀가 형제보다 PTV를 더 많이 물려받는 치우침은 어머니가 물려준 변이에서 나타났고, 아버지가 물려준 변이에서는 보이지 않았다. 이 치우침은 자폐 진단을 받은 아들에게서 나타났고, 딸에게서는 보이지 않았다. 다만 연구진은 더 큰 표본으로 확인할 필요가 있다고 덧붙였다. 어머니가 본인은 자폐 진단을 받지 않으면서 자녀에게 위험 변이를 전달할 수 있음을 시사한다. 이 결과는 20장에서 다룰 여성 보호 효과와 맞물린다. 여성이 자폐 표현형에 이르려면 남성보다 더 큰 유전적 부담이 필요하다는 가설이다. 이 가설에 따르면 어머니에게는 자폐가 나타나지 않더라도, 그 변이가 아들에게 전달되면 자폐 표현형으로 이어질 수 있다.
+이 연구에서 또 하나 눈에 띄는 발견은 변이를 물려준 부모의 성별이었다. 자폐 진단을 받은 자녀가 형제보다 PTV를 더 많이 물려받는 치우침은 어머니가 물려준 변이에서 나타났고, 아버지가 물려준 변이에서는 보이지 않았다. 이 치우침은 자폐 진단을 받은 아들에게서 나타났고, 딸에게서는 보이지 않았다. 이 치우침은 어머니가 본인은 자폐 진단을 받지 않으면서 자녀에게 위험 변이를 전달할 수 있음을 시사한다. 다만 연구진은 더 큰 표본으로 확인할 필요가 있다고 덧붙였다. 이 치우침은 20장에서 다룰 여성 보호 효과와 맞물린다. 여성이 자폐 표현형에 이르려면 남성보다 더 큰 유전적 부담이 필요하다는 가설이다. 이 가설에 따르면 어머니에게는 자폐가 나타나지 않더라도, 그 변이가 아들에게 전달되면 자폐 표현형으로 이어질 수 있다.
 
 
 # 다발성 가족이 보여주는 것
@@ -68,5 +68,7 @@ Gaugler, T., Klei, L., Sanders, S. J., Bodea, C. A., Goldberg, A. P., Lee, A. B.
 Krumm, N., Turner, T. N., Baker, C., Vives, L., Mohajeri, K., Witherspoon, K., ... & Eichler, E. E. (2015). Excess of rare, inherited truncating mutations in autism. *Nature Genetics*, 47(6), 582-588. doi:10.1038/ng.3303
 
 Ruzzo, E. K., Pérez-Cano, L., Jung, J.-Y., Wang, L., Kashef-Haghighi, D., Hartl, C., ... & Wall, D. P. (2019). Inherited and de novo genetic risk for autism impacts shared networks. *Cell*, 178(4), 850-866. doi:10.1016/j.cell.2019.07.015
+
+Sanders, S. J., He, X., Willsey, A. J., Ercan-Sencicek, A. G., Samocha, K. E., Cicek, A. E., ... & State, M. W. (2015). Insights into autism spectrum disorder genomic architecture and biology from 71 risk loci. *Neuron*, 87(6), 1215-1233. doi:10.1016/j.neuron.2015.09.016
 
 Zhou, X., Feliciano, P., Shu, C., et al. (2022). Integrating de novo and inherited variants in 42,607 autism cases identifies mutations in new moderate-risk genes. *Nature Genetics*, 54(9), 1305-1319. doi:10.1038/s41588-022-01148-2
