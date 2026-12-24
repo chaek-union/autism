@@ -14,7 +14,7 @@
 
 위 애니메이션은 유전적 부담과 진단의 관계를 모의 데이터로 보여 준다. 유전변이를 하나 읽을 때마다 한 걸음씩 오른쪽으로 가므로, 멈춘 자리가 그 사람이 지닌 부담의 합이다. 200명이 저마다의 자리에 서면 가운데가 높은 종 모양이 되고, 역치를 그으면 7명이 그 오른쪽에 놓인다. A와 B는 부담이 거의 같지만 역치를 사이에 두고 진단이 갈린다. 반대로 B와 C는 같은 진단을 받았지만 부담은 크게 다르다. 진단은 있음과 없음 둘로 나뉘어도 그 밑의 유전적 부담은 사람과 사람 사이에서 이어져 있다.
 
-이 모형이 쓸모 있는 이유는 여러 관찰을 하나의 틀로 묶어 설명하기 때문이다. 13장에서 다룬 양적유전 구조, 곧 수천 개의 작은 효과를 가진 일반 변이의 합산이 자폐 위험의 대부분을 설명한다는 결과는, 유전적 부담이 연속 분포를 이룬다는 역치 모형의 가정과 잘 맞는다. 5장에서 다룬 가족 내 재발 패턴, 곧 완전 형제의 재발률(약 10배)이 이복 형제(약 3배)보다 높고 사촌(약 2배)보다 높다는 사실도, 유전적 부담이 유전 공유 비율에 비례해 전달되는 연속 변수라는 가정에서 자연스럽게 따라 나온다.
+이 모형이 쓸모 있는 이유는 여러 관찰을 하나의 틀로 묶어 설명하기 때문이다. 13장에서 다룬 양적유전 구조, 곧 수천 개의 작은 효과를 가진 일반 변이의 합산이 자폐 위험의 대부분을 설명한다는 결과는, 유전적 부담이 연속 분포를 이룬다는 역치 모형의 가정과 잘 맞는다. 5장에서 다룬 가족 내 재발 패턴, 곧 완전 형제의 재발 위험도(약 10배)가 부모 한쪽만 같은 형제(약 3배)보다 높고 사촌(약 2배)보다 높다는 사실도, 가까운 가족일수록 유전적 부담을 더 많이 나누어 가진다는 가정에서 자연스럽게 따라 나온다.
 
 
 ![유전 변이 유형별 효과 크기와 역치 모형의 비유. 신생변이는 큰 얼음 한 덩어리로 컵을 거의 채우고, 희귀 변이는 중간 크기의 얼음으로, 일반 변이는 작은 얼음 여러 개가 모여 컵을 채운다.](../images/ch21-cup-analogy.png)
@@ -33,7 +33,7 @@
 
 위 애니메이션의 A와 B는 같은 신생변이를 지녔다. 신생변이가 부은 큰 물은 두 컵을 같은 높이까지 채우지만, 그것만으로는 어느 컵도 넘치지 않는다. 그 위에 효과가 작은 변이가 하나에 한 방울씩 물을 더하면, 그런 변이를 많이 지닌 B의 컵만 테두리를 넘는다. 같은 신생변이를 지닌 열 사람을 모아 보면 네 사람에게만 자폐가 나타난다. 컵의 크기, 물의 양, 열 명 가운데 네 명이라는 수는 모두 모의 데이터이며, 실제로는 변이마다 자폐가 나타나는 비율이 다르다.
 
-역치 모형을 한 단계 확장한 것이 다중 역치(multiple thresholds)의 가능성이다. 자폐 없이 넓은 자폐 표현형(BAP)만 보이는 상태, 자폐스펙트럼장애로 진단되는 상태, 자폐에 지적장애와 뇌전증이 동반되는 상태가 유전적 부담의 서로 다른 역치에 대응할지 모른다. Reichenberg et al. (2016) 연구는 경도 지적장애가 일반 IQ 분포의 하단과 연속선상에 있는 반면, 중도 지적장애는 질적으로 구분되는 별도 원인(주로 신생변이)에서 비롯된다는 "불연속 가설(discontinuity hypothesis)"을 지지했다. 자폐에서도 비슷한 구조가 있을 법하다. 양적유전 위험이 연속적으로 쌓여 생긴 자폐와, 단일 유전자의 강한 효과로 생긴 자폐가 질적으로 다를 가능성이다.
+역치 모형을 한 단계 확장한 것이 다중 역치(multiple thresholds)의 가능성이다. 자폐 없이 넓은 자폐 표현형(BAP)만 보이는 상태, 자폐스펙트럼장애로 진단되는 상태, 자폐에 지적장애와 뇌전증이 동반되는 상태가 유전적 부담의 서로 다른 역치에 대응할지 모른다. Reichenberg et al. (2016) 연구는 경도 지적장애가 일반 IQ 분포의 하단과 연속선상에 있는 반면, 중도 지적장애는 질적으로 구분되는 별도 원인에서 비롯된다는 "불연속 가설(discontinuity hypothesis)"을 지지했다. 논문은 그 원인을 확정하지 않았고, 신생변이를 가능한 기전의 하나로 들면서 환경 요인도 원인이 될 수 있다고 적었다. 자폐에서도 비슷한 구조가 있을 법하다. 양적유전 위험이 연속적으로 쌓여 생긴 자폐와, 단일 유전자의 강한 효과로 생긴 자폐가 질적으로 다를 가능성이다.
 
 <iframe src="../assets/animations/siblings-tell-the-cause.html" title="경도와 중도 지적장애가 있는 사람의 형제자매가 받은 지능검사 점수를 전체 인구와 견주는 과정" loading="lazy" style="display:block;width:100%;height:521px;margin:1.5em 0 1em;border:0">
 
@@ -63,6 +63,6 @@ Dougherty, J. D., Marrus, N., Maloney, S. E., et al. (2022). Can the "female pro
 
 Jacquemont, S., Coe, B. P., Hersch, M., et al. (2014). A higher mutational burden in females supports a "female protective model" in neurodevelopmental disorders. *American Journal of Human Genetics*, 94(3), 415-425. doi:10.1016/j.ajhg.2014.02.001
 
-Reichenberg, A., Cederlöf, M., McMillan, A., Trzaskowski, M., Kapara, O., Fruchter, E., ... & Lichtenstein, P. (2016). Discontinuity in the genetic and environmental causes of the intellectual disability spectrum. *Proceedings of the National Academy of Sciences*, 113(4), 1098-1103. doi:10.1073/pnas.1508093113
+Reichenberg, A., Cederlöf, M., McMillan, A., Trzaskowski, M., Kapara, O., Fruchter, E., ... & Lichtenstein, P. (2016). Discontinuity in the genetic and environmental causes of the intellectual disability spectrum. *Proceedings of the National Academy of Sciences*, 113(4), 1098-1103. doi:10.1073/pnas.1508093112
 
 Weiner, D. J., Wigdor, E. M., Ripke, S., Walters, R. K., Kosmicki, J. A., Grove, J., ... & Robinson, E. B. (2017). Polygenic transmission disequilibrium confirms that common and rare variation act additively to create risk for autism spectrum disorders. *Nature Genetics*, 49(7), 978-985. doi:10.1038/ng.3863

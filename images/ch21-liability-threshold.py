@@ -90,7 +90,7 @@ ax.plot(-4, 0.46, '^k', markersize=8, clip_on=False)
 ax.plot(4.2, 0, '>k', markersize=8, clip_on=False)
 
 ax.set_ylabel('인구집단의 비율', fontsize=14, labelpad=15, rotation=90)
-ax.set_xlabel('자폐 특성의 정도 →', fontsize=14, labelpad=10)
+ax.set_xlabel('유전 부담 →', fontsize=14, labelpad=10)
 ax.xaxis.set_label_coords(0.5, -0.08)
 
 ax.set_xticks([])
