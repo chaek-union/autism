@@ -6,7 +6,7 @@
 <title>설문 점수로 본 자폐적 특성의 분포</title>
 </head>
 <body>
-<noscript><img src="trait-scores.png" alt="일반 인구 100명과 자폐 진단을 받은 자녀의 부모 100명의 설문 점수 분포" style="width:100%"></noscript>
+<noscript><img src="trait-scores.png" alt="비교 집단의 부모 100명과 자폐 진단을 받은 자녀의 부모 100명의 설문 점수 분포" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -294,7 +294,7 @@
     const nameP = show2
     const ly = narrow ? 170 : 138
     const label = (base, a, name) => text(pen, x0, base - ly, name, a, { size: 13.5 })
-    label(baseG, nameG, L('일반 인구 100명', 'General population (100)'))
+    label(baseG, nameG, L('비교 집단의 부모 100명', 'Comparison parents (100)'))
     if (narrow) label(baseP + 4, nameP, L('자폐 진단을 받은 자녀의 부모 100명', 'Parents of autistic children (100)'))
     else if (view.lang === 'ko') {
       label(baseP - 22, nameP, '자폐 진단을 받은 자녀의')
@@ -309,12 +309,12 @@
     count(baseG, lit1, people, '5~9%'.replace('~', view.lang === 'en' ? '–' : '~'))
     count(baseP, lit2, parents, '14~23%'.replace('~', view.lang === 'en' ? '–' : '~'))
 
-    // 일반 인구의 윤곽을 부모 쪽에 겹쳐 본다.
+    // 비교 집단의 윤곽을 부모 쪽에 겹쳐 본다.
     const draw = phase(time, OVER[0] - 0.9, OVER[0] - 0.2)
     outline(pen, baseG, draw, false)
     const up = phase(time, ...OVER)
     if (up > 0) outline(pen, mix(baseG, baseP, up), 1, true)
-    text(pen, narrow ? x0 : X(1.62), baseP - (narrow ? 88 : 66), L('일반 인구의 윤곽', narrow ? 'General pop.' : 'General population'), phase(time, OVER[1], OVER[1] + 0.6), { size: 11.5, weight: 400, align: narrow ? 'left' : 'center' })
+    text(pen, narrow ? x0 : X(1.62), baseP - (narrow ? 88 : 66), L('비교 집단의 윤곽', narrow ? 'Comparison' : 'Comparison parents'), phase(time, OVER[1], OVER[1] + 0.6), { size: 11.5, weight: 400, align: narrow ? 'left' : 'center' })
   }
 
   conceptAnimation({
@@ -324,16 +324,16 @@
     paint,
     caption(time, { L }) {
       if (time < FOLD[0]) return L('한 사람이 넓은 자폐 표현형 설문지에 답한다. 답이 하나씩 더해져 그 사람의 점수가 정해진다.', 'One person fills in a broad autism phenotype questionnaire. Each answer adds a little to the score.')
-      if (time < LINE[0]) return L('일반 인구 100명의 점수를 같은 축에 세우면 가운데가 높고 양쪽으로 낮아지는 종 모양이 된다.', 'When 100 people from the general population stand on the same scale, they form a bell shape: many in the middle, fewer at each side.')
-      if (time < SECOND[0] - 0.9) return L('연구자가 점수 축의 한 자리에 기준을 긋는다. 일반 인구에서도 5~9%는 이 기준을 넘는다.', 'Researchers draw a cutoff at one point on the scale. Even in the general population, 5–9% score above it.')
+      if (time < LINE[0]) return L('비교 집단 부모 100명의 점수를 같은 축에 세우면 가운데가 높고 양쪽으로 낮아지는 종 모양이 된다.', 'When 100 parents from the comparison group stand on the same scale, they form a bell shape: many in the middle, fewer at each side.')
+      if (time < SECOND[0] - 0.9) return L('연구자가 점수 축의 한 자리에 기준을 긋는다. 비교 집단에서도 5~9%는 이 기준을 넘는다.', 'Researchers draw a cutoff at one point on the scale. Even in the comparison group, 5–9% score above it.')
       if (time < COUNT2) return L('자폐 진단을 받은 자녀를 둔 부모 100명도 같은 설문에 답한다.', 'Now 100 parents of autistic children answer the same questionnaire.')
-      if (time < OVER[0] - 0.9) return L('기준을 넘는 부모는 14~23%로 일반 인구보다 많다. 나머지 부모는 기준 아래에 있다.', 'Among these parents, 14–23% score above the cutoff, more than in the general population. The rest score below it.')
-      return L('두 집단의 점수는 대부분 겹치고 그 사이에 끊어지는 곳이 없다. 부모 집단은 특성이 많은 쪽으로 조금 옮겨 가 있다. 사람의 자리는 논문의 평균과 표준편차로 만든 모의 데이터다.', 'The two groups largely overlap, with no gap between them. The parents as a group sit slightly toward more traits. Positions are simulated from the published means and standard deviations.')
+      if (time < OVER[0] - 0.9) return L('자폐 진단을 받은 자녀의 부모는 14~23%가 기준을 넘어 비교 집단보다 많다. 나머지는 기준 아래에 있다.', 'Among parents of autistic children, 14–23% score above the cutoff, more than in the comparison group. The rest score below it.')
+      return L('두 집단의 점수는 대부분 겹치고 그 사이에 끊어지는 곳이 없다. 자폐 아동의 부모는 특성이 많은 쪽으로 조금 옮겨 가 있다. 사람의 자리는 논문의 평균과 표준편차로 만든 모의 데이터다.', 'The two groups largely overlap, with no gap between them. Parents of autistic children sit slightly toward more traits. Positions are simulated from the published means and standard deviations.')
     },
     alt: ({ L }) =>
       L(
-        '설문 점수 축 위에 일반 인구 100명과 자폐 진단을 받은 자녀의 부모 100명이 각각 종 모양으로 쌓인다. 기준을 넘는 사람은 100명 중 7명과 19명이고, 두 분포는 대부분 겹친다.',
-        'On one score axis, 100 people from the general population and 100 parents of autistic children each pile up in a bell shape. Seven and nineteen of them score above the cutoff, and the two distributions largely overlap.'
+        '설문 점수 축 위에 비교 집단의 부모 100명과 자폐 진단을 받은 자녀의 부모 100명이 각각 종 모양으로 쌓인다. 기준을 넘는 사람은 100명 중 7명과 19명이고, 두 분포는 대부분 겹친다.',
+        'On one score axis, 100 comparison parents and 100 parents of autistic children each pile up in a bell shape. Seven and nineteen of them score above the cutoff, and the two distributions largely overlap.'
       ),
   })
 })()
