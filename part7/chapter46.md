@@ -44,6 +44,8 @@ Pu et al. (2025) 연구는 영국 UK Biobank의 자폐 성인 659명(평균 52�
 
 Brice, S., Rodgers, J., Ingham, B., Mason, D., Wilson, C., Freeston, M., Le Couteur, A., & Parr, J. R. (2021). The importance and availability of adjustments to improve access for autistic adults who need mental and physical healthcare: Findings from UK surveys. *BMJ Open*, 11(3), e043336. doi:10.1136/bmjopen-2020-043336
 
+Diemer, M. C., et al. (2025). Comparative analysis of autistic women across the lifespan: Childhood vs. adulthood diagnosis. *Autism Research*, 18(8), 1651-1663. doi:10.1002/aur.70073
+
 Liu, S., Larsson, H., Kuja-Halkola, R., Lichtenstein, P., Butwicka, A., & Taylor, M. J. (2023). Age-related physical health of older autistic adults in Sweden: A longitudinal, retrospective, population-based cohort study. *The Lancet Healthy Longevity*, 4(7), e307-e315. doi:10.1016/S2666-7568(23)00067-3
 
 Mason, D., Taylor, H., Ingham, B., et al. (2022). Views about primary care health checks for autistic adults: UK survey findings. *BJGP Open*, 6(4), BJGPO.2022.0067. doi:10.3399/BJGPO.2022.0067
