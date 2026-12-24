@@ -13,14 +13,14 @@ K-ARC는 한국의 자폐스펙트럼장애 가족들의 유전체 자료를 체
 
 K-ARC의 첫 번째 대규모 연구는 비코딩 신생변이와 크로마틴 상호작용의 관계를 탐구했다. Kim et al. (2022) 연구는 한국의 242개 단발성 가족(813명)을 대상으로 전장 유전체 시퀀싱을 수행하고, 비코딩 영역에서 발생한 신생변이가 3차원 크로마틴 상호작용을 거쳐 자폐 관련 유전자의 발현을 교란하는지 분석했다. 인핸서-프로모터 크로마틴 상호작용이란, 유전자 발현을 조절하는 인핸서가 물리적으로 멀리 떨어진 프로모터와 3차원 공간에서 접촉해 유전자 발현을 제어하는 기전을 가리킨다. DNA가 세포핵 안에서 실타래처럼 접혀 있어, 선형 유전체상에서 수십만 염기쌍 떨어진 두 영역이 3차원에서는 바로 옆에 놓이기도 하며, 이 접촉이 유전자 발현 조절에 핵심 역할을 한다.
 
-이 연구의 핵심 발견은 두 가지다. 첫째, 비코딩 신생변이 가운데 크로마틴 상호작용을 교란하는 변이가 자폐 진단군에서 유의하게 많이 관찰되었다. 둘째, 이 효과는 지능지수(IQ)가 낮은 하위군에서 특히 강했다. 결과는 SSC의 1,902가족과 MSSNG의 517명에서 독립적으로 재현되었고, 한국 가족에서 채취한 세포를 역분화시켜 만든 유도만능줄기세포(hiPSC, 피부나 혈액 세포를 배아 상태처럼 되돌린 세포)에서 기능 검증도 함께 수행했다. 유도만능줄기세포는 파트 6에서 자세히 다룬다. 이 연구의 의미는 두 측면에 있다. 하나는 한국인 자폐 전장 유전체 시퀀싱 데이터를 처음으로 대규모로 생산했다는 점이고, 다른 하나는 비코딩 유전 변이가 자폐에 기여하는 기전을 제시했다는 점이다. K-ARC의 비코딩 변이 연구는 파트 3에서 더 자세히 다룬다.
+이 연구의 핵심 발견은 두 가지다. 첫째, 크로마틴 상호작용이 일어나는 자리에 생긴 비코딩 신생변이는 자폐 진단군에서 형제자매보다 전사인자 결합 부위(유전자를 켜고 끄는 단백질이 달라붙는 자리)를 유의하게 더 많이 없앴다. 변이의 영향을 받는 유전자의 수는 두 집단에서 유의하게 다르지 않았다. 둘째, 이런 변이는 자폐 진단군의 낮은 지능지수(IQ)와 연관되었다. 결합 부위의 차이는 MSSNG의 517명에서도 유의했고 지능지수와의 연관은 SSC의 1,902가족과 MSSNG에서 비슷하게 나타났다. 연구진은 한국 가족에서 채취한 세포를 역분화시켜 만든 유도만능줄기세포(hiPSC, 피부나 혈액 세포를 배아 상태처럼 되돌린 세포)에서 기능 검증도 함께 수행했다. 유도만능줄기세포는 파트 6에서 자세히 다룬다. 이 연구의 의미는 두 측면에 있다. 하나는 한국인 자폐 전장 유전체 시퀀싱 데이터를 처음으로 대규모로 생산했다는 점이고, 다른 하나는 비코딩 유전 변이가 자폐에 기여하는 기전을 제시했다는 점이다. K-ARC의 비코딩 변이 연구는 파트 3에서 더 자세히 다룬다.
 
 
 # 성차와 전장 유전체의 확장
 
-코호트가 성장하면서 연구 질문의 범위도 넓어졌다. Kim et al. (2024) 연구는 한국의 673개 가족(2,255명)을 포함한 전장 유전체 시퀀싱 분석에서 자폐스펙트럼장애의 성차에 초점을 맞추었다. 자폐 여성에게서 신생 단백질 절단 변이(protein-truncating variant)가 남성보다 유의하게 많이 관찰된다는 점, 그리고 자폐 아동의 어머니가 아버지보다 높은 양적유전 부담을 지닌다는 점, 곧 여성이 같은 수준의 유전적 위험을 안고도 자폐 표현형이 잘 나타나지 않는 여성 보호 효과(female protective effect)를 지지하는 결과였다. 이 연구의 중요한 기여는 이러한 성차가 유럽계 인구에서만 관찰되지 않고 한국 코호트에서도 독립적으로 재현된다는 사실을 보여준 데 있다. 유전학에서 발견의 가치는 다른 인구에서의 재현으로 배가되며, K-ARC는 동아시아 인구에서의 재현 코호트 역할을 맡았다.
+코호트가 성장하면서 연구 질문의 범위도 넓어졌다. Kim et al. (2024) 연구는 한국의 673개 가족(2,255명)을 포함한 전장 유전체 시퀀싱 분석에서 자폐스펙트럼장애의 성차에 초점을 맞추었다. 자폐 여성에게서는 신생 단백질 절단 변이(protein-truncating variant)가 남성보다 많이 관찰되었고 자폐 아동의 어머니는 아버지보다 높은 양적유전 부담을 지녔다. 여성이 같은 수준의 유전적 위험을 안고도 자폐 표현형이 잘 나타나지 않는 여성 보호 효과(female protective effect)와 방향이 같은 결과였다. 다만 두 차이는 SSC에서 통계적으로 유의했고 한국 코호트에서는 방향이 같았지만 유의하지 않았다(각각 P=0.11, P=0.34). 연구진은 신생 단백질 절단 변이의 성차를 한국 코호트에서 확인하려면 자폐 여성 참여자가 세 배로 늘어야 한다고 추정했다. 이 연구의 중요한 기여는 유럽계 인구에서 보고된 성차를 동아시아 인구에서 처음으로 살펴본 데 있다. 유전학에서 발견의 가치는 다른 인구에서의 재현으로 배가되며, K-ARC는 동아시아 인구에서의 재현 코호트 역할을 맡았다.
 
-같은 해에 발표된 다른 연구는 단축 반복(short tandem repeat, STR) 확장에 초점을 맞추었다. Kim et al. (2024) 연구는 한국의 634가족(2,104명)에서 희귀 STR 확장이 대뇌 피질 바깥쪽 층(2/3층)에 위치하는 흥분성 뉴런의 유전자와 그 유전자 근처의 조절 영역에 빈번하게 나타나며, 사회적 장해 증가와 적응 행동 저하에 연관된다고 보고했다. Trost et al. (2020) 연구가 MSSNG 코호트에서 보고한 유럽계 결과를 한국 코호트에서 독립적으로 재현한 셈이며, STR 확장이 인구를 가리지 않는 교차 인종 위험 인자임을 보여주었다.
+같은 해에 발표된 다른 연구는 단축 반복(short tandem repeat, STR) 확장에 초점을 맞추었다. Kim et al. (2024) 연구는 한국의 634가족(2,104명)에서 희귀 STR 확장이 대뇌 피질 바깥쪽 층(2/3층)에 위치하는 흥분성 뉴런의 유전자와 그 유전자 근처의 조절 영역에 빈번하게 나타나며, 사회적 장해 증가와 적응 행동 저하에 연관된다고 보고했다. Trost et al. (2020) 연구가 보고한 희귀 STR 확장의 증가를 한국 코호트에서도 관찰해, 유럽계가 아닌 인구 집단에서도 같은 경향이 있음을 보여주었다. 다만 뇌 세포 유형에 관한 결과는 유럽계 자료에서 뚜렷하게 재현되지 않아, 인구 집단이 달라도 같은지는 더 확인해야 한다.
 
 
 # 국제 코호트와의 통합 분석
@@ -35,7 +35,7 @@ K-ARC 연구의 일관된 전략은 한국 코호트에서 발견한 결과를 �
 
 위 애니메이션은 가족 내 표준화 편차를 재는 방법을 보여준다. 설명을 위해 만든 두 가족에서 자폐 진단을 받은 두 자녀의 사회적 특성 점수는 같다. 가족 1의 부모와 형제자매는 점수가 낮은 쪽에, 가족 2의 부모와 형제자매는 그보다 높은 쪽에 모여 있다. 자의 0을 각 가족의 평균에 대고 재면 가족 1의 자녀는 3.5칸, 가족 2의 자녀는 2칸 떨어져 있다. 점수만 보면 같던 두 사람이 자기 가족을 기준으로 보면 구별되고, 연구자는 이 거리를 유전 변이와 견준다. 이 거리는 연구에서 비교의 기준으로 쓰는 값이며, 어느 가족이 더 좋거나 나쁘다는 뜻을 담지 않는다.
 
-Lee et al. (2026) 연구는 K-ARC의 또 다른 방향을 보여준다. 그동안의 자폐 유전학은 대체로 한 사람에게서 발견되는 하나의 강력한 변이에 초점을 맞춰왔다. 이 연구는 시각을 바꿔 한 사람이 두 개의 유전자에 동시에 희귀 변이를 가지는 공동 발생(co-occurrence) 양상을 살폈다. 동아시아(K-ARC)와 유럽계(SSC, SPARK)를 포함한 52,670명의 유전체를 분석한 결과, 특정 유전자 쌍에서 희귀 변이의 공동 발생이 자폐 진단군에서 유의하게 빈번했다(동아시아 오즈비 8.97, 유럽계 7.65). 개별 유전자 수준에서는 효과가 보이지 않던 유전된 희귀 변이가, 두 유전자의 조합으로 보면 강한 위험 요인으로 드러났다. 발견된 162개의 유전자 쌍은 세포골격(cytoskeletal) 경로, 그중에서도 액틴 결합과 미세소관 결합으로 수렴했고, 이는 신생변이가 수렴하는 크로마틴/전사 조절 경로와는 구별되는 새 경로다. 실험적으로도 TIAM2와 WDR19라는 유전자 쌍을 동시에 억제하자 섬모(cilia) 형성이 크게 교란되었지만, 각각을 단독으로 억제했을 때는 경미한 효과만 나타나 유전자 쌍의 시너지 효과가 확인되었다. 이 발견은 자폐의 유전적 위험이 하나의 변이에 더해 여러 변이의 조합으로도 결정된다는 사실을 보여주며, 유전된 변이의 "잃어버린 유전율(missing heritability)"을 설명하는 한 갈래를 제시한다.
+Lee et al. (2026) 연구는 K-ARC의 또 다른 방향을 보여준다. 그동안의 자폐 유전학은 대체로 한 사람에게서 발견되는 하나의 강력한 변이에 초점을 맞춰왔다. 이 연구는 시각을 바꿔 한 사람이 두 개의 유전자에 동시에 희귀 변이를 가지는 공동 발생(co-occurrence) 양상을 살폈다. 52,670명의 유전체를 동아시아계와 유럽계로 나누어 분석했다. 동아시아계 자료에는 K-ARC와 함께 SSC와 SPARK의 동아시아계 참여자, 한국 일반 인구 2,500명이 들어 있고 유럽계 자료는 SSC와 SPARK의 참여자로 이루어졌다. 그 결과 특정 유전자 쌍에서 희귀 변이의 공동 발생이 자폐 진단군에서 유의하게 빈번했다(동아시아 오즈비 8.97, 유럽계 7.65). 개별 유전자 수준에서는 효과가 보이지 않던 유전된 희귀 변이가, 두 유전자의 조합으로 보면 강한 위험 요인으로 드러났다. 발견된 162개의 유전자 쌍은 세포골격(cytoskeletal) 경로, 그중에서도 액틴 결합과 미세소관 결합으로 수렴했고, 이는 신생변이가 수렴하는 크로마틴/전사 조절 경로와는 구별되는 새 경로다. 실험적으로도 TIAM2와 WDR19라는 유전자 쌍을 동시에 억제하자 섬모(cilia) 형성이 크게 교란되었지만, 각각을 단독으로 억제했을 때는 경미한 효과만 나타나 유전자 쌍의 시너지 효과가 확인되었다. 이 발견은 자폐의 유전적 위험이 하나의 변이에 더해 여러 변이의 조합으로도 결정된다는 사실을 보여주며, 유전된 변이의 "잃어버린 유전율(missing heritability)"을 설명하는 한 갈래를 제시한다.
 
 <iframe src="../assets/animations/gene-pair-count.html" title="두 유전자에 변이를 함께 가진 사람을 두 집단에서 세는 과정" loading="lazy" style="display:block;width:100%;height:499px;margin:1.5em 0 1em;border:0">
 
@@ -64,14 +64,14 @@ K-ARC의 의미는 한국에도 자폐 유전체 코호트가 생겼다는 사�
 
 Lee, H., Ko, K., Kim, S., Lee, G. H., Kim, S. W., Lee, J., ... & An, J.-Y. (2026). Co-occurrence of rare variants implicates gene pairs in cytoskeletal pathways and is associated with increased severity in autism spectrum disorder. *Genome Biology*. doi:10.1186/s13059-026-04041-x
 
-Kim, S., Trost, B., Engchuan, W., Nguyen, C. Q., Wilfert, A. B., Backstrom, I., ... & An, J.-Y. (2022). Noncoding de novo mutations in chromatin interactions are implicated in autism spectrum disorder. *Molecular Psychiatry*, 27(11), 4680-4694. doi:10.1038/s41380-022-01697-2
+Kim, I. B., Lee, T., Lee, J., Kim, J., Lee, S., Koh, I. G., ... & Lee, J. H. (2022). Non-coding de novo mutations in chromatin interactions are implicated in autism spectrum disorder. *Molecular Psychiatry*, 27(11), 4680-4694. doi:10.1038/s41380-022-01697-2
 
-Kim, S. W., Lee, H., Song, D. Y., Lee, G. H., Ji, J., Park, J. W., ... & An, J.-Y. (2024). Whole-genome sequencing of autism spectrum disorder in a Korean cohort reveals sex-specific differences in familial transmission. *Genome Medicine*, 16(1), 85. doi:10.1186/s13073-024-01385-6
+Kim, S. W., Lee, H., Song, D. Y., Lee, G. H., Ji, J., Park, J. W., ... & An, J.-Y. (2024). Whole genome sequencing analysis identifies sex differences of familial pattern contributing to phenotypic diversity in autism. *Genome Medicine*, 16(1), 114. doi:10.1186/s13073-024-01385-6
 
-Kim, J. H., Koh, I. G., Lee, H., Lee, G. H., Song, D. Y., Kim, S. W., ... & An, J.-Y. (2024). Short tandem repeat expansions in cortical layer-specific genes implicate in phenotypic severity and adaptability of autism spectrum disorder. *Psychiatry and Clinical Neurosciences*, 78(10), 598-607. doi:10.1111/pcn.13676
+Kim, J. H., Koh, I. G., Lee, H., Lee, G. H., Song, D. Y., Kim, S. W., ... & An, J.-Y. (2024). Short tandem repeat expansions in cortical layer-specific genes implicate in phenotypic severity and adaptability of autism spectrum disorder. *Psychiatry and Clinical Neurosciences*, 78(7), 405-415. doi:10.1111/pcn.13676
 
-Kim, Y., Jeong, M., Koh, I. G., Kim, C., Lee, H., Kim, J. H., ... & An, J.-Y. (2024). CWAS-Plus: An integrative framework for category-wide association study of noncoding variants. *Briefings in Bioinformatics*, 25(4), bbae358. doi:10.1093/bib/bbae323
+Kim, Y., Jeong, M., Koh, I. G., Kim, C., Lee, H., Kim, J. H., ... & An, J.-Y. (2024). CWAS-Plus: Estimating category-wide association of rare noncoding variation from whole-genome sequencing data with cell-type-specific functional data. *Briefings in Bioinformatics*, 25(4), bbae323. doi:10.1093/bib/bbae323
 
-Kim, S. W., Lee, H., Song, D. Y., Lee, G. H., Han, J. H., Lee, J. W., ... & An, J.-Y. (2025). Evaluation of familial phenotype deviation improves de novo variant-enriched gene discovery in autism spectrum disorder. *Genome Medicine*, 17(1), 12. doi:10.1186/s13073-025-01532-7
+Kim, S. W., Lee, H., Song, D. Y., Lee, G. H., Han, J. H., Lee, J. W., ... & An, J.-Y. (2025). Evaluation of familial phenotype deviation to measure the impact of de novo mutations in autism. *Genome Medicine*, 17(1), 93. doi:10.1186/s13073-025-01532-7
 
-Trost, B., Engchuan, W., Nguyen, C. M., Thiruvahindrapuram, B., Dolzhenko, E., Backstrom, I., ... & Scherer, S. W. (2020). Genome-wide detection of tandem DNA repeats that are expanded in autism. *Nature*, 586(7827), 80-86. doi:10.1038/s41586-020-2579-z
+Trost, B., Engchuan, W., Nguyen, C. M., Thiruvahindrapuram, B., Dolzhenko, E., Backstrom, I., ... & Yuen, R. K. C. (2020). Genome-wide detection of tandem DNA repeats that are expanded in autism. *Nature*, 586(7827), 80-86. doi:10.1038/s41586-020-2579-z
