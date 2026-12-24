@@ -23,11 +23,11 @@
 
 유전체 전체 수준에서 위험 유전자가 통계적으로 확인되면, 그 다음 단계는 해당 유전자의 변이를 가진 참여자들을 모아 그들의 표현형을 체계적으로 기술하는 것이다. 이것이 6장에서 소개한 "유전형 우선(genotype-first)" 접근이다. 같은 유전자에 변이가 있는 참여자 수십 명에서 수백 명의 발달력, 인지 기능, 신체 소견, 동반 질환을 조사하면, 그 유전자에 특이적인 표현형 프로파일이 드러난다. 이를 유전자 관련 증후군(gene-associated syndrome)이라 부르기도 한다.
 
-예를 들어 ADNP 유전자의 변이를 가진 사람들은 헬스무어텔-반데르아 증후군(Helsmoortel-Van der Aa syndrome)이라는 이름으로 묶이며, 자폐 특성과 함께 특징적인 안면 형태, 수면 장애, 행동 문제를 보인다. ADNP 변이 보유자 중 자폐 진단율은 약 93%로, 알려진 자폐 위험 유전자 중 가장 높은 축에 속한다. FOXP1 변이를 가진 사람들은 FOXP1 증후군으로 묶이며, 언어 발달 지연이 특히 두드러지고 지적장애가 동반되는 경향이 있다. Stewart et al. (2025) 연구는 FOXP1 증후군 참여자들에게서 반복 행동보다 사회적 소통의 어려움이 더 두드러진다는 것을 보여주었다. DDX3X 증후군, PACS1 증후군, MED13L 증후군, SATB2 증후군 등도 각각 고유한 표현형 프로파일이 기술되어 있다.
+예를 들어 ADNP 유전자의 변이를 가진 사람들은 헬스무어텔-반데르아 증후군(Helsmoortel-Van der Aa syndrome)이라는 이름으로 묶이며, 자폐 특성과 함께 특징적인 안면 형태, 수면 장애, 행동 문제를 보인다. Van Dijck et al. (2019) 연구에서는 ADNP 변이를 가진 사람의 93%에게서 자폐 특성이 보고되었고 그 가운데 67%가 자폐스펙트럼장애 진단을 받은 상태였다. FOXP1 변이를 가진 사람들은 FOXP1 증후군으로 묶이며, 언어 발달 지연이 특히 두드러지고 지적장애가 동반되는 경향이 있다. Stewart and Cho (2025) 연구는 그때까지 나온 논문 15편을 모아 정리했다. 자폐 특성이 자세히 기록된 FOXP1 증후군 참여자 37명 가운데 반복 행동은 89%에서, 사회적 소통의 어려움은 78%에서 보고되었다. 자폐스펙트럼장애로 진단된 비율은 진단 정보가 있는 76명 가운데 39%였다. DDX3X 증후군, PACS1 증후군, MED13L 증후군, SATB2 증후군 등도 각각 고유한 표현형 프로파일이 기술되어 있다.
 
-현재까지 25개 이상의 자폐 위험 유전자와 4개의 주요 CNV 좌위(3q29, 1q21, 15q13, 22q11)에 대해 체계적인 표현형 비교가 이루어져 있다. 이 비교에서는 몇 가지 패턴이 드러난다. 먼저, 같은 자폐 위험 유전자라 하더라도 자폐 진단율은 유전자마다 크게 다르다. ADNP(93%)와 SHANK2(90%)에서는 변이 보유자 대부분이 자폐 진단을 받지만, SLC6A1(23%)이나 STXBP1(30%)에서는 자폐보다 뇌전증이나 지적장애가 주된 표현형이다. 같은 "자폐 위험 유전자"라는 이름 아래에서도 자폐와의 연관 정도가 매우 다양하다는 뜻이다. 뇌전증 동반율도 유전자마다 달라서, SCN2A(기능 획득 변이에서 높음), STXBP1(90% 이상), SLC6A1(90% 이상)처럼 이온 채널이나 시냅스 전달에 관여하는 유전자에서 높고, CHD8이나 ADNP 같은 크로마틴 유전자에서는 상대적으로 낮다. 머리 크기의 변화도 유전자마다 방향이 다르다. CHD8과 PTEN의 변이는 거대두증(큰 머리)과 연관되고, DYRK1A와 일부 CNV는 소두증(작은 머리)과 연관된다. 이러한 유전자별 특성 프로파일은 유전 결과가 확인된 가족에게 발달 경과와 필요한 의학적 관리를 구체적으로 안내하는 토대가 된다.
+현재까지 25개 이상의 자폐 위험 유전자와 4개의 주요 CNV 좌위(3q29, 1q21, 15q13, 22q11)에 대해 체계적인 표현형 비교가 이루어져 있다. 이 비교에서는 몇 가지 패턴이 드러난다. 먼저, 같은 자폐 위험 유전자라 하더라도 자폐 특성을 보이는 비율은 유전자마다 크게 다르다. Ali et al. (2025) 연구는 유전자 15개 가운데 하나에 변이가 있는 어린이와 청소년의 보호자에게 같은 설문을 했다. 자폐가 의심되는 점수를 받은 비율은 ADNP와 DYRK1A에서 85%, STXBP1에서 73%였지만 SLC6A1에서는 26%, SETBP1에서는 20%였다. 이 값은 의료진의 진단이 아니라 설문의 점수이고 유전자마다 10명에서 52명을 조사한 것이어서 실제 비율과 다를 수 있다. SHANK2에서는 참여한 열 명 가운데 아홉 명이 자폐 진단을 받았다고 부모가 답했다(Silver et al. 2025). 같은 "자폐 위험 유전자"라는 이름 아래에서도 자폐와의 연관 정도가 매우 다양하다는 뜻이다. 뇌전증 동반율도 유전자마다 달라서, SCN2A(기능 획득 변이에서 높음), STXBP1(90% 이상), SLC6A1(90% 이상)처럼 이온 채널이나 시냅스 전달에 관여하는 유전자에서 높고, CHD8이나 ADNP 같은 크로마틴 유전자에서는 상대적으로 낮다. 머리 크기의 변화도 유전자마다 방향이 다르다. CHD8과 PTEN의 변이는 거대두증(큰 머리)과 연관되고, DYRK1A와 일부 CNV는 소두증(작은 머리)과 연관된다. 이러한 유전자별 특성 프로파일은 유전 결과가 확인된 가족에게 발달 경과와 필요한 의학적 관리를 구체적으로 안내하는 토대가 된다.
 
-이 유전자별 표현형 기록이 축적되면, 유전자 간 비교가 가능해진다. 같은 시냅스 경로에 속하는 SHANK2와 SYNGAP1의 변이를 가진 참여자들의 표현형이 비슷한지 다른지, 크로마틴 경로의 CHD8과 ARID1B 참여자들은 어떤 공통점과 차이가 있는지를 체계적으로 비교할 수 있다. McGhee et al. (2025) 연구는 자폐 위험 유전자에서의 유전형-표현형 상관을 분석하면서, 같은 유전자 안에서도 변이의 위치와 유형에 따라 표현형이 달라질 수 있다는 것을 보여주었다. 이는 파트 4에서 다룬 가변적 표현도(variable expressivity)의 유전자 수준의 증거이기도 하다.
+이 유전자별 표현형 기록이 축적되면, 유전자 간 비교가 가능해진다. 같은 시냅스 경로에 속하는 SHANK2와 SYNGAP1의 변이를 가진 참여자들의 표현형이 비슷한지 다른지, 크로마틴 경로의 CHD8과 ARID1B 참여자들은 어떤 공통점과 차이가 있는지를 체계적으로 비교할 수 있다. McGhee et al. (2025) 연구는 누난 증후군(Noonan syndrome)이 있는 사람 121명과 다발성 흑자를 동반한 누난 증후군이 있는 사람 7명을 조사했다. 두 증후군은 RAS-MAPK라는 신호 경로에 속한 유전자들의 변이로 생긴다. 자폐 관련 특성의 정도는 어느 유전자에 변이가 있느냐에 따라 달랐고 PTPN11이라는 같은 유전자 안에서도 변이가 단백질의 활성을 더 많이 높일수록 반복 행동이 뚜렷하게 나타날 가능성이 컸다. 이는 파트 4에서 다룬 가변적 표현도(variable expressivity)의 유전자 수준의 증거이기도 하다.
 
 <iframe src="../assets/animations/place-in-the-gene.html" title="MACF1 유전자에 변이가 있는 사람들이 모이면서 변이의 자리와 특징의 관계가 드러나는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:505px;margin:1.5em 0 1em;border:0">
 
@@ -42,7 +42,7 @@
 
 유전체 전체 수준의 유전자 발견이 만들어낸 가장 눈에 띄는 사회적 현상 중 하나는 유전자별 가족 모임(gene family group)의 형성이다. 특정 유전자에 변이가 확인된 자폐인의 부모들이 서로를 찾아 연결되면서, SHANK3 가족 모임, SYNGAP1 가족 모임, SCN2A 가족 모임, ADNP 가족 모임, FOXP1 가족 모임 등이 전 세계에 만들어졌다. 이 모임들은 단순한 자조 그룹을 넘어, 자폐 연구의 생태계에서 고유한 역할을 한다.
 
-첫째, 이 모임들은 자연 발생적인 참여자 등록부(patient registry)가 된다. 같은 유전자 변이를 가진 참여자들이 자발적으로 모이면서, 각 참여자의 발달 경과, 동반 질환, 의료력, 행동 특성에 대한 정보가 축적된다. 희귀 유전 변이의 특성상 한 의료 기관에서 같은 유전자 변이를 가진 참여자를 여러 명 만나기는 어렵지만, 가족 모임을 통해 전 세계에 흩어진 참여자들의 정보가 한곳에 모이게 된다. Silver et al. (2025) 연구가 SHANK2 변이를 가진 참여자들의 표현형을 기술할 수 있었던 것도, Dekker et al. (2025) 연구가 MACF1 변이를 가진 45명의 유전형-표현형 관계를 분석할 수 있었던 것도, 이러한 참여자 네트워크의 도움이 있었기에 가능했다.
+첫째, 이 모임들은 자연 발생적인 참여자 등록부(patient registry)가 된다. 같은 유전자 변이를 가진 참여자들이 자발적으로 모이면서, 각 참여자의 발달 경과, 동반 질환, 의료력, 행동 특성에 대한 정보가 축적된다. 희귀 유전 변이의 특성상 한 의료 기관에서 같은 유전자 변이를 가진 참여자를 여러 명 만나기는 어렵지만, 가족 모임을 통해 전 세계에 흩어진 참여자들의 정보가 한곳에 모이게 된다. Silver et al. (2025) 연구가 SHANK2 변이를 가진 참여자들의 표현형을 기술할 때에도 SHANK2 재단이 연구 기관과 함께 참여자 모집을 알렸다. 가족 모임을 거치지 않고 참여자를 찾는 연구도 있다. Dekker et al. (2025) 연구는 대뇌 피질이 다르게 발달한 사람 3,000명 이상의 자료와 공개 유전변이 데이터베이스, 국제 공동 연구에서 MACF1 변이를 가진 45명을 찾아 유전형-표현형 관계를 분석했다.
 
 <iframe src="../assets/animations/ten-families.html" title="흩어져 있던 SHANK2 변이가 있는 열 가족의 기록이 모여 다음 가족의 유전 상담에 쓰이는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:527px;margin:1.5em 0 1em;border:0">
 
@@ -52,7 +52,7 @@
 
 *SHANK2 재단과 연구 기관이 알린 연구에 여러 나라의 열 명이 화상 면담과 설문으로 참여했다(Silver et al. 2025). 한 명의 기록으로는 알 수 없던 것이 열 명의 기록에서는 수로 보인다. 다음 가족은 이 기록으로 무엇을 살펴야 하는지 들을 수 있지만, 열 명도 서로 달랐으므로 한 아이의 앞날이 정해지는 것은 아니다. 자폐 때문에 유전자 검사를 받은 사람이 많이 모였을 수 있어 실제 자폐 진단 비율은 이보다 낮을 수 있다. 누가 어떤 특징을 가졌는지는 섞어서 그렸다.*
 
-둘째, 가족 모임은 연구 참여의 통로가 된다. 새로운 치료 후보가 나왔을 때 임상시험에 참여할 참여자를 찾는 것은 희귀 유전 질환 연구의 가장 큰 병목이다. 가족 모임이 조직되어 있으면, 연구자가 해당 유전자 변이를 가진 가족들에게 직접 연락해 참여를 요청할 수 있다. SPARK 코호트의 재접촉(recontact) 기능도 비슷한 역할을 한다. Wright et al. (2024) 연구는 유전 연구 결과를 참여 가족에게 되돌려주는(return of results) 과정을 다루면서, 유전적 발견이 가족에게 전달될 때 어떤 정보를 어떤 방식으로 제공해야 하는지, 그리고 가족이 이 정보를 어떻게 받아들이는지를 분석했다. 유전 결과를 전할 때는 가족의 이해와 정서적 반응을 고려한 유전 상담(genetic counseling)이 함께 이루어져야 한다.
+둘째, 가족 모임은 연구 참여의 통로가 된다. 새로운 치료 후보가 나왔을 때 임상시험에 참여할 참여자를 찾는 것은 희귀 유전 질환 연구의 가장 큰 병목이다. 가족 모임이 조직되어 있으면, 연구자가 해당 유전자 변이를 가진 가족들에게 직접 연락해 참여를 요청할 수 있다. SPARK 코호트의 재접촉(recontact) 기능도 비슷한 역할을 한다. Wright et al. (2024) 연구는 SPARK에 참여한 자폐인 21,532명의 유전 정보를 분석하고 그 결과를 참여자에게 되돌려주는(return of results) 과정을 정리했다. 참여자의 8.6%에서 돌려줄 수 있는 결과가 나왔고 그 변이의 89.5%는 참여자가 모르던 것이었다. 결과가 있다는 연락을 받은 참여자 가운데 53%가 필요한 절차를 마치고 유전 상담사나 자신의 의료진에게 결과를 들었다. 유전 결과를 전할 때는 가족의 이해와 정서적 반응을 고려한 유전 상담(genetic counseling)이 함께 이루어져야 한다.
 
 셋째, 가족 모임은 연구의 방향에 영향을 미친다. 어떤 유전자의 치료 연구가 우선적으로 진행되느냐는 과학적 타당성만으로 결정되지 않는다. 해당 유전자의 가족 모임이 조직화되어 연구비를 모금하고, 참여자 데이터를 제공하며, 임상시험 참여를 약속할 때 제약사와 연구자의 관심이 모이게 된다. SYNGAP1, SCN2A, SHANK3처럼 가족 모임이 활발한 유전자에서 치료 개발이 더 빠르게 진행되는 것도 이 때문이다.
 
@@ -66,12 +66,16 @@
 
 ## 참고문헌
 
-Dekker, M., et al. (2025). MACF1 genotype-phenotype study: Comprehensive analysis of 45 individuals. *American Journal of Human Genetics*. doi:10.1016/j.ajhg.2025.08.010
+Ali, N. M. H., Chawner, S. J. R. A., Kushan-Wells, L., et al. (2025). Comparison of autism domains across thirty rare variant genotypes. *eBioMedicine*, 112, 105521. doi:10.1016/j.ebiom.2024.105521
 
-McGhee, A., et al. (2025). Genotype-phenotype correlations with autism risk genes. *Nature Genetics*. doi:10.1186/s13229-025-00681-1
+Dekker, J., Schot, R., Aldinger, K. A., et al. (2025). A clinical and genotype-phenotype analysis of MACF1 variants. *American Journal of Human Genetics*, 112(10), 2363-2380. doi:10.1016/j.ajhg.2025.08.010
 
-Silver, H., et al. (2025). SHANK2-related disorder: Phenotypic delineation. *American Journal of Medical Genetics Part A*. doi:10.1186/s11689-025-09600-0
+McGhee, C. A., Plank, J. R., Pannone, L., et al. (2025). Genotype-phenotype correlations with autism spectrum disorder-related traits in Noonan syndrome and Noonan syndrome with multiple lentigines: A cross-sectional study. *Molecular Autism*, 16, 51. doi:10.1186/s13229-025-00681-1
 
-Stewart, A. K., et al. (2025). Autism-like features and FOXP1 syndrome: A systematic analysis. *Journal of Autism and Developmental Disorders*. doi:10.1007/s10803-025-06600-2
+Silver, H., Greenberg, R., Siper, P. M., et al. (2025). Protein-truncating variants and deletions of SHANK2 are associated with autism spectrum disorder and other neurodevelopmental concerns. *Journal of Neurodevelopmental Disorders*, 17, 25. doi:10.1186/s11689-025-09600-0
 
-Wright, C. F., et al. (2024). Return of genetic research results to families in a developmental disorders study. *European Journal of Human Genetics*, 32, 1030-1038. doi:10.1016/j.gim.2024.101202
+Stewart, J., & Cho, G. H. Y. (2025). Autism-like features and FOXP1 syndrome: A scoping review. *Brain and Development*, 47(3), 104346. doi:10.1016/j.braindev.2025.104346
+
+Van Dijck, A., Vulto-van Silfhout, A. T., Cappuyns, E., et al. (2019). Clinical presentation of a complex neurodevelopmental disorder caused by mutations in ADNP. *Biological Psychiatry*, 85(4), 287-297. doi:10.1016/j.biopsych.2018.02.1173
+
+Wright, J. R., Astrovskaya, I., Barns, S. D., et al. (2024). Return of genetic research results in 21,532 individuals with autism. *Genetics in Medicine*, 26(10), 101202. doi:10.1016/j.gim.2024.101202
