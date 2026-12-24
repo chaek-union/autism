@@ -95,7 +95,7 @@ Mottron, L. (2021). A radical change in our autism research strategy is needed: 
 
 Sandin, S., Lichtenstein, P., Kuja-Halkola, R., Larsson, H., Hultman, C. M., & Reichenberg, A. (2014). The familial risk of autism. *JAMA*, 311(17), 1770-1777. doi:10.1001/jama.2014.4144
 
-Dufour, I., Chiu, Y., Brodeur, S., Courteau, M., Courteau, J., Dube, E., Lesage, A., Fombonne, E., & Couture, M. (2025). Pathways to autism diagnosis in adulthood. *Journal of Neurodevelopmental Disorders*, 17, 15. doi:10.1186/s11689-025-09627-3
+Dufour, I., Chiu, Y., Brodeur, S., Courteau, M., Courteau, J., Dube, E., Lesage, A., Fombonne, E., & Couture, M. (2025). Pathways to autism diagnosis in adulthood. *Journal of Neurodevelopmental Disorders*, 17, 35. doi:10.1186/s11689-025-09627-3
 
 Shaw, K. A., Williams, S., Patrick, M. E., Valencia-Prado, M., Durkin, M. S., Howerton, E. M., ... & Maenner, M. J. (2025). Prevalence and early identification of autism spectrum disorder among children aged 4 and 8 years: Autism and Developmental Disabilities Monitoring Network, 16 sites, United States, 2022. *MMWR Surveillance Summaries*, 74(2), 1-22. doi:10.15585/mmwr.ss7402a1
 
