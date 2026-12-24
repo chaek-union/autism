@@ -55,7 +55,7 @@ Chow et al. (2019) 연구는 동반 질환의 유전적 구조를 네트워크 �
 
 ## 참고문헌
 
-Ben-Shalom, R., Keeshen, C. M., Bhatt, D. L., et al. (2017). Opposing effects on NaV1.2 function underlie differences between SCN2A variants observed in individuals with autism spectrum disorder or infantile seizures. *Biological Psychiatry*, 82(3), 224-232. doi:10.1016/j.biopsych.2017.01.009
+Ben-Shalom, R., Keeshen, C. M., Berrios, K. N., et al. (2017). Opposing effects on NaV1.2 function underlie differences between SCN2A variants observed in individuals with autism spectrum disorder or infantile seizures. *Biological Psychiatry*, 82(3), 224-232. doi:10.1016/j.biopsych.2017.01.009
 
 Chow, J., Jensen, M., Amini, H., et al. (2019). Dissecting the genetic basis of comorbid epilepsy phenotypes in neurodevelopmental disorders. *Genome Medicine*, 11(1), 65. doi:10.1186/s13073-019-0678-y
 
