@@ -18,9 +18,9 @@
 
 캐너가 11명의 아이들을 처음 기술한 1943년부터 DSM-III에 자폐가 공식적으로 등재된 1980년까지, 거의 40년이 걸렸다. 이것은 자폐라는 개념이 과학적으로 확립되기까지 얼마나 오랜 시간과 논쟁이 필요했는지를 말해준다. DSM-III는 자폐를 "전반적 발달장애(Pervasive Developmental Disorders, PDD)"라는 새로운 범주 아래에 배치했고, "유아 자폐(infantile autism)"라는 이름을 부여했다. 자폐가 독립된 진단으로 확립되기까지 어떤 증거들이 축적되었는지를 정리한 연구(Rosen et al. 2021)에 따르면, 임상 관찰, 발병 시기, 가족력, 치료에 대한 반응, 뇌전증 같은 신경학적 동반 소견, 쌍둥이 연구 결과라는 여섯 가지 방향에서 증거가 모였다.
 
-DSM은 이후에도 계속 변화했다. 1987년의 DSM-IIIR은 진단 기준을 처음으로 확장했고, 1994년의 DSM-IV는 아스퍼거 장애(Asperger's disorder)와 달리 명시되지 않는 전반적 발달장애(PDD-NOS)를 별도의 진단 범주로 추가하면서, 자폐 진단의 범위를 크게 넓혔다. 언어 발달이 유지되면서 사회적 어려움을 보이는 사람들이 아스퍼거 장애로 진단받게 되었고, 전형적인 자폐나 아스퍼거 장애의 기준을 모두 충족하지 않는 경우에도 PDD-NOS라는 이름 아래 진단이 가능해졌다. 이 확장은 진단적 포괄성을 높였지만, 동시에 이전에는 자폐로 진단받지 않았을 사람들이 새로운 범주 안으로 들어오면서 연구 대상 집단의 특성이 달라지는 결과를 낳았다. 이 변화가 유병률 추정치에 미친 영향은 5장에서 자세히 다룬다.
+DSM은 이후에도 계속 변화했다. 1987년의 DSM-IIIR은 진단 기준을 처음으로 확장하면서 기준을 다 채우지 않는 경우에 달리 명시되지 않는 전반적 발달장애(PDD-NOS)라는 이름을 붙였고, 1994년의 DSM-IV는 아스퍼거 장애(Asperger's disorder)를 별도의 진단 범주로 추가하면서 자폐 진단의 범위를 크게 넓혔다. 언어 발달이 유지되면서 사회적 어려움을 보이는 사람들이 아스퍼거 장애로 진단받게 되었고, 전형적인 자폐나 아스퍼거 장애의 기준을 모두 충족하지 않는 경우에도 PDD-NOS라는 이름 아래 진단이 가능했다. 이 확장은 진단적 포괄성을 높였지만, 동시에 이전에는 자폐로 진단받지 않았을 사람들이 새로운 범주 안으로 들어오면서 연구 대상 집단의 특성이 달라지는 결과를 낳았다. 이 변화가 유병률 추정치에 미친 영향은 5장에서 자세히 다룬다.
 
-2013년에 도입된 DSM-5는 분류 체계를 다시 근본에서 재편했다. 자폐 장애, 아스퍼거 장애, PDD-NOS라는 별도의 진단명을 하나의 "자폐스펙트럼장애(Autism Spectrum Disorder, ASD)"로 통합한 것이다. DSM-5는 사회적 의사소통의 차이와 어려움과 제한적이고 반복적인 행동이라는 두 가지 핵심 영역을 기준으로 삼았고, 이전에 세 영역(사회적 상호작용, 의사소통, 제한적 행동)으로 나뉘었던 진단 기준을 두 영역으로 재구조화했다. 이 통합에는 실증적 근거가 있었다. SSC 코호트의 12개 대학 기관에서 2,102명의 아이를 같은 도구(ADOS, ADI-R)로 평가했음에도, 자폐 장애와 아스퍼거 장애, PDD-NOS 사이의 하위 진단 분류가 기관마다 일관되지 않았다(Lord et al. 2012). 같은 아이가 한 기관에서는 자폐 장애로, 다른 기관에서는 PDD-NOS로 분류되기도 했다. 하위 범주 간 경계가 임상적으로 안정적이지 않다는 이 증거를 근거로 한 통합이었지만, 동시에 아스퍼거 장애라는 진단을 정체성의 일부로 여기던 사람들에게는 논란이 되기도 했다. 현재 자폐스펙트럼장애의 유병률은 고소득 국가에서 약 1~2%에 달하며, 남성이 여성보다 약 4배 더 많이 진단받는다(Lord et al. 2018). 왜 남성에게 더 많은지는 파트 4에서 자세히 다룬다.
+2013년에 도입된 DSM-5는 분류 체계를 다시 근본에서 재편했다. 자폐 장애, 아스퍼거 장애, PDD-NOS라는 별도의 진단명을 하나의 "자폐스펙트럼장애(Autism Spectrum Disorder, ASD)"로 통합한 것이다. DSM-5는 사회적 의사소통의 차이와 어려움과 제한적이고 반복적인 행동이라는 두 가지 핵심 영역을 기준으로 삼았고, 이전에 세 영역(사회적 상호작용, 의사소통, 제한적 행동)으로 나뉘었던 진단 기준을 두 영역으로 재구조화했다. 이 통합에는 실증적 근거가 있었다. SSC 코호트의 12개 대학 기관에서 2,102명의 아이를 같은 도구(ADOS, ADI-R)로 평가했음에도, 자폐 장애와 아스퍼거 장애, PDD-NOS 사이의 하위 진단 분류가 기관마다 일관되지 않았다(Lord et al. 2012). 검사 점수의 분포는 기관끼리 비슷했는데도 진단명의 분포는 크게 달라서 모든 아이를 자폐 장애로 진단한 기관이 있는가 하면 40%가 넘는 아이를 PDD-NOS로 진단한 기관도 두 곳 있었다. 하위 범주 간 경계가 임상적으로 안정적이지 않다는 이 증거를 근거로 한 통합이었지만, 동시에 아스퍼거 장애라는 진단을 정체성의 일부로 여기던 사람들에게는 논란이 되기도 했다. 현재 자폐스펙트럼장애의 유병률은 고소득 국가에서 약 1~2%에 달하며, 남성이 여성보다 약 4배 더 많이 진단받는다(Lord et al. 2018). 왜 남성에게 더 많은지는 파트 4에서 자세히 다룬다.
 
 <iframe src="../assets/animations/dsm-editions.html" title="DSM의 판이 바뀔 때마다 같은 아이들의 진단명이 달라지는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:585px;margin:1.5em 0 1em;border:0">
 
@@ -35,7 +35,7 @@ DSM은 이후에도 계속 변화했다. 1987년의 DSM-IIIR은 진단 기준을
 
 자폐스펙트럼장애를 진단할 때는 혈액 검사나 뇌 영상보다 행동 관찰이 중심이 된다. 진단에 곧바로 쓸 수 있는 생체지표(biomarker)는 아직 없으며, 진단은 전적으로 행동의 관찰과 발달력의 평가에 의존한다. DSM-5의 두 핵심 영역 외에도, 자폐를 가진 사람들의 90% 이상이 감각 처리의 특이성을 보인다는 점도 중요하다(Leekam et al. 2007). 특정 소리에 극도로 예민하거나, 옷의 촉감을 견디기 어렵거나, 특정 냄새에 강하게 반응하는 것이 그 예다. DSM-5는 이를 반영하여 제한적이고 반복적인 행동 영역에 감각 반응의 과민성 또는 둔감성을 포함시켰다. 그래도 자폐 진단은 표준화된 절차를 따른다. 수십 년에 걸쳐 정교한 표준화 도구들이 개발되어왔고, 이 도구들이 진단의 신뢰도를 높여왔다. 다만 도구의 종류와 적용 방식이 달라지면 누가 진단을 받는지도 함께 달라진다는 점에서, 진단 도구를 이해하는 일은 자폐 연구 전체를 이해하는 출발점이 된다.
 
-자폐의 조기 발견에 가장 널리 사용되는 선별 도구(screening tool)는 M-CHAT(Modified Checklist for Autism in Toddlers)이다. M-CHAT은 16~30개월 영유아를 대상으로 보호자가 작성하는 20문항의 설문지다. "아이가 다른 아이들에게 관심을 보이나요?", "아이에게 무언가를 가리키면 그쪽을 보나요?" 같은 질문들로 구성되어 있다. 선별 도구는 추가 평가가 필요한 아이를 가려내는 데 쓴다. M-CHAT의 개선판인 M-CHAT-R/F(Revised with Follow-up)는 양성으로 나온 항목에 대해 추가 면접을 수행하여 위양성(실제로는 자폐가 아닌데 양성으로 나오는 것)을 줄인다. 선별 도구는 어디까지나 첫 번째 그물이고, 여기서 선별된 아이들이 전문 평가를 받아야 한다. 다만 이 그물이 완벽하지는 않다. 임상 현장의 데이터를 보면, 나중에 자폐 진단을 받는 아이 중 상당수가 M-CHAT 선별에서 음성으로 나와 놓치는 경우가 있다. 선별 도구가 "선별하는" 것이지 "확정하는" 것이 아니라는 점을 기억해야 한다. 한국에서는 국가 발달 선별검사인 K-DST(한국 영유아 발달선별검사)가 생후 14일부터 71개월까지 8차례에 걸쳐 발달을 감시하며, 12개월 이후에는 자폐 관련 항목이 포함되어 있다. 한국에서 개발된 BeDevel(행동발달 선별검사)은 반구조화된 놀이 관찰과 보호자 면접을 결합하여 영유아의 자폐를 선별하는 도구다. 다만 선별에서 이상 소견이 나온 아이가 실제로 소아정신과 전문의에게 의뢰되는 비율은 아직 낮다는 지적이 있어(Kim and Yoo 2024), 도구의 존재만으로 조기 진단이 보장되지는 않는다.
+자폐의 조기 발견에 가장 널리 사용되는 선별 도구(screening tool)는 M-CHAT(Modified Checklist for Autism in Toddlers)이다. M-CHAT은 16~30개월 영유아를 대상으로 보호자가 작성하는 20문항의 설문지다. "아이가 다른 아이들에게 관심을 보이나요?", "아이에게 무언가를 가리키면 그쪽을 보나요?" 같은 질문들로 구성되어 있다. 선별 도구는 추가 평가가 필요한 아이를 가려내는 데 쓴다. M-CHAT의 개선판인 M-CHAT-R/F(Revised with Follow-up)는 양성으로 나온 항목에 대해 추가 면접을 수행하여 위양성(실제로는 자폐가 아닌데 양성으로 나오는 것)을 줄인다. 선별 도구는 어디까지나 첫 번째 그물이고, 여기서 선별된 아이들이 전문 평가를 받아야 한다. 다만 이 그물이 완벽하지는 않다. 임상 현장의 데이터를 보면, 나중에 자폐 진단을 받는 아이 중 상당수가 M-CHAT 선별에서 음성으로 나와 놓치는 경우가 있다. 선별 도구가 "선별하는" 것이지 "확정하는" 것이 아니라는 점을 기억해야 한다. 한국에서는 영유아 건강검진이 생후 14일부터 71개월까지 8차례 이루어지며 그 가운데 6차례는 국가 발달 선별검사인 K-DST(한국 영유아 발달선별검사)로 생후 4개월부터 71개월까지의 발달을 살핀다. K-DST에는 12개월 이후부터 자폐 관련 항목이 포함되어 있다. 한국에서 개발된 BeDevel(행동발달 선별검사)은 반구조화된 놀이 관찰과 보호자 면접을 결합하여 영유아의 자폐를 선별하는 도구다. 다만 선별에서 이상 소견이 나온 아이가 실제로 소아정신과 전문의에게 의뢰되는 비율은 아직 낮다는 지적이 있어(Kim and Yoo 2024), 도구의 존재만으로 조기 진단이 보장되지는 않는다.
 
 전문 평가의 핵심이 되는 진단도구가 ADOS(Autism Diagnostic Observation Schedule)와 ADI-R(Autism Diagnostic Interview-Revised)이다. ADOS는 훈련받은 임상가가 아이와 직접 상호작용하면서 사회적 소통, 언어, 놀이, 반복 행동 등을 체계적으로 관찰하는 도구다. 아이의 언어 수준에 따라 네 가지 모듈 중 하나를 선택하여 사용하며, 약 40~60분이 소요된다. ADI-R은 보호자를 대상으로 하는 구조화된 면접으로, 아이의 발달력과 현재 행동을 약 1.5~2.5시간에 걸쳐 상세히 조사한다. ADOS가 현재 상태의 직접 관찰이라면, ADI-R은 과거부터 현재까지의 발달 경과를 보호자의 보고를 통해 파악한다. 두 도구를 함께 사용하는 것이 진단의 황금 표준(gold standard)으로 여겨진다.
 
@@ -59,7 +59,7 @@ DSM은 이후에도 계속 변화했다. 1987년의 DSM-IIIR은 진단 기준을
 | 전환 | 과거 | 현재 | 관련 장 |
 |------|------|------|--------|
 | 진단의 범위 | 좁은 진단 (캐너형) | 넓은 진단 (스펙트럼) | 2장 |
-| 유병률 | 드문 질환 (만 명당 4명) | 흔한 질환 (36명당 1명) | 5장 |
+| 유병률 | 드문 질환 (만 명당 4명) | 흔한 질환 (31명당 1명) | 5장 |
 | 시간 범위 | 아동기 질환 | 평생의 조건 | 44장 |
 | 분류 방식 | 범주적 구분 (있다/없다) | 차원적 연속체 | 2장, 3장 |
 | 원인의 수 | 하나의 자폐 | 여러 자폐 (유전적 이질성) | 4장, 18장 |
@@ -76,11 +76,17 @@ DSM은 이후에도 계속 변화했다. 1987년의 DSM-IIIR은 진단 기준을
 
 ## 참고문헌
 
+Kolvin, I. (1971). Studies in the childhood psychoses. I. Diagnostic criteria and classification. *British Journal of Psychiatry*, 118(545), 381-384. doi:10.1192/bjp.118.545.381
+
+Kolvin, I. (1972). Infantile autism or infantile psychoses. *British Medical Journal*, 3(5829), 753-755. doi:10.1136/bmj.3.5829.753
+
 Leekam, S. R., Nieto, C., Libby, S. J., Wing, L., & Gould, J. (2007). Describing the sensory abnormalities of children and adults with autism. *Journal of Autism and Developmental Disorders*, 37(5), 894-910. doi:10.1007/s10803-006-0218-7
 
 Lord, C., Petkova, E., Hus, V., Gan, W., Lu, F., Martin, D. M., ... & Risi, S. (2012). A multisite study of the clinical diagnosis of different autism spectrum disorders. *Archives of General Psychiatry*, 69(3), 306-313. doi:10.1001/archgenpsychiatry.2011.148
 
 Evans, B. (2013). How autism became autism: The radical transformation of a central concept of child development in Britain. *History of the Human Sciences*, 26(3), 3-31. doi:10.1177/0952695113484320
+
+Folstein, S., & Rutter, M. (1977). Infantile autism: A genetic study of 21 twin pairs. *Journal of Child Psychology and Psychiatry*, 18(4), 297-321. doi:10.1111/j.1469-7610.1977.tb00443.x
 
 Happé, F., & Frith, U. (2020). Annual Research Review: Looking back to look forward — changes in the concept of autism and implications for future research. *Journal of Child Psychology and Psychiatry*, 61(3), 218-232. doi:10.1111/jcpp.13176
 
@@ -89,6 +95,8 @@ Lord, C., Elsabbagh, M., Baird, G., & Veenstra-Vanderweele, J. (2018). Autism sp
 Kim, J. I., & Yoo, H. J. (2024). Diagnosis and assessment of autism spectrum disorder. *Journal of the Korean Academy of Child and Adolescent Psychiatry*, 35(1), 3-11. doi:10.5765/jkacap.230009
 
 Rosen, N. E., Lord, C., & Volkmar, F. R. (2021). The diagnosis of autism: From Kanner to DSM-III to DSM-5 and beyond. *Journal of Autism and Developmental Disorders*, 51(12), 4253-4270. doi:10.1007/s10803-021-04904-1
+
+Rutter, M. (1978). Diagnosis and definition of childhood autism. *Journal of Autism and Childhood Schizophrenia*, 8(2), 139-161. doi:10.1007/BF01537863
 
 Wing, L. (1981a). Asperger's syndrome: A clinical account. *Psychological Medicine*, 11(1), 115-129. doi:10.1017/S0033291700053332
 
