@@ -26,7 +26,9 @@ ASO 치료의 가장 성공적인 선례는 척수성 근위축증(spinal muscul
 
 ASO 치료가 자폐 유전자에 어떻게 적용될 수 있는지는 SYNGAP1 사례로 생각해보면 이해가 쉽다. SYNGAP1은 시냅스에서 신호를 조절하는 단백질이다. 이 유전자에 기능 상실 변이가 있으면 반수 불충분이 발생하는데, 한쪽 복사본이 기능을 유지하더라도 단백질이 절반밖에 만들어지지 않아 신호 조절이 불충분해진다. 만약 기능을 유지한 복사본에서 만들어지는 mRNA의 양을 ASO로 늘릴 수 있다면 전체 단백질 양을 예상 범위에 가깝게 회복할 수 있다. 구체적으로, mRNA의 특정 조절 부위에 ASO가 결합하면 그 mRNA의 분해 속도가 느려지거나, 스플라이싱 패턴이 바뀌어 더 안정적인 형태의 mRNA가 만들어질 수 있다. 이 원리는 이미 SMA에서 증명되었고, SYNGAP1을 비롯한 여러 자폐 관련 유전자들에 대한 전임상 ASO 연구들이 진행되고 있다. 이 연구들이 언젠가 임상으로 이어진다면, 특정 변이를 가진 자폐 당사자에게 그 유전자의 기능을 부분적으로 회복시키는 치료가 가능해진다.
 
-자폐스펙트럼장애에도 같은 원리를 적용할 수 있을까? Kim et al. (2025) 연구는 자폐 위험 유전자 43개에서 스플라이싱을 교란하는 변이(splice-disrupting variant, SDV) 44개를 확인하고, 각각의 ASO 치료 가능성(amenability)을 세 단계로 분류했다. 이 세 단계 틀은 변이의 성격과 기존 단백질 코딩 서열의 온전함에 따라 치료 접근의 현실적 가능성을 평가하는 체계다. 1단계(치료 가능성 높음)는 코딩 서열 자체는 바꾸지 않고 예상과 다른 스플라이싱만 유도하는 변이로, ASO로 예상과 다른 스플라이싱을 차단하면 기능을 유지한 단백질이 회복될 수 있다. 이 경우 단백질의 설계도 자체는 기능을 유지하므로 스플라이싱 오류만 교정하면 기능을 가진 단백질을 되찾을 수 있다. 2단계(치료 가능성 보통)는 스플라이싱 손실이 부분적이거나 엑손 건너뛰기(exon skipping)를 활용할 수 있는 경우다. 비록 완전한 단백질 회복은 어렵지만, 일부 기능이 있는 단백질을 만들거나 독성 있는 변이 단백질을 줄일 수 있다. 3단계(치료 가능성 낮음)는 코딩 서열에 광범위한 변화가 있거나 ASO 접근으로는 교정하기 어려운 복잡한 스플라이싱 이상이 있는 경우다. 또 한 가지 중요한 발견은 대부분의 SDV가 엑솜(exon만 읽는 유전체 분석) 시퀀싱으로는 탐지되지 않는 위치, 즉 인트론(non-coding) 영역이나 동의 변이(synonymous variant) 자리에 있다는 점이다. 이는 ASO 치료 후보 참여자를 찾으려면 전장 유전체 시퀀싱이 필수임을 의미한다.
+자폐스펙트럼장애에도 같은 원리를 적용할 수 있을까? 그러려면 먼저 어떤 변이에 ASO를 쓸 수 있는지 가려내야 한다. 그 기준을 세운 연구는 자폐가 아니라 모세혈관확장실조증(ataxia-telangiectasia)에서 나왔다. 이 질환은 ATM 유전자의 변이로 생기며, 어린 시절부터 움직임을 조절하기가 점차 어려워진다. Kim et al. (2023) 연구는 참여자 235명의 전장 유전체를 읽고, 찾아낸 변이마다 ASO로 스플라이싱을 되돌릴 수 있는 가능성(amenability)을 세 단계로 나누었다. 기준이 된 질문은 두 가지다. 하나는 변이가 단백질의 정보나 원래의 스플라이싱 자리를 직접 바꾸었는지이고, 다른 하나는 변이가 일으킨 스플라이싱의 변화가 ASO로 되돌릴 수 있는 종류인지다. 단백질의 정보는 그대로 남아 있고 인트론에 새로운 스플라이싱 자리가 생긴 변이라면, 그 자리를 ASO로 가려 원래의 스플라이싱을 되찾을 가능성이 높다. 반대로 단백질의 정보나 원래의 스플라이싱 자리가 크게 바뀐 변이는 ASO로 되돌릴 가능성이 낮다. 참여자 235명 가운데 가능성이 높은 변이를 가진 사람은 22명(9%), 그보다는 낮지만 가능성이 있는 변이를 가진 사람은 13명(6%)이었다.
+
+이런 변이를 찾으려면 유전체를 어디까지 읽는지도 중요하다. 같은 연구에서 ASO를 쓸 가능성이 있는 변이 36건 가운데 26건(72%)은 엑손에서 스무 글자 넘게 떨어진 인트론 안쪽에 있었다. 엑솜 시퀀싱은 엑손과 그 주변만 읽으므로 이런 변이를 대부분 놓친다. 엑손과 그 주변만 보았다면 ASO를 쓸 가능성이 있는 참여자를 10명만 찾았겠지만, 전장 유전체 시퀀싱으로는 35명을 찾았다. 다만 이 숫자는 모세혈관확장실조증에서 얻은 것이므로 자폐에서 ASO를 쓸 수 있는 사람의 비율로 읽어서는 안 된다. 자폐에서도 스플라이싱을 바꾸는 변이는 확인된다. Sanders et al. (2020) 연구는 한쪽 복사본만 기능을 잃어도 영향이 큰 유전자에 생긴 신생 스플라이싱 변이가 자폐스펙트럼장애 사례의 적어도 1.4%에 관여한다고 추정했다. 이 가운데 ASO로 되돌릴 수 있는 변이가 얼마나 되는지는 이 추정만으로 알 수 없고, 변이마다 따로 확인해야 한다.
 
 <iframe src="../assets/animations/covering-a-splice-error.html" title="ASO로 가릴 수 있는 변이와 가릴 수 없는 변이" loading="lazy" style="display:block;width:100%;height:550px;margin:1.5em 0 1em;border:0">
 
@@ -67,7 +69,9 @@ Finkel, R. S., Mercuri, E., Darras, B. T., et al. (2017). Nusinersen versus sham
 
 Kim, J., Hu, C., Moufawad El Achkar, C., et al. (2019). Patient-customized oligonucleotide therapy for a rare genetic disease. *New England Journal of Medicine*, 381(17), 1644-1652. doi:10.1056/NEJMoa1813279
 
-Kim, S.-W., & An, J.-Y. (2025). Advancing precision diagnosis in autism: Insights from large-scale genomic studies. *Molecules and Cells*, 48(8), 100248. doi:10.1016/j.mocell.2025.100248
+Kim, J., Woo, S., de Gusmao, C. M., Zhao, B., Chin, D. H., DiDonato, R. L., ... & Yu, T. W. (2023). A framework for individualized splice-switching oligonucleotide therapy. *Nature*, 619(7971), 828-836. doi:10.1038/s41586-023-06277-0
+
+Sanders, S. J., Schwartz, G. B., & Farh, K. K.-H. (2020). Clinical impact of splicing in neurodevelopmental disorders. *Genome Medicine*, 12(1), 36. doi:10.1186/s13073-020-00737-2
 
 Tang, G., Gudsnuk, K., Kuo, S. H., Cotrina, M. L., Rosoklija, G., Sosunov, A., ... & Sulzer, D. (2014). Loss of mTOR-dependent macroautophagy causes autistic-like synaptic pruning deficits. *Neuron*, 83(5), 1131-1143. doi:10.1016/j.neuron.2014.07.040
 
