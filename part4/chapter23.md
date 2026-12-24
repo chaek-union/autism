@@ -17,7 +17,7 @@ Brainstorm Consortium (2018) 연구는 25개 뇌 질환의 GWAS 데이터를 모
 
 위 애니메이션은 유전적 상관이 무엇을 재는지 변이 하나에서 시작해 보여준다. 염색체의 한 자리에서 변이를 고르고, 이 변이가 조현병과 양극성 장애의 진단 가능성을 각각 높이는지 낮추는지 읽는다. 두 효과가 점 하나의 가로와 세로 자리를 정하고, 이런 점을 400개 모으면 비스듬한 띠가 된다. 이 띠가 또렷할수록 유전적 상관이 1에 가깝다. 상관이 0.70일 때도 변이 100개 중 25개쯤은 한쪽 질환의 가능성은 높이고 다른 쪽은 낮춘다. 같은 변이들을 알츠하이머병과 견주면 같은 방향과 반대 방향이 반씩 나와 점이 사방으로 흩어진다. 유전적 상관은 이렇게 많은 변이의 방향을 견준 값이므로, 한 질환을 진단받은 사람이 다른 질환도 진단받을 확률을 뜻하지 않는다. 점의 위치는 유전적 상관이 0.70과 0이 되도록 계산한 모의 데이터다.
 
-자폐스펙트럼장애는 이 질환들과 조금 떨어져 있었다. 조현병과는 유의한 유전적 상관을 보였지만 ADHD와는 유의한 상관이 나오지 않았고, 연구진은 자폐와 투렛 증후군이 다른 정신 질환과 더 구별되는 것으로 보인다고 적었다. 다만 자폐 자료의 규모가 크지 않아 이 결론을 확실하다고 할 수는 없다. 흥미롭게도 자폐는 교육 수준(educational attainment)과 양의 유전적 상관을 보였다. 자폐의 유전적 위험에 기여하는 일반 변이 중 일부가, 교육 수준을 높이는 방향으로도 작용한다는 뜻이다. 이 발견은 직관에 어긋나는 것처럼 느껴질 수 있지만, 양적유전 구조에서는 충분히 가능하다. 수천 개의 일반 변이 중 일부는 인지 능력을 높이는 방향으로, 다른 일부는 사회적 행동을 변화시키는 방향으로, 또 일부는 두 방향 모두에 작용한다. 자폐의 양적유전 위험에 기여하는 변이 중 일부가 인지 능력에도 긍정적으로 작용한다면, 자폐와 교육 수준 사이의 양의 유전적 상관이 설명된다.
+자폐스펙트럼장애는 이 질환들과 조금 떨어져 있었다. 조현병과는 유의한 유전적 상관을 보였지만 ADHD와는 유의한 상관이 나오지 않았고, 연구진은 자폐와 투렛 증후군이 다른 정신 질환과 더 구별되는 것으로 보인다고 적었다. 다만 자폐 자료의 규모가 크지 않아 이 결론을 확실하다고 할 수는 없다. 13장에서 다룬 Grove et al. (2019) 연구는 더 많은 사람을 분석해 자폐와 ADHD 사이에서도 유전적 상관을 확인했다. 흥미롭게도 자폐는 교육 수준(educational attainment)과 양의 유전적 상관을 보였다. 자폐의 유전적 위험에 기여하는 일반 변이 중 일부가, 교육 수준을 높이는 방향으로도 작용한다는 뜻이다. 이 발견은 직관에 어긋나는 것처럼 느껴질 수 있지만, 양적유전 구조에서는 충분히 가능하다. 수천 개의 일반 변이 중 일부는 인지 능력을 높이는 방향으로, 다른 일부는 사회적 행동을 변화시키는 방향으로, 또 일부는 두 방향 모두에 작용한다. 자폐의 양적유전 위험에 기여하는 변이 중 일부가 인지 능력에도 긍정적으로 작용한다면, 자폐와 교육 수준 사이의 양의 유전적 상관이 설명된다.
 
 
 # 전사체 수준에서의 교차
@@ -55,5 +55,7 @@ Brainstorm Consortium (2018) 연구는 25개 뇌 질환의 GWAS 데이터를 모
 Brainstorm Consortium. (2018). Analysis of shared heritability in common disorders of the brain. *Science*, 360(6395), eaap8757. doi:10.1126/science.aap8757
 
 Gandal, M. J., Haney, J. R., Parikshak, N. N., Leppa, V., Ramaswami, G., Hartl, C., ... & Geschwind, D. H. (2018). Shared molecular neuropathology across major psychiatric disorders parallels polygenic overlap. *Science*, 359(6376), 693-697. doi:10.1126/science.aad6469
+
+Grove, J., Ripke, S., Als, T. D., Mattheisen, M., Walters, R. K., Won, H., ... & Børglum, A. D. (2019). Identification of common genetic risk variants for autism spectrum disorder. *Nature Genetics*, 51(3), 431-444. doi:10.1038/s41588-019-0344-8
 
 van der Meer, D., Hindley, G., Shadrin, A. A., Smeland, O. B., Parker, N., Dale, A. M., ... & Andreassen, O. A. (2025). Mapping the genetic landscape of psychiatric disorders with the MiXeR toolset. *Biological Psychiatry*, 98(6), 455-465. doi:10.1016/j.biopsych.2025.02.886
