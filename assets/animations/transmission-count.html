@@ -252,8 +252,8 @@
         text(pen, track.x, head, L('변이를 받음', 'got the variant'), 1, { size: 12, weight: 600, color: VAR.map((v) => v * 0.8) })
         text(pen, right, head, L('받지 않음', 'did not'), 1, { size: 12, weight: 600, align: 'right' })
       } else {
-        text(pen, track.x, head, L('변이가 있는 복사본을 받음', 'Received the copy with the variant'), 1, { size: 12.5, weight: 600, color: VAR.map((v) => v * 0.8) })
-        text(pen, right, head, L('변이가 없는 복사본을 받음', 'Received the copy without it'), 1, { size: 12.5, weight: 600, align: 'right' })
+        text(pen, track.x, head, L('변이가 있는 카피를 받음', 'Received the copy with the variant'), 1, { size: 12.5, weight: 600, color: VAR.map((v) => v * 0.8) })
+        text(pen, right, head, L('변이가 없는 카피를 받음', 'Received the copy without it'), 1, { size: 12.5, weight: 600, align: 'right' })
       }
       text(pen, half, head, L('절반', 'half'), 1, { size: 12.5, weight: 600, align: 'center', color: TEAL })
       for (const c of [0, 1]) {
@@ -324,9 +324,9 @@
     },
     paint,
     caption(time, { L }) {
-      if (time < 3.1) return L('부모는 둘 다 자폐 진단을 받지 않았고, 아버지의 유전자 복사본 두 개 가운데 한쪽에 희귀 변이가 있다고 해 보자.', 'Suppose neither parent has an autism diagnosis, and the father carries a rare variant on one of his two gene copies.')
-      if (time < 6.6) return L('자녀는 부모에게서 복사본을 하나씩 받는다. 변이가 있는 쪽을 받을지는 우연이고, 확률은 절반이다.', 'A child receives one copy from each parent. Whether it is the copy with the variant is a matter of chance, one in two.')
-      if (time < 9) return L('자폐 진단을 받은 자녀와 받지 않은 형제자매가 어느 복사본을 받았는지 따로 센다.', 'Which copy each child received is counted separately for the child with a diagnosis and the sibling without one.')
+      if (time < 3.1) return L('부모는 둘 다 자폐 진단을 받지 않았고, 아버지의 유전자 카피 두 개 가운데 한쪽에 희귀 변이가 있다고 해 보자.', 'Suppose neither parent has an autism diagnosis, and the father carries a rare variant on one of his two gene copies.')
+      if (time < 6.6) return L('자녀는 부모에게서 유전자 카피를 하나씩 받는다. 변이가 있는 쪽을 받을지는 우연이고, 확률은 절반이다.', 'A child receives one gene copy from each parent. Whether it is the copy with the variant is a matter of chance, one in two.')
+      if (time < 9) return L('자폐 진단을 받은 자녀와 받지 않은 형제자매가 어느 카피를 받았는지 따로 센다.', 'Which copy each child received is counted separately for the child with a diagnosis and the sibling without one.')
       if (time < 13.9) return L('이번에는 어머니에게 다른 희귀 변이가 있는 다음 가족을 살펴보자. 여기서는 진단을 받지 않은 형제자매가 그 변이를 물려받았다.', 'Now look at the next family, where the mother carries a different rare variant. Here the sibling without a diagnosis inherited it.')
       if (time < TELL) return L('한두 가족으로는 우연과 구별할 수 없어 많은 가족을 모은다. 변이가 자폐와 관련이 없다면 양쪽이 절반씩 나온다.', 'One or two families cannot be told apart from chance, so many are counted. If the variants had nothing to do with autism, the two sides would split in half.')
       if (time < 29) return L('형제자매는 절반이고, 진단을 받은 자녀는 변이를 받은 쪽이 절반보다 많다. 이런 변이가 자폐에 기여한다는 단서다.', 'Siblings split in half, while more than half of the children with a diagnosis received the variant. This is a clue that such variants contribute to autism.')
@@ -334,7 +334,7 @@
     },
     alt: ({ L }) =>
       L(
-        '자폐 진단을 받지 않은 부모의 두 복사본 가운데 하나가 자녀에게 전달된다. 100가족에서 변이가 있는 복사본을 받은 횟수를 세면 진단을 받지 않은 형제자매는 절반이고, 자폐 진단을 받은 자녀는 절반을 넘는다. 모의 자료다.',
+        '자폐 진단을 받지 않은 부모의 두 카피 가운데 하나가 자녀에게 전달된다. 100가족에서 변이가 있는 카피를 받은 횟수를 세면 진단을 받지 않은 형제자매는 절반이고, 자폐 진단을 받은 자녀는 절반을 넘는다. 모의 자료다.',
         'One of the two copies of each parent, neither of whom has an autism diagnosis, passes to each child. Counted over 100 families, siblings without a diagnosis received the copy with the variant half of the time, and children with a diagnosis more than half. Simulated data.'
       ),
   })

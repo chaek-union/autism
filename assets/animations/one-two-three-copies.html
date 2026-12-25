@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>같은 영역의 복사본이 하나, 둘, 셋일 때</title>
+<title>같은 영역의 카피가 하나, 둘, 셋일 때</title>
 </head>
 <body>
-<noscript><img src="one-two-three-copies.png" alt="16p11.2 영역의 복사본이 하나인 사람들은 머리 둘레의 평균이 크고 셋인 사람들은 작으며, 자폐 진단은 양쪽에 모두 있다" style="width:100%"></noscript>
+<noscript><img src="one-two-three-copies.png" alt="16p11.2 영역의 카피가 하나인 사람들은 머리 둘레의 평균이 크고 셋인 사람들은 작으며, 자폐 진단은 양쪽에 모두 있다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -175,7 +175,7 @@
     pen.restore()
 
     const go = phase(time, ...CHANGE)
-    const names = [L('결실, 복사본 1개', 'Deletion, 1 copy'), L('복사본 2개', '2 copies'), L('중복, 복사본 3개', 'Duplication, 3 copies')]
+    const names = [L('결실, 카피 1개', 'Deletion, 1 copy'), L('카피 2개', '2 copies'), L('중복, 카피 3개', 'Duplication, 3 copies')]
     if (k === 1) text(pen, P.label[0], y + P.label[1], names[1])
     else {
       text(pen, P.label[0], y + P.label[1], names[1], 1 - go)
@@ -335,8 +335,8 @@
     paint,
     caption(time, { L }) {
       if (time < CHANGE[0] - 0.1) return L('16번 염색체 한 쌍을 살펴보자. 보라색으로 표시한 곳이 16p11.2 영역이며, 유전자 약 30개가 모여 있다.', 'Look at a pair of chromosome 16. The purple segment is the 16p11.2 region, holding about 30 genes.')
-      if (time < MAKE - 0.2) return L('한쪽 염색체에서 이 영역이 빠지면 결실, 한 번 더 들어가면 중복이다. 복사본이 하나, 둘, 셋으로 달라진다.', 'If one chromosome lacks the region, it is a deletion. If the region appears twice, it is a duplication. The copies become one, two and three.')
-      if (time < PEOPLE[0] - 0.8) return L('복사본마다 단백질을 만든다. 결실에서는 양이 기준의 절반쯤 되고, 중복에서는 1.5배쯤 된다.', 'Each copy makes protein. A deletion gives about half the usual amount, and a duplication about 1.5 times.')
+      if (time < MAKE - 0.2) return L('한쪽 염색체에서 이 영역이 빠지면 결실, 한 번 더 들어가면 중복이다. 유전자 카피 수가 하나, 둘, 셋으로 달라진다.', 'If one chromosome lacks the region, it is a deletion. If the region appears twice, it is a duplication. The gene copy number becomes one, two, or three.')
+      if (time < PEOPLE[0] - 0.8) return L('카피마다 단백질을 만든다. 결실에서는 양이 기준의 절반(50%)쯤 되고, 중복에서는 1.5배쯤 된다.', 'Each gene copy makes protein. A deletion gives about half (50%) the usual amount, and a duplication about 1.5 times.')
       if (time < MEAN[0] - 0.1) return L('이제 사람들의 머리 둘레를 잰다. 결실을 가진 127명과 중복을 가진 103명이 일반 인구와 어떻게 다른지 본다.', 'Now measure head size: 127 people with the deletion and 103 with the duplication, compared with the general population.')
       if (time < 22.2) return L('평균은 서로 반대쪽으로 움직인다. 그러나 사람마다 크게 달라 세 집단은 많이 겹친다.', 'The averages move in opposite directions. But people differ widely, and the three groups overlap a great deal.')
       if (time < AUTISM[0] - 0.9) return L('체중도 이와 같다. 평균으로 보면 결실에서는 더 나가고 중복에서는 덜 나간다.', 'Body weight follows the same pattern. On average it is higher with the deletion and lower with the duplication.')
@@ -344,7 +344,7 @@
     },
     alt: ({ L }) =>
       L(
-        '16p11.2 영역의 복사본이 하나, 둘, 셋인 세 줄의 그림. 단백질의 양은 기준의 절반, 기준, 1.5배이고, 머리 둘레의 평균은 결실에서 크고 중복에서 조금 작다. 자폐 진단은 결실에서 100명 중 22명, 중복에서 100명 중 26명이다.',
+        '16p11.2 영역의 카피가 하나, 둘, 셋인 세 줄의 그림. 단백질의 양은 기준의 절반, 기준, 1.5배이고, 머리 둘레의 평균은 결실에서 크고 중복에서 조금 작다. 자폐 진단은 결실에서 100명 중 22명, 중복에서 100명 중 26명이다.',
         'Three rows with one, two and three copies of the 16p11.2 region. Protein is half, usual and 1.5 times. Average head size is larger with the deletion and slightly smaller with the duplication. Autism is diagnosed in 22 of 100 people with the deletion and 26 of 100 with the duplication.'
       ),
   })

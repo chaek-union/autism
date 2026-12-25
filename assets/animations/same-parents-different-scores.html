@@ -349,7 +349,7 @@
       const a = open * (1 - phase(time, LAND - 0.4, LAND))
       text(pen, L('자녀의 염색체 22쌍', 'The child’s 22 chromosome pairs'), P.W / 2, board.y - 22, { size: 14, weight: 700, align: 'center', a })
       const y = board.y + board.h + 22
-      ;[[0, L('어머니의 두 벌', 'mother’s two copies')], [2, L('아버지의 두 벌', 'father’s two copies')]].forEach(([h, s], i) => {
+      ;[[0, L('어머니의 두 염색체', 'mother’s two chromosomes')], [2, L('아버지의 두 염색체', 'father’s two chromosomes')]].forEach(([h, s], i) => {
         const x = board.x + 6 + i * board.w * 0.5
         pen.fillStyle = rgba(HUE[h], a)
         pen.fillRect(x, y - 6, 12, 12)
@@ -376,15 +376,15 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SWAP[0] - 0.6) return L('부모는 염색체를 두 벌씩 가지고 있고, 양적유전점수를 조금씩 높이는 변이들이 그 두 벌에 흩어져 있다고 해 보자.', 'Suppose each parent carries two copies of every chromosome, with variants that slightly raise the polygenic score scattered across both copies.')
-      if (time < PASS[0]) return L('난자가 만들어질 때 두 벌이 조각을 맞바꾸고, 변이도 조각을 따라 옮겨 간다.', 'When an egg forms, the two copies swap pieces, and the variants move along with them.')
+      if (time < SWAP[0] - 0.6) return L('부모는 염색체를 한 쌍씩 가지고 있고, 양적유전점수를 조금씩 높이는 변이들이 그 두 염색체에 흩어져 있다고 해 보자.', 'Suppose each parent carries each chromosome in a pair, with variants that slightly raise the polygenic score scattered across both chromosomes.')
+      if (time < PASS[0]) return L('난자가 만들어질 때 두 염색체가 조각을 맞바꾸고, 변이도 조각을 따라 옮겨 간다.', 'When an egg forms, the two chromosomes swap pieces, and the variants move along with them.')
       if (time < SWAP[0] + DAD - 0.3) return L('섞인 염색체 하나만 자녀에게 전달된다. 부모가 가진 변이의 절반은 전달되지 않는다.', 'Only one reshuffled chromosome is passed on. Half of what the parent carries is not.')
       if (time < ALL[0] - 0.3) return L('아버지의 정자가 만들어질 때도 같은 일이 일어난다.', 'The same happens when the father’s sperm forms.')
       if (time < LAND) return L('22쌍 모두에서 조각이 무작위로 섞인다. 이 조합의 변이를 모두 더하면 점수 하나가 나온다.', 'Pieces are shuffled at random in all 22 pairs. Adding up the variants in this combination gives one score.')
       if (time < MORE[1]) return L('같은 부모에게서도 섞일 때마다 다른 조합과 다른 점수가 나온다.', 'Even with the same parents, every shuffle gives a different combination and a different score.')
       return L('자녀의 점수는 두 부모의 평균 양쪽으로 넓게 퍼진다. 무엇이 전달될지는 우연이 정하며, 이 점수로 한 아이의 진단을 알 수는 없다.', 'The children’s scores spread widely on both sides of their parents’ average. Chance decides what is passed on, and the score cannot tell whether a child will have a diagnosis.')
     },
-    alt: ({ L }) => L('부모의 염색체 두 벌이 조각을 맞바꾸어 하나씩 자녀에게 전달되고, 같은 부모에게서 나온 열두 가지 조합의 양적유전점수가 부모 평균의 양쪽으로 퍼지는 애니메이션', 'Animation of parental chromosomes swapping pieces and passing one copy to a child, and of twelve combinations from the same parents spreading on both sides of the parental average polygenic score'),
+    alt: ({ L }) => L('부모의 염색체 한 쌍이 조각을 맞바꾸어 하나씩 자녀에게 전달되고, 같은 부모에게서 나온 열두 가지 조합의 양적유전점수가 부모 평균의 양쪽으로 퍼지는 애니메이션', 'Animation of parental chromosomes swapping pieces and passing one copy to a child, and of twelve combinations from the same parents spreading on both sides of the parental average polygenic score'),
   })
 })()
 </script>

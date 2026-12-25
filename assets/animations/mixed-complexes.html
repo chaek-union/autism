@@ -6,7 +6,7 @@
 <title>변이 단백질이 복합체에 끼어들 때</title>
 </head>
 <body>
-<noscript><img src="mixed-complexes.png" alt="네 개가 모여 일하는 단백질에서, 두 복사본이 모두 일하면 복합체 16개, 한 복사본이 멈추면 8개, 변이 단백질이 섞이면 1개가 일한다" style="width:100%"></noscript>
+<noscript><img src="mixed-complexes.png" alt="네 개가 모여 일하는 단백질에서, 두 유전자 카피가 모두 일하면 복합체 16개, 한 카피가 멈추면 8개, 변이 단백질이 섞이면 1개가 일한다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -130,8 +130,8 @@
     pen.stroke()
 
     const names = [
-      [L('두 복사본이 모두 일할 때', 'Both copies work')],
-      [L('반수 불충분', 'Haploinsufficiency'), L('한 복사본이 멈출 때', 'One copy stops')],
+      [L('두 카피가 모두 일할 때', 'Both copies work')],
+      [L('반수 불충분', 'Haploinsufficiency'), L('한 카피가 멈출 때', 'One copy stops')],
       [L('우성 음성', 'Dominant negative'), L('변이 단백질이 섞일 때', 'Variant protein joins in')],
     ][k]
     text(pen, x0 + 16, y0 + 25, names[0], 1, { size: 14, color: k ? DEEP : INK })
@@ -143,7 +143,7 @@
       const y = y0 + gy
       const change = c === 1 && k > 0
       helix(pen, x, y, P.helix, change ? (k === 1 ? [150, 163, 168] : [206, 128, 108]) : GOOD, change)
-      text(pen, x, y - 12, L(`복사본 ${c + 1}`, `Copy ${c + 1}`), 1, { size: 11.5, weight: 400 })
+      text(pen, x, y - 12, L(`카피 ${c + 1}`, `Copy ${c + 1}`), 1, { size: 11.5, weight: 400 })
       if (change) text(pen, x + P.helix, y - 12, k === 1 ? L('멈춤', 'stopped') : L('변이', 'variant'), 1, { size: 11.5, align: 'right', color: VARIANT.map((v) => v * 0.82) })
     })
 
@@ -218,16 +218,16 @@
     paint,
     caption(time, { L }) {
       if (time < 4.8) return L('어떤 단백질은 같은 것 네 개가 모여 복합체를 이루어야 일한다. 네 개가 다 모이면 일을 시작한다.', 'Some proteins work only when four of the same kind join into one complex. Once all four are in place, it starts to work.')
-      if (time < 8) return L('두 복사본이 모두 정상 단백질을 만들 때 이 세포에서 복합체 16개가 일한다고 해 보자.', 'Suppose this cell has 16 working complexes when both gene copies make the usual protein.')
-      if (time < 13) return L('한 복사본이 멈추면 단백질이 절반이 되고, 일하는 복합체도 절반인 8개가 된다. 반수 불충분이다.', 'If one copy stops, there is half the protein and half the working complexes, 8. This is haploinsufficiency.')
-      if (time < 17.6) return L('이번에는 복사본 2가 멈추지 않고 모양이 다른 변이 단백질을 만든다고 가정해 보자. 이 변이 단백질도 복합체에 끼어든다.', 'Now suppose copy 2 does not stop, but makes a differently shaped variant protein that still joins the complexes.')
+      if (time < 8) return L('두 유전자 카피가 모두 정상 단백질을 만들 때 이 세포에서 복합체 16개가 일한다고 해 보자.', 'Suppose this cell has 16 working complexes when both gene copies make the usual protein.')
+      if (time < 13) return L('한 카피가 멈추면 단백질이 절반(50%)이 되고, 일하는 복합체도 절반인 8개가 된다. 반수 불충분이다.', 'If one gene copy stops, protein drops to half (50%) and working complexes drop to 8. This is haploinsufficiency.')
+      if (time < 17.6) return L('이번에는 카피 2가 멈추지 않고 모양이 다른 변이 단백질을 만든다고 가정해 보자. 이 변이 단백질도 복합체에 끼어든다.', 'Now suppose copy 2 does not stop, but makes a differently shaped variant protein that still joins the complexes.')
       if (time < COUNT[0] - 0.4) return L('복합체는 전처럼 16개가 만들어진다. 그런데 변이 단백질이 하나라도 끼면 그 복합체는 일하지 못한다고 하자.', 'As before, 16 complexes form. Suppose a complex cannot work if even one variant protein is in it.')
       if (time < COUNT[1] + 0.2) return L('네 자리가 모두 변이 없는 단백질인 복합체를 찾아 센다.', 'Count the complexes in which all four places hold protein without the variant.')
       return L('16개 가운데 하나만 일한다. 변이 단백질이 정상 단백질의 일까지 막아 기능이 더 크게 줄어드는 이런 방식을 우성 음성이라고 한다.', 'Only one of the 16 works. Because the variant protein blocks the normal ones too, more function is lost than when one copy stops, an effect called dominant negative.')
     },
     alt: ({ L }) =>
       L(
-        '단백질 네 개가 모여 일하는 복합체를 세 세포에서 견준 그림. 두 복사본이 모두 일하면 16개, 한 복사본이 멈추면 8개가 일하고, 변이 단백질이 섞이면 16개 중 1개만 일한다.',
+        '단백질 네 개가 모여 일하는 복합체를 세 세포에서 견준 그림. 두 카피가 모두 일하면 16개, 한 카피가 멈추면 8개가 일하고, 변이 단백질이 섞이면 16개 중 1개만 일한다.',
         'Complexes of four proteins compared in three cells. With both copies working, 16 complexes work. With one copy stopped, 8 work. When variant protein mixes in, only 1 of 16 works.'
       ),
   })

@@ -6,7 +6,7 @@
 <title>시냅스가 생기기 전에 SYNGAP1이 하는 일</title>
 </head>
 <body>
-<noscript><img src="syngap1-dividing-cells.png" alt="SYNGAP1이 두 벌 작동하는 쪽보다 한 벌만 작동하는 쪽에서 방사 글리아는 적고 먼저 만들어진 뉴런은 많다" style="width:100%"></noscript>
+<noscript><img src="syngap1-dividing-cells.png" alt="SYNGAP1 유전자 카피가 두 개 작동하는 쪽보다 한 카피만 작동하는 쪽에서 방사 글리아는 적고 먼저 만들어진 뉴런은 많다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -236,7 +236,7 @@
 
   function panel(pen, time, view, k) {
     const [x, y] = P.cards[k]
-    const title = k ? view.L('SYNGAP1 한 벌만 작동', 'One working copy of SYNGAP1') : view.L('SYNGAP1 두 벌이 작동', 'Two working copies of SYNGAP1')
+    const title = k ? view.L('SYNGAP1 한 카피만 작동', 'One working copy of SYNGAP1') : view.L('SYNGAP1 두 카피 작동', 'Two working copies of SYNGAP1')
     text(pen, x + P.w / 2, y - 11, title, 1, { size: 14.5, weight: 600, align: 'center' })
     pen.save()
     pen.shadowColor = 'rgba(28,52,56,.16)'
@@ -301,7 +301,7 @@
       if (time < COUNT) return L('SYNGAP1이 절반이면 뉴런을 만드는 분열이 더 많다. 뉴런이 더 일찍 만들어지고 방사 글리아는 덜 늘어난다.', 'With half the SYNGAP1, more divisions make neurons. Neurons appear earlier, and the radial glia increase less.')
       return L('시냅스 유전자로 알려진 SYNGAP1이 뉴런이 만들어지는 시기에도 관여한다(Birtele et al. 2023, 사람 뇌 오가노이드). 세포의 수는 모의 데이터다.', 'SYNGAP1, known as a synapse gene, also affects when neurons are made (Birtele et al. 2023, human brain organoids). Cell counts are simulated.')
     },
-    alt: ({ L }) => L('SYNGAP1이 두 벌 작동하는 쪽보다 한 벌만 작동하는 쪽에서 방사 글리아는 적고 먼저 만들어진 뉴런은 많다', 'With one working copy of SYNGAP1 there are fewer radial glia and more early neurons than with two copies'),
+    alt: ({ L }) => L('SYNGAP1 유전자 카피가 두 개 작동하는 쪽보다 한 카피만 작동하는 쪽에서 방사 글리아는 적고 먼저 만들어진 뉴런은 많다', 'With one working copy of SYNGAP1 there are fewer radial glia and more early neurons than with two copies'),
   })
 })()
 </script>

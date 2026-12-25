@@ -348,7 +348,7 @@
     caption(time, { L }) {
       const [usual, loss, gain] = ROWS.map((r) => r.before.spikes.length)
       const [lossAfter, gainAfter] = ROWS.slice(1).map((r) => r.after.spikes.length)
-      if (time < 3.4) return L('세 뉴런에 크고 작은 자극이 똑같이 10번 들어온다고 해 보자. 유전변이는 두 복사본 중 한쪽에만 있어서 채널의 절반만 성질이 달라진다.', 'Suppose three neurons receive the exact same 10 inputs, some strong and some weak. Because the variant affects one of two gene copies, half of the channels change.')
+      if (time < 3.4) return L('세 뉴런에 크고 작은 자극이 똑같이 10번 들어온다고 해 보자. 유전변이는 두 유전자 카피 중 한쪽에만 있어서 채널의 절반만 성질이 달라진다.', 'Suppose three neurons receive the exact same 10 inputs, some strong and some weak. Because the variant affects one of two gene copies, half of the channels change.')
       if (time < 8.8) return L(`SCN2A 변이가 없는 뉴런은 충분히 큰 자극에만 신호를 낸다. 10번 가운데 ${usual}번이다.`, `The neuron without an SCN2A variant fires only after a strong enough input: ${usual} times out of 10.`)
       if (time < 14.2) return L(`기능 상실 변이가 있으면 들어오는 나트륨이 줄어 신호가 ${loss}번으로 준다. 자폐와 연관된 변이에서 측정된 방향이다.`, `With a loss-of-function variant less sodium enters, and the signals drop to ${loss}. This is the direction measured for variants associated with autism.`)
       if (time < TAKE - 0.4) return L(`기능 획득 변이가 있으면 채널이 쉽게 열려 약한 자극에도 신호를 낸다. 10번 가운데 ${gain}번이다. 영아기 발작과 연관된 변이에서 보이는 방향이다.`, `With a gain-of-function variant the channels open easily, and even weak inputs trigger a signal, ${gain} out of 10. This is the direction seen in variants associated with infantile seizures.`)

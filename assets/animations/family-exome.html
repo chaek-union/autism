@@ -262,8 +262,8 @@
       const y = P.chainY
       const gap = narrow ? 40 : 34
       pen.globalAlpha = show
-      const name = [L('G 복사본의 단백질', 'Protein, copy G'), L('T 복사본의 단백질', 'Protein, copy T')]
-      const small = [L('G 복사본', 'Copy G'), L('T 복사본', 'Copy T')]
+      const name = [L('G 카피의 단백질', 'Protein, copy G'), L('T 카피의 단백질', 'Protein, copy T')]
+      const small = [L('G 카피', 'Copy G'), L('T 카피', 'Copy T')]
       const rest = [L('단백질', 'protein'), L('단백질', 'protein')]
       for (const c of [0, 1]) {
         if (narrow) {
@@ -285,7 +285,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SCAN) return L('네 식구의 DNA에서 단백질을 만드는 구간(엑솜)만 짧은 조각으로 읽어 같은 자리끼리 맞추어 보자. 한 자리를 여러 번 읽으므로 두 복사본의 글자가 모두 보인다.', 'Let us read the protein-coding regions (exome) of all four family members in short pieces and line them up. Reading each spot many times reveals both copies.')
+      if (time < SCAN) return L('네 식구의 DNA에서 단백질을 만드는 구간(엑솜)만 짧은 조각으로 읽어 같은 자리끼리 맞추어 보자. 한 자리를 여러 번 읽으므로 두 유전자 카피의 글자가 모두 보인다.', 'Let us read the protein-coding regions (exome) of all four family members in short pieces and line them up. Reading each spot many times reveals both gene copies.')
       if (time < AT_OLD[1]) return L('자녀의 조각 절반이 A다. 아버지에게도 같은 글자가 있으므로 물려받은 변이이고, 형제도 함께 받았다.', 'Half of the child’s pieces show A. The father has the same letter, so this variant is inherited, and the sibling inherited it too.')
       if (time < CHAIN - 0.6) return L('이 자리의 T는 자녀에게만 있다. 부모에게 없던 글자가 새로 생긴 신생변이다.', 'The T at this position is in one child only. Neither parent has it. It is a new, de novo variant.')
       return L('글자 하나가 T로 바뀌어 단백질을 끝내라는 신호(TGA)가 되었다. 신생변이는 형제에게도 다른 자리에 생기므로, 여러 가족을 모아 같은 유전자에 거듭 나타나는지 살핀다.', 'The change to T makes a stop signal (TGA). Siblings also have de novo variants at other places, so researchers check whether the same gene is hit again in other families.')
