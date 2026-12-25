@@ -181,19 +181,20 @@
     card(pen, head)
     const [x, y, , h] = head
     const cy = y + h / 2
-    const nx = x + (narrow ? 30 : 52)
-    const mx = x + (narrow ? 134 : 236)
+    const nx = x + (narrow ? 32 : 52)
+    const mx = x + (narrow ? 140 : 236)
+    const my = y + h - (narrow ? 21 : 14)
     const s = narrow ? 0.72 : 1
-    mouse(pen, mx, y + h - 14, s)
+    mouse(pen, mx, my, s)
     // 사람 뉴런이 마우스의 뇌로 옮겨진다
-    const brain = [mx + 41 * s, y + h - 14 - 29 * s]
+    const brain = [mx + 41 * s, my - 29 * s]
     for (let i = 0; i < 3; i++) {
       const e = phase(time, MOVE[0] + 0.25 * i, MOVE[1] + 0.25 * i)
       const from = [nx + (i - 1) * (narrow ? 15 : 24), cy - 8 + (i % 2 ? -4 : 4)]
       const to = [brain[0] + (i - 1) * 7 * s, brain[1] + (i - 1) * 2]
       neuron(pen, mix(from[0], to[0], e), mix(from[1], to[1], e) - 9 * Math.sin(Math.PI * e), mix(narrow ? 0.62 : 0.9, 0.3, e), [92, 126, 178])
     }
-    text(pen, nx, y + h - 10, L('사람 뉴런', 'Human neurons'), 1 - phase(time, MOVE[0] + 0.6, MOVE[1]), { size: 12, align: 'center' })
+    text(pen, narrow ? x + 8 : nx, y + h - (narrow ? 7 : 10), L('사람 뉴런', 'Human neurons'), 1 - phase(time, MOVE[0] + 0.6, MOVE[1]), { size: narrow ? 11.5 : 12, align: narrow ? 'left' : 'center' })
     const tx = x + (narrow ? 196 : 350)
     const a = phase(time, MOVE[1] - 0.6, MOVE[1] + 0.2)
     const m = month(time)

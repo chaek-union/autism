@@ -295,7 +295,7 @@
     const second = phase(time, TAKE - 0.6, TAKE)
     const running = (key) => ROWS.find((r) => r[key] && time >= r[key] && time < r[key] + SPAN)?.[key] ?? null
     text(pen, cols[0][0], P.head, narrow ? L('자극 10번, 약 없음', '10 inputs, no drug') : L('똑같이 들어오는 자극 10번', 'The same 10 inputs'), 1, { size: narrow ? 12 : 13 })
-    text(pen, cols[1][0], P.head, narrow ? L('나트륨 채널 차단제', 'Sodium channel blocker') : L('나트륨 채널 차단제를 쓴 뒤, 같은 자극', 'Same inputs with a sodium channel blocker'), second, { size: narrow ? 12 : 13, color: shade(DRUG, 0.9) })
+    text(pen, cols[1][0], P.head, narrow ? L('나트륨 채널 차단제', 'Sodium channel blocker') : L('나트륨 채널 차단제를 쓴 뒤, 같은 자극', 'Same 10 inputs + channel blocker'), second, { size: narrow ? 12 : 13, color: shade(DRUG, 0.9) })
     inputs(pen, time, 0, running('from'), 1)
     inputs(pen, time, 1, running('drug'), second)
 

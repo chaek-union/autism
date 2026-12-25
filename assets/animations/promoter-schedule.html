@@ -100,7 +100,12 @@
     pen.fillStyle = rgba(TEAL, 0.14 * on)
     pen.fillRect(x0 + pw + gap - 1, -h / 2, gw + 2, h)
     // 두 구간 사이는 줄여서 그렸다
-    text(pen, x0 + pw + gap / 2, 4, '···', 0.6 * on, { align: 'center', size: 13 })
+    pen.fillStyle = rgba(INK, 0.55 * on)
+    for (const dx of [-5.5, 0, 5.5]) {
+      pen.beginPath()
+      pen.arc(x0 + pw + gap / 2 + dx, 0, 1.5, 0, 2 * Math.PI)
+      pen.fill()
+    }
     const flip = phase(time, FLIP, FLIP + 0.7)
     for (const [kind, now, was, at] of [['promoter', row.promoter, PROMOTER, px], ['gene', row.gene, GENE, gx]])
       for (let i = 0; i < now.length; i++) {

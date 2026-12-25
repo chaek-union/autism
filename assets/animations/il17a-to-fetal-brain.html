@@ -534,16 +534,16 @@
     caption(time, { L }) {
       if (time < 3) return L('임신한 마우스에게 폴리아이씨를 주사한다. 바이러스를 흉내 낸 합성 물질이다.', 'A pregnant mouse is injected with poly(I:C), a synthetic substance that mimics a virus.')
       if (time < ROWS - 0.6) return L('배 속에는 태아가 여럿 있고, 저마다 태반으로 어미와 이어진다. 이 경계를 확대해 본다.', 'She carries several fetuses, each joined to her by a placenta. We zoom in on this border.')
-      if (time < START[0] + 3.9) return L('어미의 면역 세포가 IL-6라는 신호 분자를 내보낸다. 이 신호를 받은 세포가 TH17이라는 면역 세포가 된다.', 'The mother’s immune cells release a signal called IL-6. Cells that receive it become immune cells called TH17.')
-      if (time < START[1] - 0.9) return L('TH17 세포가 내보낸 IL-17a가 태반을 지나 태아의 뇌에 닿는다. 피질의 한 자리에서 신경세포의 층이 흐트러진다.', 'IL-17a released by the TH17 cells crosses the placenta and reaches the fetal brain. In one patch of the cortex, the layers of neurons are disrupted.')
+      if (time < START[0] + 3.9) return L('어미의 면역 세포가 IL-6라는 신호 분자를 내보낸다. 이 신호가 TH17이라는 면역 세포를 자극한다.', 'The mother’s immune cells release a signal called IL-6. This signal stimulates immune cells called TH17.')
+      if (time < START[1] - 0.9) return L('TH17 세포의 IL-17a 신호가 태아의 뇌에 전해져 피질 한 자리의 층이 흐트러진다. 태반을 직접 지나는지는 확인되지 않아 가능한 길을 그렸다.', 'The IL-17a signal from TH17 cells reaches the fetal brain and disrupts one patch of cortex. Direct placental crossing was not confirmed; a possible path is drawn.')
       if (time < START[2] - 0.9) return L('이번에는 IL-17a를 붙잡는 항체를 미리 넣고 같은 주사를 한다. 태아의 피질은 층을 그대로 이룬다.', 'This time an antibody that captures IL-17a is given before the same injection. The fetal cortex keeps its layers.')
       if (time < 30.4) return L('어미는 자극하지 않고 태아의 뇌에 IL-17a를 직접 넣는다. 피질의 층이 다시 흐트러진다.', 'The mother is not stimulated, and IL-17a is placed directly in the fetal brain. The layers are disrupted again.')
       return L('마우스에서 어미의 면역 반응과 태아의 뇌를 잇는 분자는 IL-17a였다. 사람의 임신 중 감염에 그대로 적용할 수 있는 결과는 아니다.', 'In mice, IL-17a was the molecule linking the mother’s immune response to the fetal brain. The result cannot be applied directly to infection in human pregnancy.')
     },
     alt: ({ L }) =>
       L(
-        '마우스 실험 세 가지를 어미의 혈액, 태반, 태아의 뇌 피질을 이은 단면으로 비교한 그림. 폴리아이씨만 주사하면 IL-17a가 태아의 뇌에 닿아 피질 한 자리의 층이 흐트러지고, 항체로 IL-17a를 막으면 층이 그대로이며, 태아의 뇌에 IL-17a를 직접 넣으면 층이 다시 흐트러진다.',
-        'Three mouse experiments shown as cross-sections joining the mother’s blood, the placenta and the fetal cortex. With poly(I:C) alone, IL-17a reaches the fetal brain and the layers are disrupted in one patch. When an antibody blocks IL-17a the layers stay in order. When IL-17a is placed directly in the fetal brain the layers are disrupted again.'
+        '마우스 실험 세 가지를 어미의 혈액, 태반, 태아의 뇌 피질을 이은 단면으로 비교한 그림. 폴리아이씨만 주사하면 IL-17a 신호가 태아의 뇌에 전해져 피질 한 자리의 층이 흐트러지고, 항체로 IL-17a를 막으면 층이 그대로이며, 태아의 뇌에 IL-17a를 직접 넣으면 층이 다시 흐트러진다.',
+        'Three mouse experiments shown as cross-sections joining the mother’s blood, the placenta and the fetal cortex. With poly(I:C) alone, the IL-17a signal reaches the fetal brain and the layers are disrupted in one patch. When an antibody blocks IL-17a the layers stay in order. When IL-17a is placed directly in the fetal brain the layers are disrupted again.'
       ),
   })
 })()
