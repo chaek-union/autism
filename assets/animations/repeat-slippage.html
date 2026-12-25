@@ -235,12 +235,12 @@
     paint,
     caption(time, { L }) {
       if (time < 4.6) return L('효소가 원래 가닥을 따라가며 짝이 맞는 글자로 새 가닥을 적는다. C는 G와, A는 T와 짝이어서 GTC의 짝은 CAG다.', 'An enzyme moves along the original strand and writes a new strand with the matching letters. C pairs with G and A pairs with T, so GTC is matched by CAG.')
-      if (time < GAIN.off[0] - 0.2) return L('원래 가닥에는 같은 세 글자가 10번 이어져 있다. 새 가닥에도 CAG가 한 번씩 적힌다.', 'The original strand has the same three letters 10 times in a row. CAG is written into the new strand one at a time.')
+      if (time < GAIN.off[0] - 0.2) return L('원래 가닥에 같은 세 글자가 10번 나란히 이어져 있다고 해 보자. 새 가닥에도 짝이 맞는 CAG가 차례로 적힌다.', 'Suppose the original strand has the same three letters repeated 10 times in a row. Matching CAG units are written onto the new strand one by one.')
       if (time < GAIN.on[0] - 0.4) return L('복사하는 도중에 새 가닥의 끝이 잠깐 떨어질 때가 있다.', 'During copying, the end of the new strand sometimes comes loose for a moment.')
       if (time < GAIN.again[0] - 0.2) return L('반복 구간은 어디나 글자가 같아서 CAG 하나만큼 앞에 다시 붙어도 짝이 맞는다. 남은 CAG 하나는 고리로 밀려 나온다.', 'The letters are the same all along the repeat, so the end still matches when it lands one CAG back. One CAG is left over and bulges out as a loop.')
       if (time < LOSS.born - 0.3) return L('효소는 그 자리부터 끝까지 이어서 적는다. 새 가닥의 CAG는 11번이 된다.', 'The enzyme carries on from there to the end. The new strand now has 11 CAGs.')
       if (time < LOSS.again[1] + 0.8) return L('고리가 원래 가닥에 생기면 효소가 그 부분을 건너뛴다. 새 가닥의 CAG는 9번이 된다.', 'If the loop forms in the original strand, the enzyme skips that part. The new strand has 9 CAGs.')
-      return L('이런 변화는 누구의 DNA에서나 일어난다. 부모에게 없던 횟수가 자녀에게서 새로 나타나면 신생 단축 반복 변이라고 한다.', 'Changes like these happen in everyone’s DNA. When a child has a repeat number that neither parent has, it is called a de novo tandem repeat variant.')
+      return L('짧은 글자 마디가 나란히 되풀이되는 구간을 단축 반복이라 한다. 부모에게 없던 횟수가 자녀에게서 새로 나타나면 신생 단축 반복 변이라고 부르며, 누구에게서나 생길 수 있다.', 'A stretch where a short motif repeats side by side is called a tandem repeat. When a child has a new repeat count neither parent carries, it is a de novo tandem repeat variant.')
     },
     alt: ({ L }) =>
       L(

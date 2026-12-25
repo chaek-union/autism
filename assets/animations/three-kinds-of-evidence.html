@@ -385,11 +385,11 @@
     paint,
     caption(time, { L }) {
       if (time < S1) return L('변이는 DNA 어디에나 우연히 생긴다. 그래서 긴 유전자 B에는 우연만으로도 짧은 유전자 A보다 많은 변이가 생긴다.', 'New variants arise by chance anywhere in DNA. A long gene such as B collects more of them than a short gene such as A.')
-      if (time < SUM[0] - 0.4) return L('자폐 진단을 받은 자녀에게서 부모에게 없던 변이를 찾는다. A와 B에서 네 개씩 나왔다.', 'In children diagnosed with autism, look for variants that neither parent has. Genes A and B each have four.')
+      if (time < SUM[0] - 0.4) return L('짧은 유전자 A와 긴 유전자 B를 견주어 보자. 자폐 진단을 받은 자녀들에게서 부모에게 없던 신생변이가 두 유전자에 네 개씩 나왔다고 해 보자.', 'Compare short gene A and long gene B. Suppose four de novo variants turn up in each gene among children diagnosed with autism.')
       if (time < S2) return L('B의 네 개는 우연히 생길 만한 수와 비슷하다. 짧은 A에서 나온 네 개는 우연으로 보기 어려워 증거가 크게 쌓인다.', 'Four in gene B is close to what chance gives. Four in the short gene A is hard to put down to chance, so its evidence grows.')
       if (time < S3) return L('부모가 가진 드문 변이는 보통 절반쯤 자녀에게 전달된다. A의 변이는 여섯 번 가운데 다섯 번 전달되었고, B의 변이는 여섯 번 가운데 세 번 전달되었다.', 'A rare variant in a parent is normally passed on about half the time. Variants in A were passed on five times out of six, those in B three out of six.')
       if (time < SUM[2] + 1.2) return L('자폐 진단을 받은 사람과 받지 않은 사람을 같은 수로 모아 드문 변이를 센다. A의 변이는 진단군에 많고, B의 변이는 두 집단에 똑같이 있다.', 'Count rare variants in equal numbers of people with and without a diagnosis. Variants in A are more common in the autism group; those in B are equal.')
-      return L('유전자 A도 증거 하나로는 기준에 못 미친다. TADA가 세 가지 증거를 합치자 기준을 넘는다.', 'No single kind of evidence takes gene A past the threshold. When TADA combines all three, it passes.')
+      return L('유전자 A도 증거 하나만으로는 기준에 못 미친다. 여러 유전 증거를 하나로 합치는 통계 방법인 TADA를 적용하자 그제야 기준을 넘는다.', 'No single line of evidence takes gene A past the cutoff. Only when TADA, a statistical method that combines all three, puts them together does it pass.')
     },
     alt: ({ L }) =>
       L(

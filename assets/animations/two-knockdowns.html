@@ -306,10 +306,10 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 4.6) return L('마우스의 뇌세포에서 ARID1B와 TBR1 유전자가 저마다 단백질을 만든다. ' + (P.narrow ? '아래쪽은' : '오른쪽은') + ' 두 단백질이 함께 조절하는 하류 유전자들이다.', 'In mouse brain cells, the ARID1B and TBR1 genes each make their protein. The ten genes are downstream genes that both proteins regulate.')
-      if (time < 9) return L('CRISPRi는 dCas9을 ARID1B의 프로모터에 앉혀 읽기를 막는다. 유전자는 그대로 있고 RNA와 단백질이 줄어든다.', 'CRISPRi places dCas9 on the ARID1B promoter and blocks reading. The gene stays intact, while its RNA and protein decrease.')
+      if (time < 4.6) return L('마우스 뇌세포에서 ARID1B와 TBR1 유전자가 각자 단백질을 만들고 있다고 해 보자. ' + (P.narrow ? '아래쪽' : '오른쪽') + ' 열 개는 두 단백질의 지시를 받아 움직이는 하류 유전자들이다.', 'Suppose ARID1B and TBR1 each make their protein in mouse brain cells. The ten downstream genes shown are regulated by both proteins.')
+      if (time < 9) return L('DNA를 자르지 않고 스위치만 눌러 작동을 줄이는 CRISPRi 기법을 써 보자. dCas9 단백질이 ARID1B의 시작 스위치(프로모터)를 막자 RNA와 단백질이 줄어든다.', 'Using CRISPRi, a method that dims a gene without cutting DNA, dCas9 sits on the ARID1B start switch (promoter) so less RNA and protein are made.')
       if (time < 14.2) return L('ARID1B가 줄자 하류 유전자의 RNA가 바뀐다. 어떤 유전자는 줄고 어떤 유전자는 는다.', 'With less ARID1B, RNA from the downstream genes changes. Some genes make less and some make more.')
-      if (time < 20.2) return L('다른 세포에서는 TBR1만 억제한다. 같은 유전자들의 RNA가 다시 바뀐다.', 'In other cells, only TBR1 is reduced. RNA from the same genes changes again.')
+      if (time < 20.2) return L('이번에는 다른 세포에서 TBR1만 억제해 보자. 똑같은 하류 유전자들의 RNA가 다시 달라진다.', 'Now, in a separate set of cells, let us reduce only TBR1. RNA from those exact same downstream genes shifts again.')
       if (time < BRAIN) return L('억제한 인자는 다르지만 대부분의 유전자가 같은 쪽으로 바뀐다.', 'The reduced factor differs, yet most genes change in the same direction.')
       return L('자폐 진단군의 사후 뇌에서 보이는 발현 차이와도 방향이 비슷하고, 크기는 사후 뇌에서 더 작다. RNA 양은 모의 데이터다.', 'The direction also resembles the expression differences seen in donated brains of autistic people, where the changes are smaller. RNA amounts are simulated data.')
     },

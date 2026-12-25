@@ -395,7 +395,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SLOW[0] + SLOW[1]) return L('염색체의 한 자리에서 변이를 고른다. 이 변이가 두 질환의 진단 가능성을 각각 아주 조금 높이는지 낮추는지 본다.', 'Pick one variant on a chromosome. We ask whether it makes each of two diagnoses very slightly more or less likely.')
+      if (time < SLOW[0] + SLOW[1]) return L('염색체의 한 자리에서 유전 변이를 하나 골라 보자. 이 변이가 조현병과 양극성 장애의 진단 가능성을 각각 아주 조금 높이는지 낮추는지 살핀다.', 'Let us pick one variant on a chromosome and check whether it makes schizophrenia and bipolar disorder slightly more or less likely.')
       if (time < FAST[0]) return L('두 효과가 점 하나의 자리를 정한다. 두 질환을 같은 방향으로 움직이는 변이도 있고, 반대 방향으로 움직이는 변이도 있다.', 'The two effects set the place of one dot. Some variants push both conditions the same way, others push them in opposite ways.')
       if (time < BAND) return L('변이를 많이 모으면 점들이 비스듬한 띠를 이룬다. 한쪽을 높이는 변이가 다른 쪽도 높이는 일이 많다는 뜻이다.', 'With many variants the dots form a slanted band. A variant that raises one often raises the other too.')
       if (time < COUNT) return L('이 띠가 또렷한 정도를 숫자로 나타낸 것이 유전적 상관이다. 조현병과 양극성 장애 사이는 약 0.70이다.', 'Genetic correlation is a number for how clear this band is. Between schizophrenia and bipolar disorder it is about 0.70.')

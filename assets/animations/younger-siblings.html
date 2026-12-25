@@ -212,7 +212,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SPLIT) return L('한 가족에서 먼저 태어난 아이의 진단을 보고, 나중에 태어난 동생이 어떤 진단을 받았는지 센다.', 'Note the diagnosis of the older child in a family, then count the diagnoses of the siblings born later.')
+      if (time < SPLIT) return L('한 가족에서 먼저 태어난 아이의 진단에 따라, 나중에 태어난 동생이 어떤 진단을 받는지 대규모 연구 자료로 살펴보자.', 'Let us look at large-scale family data comparing the older child’s diagnosis with the diagnoses of siblings born later.')
       if (time < LIT[0].asd - 0.3) return L('손위 아이의 진단에 따라 가족을 세 묶음으로 나누고 동생을 모은다. 사람 하나가 동생 한 명이다.', 'Families are sorted into three groups by the diagnosis of the older child. Each figure is one younger sibling.')
       if (time < LIT[1].asd - 0.3) return L('손위 아이에게 진단이 없는 가족에서는 동생 200명 가운데 자폐 진단이 약 1명, ADHD 진단이 약 3명이다.', 'Where the older child has no diagnosis, about 1 of 200 siblings is diagnosed with autism and about 3 with ADHD.')
       if (time < LIT[1].adhd - 0.3) return L('손위 아이가 자폐 진단을 받은 가족에서는 자폐 진단을 받은 동생이 약 24명이다.', 'Where the older child has an autism diagnosis, about 24 siblings are diagnosed with autism.')

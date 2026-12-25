@@ -299,8 +299,8 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 4.2) return L('자리를 찾아 이동하는 억제성 뉴런이다. 나아갈 쪽으로 돌기를 뻗는다.', 'This is an inhibitory neuron moving to its place. It extends a branch in the direction of travel.')
-      if (time < TWO - 0.4) return L('소포체가 돌기를 따라 먼저 나아가 뭉치고, 핵이 그 자리로 건너간다. 뉴런은 이 걸음을 되풀이하며 이동한다.', 'The endoplasmic reticulum (ER) moves ahead along the branch and gathers, and then the nucleus crosses to that spot. The neuron travels by repeating this step.')
+      if (time < 4.2) return L('자기 자리를 찾아 이동하는 억제성 뉴런을 들여다보자. 먼저 나아갈 쪽으로 길게 돌기를 뻗는다.', 'Look closely at an inhibitory neuron migrating to its destination. First, it sends a long branch ahead.')
+      if (time < TWO - 0.4) return L('세포 안에서 단백질과 지질을 만들고 나르는 구조인 소포체가 돌기를 따라 먼저 나아가 뭉치면, 핵이 그 자리로 건너간다. 뉴런은 이 걸음을 되풀이하며 이동한다.', 'The endoplasmic reticulum (ER), the cell’s protein and lipid workshop, moves ahead along the branch and gathers, and the nucleus follows step by step.')
       if (time < DONE - 0.2) return L('LNPK를 비활성화하면 소포체가 먼저 나아가는 뉴런이 줄고, 핵이 한 번에 건너는 거리도 짧아진다.', 'With LNPK inactivated, fewer neurons send the ER ahead, and the nucleus crosses a shorter distance each time.')
       return L('같은 시간 동안 LNPK를 비활성화한 뉴런이 덜 나아갔다. 거리는 차이를 보이기 위해 정한 값이다.', 'In the same time, the neuron with LNPK inactivated has travelled less. The distances are chosen to show the difference.')
     },

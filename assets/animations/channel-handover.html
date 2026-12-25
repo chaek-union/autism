@@ -354,9 +354,9 @@
     paint,
     caption(time, { L }) {
       const [a, b, c, d] = CELLS.map((v) => v.fired.filter(Boolean).length)
-      if (time < 5) return L('태아기와 출생 초기의 뉴런이다. 신호가 시작되는 자리에 NaV1.2가 놓여 있다.', 'Neurons before and soon after birth. NaV1.2 sits where signals begin.')
+      if (time < 5) return L('태아기와 출생 초기의 뉴런을 들여다보자. 전기 신호가 시작되는 자리에 NaV1.2 나트륨 채널이 놓여 있다.', 'Look at neurons before and soon after birth, when NaV1.2 sodium channels sit right where electrical signals begin.')
       if (time < 13.6) return L(`이 시기에는 신호가 NaV1.2에 달려 있다. 채널의 절반이 열리지 않으면 같은 자극 4번에 신호가 ${a}번에서 ${b}번으로 준다.`, `At this stage signals depend on NaV1.2. When half of the channels do not open, four inputs give ${b} signals instead of ${a}.`)
-      if (time < SECOND - 0.4) return L('시간이 지나면 다른 유전자(SCN8A)가 만드는 NaV1.6이 이 자리를 이어받는다. NaV1.2는 주로 수상돌기 쪽에 놓인다.', 'Later NaV1.6, made from another gene (SCN8A), takes over this place. NaV1.2 is then found mainly in the dendrites.')
+      if (time < SECOND - 0.4) return L('시간이 지나면 다른 유전자(SCN8A)가 만드는 NaV1.6이 이 자리를 이어받고, NaV1.2는 신호를 받아들이는 가지(수상돌기) 쪽으로 옮겨 간다.', 'Later, NaV1.6 from another gene (SCN8A) takes over this spot, while NaV1.2 sits mainly on the signal-receiving branches (dendrites).')
       if (time < 30.4) return L(`이제 신호는 NaV1.6이 시작한다. 기능 상실 변이가 있어도 자극 ${SIZES.length}번에 신호 ${d}번으로 차이가 줄어든다.`, `Now NaV1.6 starts the signals. Even with the variant, four inputs give ${d} signals, so the difference shrinks.`)
       return L('그래서 기능 상실 변이의 영향은 회로가 만들어지는 이른 시기에 가장 크다. 수상돌기의 NaV1.2는 여전히 절반이 열리지 않는다. 횟수는 모의 결과다.', 'So the effect of a loss-of-function variant is largest early, while circuits are forming. In the dendrites half of NaV1.2 still does not open. The counts are simulated.')
     },

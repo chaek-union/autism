@@ -229,10 +229,10 @@
     },
     paint,
     caption(time, { L }) {
-      if (time < SCAN[0] - 0.6) return L('한 아이의 DNA에서 글자 하나가 다르다. 드문 변이인지 알려면 다른 사람들의 같은 자리를 보아야 한다.', "One letter differs in a child's DNA. To tell whether it is rare, look at the same position in other people.")
-      if (time < TELL) return L('모인 자료는 대부분 유럽계 사람의 것이다. 한 줄씩 읽으며 아이와 같은 글자가 있는지 찾는다.', 'Most of the data come from people of European ancestry. Read each row and look for the same letter.')
+      if (time < SCAN[0] - 0.6) return L('한 아이의 DNA에서 남들과 다른 글자 하나가 발견되었다고 해 보자. 이것이 정말 드문 변이인지 알려면 다른 사람들의 같은 자리도 확인해 보아야 한다.', "Suppose one letter differs in a child's DNA. To know whether it is truly rare, we have to check the same position in many other people.")
+      if (time < TELL) return L('지금까지 모인 참고 자료가 대부분 유럽계 사람의 것이라고 가정해 보자. 한 줄씩 훑으며 아이와 같은 글자가 있는지 찾아본다.', 'Suppose the available reference database consists mostly of people of European ancestry. We scan row by row for the same letter.')
       if (time < FILL[0]) return L('같은 글자를 가진 사람이 없다. 이 자료만 보면 아이의 변이는 드문 변이처럼 보인다.', 'Nobody has it. From these data alone, the variant looks rare.')
-      if (time < AGAIN[0]) return L('비어 있던 다른 조상 집단의 자료가 모인다.', 'Data from the other ancestry groups fill in.')
+      if (time < AGAIN[0]) return L('이제 비어 있던 다른 조상 집단의 자료가 함께 모였다고 해 보자.', 'Now imagine data from other ancestry groups filling in the empty slots.')
       if (time < TELL2) return L('새로 모인 자료에서도 같은 자리를 읽는다. 같은 글자를 가진 사람이 나온다.', 'Read the same position again. People with the same letter appear.')
       return L('한 집단에서 흔한 변이를 드문 변이로 잘못 볼 수 있다. 여러 조상 집단의 자료가 있어야 변이가 정말 드문지 알 수 있다.', 'A variant common in one group can be mistaken for a rare one. Data from many ancestry groups show whether it is truly rare.')
     },

@@ -464,10 +464,10 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < NOISE[0]) return L('자폐가 있는 성인 한 사람이 10시 예약에 맞추어 병원에 온다.', 'An autistic adult arrives at a clinic for a 10 o’clock appointment.')
+      if (time < NOISE[0]) return L('자폐가 있는 성인 한 사람이 10시 예약에 맞추어 병원에 찾아왔다고 해 보자.', 'Imagine an autistic adult arriving at a clinic for a 10 o’clock appointment.')
       if (time < RISE) return L('대기실에서는 밝은 조명과 텔레비전, 전화벨, 말소리가 한꺼번에 닿는다. 언제 부를지 모르는 채 50분이 지난다.', 'In the waiting room, bright light, a TV, a ringing phone and voices all arrive at once. Fifty minutes pass with no word on when the turn will come.')
       if (time < LOWER) return L('더 머물기 어려워 진료를 받기 전에 병원을 나선다. 진료실의 의자는 비어 있다.', 'Staying becomes too hard, and the person leaves before being seen. The chair in the doctor’s room stays empty.')
-      if (time < TEXTED - 0.4) return L('같은 병원이 조명을 낮추고 텔레비전과 벨 소리를 끈다. 필요한 것을 적은 쪽지도 미리 받아 의사에게 전한다.', 'The same clinic dims the lights and switches off the TV and the ringer. A note about what the person needs reaches the doctor in advance.')
+      if (time < TEXTED - 0.4) return L('이번에는 같은 병원이 조명을 낮추고 텔레비전과 벨 소리를 꺼 둔 상황을 보자. 필요한 것을 적은 쪽지도 미리 받아 의사에게 전한다.', 'Now picture that same clinic dimming the lights, switching off the TV and phone ringer, and passing the person’s support note to the doctor ahead of time.')
       if (time < WALK[1]) return L('같은 사람이 바깥에서 기다리다가 차례를 알리는 문자를 받고 들어간다.', 'The same person waits outside and goes in when a text says it is their turn.')
       return L('이번에는 진료실까지 와서 의사와 이야기한다. 두 그림에서 달라진 것은 병원의 환경과 절차다. 그림 속 시간은 설명을 위한 예다.', 'This time the person reaches the doctor and they talk. What differs between the two pictures is the clinic’s environment and procedure. The times shown are examples.')
     },

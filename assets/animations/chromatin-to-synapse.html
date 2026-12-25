@@ -669,8 +669,8 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < IN[1] - 0.4) return L('뉴런 하나를 들여다본다. 세포핵 안에 DNA가 있고, 돌기에서 다른 뉴런과 만나는 곳이 시냅스다.', 'Look inside one neuron. The nucleus holds the DNA, and the synapse is where a branch meets another neuron.')
-      if (time < PUSH[0] - 1) return L('유전자가 히스톤에 단단히 감겨 있으면 전사 조절 인자가 다가가도 붙지 못한다. 이 유전자는 읽히지 않는다.', 'While the gene is wound tightly around histones, a transcription factor cannot attach. The gene is not read.')
+      if (time < IN[1] - 0.4) return L('뉴런 하나를 크게 들여다보자. 세포핵 안에 DNA가 들어 있고, 뻗어 나온 돌기가 다른 뉴런과 만나 신호를 주고받는 곳이 시냅스다.', 'Let us zoom inside one neuron. Its nucleus holds DNA, and the synapse is where a branch meets another neuron to pass signals.')
+      if (time < PUSH[0] - 1) return L('유전자가 실패 모양의 히스톤 단백질에 단단히 감겨 있으면, 유전자를 켜는 전사 조절 인자가 다가가도 붙지 못한다. 그러면 이 유전자는 읽히지 않는다.', 'While DNA stays tightly wound around spool-like histone proteins, a gene-activating transcription factor cannot attach, so the gene stays unread.')
       if (time < BIND[0] - 0.1) return L('크로마틴 리모델러가 히스톤을 밀어 유전자를 드러낸다. CHD8 유전자가 이런 단백질을 만든다.', 'A chromatin remodeler pushes the histones aside and exposes the gene. The CHD8 gene makes such a protein.')
       if (time < OUT[0]) return L('드러난 자리에 전사 조절 인자가 붙으면 유전자가 읽히고 RNA가 만들어진다. TBR1 유전자가 이런 인자를 만든다.', 'Once a transcription factor attaches to the exposed site, the gene is read and RNA is made. The TBR1 gene makes such a factor.')
       if (time < ALONG[0]) return L('RNA는 핵 밖으로 나온다. 리보솜이 RNA를 따라가며 시냅스에서 쓸 단백질을 만든다.', 'The RNA leaves the nucleus. Ribosomes move along it and make a protein for the synapse.')

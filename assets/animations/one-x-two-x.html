@@ -263,7 +263,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SPLIT[0]) return L('남성의 세포에는 X 염색체가 하나, 여성의 세포에는 둘 있다. 두 사람 모두 X 염색체 하나에 같은 유전 변이를 가졌다.', 'A male cell has one X chromosome and a female cell has two. Both people carry the same variant on one X.')
+      if (time < SPLIT[0]) return L('남성의 세포에는 X 염색체가 하나, 여성의 세포에는 둘 들어 있다. 두 사람 모두 X 염색체 한쪽에 똑같은 유전 변이를 가지고 있다고 해 보자.', 'A male cell has one X chromosome and a female cell has two. Suppose both people carry the exact same variant on one X chromosome.')
       if (time < REST[0] - 0.4) return L('세포가 나뉠 때마다 염색체도 복제되어 모든 세포에 똑같이 들어간다. 그림에서는 세포 수를 줄였다.', 'Each time the cells divide, the chromosomes are copied into every new cell. Far fewer cells are drawn than in reality.')
       if (time < SPLIT[3] - 0.4) return L('발생 초기에 여성의 세포는 저마다 X 하나를 뭉쳐서 쉬게 하고 나머지 하나를 쓴다. 어느 X가 쉴지는 세포마다 우연히 정해진다.', 'Early in development, each female cell packs one X away and uses the other. Which one rests is a matter of chance in each cell.')
       if (time < TELL) return L('세포가 다시 나뉘어도 쉬는 X는 그대로 이어진다.', 'When the cells divide again, the same X stays at rest.')

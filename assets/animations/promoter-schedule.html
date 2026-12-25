@@ -329,8 +329,8 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SPLIT + 0.2) return L('프로모터는 유전자 앞의 시작 스위치다. 여기에 전사인자가 붙으면 유전자가 mRNA로 읽히고, 리보솜이 세 글자를 아미노산 하나로 옮겨 단백질을 만든다.', 'The promoter is the start switch in front of a gene. When a transcription factor lands there, the gene is read into mRNA, and the ribosome turns every three letters into one amino acid of a protein.')
-      if (time < START + 0.6) return L('글자 하나가 바뀐 자리만 다른 세 경우를 같은 시간 동안 견준다.', 'Three cases differ only in where one letter has changed. They are compared over the same span of time.')
+      if (time < SPLIT + 0.2) return L('프로모터는 유전자 앞의 시작 스위치다. 여기에 유전자를 켜는 조절 단백질(전사인자)이 붙으면 유전자가 mRNA로 읽히고, 리보솜이 세 글자씩 아미노산으로 옮겨 단백질을 만든다.', 'The promoter is the start switch in front of a gene. When a regulatory protein (transcription factor) lands there, the gene is read into mRNA and ribosomes turn each triplet into an amino acid.')
+      if (time < START + 0.6) return L('이제 글자 하나가 바뀐 위치만 서로 다른 세 경우를 같은 시간 동안 나란히 견주어 보자.', 'Now let us compare three cases over the same span of time, differing only in where a single letter changed.')
       if (time < START + 8) return L('유전자 안의 글자가 바뀌면 설계도가 달라진다. 단백질의 아미노산 하나가 바뀌고, 만드는 때와 수는 그대로다.', 'A changed letter inside the gene changes the blueprint. One amino acid in the protein differs, while its timing and number stay the same.')
       return L('프로모터의 글자가 바뀌면 단백질은 같지만 만들어지는 시기나 양이 달라진다. 이 그림은 늦게, 적게 만들어지는 예다.', 'A changed letter in the promoter leaves the protein the same but can shift when, or how much, it is made. This example shows it made later and in smaller amounts.')
     },

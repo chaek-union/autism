@@ -302,11 +302,11 @@
   }
 
   function caption(time, { L }) {
-    if (time < DIAG) return L('부모 두 명과 자녀 두 명으로 이루어진 두 가족이 있다.', 'Here are two families, each with two parents and two children.')
+    if (time < DIAG) return L('부모 두 명과 자녀 두 명으로 이루어진 두 가족을 떠올려 보자.', 'Imagine two families, each with two parents and two children.')
     if (time < PAIR) return L('자폐 진단을 받은 사람이 한 명이면 단발성 가족, 두 명 이상이면 다발성 가족이라고 부른다.', 'A family with one person diagnosed with autism is called simplex. A family with two or more is called multiplex.')
     if (time < PASS[0]) return L('사람은 염색체를 두 가닥씩 가진다. 자녀는 두 부모에게서 한 가닥씩 받는다.', 'Everyone has chromosomes in pairs. A child receives one copy from each parent.')
-    if (time < PASS[1] - 1.6) return L('단발성 가족의 예이다. 한 자녀가 받은 가닥에서 글자 하나가 C에서 T로 바뀌었다. 부모와 형제자매에게는 없는 신생변이이고 우연히 생긴다.', 'An example of a simplex family. In the copy one child received, a letter changed from C to T. This de novo variant is absent from the parents and the sibling, and it arises by chance.')
-    if (time < COMPARE) return L('다발성 가족의 예이다. 부모 한 명이 이미 가지고 있던 T가 두 자녀에게 함께 전달되었다. 이 부모는 자폐 진단을 받지 않았다.', 'An example of a multiplex family. A T that one parent already carried was passed to both children. This parent has no autism diagnosis.')
+    if (time < PASS[1] - 1.6) return L('먼저 단발성 가족의 경우를 보자. 한 자녀가 받은 가닥에서 글자 하나가 C에서 T로 바뀌었는데, 부모와 형제자매에게는 없는 신생변이이며 우연히 생긴다.', 'Look first at a simplex family. In the copy one child received, a single letter changed from C to T, a de novo variant absent from parents and sibling that arises by chance.')
+    if (time < COMPARE) return L('이번에는 다발성 가족을 살펴보자. 부모 한 명이 원래 가지고 있던 T가 두 자녀에게 함께 전달되었고, 이 부모 자신은 자폐 진단을 받지 않았다.', 'Now look at a multiplex family. A T that one parent already carried was passed to both children, while this parent has no autism diagnosis.')
     return L('단발성 가족에서는 새로 생긴 변이를, 다발성 가족에서는 전달된 변이를 찾기가 더 쉽다. 가족마다 실제 원인은 다를 수 있다.', 'Simplex families make new variants easier to find, and multiplex families make inherited ones easier to find. The actual cause can differ from family to family.')
   }
 

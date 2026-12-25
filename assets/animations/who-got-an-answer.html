@@ -224,7 +224,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < MOVE - 0.3) return L(`연구를 끝까지 마친 18~72개월 아이 ${ALL}명이다. 한 명도 빼지 않고 그렸다.`, `These are the ${ALL} children aged 18 to 72 months who completed the study, all of them drawn.`)
+      if (time < MOVE - 0.3) return L(`연구를 끝까지 마친 18~72개월 아이 ${ALL}명을 한 명도 빼지 않고 화면에 놓아 보자.`, `Let us place all ${ALL} children aged 18 to 72 months who completed the study on screen without leaving anyone out.`)
       if (time < EXAM) return L(`기기는 135명(약 32%)에게 양성이나 음성 판정을 내렸고, 290명(약 68%)은 판정을 보류했다.`, `The device gave 135 children (about 32%) a positive or negative result and held back for the other 290 (about 68%).`)
       if (time < OTHER) return L('전문가들도 모든 아이를 따로 평가했다. 청록색은 전문가에게 자폐 진단을 받은 아이다.', 'Specialists evaluated every child separately. Teal marks the children they diagnosed as autistic.')
       if (time < SENS) return L(`양성 ${GROUPS[0].n}명 가운데 ${GROUPS[0].n - FOUND}명은 자폐가 아니라 다른 발달 조건이 있었다. 양성도 아직 진단이 아니다.`, `Of the ${GROUPS[0].n} children with a positive result, ${GROUPS[0].n - FOUND} had a different developmental condition, not autism. A positive result is not yet a diagnosis.`)

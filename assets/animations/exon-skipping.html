@@ -283,10 +283,10 @@
       for (const k of [0, 1]) tissue(pen, time, view, k)
     },
     caption(time, { L }) {
-      if (time < BIND - 0.2) return L('막 만들어진 RNA에는 단백질 정보가 담긴 엑손 사이에 빼내야 할 부분이 끼어 있다.', 'In newly made RNA, stretches that must be removed lie between the exons that code for protein.')
+      if (time < BIND - 0.2) return L('막 만들어진 RNA에는 단백질 정보가 담긴 엑손 사이에 빼내야 할 구간이 끼어 있다. 이 구간을 잘라 내고 엑손만 이어 붙이는 과정이 스플라이싱이다.', 'Newly made RNA has stretches to remove between protein-coding exons. Cutting those out and joining the exons is called splicing.')
       if (time < LOOP[1] - 0.6) return L('RBFOX1 단백질이 엑손 2 뒤의 GCAUG에 붙으면, 사이의 부분만 고리로 빠지고 엑손 세 개가 모두 이어진다.', 'When the RBFOX1 protein binds GCAUG just after exon 2, only the stretches in between loop out and all three exons are joined.')
       if (time < TISSUE - 0.5) return L('RBFOX1이 붙지 않으면 엑손 2까지 고리와 함께 빠지기 쉽다. 같은 유전자에서 다른 단백질이 만들어진다.', 'Without RBFOX1, exon 2 is often looped out as well. The same gene then yields a different protein.')
-      if (time < COUNT - 0.2) return L('두 조직에서 이 유전자의 RNA는 똑같이 열 개다. RBFOX1이 적은 쪽에서는 엑손 2가 빠진 RNA가 더 많이 나온다.', 'Both tissues hold ten RNAs of this gene. Where RBFOX1 is scarcer, more of them lose exon 2.')
+      if (time < COUNT - 0.2) return L('두 조직에서 이 유전자의 RNA가 똑같이 열 개씩 만들어졌다고 해 보자. RBFOX1이 적은 쪽에서는 엑손 2가 빠진 RNA가 더 많이 나온다.', 'Suppose both tissues make exactly ten RNAs from this gene. Where RBFOX1 is scarcer, more of those RNAs drop exon 2.')
       return L('유전자의 발현량이 같아도 만들어지는 단백질은 달라질 수 있다. 자폐 진단군의 피질에서는 RBFOX1의 발현이 줄어 있었다(Parikshak et al. 2016). RNA의 수는 모의 데이터다.', 'A gene can be equally active and still yield different proteins. RBFOX1 was lower in the cortex of the autism group (Parikshak et al. 2016). The RNA counts are simulated.')
     },
     alt: ({ L }) => L('RBFOX1이 붙은 RNA에서는 엑손 세 개가 이어지고, 붙지 않은 RNA에서는 엑손 2가 빠진다. 두 조직에서 RNA의 수는 같지만 엑손 2가 든 수가 다르다', 'With RBFOX1 bound, three exons are joined; without it, exon 2 is left out. Two tissues hold the same number of RNAs but differ in how many keep exon 2'),

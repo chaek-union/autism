@@ -206,8 +206,8 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < OPEN) return L('어떤 진단을 받는 아이가 1,000명 가운데 20명이라고 하자. 비율로는 2%다.', 'Suppose 20 of 1,000 children receive a certain diagnosis. That is 2%.')
-      if (time < LINE - 0.2) return L('임신 중 아세트아미노펜 복용의 위험비 1.05는 5% 높다는 뜻이다. 1,000명의 5%인 50명이 늘어난다는 말로 듣기 쉽다.', 'For acetaminophen in pregnancy, a hazard ratio of 1.05 means 5% higher. It is easy to hear this as 50 more children, 5% of 1,000.')
+      if (time < OPEN) return L('어떤 진단을 받는 아이가 1,000명 가운데 20명이라고 해 보자. 비율로는 2%다.', 'Suppose 20 out of 1,000 children receive a given diagnosis, which is 2%.')
+      if (time < LINE - 0.2) return L('임신 중 아세트아미노펜 복용의 위험비 1.05는 진단 비율이 1.05배, 곧 5% 높다는 뜻이다. 얼핏 1,000명의 5%인 50명이 늘어난다는 말로 오해하기 쉽다.', 'A hazard ratio of 1.05 for acetaminophen in pregnancy means the diagnosis rate is 1.05 times, or 5% higher, which is easy to mishear as 50 extra children out of 1,000.')
       if (time < SIB - 0.2) return L('5%는 진단받은 20명을 기준으로 잰 값이다. 20명의 5%는 1명이므로 20명이 21명이 된다.', 'The 5% is measured against the 20 diagnosed children. 5% of 20 is 1, so 20 becomes 21.')
       return L('같은 어머니의 형제끼리 견주면 1명의 차이도 사라져 20명과 20명이 된다. 위험비는 Ahlqvist et al. (2024)의 값이고, 사람 수는 1,000명에 맞추어 반올림했다.', 'When siblings with the same mother are compared, even the difference of 1 disappears: 20 and 20. Hazard ratios are from Ahlqvist et al. (2024); counts are scaled to 1,000 and rounded.')
     },

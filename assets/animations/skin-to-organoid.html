@@ -495,13 +495,13 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 2) return L('사람에게서 얻은 피부 세포를 접시에서 기른다.', 'Skin cells from a person are grown in a dish.')
+      if (time < 2) return L('사람에게서 얻은 피부 세포를 배양 접시에서 기르는 과정부터 따라가 보자.', 'Let us follow how skin cells taken from a person can be grown in a lab dish.')
       if (time < ROUND) return L('세포에 네 가지 전사 인자를 넣는다. 전사 인자는 어떤 유전자를 켤지 정하는 단백질이다.', 'Four transcription factors are added to the cells. These proteins set which genes are switched on.')
       if (time < BALL) return L('일부 세포가 어떤 세포로도 자랄 수 있는 줄기세포로 되돌아간다. 이 세포가 나뉘어 무리를 이룬다.', 'Some cells return to a stem cell state, able to become many cell types. They divide and form a colony.')
       if (time < GROW) return L('줄기세포를 배양액에 띄워 기르면 서로 뭉쳐 공 모양이 된다.', 'When the stem cells are grown floating in liquid, they gather into a ball.')
-      if (time < GROW + 4) return L('뇌 세포로 자라도록 이끌면 몇 주에 걸쳐 커진다. 잘라서 보면 빈 공간 둘레에 방사 글리아가 늘어선다.', 'Guided toward brain cells, the ball grows over several weeks. In a slice, radial glia line up around hollow spaces.')
+      if (time < GROW + 4) return L('뇌 세포로 자라도록 이끌면 몇 주에 걸쳐 커진다. 단면을 보면 빈 공간 둘레에 뉴런을 만들어 내는 방사 글리아가 늘어선다.', 'Guided toward brain tissue, the ball grows over weeks. Inside, neuron-making radial glia line up around hollow spaces.')
       if (time < REAL) return L('방사 글리아가 만든 뉴런이 바깥으로 나가 자리를 잡는다. 태아의 뇌에서 피질이 생길 때와 비슷한 순서다.', 'Neurons made by the radial glia move outward and settle, in an order similar to early cortex formation before birth.')
-      return L('다 자란 오가노이드는 렌즈콩만 한 조직이다. 뇌 발달의 초기 일부를 보여 줄 뿐 완성된 뇌가 아니다. 단면의 세포는 크게 그렸다.', 'A grown organoid is a piece of tissue about the size of a lentil. It shows part of early development and is not a complete brain. Cells in the slice are drawn enlarged.')
+      return L('줄기세포로 키운 작은 장기 모형인 뇌 오가노이드는 다 자라도 렌즈콩만 한 크기다. 뇌 발달의 초기 일부를 보여 줄 뿐 완성된 뇌가 아니다. 단면 세포는 크게 그렸다.', 'A brain organoid, a tiny stem-cell model of an organ, grows only to the size of a lentil. It captures early development, not a full brain. Cells are drawn enlarged.')
     },
     alt: ({ L }) =>
       L(

@@ -369,9 +369,9 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < CUT - 0.2) return L('여러 세포에서 같은 구간의 DNA를 꺼냈다. 전사 조절 인자 TBR1과 다른 단백질들이 DNA에 붙어 있다.', 'The same stretch of DNA from many cells. The transcription factor TBR1 and other proteins sit on it.')
+      if (time < CUT - 0.2) return L('여러 세포에서 같은 구간의 DNA를 꺼내 왔다고 해 보자. 유전자를 켜고 끄는 전사 조절 인자 TBR1과 다른 단백질들이 DNA 곳곳에 붙어 있다.', 'Suppose we pull out the same stretch of DNA from many cells. The gene-regulating transcription factor TBR1 and other proteins sit along it.')
       if (time < BIND - 0.2) return L('단백질이 붙은 채로 DNA를 짧게 자른다. 자르는 자리는 가닥마다 다르다.', 'The DNA is cut into short pieces with the proteins still attached. Each strand is cut in different places.')
-      if (time < WASH[0]) return L('TBR1만 알아보는 항체를 넣는다. 항체는 TBR1에 달라붙는다.', 'An antibody that recognizes only TBR1 is added, and it binds to TBR1.')
+      if (time < WASH[0]) return L('이제 TBR1만 골라 알아보는 표적 단백질(항체)을 넣어 보자. 항체는 TBR1에만 달라붙는다.', 'Now add an antibody, a molecular tag that recognizes only TBR1, and it latches onto TBR1.')
       if (time < READ - 0.4) return L('항체를 낚아채면 TBR1이 붙은 조각만 남는다. 조각들이 섞여서 어디에서 왔는지는 아직 모른다.', 'Pulling out the antibody keeps only the pieces that TBR1 holds. They are mixed, so where each came from is not yet known.')
       if (time < REST - 0.2) return L('조각의 서열을 읽고, 유전체에서 같은 서열이 있는 자리를 찾아 놓는다.', 'The sequence of a piece is read, and the piece is placed where the genome has the same sequence.')
       if (time < HILL[0]) return L('조각을 하나씩 제자리에 놓으면 몇 군데에만 쌓인다.', 'As the pieces return to their places, they pile up at only a few spots.')

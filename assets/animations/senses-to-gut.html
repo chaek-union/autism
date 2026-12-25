@@ -502,13 +502,13 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < TASTE - 0.4) return L('두 아이의 식탁에 같은 음식이 놓였다. 장 속의 세균도 처음에는 같다.', 'The same food is on the table for both children. At first, their gut bacteria are the same too.')
-      if (time < EAT - 0.3) return L('같은 음식을 씹어도 질감과 맛이 느껴지는 세기는 다르다. 아래 아이에게는 여러 음식이 편안한 범위를 넘는다.', 'The same bite can feel very different. For the child below, many foods go beyond the comfortable range.')
-      if (time < REFILL) return L('아이는 몸이 받아들일 수 있는 음식을 먹는다. 아래 아이의 장에는 적은 가짓수의 음식이 닿는다.', 'Each child eats what the body can accept. Fewer kinds of food reach the gut of the child below.')
-      if (time < STOOL - 0.4) return L('같은 식사가 여러 날 이어진다. 세균은 종류마다 먹고 사는 것이 달라, 먹을 것이 오지 않는 세균이 줄고 남은 종류가 적어진다.', 'The same meals go on for many days. Different bacteria live on different foods, so those whose food does not arrive dwindle and fewer kinds remain.')
-      if (time < TEST - 0.2) return L('세균의 종류가 줄면 대변의 형태도 달라질 수 있다.', 'With fewer kinds of bacteria, the form of the stool can change as well.')
-      if (time < BACK) return L('대변만 검사하면 이 부분만 보인다. 세균이 달라서 아이가 달라졌다고 거꾸로 읽기 쉽다.', 'A stool test shows only this part. It is easy to read it backwards, as if the bacteria had made the child different.')
-      return L('자폐 아동 연구의 자료는 이 순서에 잘 맞았다. 자폐의 특성이 식사에 영향을 주고, 식사가 장내 세균을 바꾼다.', 'Data from autistic children fit this order well: features of autism shape what is eaten, and what is eaten changes the gut bacteria.')
+      if (time < TASTE - 0.4) return L('두 아이의 식탁에 같은 음식이 놓여 있다고 해 보자. 처음에는 두 아이의 장 속 세균도 똑같다고 가정해 보자.', 'Imagine the exact same meal set before two children, and suppose their gut bacteria start out the same as well.')
+      if (time < EAT - 0.3) return L('같은 음식을 씹더라도 질감과 맛이 느껴지는 세기는 아이마다 다를 수 있다. 아래 아이에게는 여러 음식이 편안한 범위를 훌쩍 넘는다.', 'Even the same bite can feel very different from one child to another. For the child below, several foods feel far outside the comfortable range.')
+      if (time < REFILL) return L('그러면 아이는 자연스레 몸이 받아들일 수 있는 음식만 먹게 되고, 아래 아이의 장에는 더 적은 가짓수의 음식만 닿는다.', 'Naturally, each child eats what their body can comfortably accept, so fewer kinds of food reach the gut of the child below.')
+      if (time < STOOL - 0.4) return L('이런 식사가 여러 날 이어지면 어떻게 될까? 세균은 종류마다 먹고 사는 음식이 달라, 먹을 것이 오지 않는 세균이 줄면서 장 속 세균의 종류도 적어진다.', 'What happens when those meals repeat for days? Because different bacteria feed on different foods, unfed kinds dwindle and overall diversity drops.')
+      if (time < TEST - 0.2) return L('이렇게 장내 세균의 종류가 줄어들면 대변의 형태까지 함께 달라질 수 있다.', 'As bacterial diversity falls, the consistency of the stool can change along with it.')
+      if (time < BACK) return L('만약 식탁과 감각은 보지 않고 대변만 검사하면 이 부분만 눈에 들어온다. 그러면 세균이 달라서 아이가 달라졌다고 순서를 거꾸로 읽기 쉽다.', 'Looking only at a stool test reveals just this end of the chain, making it easy to read the cause backward, as if bacteria changed the child.')
+      return L('실제 자폐 아동 연구의 자료는 바로 이 순서에 잘 맞았다. 자폐의 감각과 식사 특성이 먼저 식단을 바꾸고, 그 식단이 장내 세균을 바꾸는 것이다.', 'Data from autistic children fit this direction well: sensory and dietary preferences shape what is eaten first, and diet then shapes the gut bacteria.')
     },
     alt: ({ L }) =>
       L(

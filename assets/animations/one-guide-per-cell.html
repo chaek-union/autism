@@ -356,7 +356,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 5.6) return L('바이러스가 안내서 RNA를 세포에 하나씩 전달한다. 안내서가 가리키는 유전자를 Cas9이 바꾼다.', 'Viruses deliver guide RNAs, one to a cell. Cas9 changes the gene that the guide points to.')
+      if (time < 5.6) return L('바이러스가 세포마다 서로 다른 안내서 RNA를 하나씩 배달한다고 해 보자. 그러면 분자 가위 Cas9이 그 안내서가 가리키는 유전자를 바꾼다.', 'Suppose viruses deliver one guide RNA into each cell, and molecular scissors Cas9 edit whichever gene that guide names.')
       if (time < READ - 0.4) return L('A, B, C는 바뀐 유전자이고 대조 안내서는 유전자를 바꾸지 않는다. 어떤 안내서가 들어갈지는 우연히 정해진다.', 'A, B and C are the changed genes, and the control guide changes no gene. Which guide a cell receives is a matter of chance.')
       if (time < REST - 0.2) return L('세포 하나를 읽어 안내서와 RNA를 한 줄에 함께 적는다. 색이 진할수록 RNA가 많다.', 'Reading one cell puts its guide and its RNA together in one row. Darker means more RNA.')
       if (time < SORT[0]) return L('나머지 세포도 하나씩 읽는다. 읽은 차례대로 놓으면 무엇이 달라졌는지 알아보기 어렵다.', 'The other cells are read one by one. In the order they were read, it is hard to see what changed.')

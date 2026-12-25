@@ -248,11 +248,11 @@
     },
     caption(time, { L }) {
       const [, one, three] = ROWS
-      if (time < one.born) return L('세포는 DNA 글자를 세 개씩 끊어 읽는다. 단백질을 만드는 리보솜이 한 칸씩 지날 때마다 그 세 글자가 정한 아미노산이 하나씩 이어진다.', 'A cell reads DNA letters three at a time. As the ribosome, which builds proteins, moves one frame along, it adds the amino acid those three letters specify.')
-      if (time < one.shift) return L('같은 서열에서 글자 하나가 빠진다.', 'One letter drops out of the same sequence.')
+      if (time < one.born) return L('세포는 DNA 글자를 세 개씩 끊어 읽는다. 단백질 공장인 리보솜이 한 칸씩 지날 때마다 세 글자에 맞는 아미노산 조각이 하나씩 이어져 단백질이 된다.', 'A cell reads DNA letters three at a time. As the ribosome (the cell’s protein builder) moves along, each triplet adds one amino acid building block.')
+      if (time < one.shift) return L('이제 똑같은 서열에서 글자 하나가 빠져 버렸다고 해 보자.', 'Now suppose a single letter drops out of that same sequence.')
       if (time < one.read - 0.4) return L('세 글자 칸은 그대로인데 뒤의 글자가 한 자리씩 당겨진다. 빠진 자리부터 모든 칸의 글자가 달라진다.', 'The three-letter frames stay where they are, but every later letter moves up by one. From the gap onward, each frame holds different letters.')
       if (time < three.born) return L('빠진 자리부터 다른 아미노산이 이어지다가 종결 신호를 만나 단백질 합성이 일찍 끊긴다.', 'From the gap onward different amino acids are added, until a stop signal ends the protein early.')
-      if (time < three.end) return L('세 글자가 빠지면 뒤의 글자가 꼭 한 칸만큼 당겨진다. 칸마다 들어 있는 글자 묶음은 그대로다.', 'When three letters drop out, the later letters move up by exactly one frame, so each group of three stays together.')
+      if (time < three.end) return L('이번에는 글자 세 개가 한꺼번에 빠졌다고 해 보자. 뒤의 글자가 꼭 한 칸만큼만 당겨져, 나머지 세 글자 묶음은 그대로 유지된다.', 'Now suppose three letters drop out together. Everything shifts by exactly one frame, keeping the remaining three-letter groups intact.')
       return L('한 글자가 빠지면 그 뒤의 아미노산이 모두 달라지고 합성이 일찍 끊긴다. 세 글자가 빠지면 아미노산 하나(여기서는 류신)만 없어지고 나머지는 같다.', 'One missing letter changes every amino acid after it and ends the protein early. Three missing letters remove one amino acid (here leucine) and leave the rest the same.')
     },
     alt: ({ L }) => L('헤모글로빈 유전자의 서열을 세 글자씩 읽는 그림. 한 글자가 빠지면 뒤의 아미노산이 모두 달라지고 종결 신호가 일찍 나온다. 세 글자가 빠지면 류신 하나만 없어진다.', 'A hemoglobin gene sequence read three letters at a time. With one letter missing, all later amino acids change and a stop signal comes early. With three missing, only one leucine is lost.'),

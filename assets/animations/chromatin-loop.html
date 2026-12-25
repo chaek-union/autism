@@ -444,11 +444,11 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < ASK - 0.4) return L('유전자가 아닌 곳, 인핸서에서 부모에게 없던 글자 하나를 찾았다. 인핸서는 유전자의 발현을 강화하는 원격 조절 장치다.', 'A letter that neither parent has turns up outside the genes, in an enhancer. An enhancer is a remote switch that strengthens the expression of a gene.')
+      if (time < ASK - 0.4) return L('유전자 바깥의 인핸서에서 부모에게 없던 글자 하나를 찾았다고 해 보자. 인핸서는 멀리서 유전자의 작동을 키워 주는 원격 조절 스위치다.', 'Suppose a new single-letter variant turns up outside any gene, inside an enhancer (a remote switch that boosts a gene’s activity).')
       if (time < FOLD[0]) return L('이 변이는 어느 유전자에 영향을 줄까? 펼친 지도에서는 유전자 A가 가장 가깝지만, 가까운 유전자라고 단정할 수 없다.', 'Which gene could this variant affect? Gene A is the nearest on the unfolded map, but the nearest gene is not always the one.')
       if (time < FOLD[1] + 0.3) return L('세포핵 안에서 DNA는 접히고 고리를 만든다. 멀리 있던 인핸서와 유전자 B의 프로모터가 가까워진다.', 'Inside the nucleus DNA folds and forms loops. The distant enhancer and the promoter of gene B come close.')
       if (time < ARC[0] - 0.2) return L('두 곳이 맞닿으면 유전자 B가 활발히 읽혀 RNA가 만들어진다. 유전자 A는 고리에 놓인 채 지나친다.', 'Once the two touch, gene B is read actively and RNA is made. Gene A is passed over, out on the loop.')
-      return L('Hi-C는 이런 접촉을 측정한다. 접촉을 지도에 옮기면 변이가 영향을 줄 수 있는 후보로 유전자 B가 나온다. 실제로 영향을 주는지는 실험으로 확인해야 한다.', 'Hi-C measures such contacts. Placed on the map, the contact makes gene B the candidate that the variant could affect. Whether it does must be tested by experiment.')
+      return L('세포핵 안에서 DNA가 서로 맞닿은 곳을 재는 기법이 Hi-C다. 접촉을 지도에 옮기면 유전자 B가 후보로 드러나며, 실제 영향은 실험으로 확인해야 한다.', 'Hi-C maps which parts of DNA physically touch inside the nucleus. Plotting that contact points to gene B as the candidate, though experiments must confirm its effect.')
     },
     alt: ({ L }) =>
       L(

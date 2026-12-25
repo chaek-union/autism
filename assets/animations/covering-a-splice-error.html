@@ -309,7 +309,7 @@
     caption(time, { L, narrow }) {
       const a = narrow ? L('위', 'The upper gene') : L('왼쪽', 'The left gene')
       const b = narrow ? L('아래', 'the lower one') : L('오른쪽', 'the right one')
-      if (time < FIRST - 0.2) return L(`${a}은 엑손 사이의 인트론에서 글자 하나가 바뀌었다. ${b}은 엑손 2의 일부가 사라졌다.`.replace('위은', '위는').replace('아래은', '아래는'), `${a} has one changed letter in an intron, between exons. In ${b}, part of exon 2 is missing.`)
+      if (time < FIRST - 0.2) return L(`${a}은 엑손 사이의 비코딩 구간(인트론)에서 글자 하나가 바뀌었다고 해 보자. ${b}은 단백질 정보가 담긴 엑손 2의 일부가 사라진 경우다.`.replace('위은', '위는').replace('아래은', '아래는'), `Suppose ${a.toLowerCase()} has one changed letter in a noncoding intron between exons, while ${b} is missing part of protein-coding exon 2.`)
       if (time < SECOND - 0.2) return L('인트론의 글자가 바뀌면 빠져야 할 조각이 엑손처럼 끼어들기도 한다. 그러면 단백질이 짧게 끝날 수 있다.', 'A changed letter in an intron can make a stretch that should be removed slip in like an exon. The protein may then end early.')
       if (time < EXOME - 0.2) return L('ASO가 끼어든 조각을 가리면 엑손이 원래대로 이어질 수 있다. 엑손에서 사라진 글자는 ASO를 붙여도 채워지지 않는다.', 'If an ASO covers the extra piece, the exons can be joined as before. Letters missing from an exon are not filled in by an ASO.')
       return L('가려서 바로잡을 수 있는 변이는 인트론에 있는 경우가 많아 엑손만 읽는 검사로는 찾기 어렵다. 변이를 찾았다고 모두 ASO로 바로잡을 수 있는 것은 아니다.', 'Variants that can be covered often lie in introns, where a test that reads only exons will miss them. Finding a variant does not mean an ASO can correct it.')

@@ -363,8 +363,8 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < LINE[0]) return L('뇌 조직 시료마다 유전자의 mRNA가 얼마나 있는지 센다. mRNA가 많으면 그 유전자의 발현이 높다.', 'The mRNA of each gene is counted in every brain tissue sample. More mRNA means higher expression.')
-      if (time < THIRD - 0.4) return L('유전자 A가 높은 시료에서는 B도 높고, A가 낮은 시료에서는 B도 낮다. 두 유전자는 공발현한다.', 'Where gene A is high, B is high too. Where A is low, so is B. The two genes are co-expressed.')
+      if (time < LINE[0]) return L('뇌 조직 시료마다 각 유전자가 만든 전령 분자(mRNA)를 세어 보자. mRNA가 많을수록 그 유전자가 활발히 켜져(발현되어) 있다는 뜻이다.', 'Let us count each gene’s messenger RNA (mRNA) across brain tissue samples. More mRNA means the gene is more actively expressed.')
+      if (time < THIRD - 0.4) return L('유전자 A가 높은 시료에서는 B도 높고, A가 낮은 시료에서는 B도 낮다. 이렇게 박자를 맞추어 함께 오르내리는 것을 공발현이라고 한다.', 'Where gene A is high, B is high too; where A is low, so is B. Moving up and down together like this is called co-expression.')
       if (time < SHRINK) return L('유전자 C는 A와 다른 시료에서 높다. 노란 칸은 두 유전자가 어긋난 정도다.', 'Gene C is high in different samples from A. The yellow bars show how far apart the two genes are.')
       if (time < GROUP) return L('유전자 18개를 둘씩 모두 견주어, 함께 오르내리는 정도를 쌍마다 계산한다.', 'All 18 genes are compared two at a time, and how closely each pair moves together is calculated.')
       if (time < NAMED) return L('오르내림이 닮은 유전자끼리 한 묶음이 된다. 이 묶음이 모듈이다.', 'Genes that rise and fall alike gather into one group. This group is a module.')

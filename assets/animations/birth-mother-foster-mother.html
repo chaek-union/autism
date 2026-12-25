@@ -396,9 +396,9 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < BORN - 0.4) return L('어미 마우스 둘은 임신 중에 폴리아이씨를, 다른 둘은 비교를 위해 식염수를 맞는다.', 'During pregnancy, two mother mice receive poly(I:C) and the other two receive saline for comparison.')
-      if (time < SWAP - 0.5) return L('새끼가 태어난다. 새끼의 색은 낳은 어미를 나타낸다.', 'The pups are born. A pup’s color shows its birth mother.')
-      if (time < NURSE - 0.4) return L('가운데 두 어미의 새끼를 태어난 날 서로 바꾼다. 이제 낳은 어미와 기르는 어미가 다르다.', 'On the day of birth, the pups of the two middle mothers are exchanged. Their birth mother and the mother raising them now differ.')
+      if (time < BORN - 0.4) return L('어미 마우스 네 마리가 있다고 해 보자. 둘은 임신 중에 폴리아이씨를, 다른 둘은 비교를 위해 식염수를 맞는다.', 'Consider four mother mice: two receive poly(I:C) during pregnancy, and two receive saline for comparison.')
+      if (time < SWAP - 0.5) return L('이윽고 새끼들이 태어난다. 새끼의 색깔은 어느 어미에게서 태어났는지를 나타낸다.', 'When the pups are born, each pup’s color marks its birth mother.')
+      if (time < NURSE - 0.4) return L('태어난 날 가운데 두 어미의 새끼를 서로 바꾸어 길러 보자. 이제 낳은 어미와 기르는 어미가 달라진다.', 'On the day of birth, let us swap the litters of the two middle mothers so their birth mother and foster mother differ.')
       if (time < ADULT - 0.4) return L('새끼는 기르는 어미에게서 장내 세균을 받는다. 장의 색은 기른 어미를 나타낸다.', 'Pups receive gut bacteria from the mother raising them. The color of the gut shows the mother that raised them.')
       if (time < GUT - 0.5) return L('다 자란 뒤 다른 마우스와 어울리는 시간을 잰다. 누가 길렀는지와 관계없이 낳은 어미에 따라 갈린다.', 'Once they are grown, the time spent with another mouse is measured. It depends on the birth mother, whoever raised them.')
       if (time < 28.4) return L('장에 세균을 감염시켜 염증을 잰다. 이번에는 누가 낳았는지와 관계없이 기른 어미에 따라 갈린다.', 'Gut inflammation is measured after a bacterial infection. This time it depends on the mother that raised them, whoever gave birth.')

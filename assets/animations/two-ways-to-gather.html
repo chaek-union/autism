@@ -283,10 +283,10 @@
   }
 
   function caption(time, { L }) {
-    if (time < DIAG - 0.4) return L('같은 사람들에게서 연구 참여자를 모으는 두 가지 방법이 있다.', 'There are two ways to gather study participants from the same people.')
-    if (time < READ[0] - 0.4) return L('표현형 우선은 자폐 진단을 받은 사람을 먼저 모은다. 사이먼즈 심플렉스 컬렉션(SSC)이 이 방법을 썼다.', 'Phenotype-first gathers people with an autism diagnosis first. The Simons Simplex Collection (SSC) worked this way.')
+    if (time < DIAG - 0.4) return L('같은 사람들 가운데서 연구 참여자를 모으는 두 가지 방식을 견주어 보자.', 'Let us compare two different ways of recruiting study participants from the same pool of people.')
+    if (time < READ[0] - 0.4) return L('표현형 우선은 자폐 진단처럼 겉으로 드러난 특징(표현형)이 같은 사람을 먼저 모은다. 사이먼즈 심플렉스 컬렉션(SSC)이 이 방법을 썼다.', 'Phenotype-first starts with observable traits or diagnoses, gathering people with an autism diagnosis first, as in the Simons Simplex Collection (SSC).')
     if (time < SCAN[0] - 1.2) return L('모인 사람들의 염색체를 읽는다. 진단은 같지만 변이의 자리(붉은 표시)는 저마다 다르고, 아직 변이를 찾지 못한 사람도 있다.', 'Then their chromosomes are read. The diagnosis is the same, but the variants (red marks) lie in different places, and for some people none has been found yet.')
-    if (time < RIGHT) return L('유전형 우선은 거꾸로 염색체부터 살핀다. 진단과 관계없이 16번 염색체 한 가닥에서 16p11.2 구간이 빠진 사람을 찾는다.', 'Genotype-first starts from the chromosomes. It looks for people missing the 16p11.2 region on one copy of chromosome 16, whatever their diagnosis.')
+    if (time < RIGHT) return L('유전형 우선은 거꾸로 DNA 변이(유전형)부터 살핀다. 진단과 상관없이 16번 염색체 한 가닥에서 16p11.2 구간이 빠진 사람을 먼저 찾는다.', 'Genotype-first works in reverse, starting from DNA variants: it looks for people missing the 16p11.2 region on chromosome 16, regardless of diagnosis.')
     if (time < TEST[0]) return L('변이가 같은 사람이 모인다. 사이먼즈 변이 개인 프로젝트(VIP)가 이 방법을 썼다.', 'People with the same variant are gathered. The Simons Variation in Individuals Project (VIP) worked this way.')
     if (time < BOTH) return L('모인 사람들의 특징을 살핀다. 변이는 같지만 자폐 진단을 받은 사람, 지적장애만 있는 사람, 인지 기능이 평균 범위인 사람이 함께 있다.', 'Then their traits are assessed. The variant is the same, but some have an autism diagnosis, some have intellectual disability without autism, and some have average-range cognition.')
     return L('한 사람이 두 묶음에 모두 들어갈 수 있다. 무엇을 먼저 보고 모으는지에 따라 답할 수 있는 질문이 달라진다. 사람 수는 설명을 위해 정한 것이다.', 'One person can belong to both groups. What is looked at first decides which question can be answered. The numbers of people are chosen for illustration.')

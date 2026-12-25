@@ -289,9 +289,9 @@
     size: () => (innerWidth < 560 ? [350, 500] : [722, 450]),
     setup, paint,
     caption(time, { L }) {
-      if (time < 2.6) return L('CHD8은 여러 유전자의 앞에 붙는다. 물결선은 유전자마다 만들어지는 RNA다.', 'CHD8 sits in front of many genes. Wavy lines are the RNA each gene makes.')
+      if (time < 2.6) return L('CHD8 단백질이 여러 유전자 앞에 붙어 일하는 모습을 살펴보자. 물결선은 유전자마다 만들어지는 RNA다.', 'Watch how CHD8 sits in front of many genes at once. Each wavy line is RNA made by that gene.')
       if (time < 6) return L('CHD8이 붙는 유전자 가운데는 다른 유전자를 조절하는 단백질을 만드는 것도 있다. 여기서는 유전자 B가 그렇다.', 'Some genes that CHD8 sits on make proteins that control other genes. Here that is gene B.')
-      if (time < DIRECT[0]) return L('CHD8 유전자 두 벌 가운데 한 벌이 기능을 잃으면 CHD8 단백질이 줄어든다.', 'When one of the two CHD8 copies stops working, there is less CHD8 protein.')
+      if (time < DIRECT[0]) return L('이제 CHD8 유전자 두 벌 가운데 한 벌이 기능을 잃었다고 해 보자. 그러면 CHD8 단백질의 양이 줄어든다.', 'Now suppose one of the two CHD8 gene copies stops working, leaving less CHD8 protein in the cell.')
       if (time < SECOND[0]) return L('CHD8이 붙던 유전자 A와 B의 RNA가 먼저 달라진다. 유전자 C와 H처럼 달라지지 않는 것도 있다.', 'RNA from genes A and B, where CHD8 used to sit, changes first. Others, such as C and H, stay the same.')
       if (time < OUT[0]) return L('유전자 B의 단백질이 줄면서 그 단백질이 조절하던 유전자 E, G, I도 달라진다. 줄어드는 것도 있고 늘어나는 것도 있다.', 'With less protein from gene B, the genes it controls, E, G and I, change too. Some go down and some go up.')
       return L('마우스의 앞뇌에서 유전자 11,936개를 살핀 연구에서는 510개의 발현이 달라졌다. 하나하나의 변화는 대부분 1.5배에 못 미칠 만큼 작았다.', 'In a study of 11,936 genes in the mouse forebrain, 510 changed in expression. Almost every single change was small, less than 1.5-fold.')

@@ -273,7 +273,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < TURN[0] + 2.1) return L('한 가족에서 어머니와 아버지의 양적유전점수를 구하고, 그 한가운데를 기준으로 삼는다.', 'In one family, we take the polygenic scores of the mother and the father and use the midpoint as the reference.')
+      if (time < TURN[0] + 2.1) return L('수천 개 작은 변이의 효과를 하나로 합한 양적유전점수를 한 가족에서 구해 보자. 먼저 어머니와 아버지 점수의 한가운데를 기준으로 삼는다.', 'Let us calculate the polygenic score (the combined sum of thousands of small variant effects) in one family, using the midpoint of the two parents as a baseline.')
       if (time < TURN[1]) return L('자녀의 점수가 기준보다 높은지 낮은지 잰다. 이 가족에서는 자폐 진단을 받은 자녀의 점수가 기준보다 낮다.', 'We measure whether each child’s score is above or below it. Here the child with an autism diagnosis is below.')
       if (time < FLOW[0]) return L('가족마다 결과가 다르다. 진단을 받은 자녀가 더 높은 가족도 있고, 형제자매가 더 높은 가족도 있다.', 'Every family differs. In some the child with a diagnosis is higher, in others the sibling is.')
       if (time < ZOOM - 0.4) return L('가족을 계속 더하면 두 분포가 모두 양쪽으로 넓게 퍼지고 서로 거의 겹친다.', 'As families are added, both distributions spread widely and overlap almost entirely.')

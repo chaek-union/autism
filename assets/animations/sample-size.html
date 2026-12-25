@@ -272,7 +272,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < GROW[0]) return L('유전체의 두 자리에서 T를 가진 사람이 얼마나 되는지, 자폐 진단군과 비교군을 견준다.', 'At two sites in the genome, count how many people carry a T in the autism group and in the comparison group.')
+      if (time < GROW[0]) return L('자폐 진단군과 비교군에서 유전체의 두 자리에 글자 T를 가진 사람이 얼마나 되는지 견주어 보자.', 'Let us compare how often the letter T appears at two genome sites in an autism group and a comparison group.')
       if (time < when(SITES[0].split) + 0.6) return L('사람이 적을 때는 우연히 누가 뽑혔는지에 따라 비율이 크게 흔들린다. 띠의 폭이 그 흔들리는 범위다.', 'With few people, the share swings widely depending on who happens to be picked. The band shows the range of that swing.')
       if (time < when(SITES[1].split)) return L('차이가 큰 자리에서는 일찍 두 띠가 갈라진다. 차이가 작은 자리에서는 아직 겹쳐 있어 차이가 있는지 알 수 없다.', 'Where the difference is large, the bands separate early. Where it is small, they still overlap, so no one can tell yet.')
       if (time < END - 3.5) return L('사람이 늘면 띠가 좁아진다. 많은 사람이 모인 뒤에야 작은 차이도 갈라진다.', 'As more people join, the bands narrow. Only then does the small difference show.')

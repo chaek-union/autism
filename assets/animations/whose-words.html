@@ -357,7 +357,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < HEARD) return L('검사자와 참여자의 대화를 녹음한다. 두 사람의 말이 녹음 하나에 이어서 담긴다.', 'An examiner and a participant talk, and both voices go into one recording.')
+      if (time < HEARD) return L('검사자와 참여자의 대화를 녹음했다고 해 보자. 처음에는 두 사람의 말이 녹음 파일 하나에 이어서 담긴다.', 'Suppose we record a conversation between an examiner and a participant, capturing both voices in one continuous audio track.')
       if (time < SPLIT) return L('받아 적은 글에는 같은 말이 두 번씩 나온다. 한 사람이 거듭 말했는지, 상대가 되풀이했는지 글만으로는 모른다.', 'The transcript shows the same sentence twice. The text alone cannot tell whether one person repeated it or the other person echoed it.')
       if (time < FIND) return L('목소리에 따라 녹음을 두 사람의 줄로 나눈다. 이 단계를 화자 분리라고 한다.', 'The recording is separated by voice into one line for each person. This step is called speaker diarization.')
       if (time < END - 4) return L('이제 참여자가 검사자의 물음을 그대로 되풀이한 곳을 찾을 수 있다. 이런 말을 반향어라고 한다.', 'Now the places where the participant echoed the question can be found. This is called echolalia.')

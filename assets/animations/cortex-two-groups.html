@@ -354,10 +354,10 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < READ[0] - 0.2) return L('세상을 떠난 뒤 기증된 뇌의 전두엽 피질이다. 아직은 어느 핵이 어떤 세포의 것인지 모른다.', 'Frontal cortex from brains donated after death. It is not yet known which cell each nucleus belongs to.')
+      if (time < READ[0] - 0.2) return L('세상을 떠난 뒤 기증된 뇌의 전두엽 피질을 들여다보자. 처음에는 어느 핵이 어떤 세포의 것인지 알 수 없다.', 'Let us look at donated frontal cortex tissue. At first, we cannot tell which cell type each nucleus belongs to.')
       if (time < GLIA - 0.3) return L('핵을 하나씩 읽으면 세포 유형이 드러난다. 두 집단에서 유형마다 세포의 수가 비슷하다.', 'Reading the nuclei one by one reveals the cell types. Each type has a similar number of cells in the two groups.')
-      if (time < NEURON - 0.4) return L('교세포를 모아 보면, 자폐 진단군에서 활성화된 미세아교세포의 비율이 높고 반응성 성상세포도 늘어나는 경향이 있다.', 'Among the glial cells, activated microglia make up a larger share in the autism group, and reactive astrocytes also tend to be higher.')
-      if (time < GENE[1] + 1.4) return L('뉴런 가운데 2/3층의 투사 뉴런에서 발현이 가장 많이 달랐다. 시냅스 유전자의 RNA는 적고 스트레스 반응 유전자의 RNA는 많다.', 'Among neurons, the projection neurons of layers 2 and 3 differed most. They had less RNA from synapse genes and more from stress response genes.')
+      if (time < NEURON - 0.4) return L('뇌를 돕는 교세포를 모아 보면, 자폐 진단군에서 활성화된 미세아교세포의 비율이 높고 반응성 성상세포도 늘어나는 경향이 있다.', 'Looking at glial support cells, activated microglia make up a larger share in the autism group, and reactive astrocytes also tend to increase.')
+      if (time < GENE[1] + 1.4) return L('뉴런 가운데는 피질 2/3층에서 신호를 내보내는 투사 뉴런의 변화가 가장 컸다. 시냅스 유전자 RNA는 적고 스트레스 반응 유전자 RNA는 많다.', 'Among neurons, projection neurons in layers 2 and 3 that relay signals outward changed most, showing less synapse-gene RNA and more stress-response RNA.')
       return L('세포의 수는 비슷하고 세포 안의 발현과 상태가 달랐다. 이 차이가 자폐의 원인인지 결과인지는 이 자료만으로 알 수 없다.', 'Cell numbers were similar, while gene activity and cell states differed. These data alone cannot show whether the differences are a cause or a result of autism.')
     },
     alt: ({ L }) =>

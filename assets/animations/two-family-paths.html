@@ -341,10 +341,10 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < PICK - 0.3) return L('누구나 효과가 작은 유전변이를 많이 가지고 있다. 이 부모는 일반 인구의 가운데보다 조금 더 가졌고, 특성도 조금 더 보인다.', 'Everyone carries many variants of small effect. These parents carry a few more than average and show slightly more traits.')
+      if (time < PICK - 0.3) return L('누구나 효과가 아주 작은 유전변이를 여럿 가지고 있다. 이 가족의 부모는 일반 인구의 가운데보다 그런 변이를 조금 더 가졌고, 특성도 약간 더 보인다고 해 보자.', 'Everyone carries many variants of small effect. Suppose the parents in this family carry slightly more than average and show slightly more traits.')
       if (time < T2) return L('자녀는 부모의 변이 가운데 일부를 물려받는다. 어느 조각이 올지는 우연으로 정해진다. 이 자녀에게는 작은 변이가 많이 모였다.', 'A child inherits some of each parent’s variants. Which segments arrive is a matter of chance. Many small variants came together in this child.')
-      if (time < T2 + FRESH - 0.3) return L('다른 가족이 있다. 이 부모는 일반 인구의 가운데에 있고, 자녀가 물려받은 작은 변이도 보통 수준이다.', 'In another family, the parents sit in the middle of the general population, and the child inherits an ordinary number of small variants.')
-      if (time < T2 + LOOK + 2.6) return L('그런데 자녀에게 부모에게 없던 변이가 새로 생겼다. CHD8이나 SHANK3 같은 유전자에 생기면 하나만으로도 효과가 매우 크다.', 'Then a variant that neither parent has appears in the child. In genes such as CHD8 or SHANK3, a single new variant can have a very large effect.')
+      if (time < T2 + FRESH - 0.3) return L('이번에는 또 다른 가족을 떠올려 보자. 이 부모는 일반 인구의 한가운데에 있고, 자녀가 물려받은 작은 변이도 보통 수준이다.', 'Now picture a different family. Here the parents sit near the population average, and the child inherits an ordinary number of small variants.')
+      if (time < T2 + LOOK + 2.6) return L('그런데 이 자녀에게 부모에게는 없던 신생변이가 새로 생겼다고 해 보자. CHD8이나 SHANK3 같은 유전자에 생기면 변이 하나만으로도 영향이 매우 크다.', 'Suppose a de novo variant that neither parent carries arises in this child. In genes such as CHD8 or SHANK3, one such variant can have a very large effect.')
       return L('두 자녀는 비슷한 자리에 있지만 그 자리에 온 길은 다르다. 그래서 부모의 특성이 높은 가족도 있고 그렇지 않은 가족도 있다. 변이의 수와 자리는 모의 데이터다.', 'The two children stand at a similar place but came by different paths. That is why parents show more traits in some families and not in others. Variant numbers and positions are simulated.')
     },
     alt: ({ L }) =>

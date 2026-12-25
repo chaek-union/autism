@@ -355,7 +355,7 @@
       panel(pen, time, view, 1)
     },
     caption(time, { L }) {
-      if (time < BUILD - 0.2) return L('신호를 받는 뉴런의 막에는 수용체가 박혀 있다. 붙드는 것이 없으면 수용체는 막을 따라 떠다닌다.', 'Receptors sit in the membrane of the receiving neuron. With nothing to hold them, they drift along it.')
+      if (time < BUILD - 0.2) return L('신호를 받는 뉴런의 막에는 신호를 받아들이는 수용체가 박혀 있다. 붙들어 주는 뼈대가 없으면 수용체는 막을 따라 떠다닌다.', 'Signal-catching receptors sit in the membrane of the receiving neuron. Without a scaffold to anchor them, they drift along the surface.')
       if (time < FIRST - 0.8) return L('SHANK 단백질이 서로 이어져 막 아래에 뼈대를 세운다. 수용체는 연결 단백질을 거쳐 이 뼈대에 붙들린다.', 'SHANK proteins link to one another and build a scaffold under the membrane. Linker proteins tie the receptors to it.')
       if (time < SLIDE[0]) return L('신호 물질이 나오면 바로 맞은편에 모여 있던 수용체가 받아서 뉴런 안으로 신호를 전한다.', 'When the signaling chemical is released, the receptors gathered right across from it pass the signal into the neuron.')
       if (time < BOTH[0] - 0.8) return L('SHANK가 부족하면 뼈대가 작아진다. 붙들리지 못한 수용체는 맞은편 자리에서 벗어난다.', 'With less SHANK, the scaffold is smaller. Receptors that are not held drift away from the spot across the gap.')

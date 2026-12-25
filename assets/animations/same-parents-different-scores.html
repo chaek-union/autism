@@ -376,7 +376,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SWAP[0] - 0.6) return L('부모는 염색체를 두 벌씩 가진다. 점수를 조금씩 높이는 변이가 두 벌에 흩어져 있다.', 'Each parent has two copies of every chromosome. Variants that slightly raise the score are scattered over both copies.')
+      if (time < SWAP[0] - 0.6) return L('부모는 염색체를 두 벌씩 가지고 있고, 양적유전점수를 조금씩 높이는 변이들이 그 두 벌에 흩어져 있다고 해 보자.', 'Suppose each parent carries two copies of every chromosome, with variants that slightly raise the polygenic score scattered across both copies.')
       if (time < PASS[0]) return L('난자가 만들어질 때 두 벌이 조각을 맞바꾸고, 변이도 조각을 따라 옮겨 간다.', 'When an egg forms, the two copies swap pieces, and the variants move along with them.')
       if (time < SWAP[0] + DAD - 0.3) return L('섞인 염색체 하나만 자녀에게 전달된다. 부모가 가진 변이의 절반은 전달되지 않는다.', 'Only one reshuffled chromosome is passed on. Half of what the parent carries is not.')
       if (time < ALL[0] - 0.3) return L('아버지의 정자가 만들어질 때도 같은 일이 일어난다.', 'The same happens when the father’s sperm forms.')

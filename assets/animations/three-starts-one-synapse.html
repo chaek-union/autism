@@ -490,7 +490,7 @@ const tag = 0.42 * phase(time, 1.9, 2.4) + 0.58 * phase(time, 1.9, 2.4) * Math.m
     setup,
     paint,
     caption(time, { L }) {
-      if (time < START[1] - 0.4) return L('뉴런마다 같은 시냅스 유전자의 복사본 두 개를 그렸다. 둘 다 열리고 읽혀 시냅스 단백질을 만든다.', 'Each neuron shows the two copies of the same synaptic gene. Both open, both are read, and both yield synaptic protein.')
+      if (time < START[1] - 0.4) return L('네 뉴런에 똑같은 시냅스 유전자 복사본 두 개씩을 놓고 비교해 보자. 변이가 없으면 둘 다 열리고 읽혀 시냅스 단백질을 만든다.', 'Let us compare four neurons, each shown with two copies of the same synaptic gene. Without a variant, both copies open, get read, and produce synaptic protein.')
       if (time < START[2] - 0.4) return L('크로마틴 유전자에 변이가 있으면 리모델러가 적게 만들어진다. 여기서는 복사본 하나가 열리지 않아 단백질이 적어진다.', 'A variant in a chromatin gene leaves fewer remodelers. Here one copy stays closed and less protein is made.')
       if (time < START[3] - 0.4) return L('전사 조절 유전자에 변이가 있으면 두 복사본이 다 열려도 붙을 인자가 적다. 역시 단백질이 적어진다.', 'A variant in a transcription factor gene leaves fewer factors, even though both copies are open. Less protein is made again.')
       if (time < TOGETHER - 0.2) return L('시냅스 유전자에 변이가 있으면 두 복사본이 다 읽혀도 한쪽 RNA에서는 단백질이 끝까지 만들어지지 않는다.', 'With a variant in the synaptic gene itself, both copies are read, but one RNA does not yield a complete protein.')

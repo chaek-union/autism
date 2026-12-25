@@ -399,12 +399,12 @@
       for (let i = 0; i < 4; i++) row(pen, time, view, i)
     },
     caption(time, { L }) {
-      if (time < CLASP - 0.4) return L('두 뉴런의 막이 가까워진다. 보내는 쪽에는 뉴렉신이, 받는 쪽에는 뉴롤리긴이 나와 있다.', 'The membranes of two neurons draw close. Neurexin reaches out from the sending side, neuroligin from the receiving side.')
+      if (time < CLASP - 0.4) return L('두 뉴런의 막이 맞닿는 시냅스를 가까이에서 들여다보자. 신호를 보내는 쪽에는 뉴렉신이, 받는 쪽에는 뉴롤리긴이 나와 있다.', 'Zoom in on where two neuron membranes meet. Neurexin reaches out from the sending side and neuroligin from the receiving side.')
       if (time < TURN[0] + 0.4) return L('뉴렉신과 뉴롤리긴이 맞물려 두 뉴런 사이의 시냅스를 붙들어 준다.', 'Neurexin and neuroligin clasp each other and hold the synapse between the two neurons together.')
       if (time < ROW[0] - 0.2) return L('뉴렉신은 한 가지 모양이 아니다. NRXN1 유전자에는 넣거나 뺄 수 있는 조각이 여섯 자리에 있다.', 'Neurexin does not come in a single form. The NRXN1 gene has six places where a piece can be kept or left out.')
       if (time < ROW[2] - 0.2) return L('뉴런은 RNA를 이을 때 조각을 골라 넣는다. 흥분성 뉴런끼리도 피질의 층에 따라 조합이 다르다.', 'Neurons choose pieces as they join the RNA. Even excitatory neurons differ in their choice from one cortical layer to another.')
       if (time < ROW[3] + 2.6) return L('억제성 뉴런은 종류에 따라 조합이 더 다양하다. 조합이 다르면 뉴렉신의 모양도 달라진다.', 'Inhibitory neurons vary even more from type to type. A different choice gives a neurexin of a different shape.')
-      return L('Cao et al. (2025) 연구는 이렇게 만들어진 NRXN1 이소체 50가지를 찾았다. 그림은 자주 나타나는 조합이고 억제성 뉴런의 두 줄은 예시다.', 'Cao et al. (2025) found 50 NRXN1 isoforms made this way. The rows show common choices; the two inhibitory rows are examples.')
+      return L('한 유전자에서 조각 조합을 달리해 만든 여러 모양의 단백질을 이소체라고 한다. Cao et al. (2025) 연구는 NRXN1 이소체 50가지를 찾았으며, 그림은 대표 조합과 예시다.', 'Different protein shapes built from one gene by mixing pieces are called isoforms. Cao et al. (2025) found 50 NRXN1 isoforms; common rows and two examples are shown.')
     },
     alt: ({ L }) => L('NRXN1 유전자 하나에서 뉴런마다 다른 조각을 넣고 빼어 서로 다른 뉴렉신을 만들고, 모두 맞은편의 뉴롤리긴과 맞물린 모습', 'From one NRXN1 gene, each kind of neuron keeps different pieces and makes a different neurexin, and each clasps a neuroligin on the other side'),
   })

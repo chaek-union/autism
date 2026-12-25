@@ -238,12 +238,12 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SAME - 0.2) return L('설명을 위해 만든 두 가족이다. 가족마다 사회적 특성 점수가 모여 있는 자리가 다르다.', 'Two made-up families. Social trait scores gather in a different place in each family.')
+      if (time < SAME - 0.2) return L('서로 다른 두 가족을 떠올려 보자. 가족마다 구성원들의 사회적 특성 점수가 모여 있는 위치가 다르다. (설명을 위한 예시다.)', 'Picture two illustrative families. In each family, the members’ social trait scores cluster at a different level.')
       if (time < MEAN[0] - 0.2) return L('자폐 진단을 받은 두 자녀의 점수는 같다. 점수만 견주면 두 사람은 구별되지 않는다.', 'The two children with an autism diagnosis have the same score. By score alone, they look the same.')
       if (time < RULE[0] - 0.2) return L('나머지 가족의 점수로 가족 평균을 낸다. 이 자리가 그 가족의 기준이 된다.', 'The other family members’ scores give the family average. This becomes the baseline for that family.')
       if (time < ALIGN - 0.2) return L('자의 0을 가족 평균에 대고 자녀까지 잰다. 두 가족에 같은 자를 쓴다.', 'The zero of a ruler is set at the family average and the distance to the child is read. Both families use the same ruler.')
       if (time < ALIGN + 3) return L('두 가족의 평균을 한 줄에 맞춘다.', 'The two family averages are lined up.')
-      return L('점수는 같아도 자기 가족의 평균에서 떨어진 거리는 다르다. 가족 내 표준화 편차는 이 거리를 재는 값이다.', 'The scores were the same, but the distances from each family’s own average differ. The within-family standardized deviation measures this distance.')
+      return L('두 자녀의 점수는 같아도 자기 가족의 평균에서 얼마나 떨어져 있는지는 다르다. 이 거리를 같은 자로 잰 값이 가족 내 표준화 편차다.', 'Even with the same score, each child sits at a different distance from their own family’s average. Measured on a shared ruler, that distance is the within-family standardized deviation.')
     },
     alt: ({ L }) =>
       L(

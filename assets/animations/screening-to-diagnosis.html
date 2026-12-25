@@ -569,8 +569,8 @@
     paint,
     caption(time, { L }) {
       if (time < ZOOM[0]) return L('M-CHAT은 보호자가 스무 문항에 답하는 선별 설문지다. 답을 모아 더 알아볼 아이를 가려낸다.', 'M-CHAT is a screening questionnaire with 20 questions for parents. The answers show which children need a closer look.')
-      if (time < TO_TALK) return L('마흔 명의 아이 가운데 여덟 명이 양성(파란 설문지)으로 나왔다. 양성은 아직 진단이 아니다.', 'Eight of these 40 children screen positive (blue sheets). A positive result is not yet a diagnosis.')
-      if (time < TO_EVAL) return L('양성으로 나온 문항을 보호자에게 다시 묻는다. 다섯 명은 음성으로 바뀌어 돌아가고 세 명은 전문 평가로 간다.', 'The parent is asked again about the items that raised concern. Five children turn negative and go back, and three go on to a full evaluation.')
+      if (time < TO_TALK) return L('마흔 명의 아이가 설문을 받았다고 해 보자. 그중 여덟 명이 더 살펴볼 필요가 있다는 양성(파란 설문지)으로 나왔지만, 양성은 아직 진단이 아니다.', 'Suppose 40 children are screened. Eight screen positive (blue sheets), meaning they need a closer look, not that they have a diagnosis.')
+      if (time < TO_EVAL) return L('양성으로 나온 문항을 보호자에게 다시 확인해 보면 다섯 명은 기준 아래인 음성으로 바뀌어 돌아가고, 세 명은 전문 평가로 이어진다.', 'When parents are asked again about the flagged items, five children turn negative and return home, while three go on to a full evaluation.')
       if (time < LATER - 0.3) return L('전문가가 아이를 직접 관찰하고 보호자에게 발달 과정을 묻는다. 자폐 진단은 이 전문 평가에서 내려진다.', 'A specialist observes the child directly and asks the parent about development. A diagnosis of autism is made at this full evaluation.')
       if (time < 32.2) return L('선별에서 음성이었던 아이가 나중에 전문 평가를 받고 자폐 진단을 받기도 한다.', 'Some children who screened negative are evaluated later and receive an autism diagnosis then.')
       return L('선별은 더 살펴볼 아이를 찾는 첫 그물이고, 놓치는 아이도 있다. 진단은 전문 평가에서 내려진다. 아이의 수는 설명을 위한 예다.', 'Screening is a first net for finding children who need a closer look, and it misses some. The diagnosis comes from the full evaluation. The numbers are only an example.')

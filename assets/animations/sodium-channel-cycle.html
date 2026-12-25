@@ -450,10 +450,10 @@
     paint,
     caption(time, { L }) {
       const [, , second, limit, open, peak, shut, low] = PACE.map((p) => p[0])
-      if (time < 3.4) return L('뉴런의 세포막이다. 평상시에는 안쪽이 바깥쪽보다 약 70밀리볼트 낮고, 나트륨 채널은 닫혀 있다.', 'This is the membrane of a neuron. At rest the inside is about 70 millivolts lower than the outside, and the sodium channel is closed.')
+      if (time < 3.4) return L('뉴런의 세포막을 가까이에서 들여다보자. 평상시에는 안쪽 전압이 바깥쪽보다 약 70밀리볼트 낮고, 나트륨 통로(채널)는 닫혀 있다.', 'Zoom in on a neuron’s membrane. At rest, the inside sits about 70 millivolts lower than the outside, and the sodium channel stays closed.')
       if (time < second) return L('자극이 약하면 전압이 조금 올랐다가 되돌아간다. 문턱값에 닿지 않으면 채널은 열리지 않는다.', 'After a weak input the voltage rises a little and falls back. Below the threshold the channel stays closed.')
       if (time < open) return L('자극이 충분하면 전압이 문턱값을 넘는다. 채널 안의 전압 감지기가 움직이면서 문이 열린다.', 'With enough input the voltage passes the threshold. The voltage sensor in the channel moves and the gate opens.')
-      if (time < peak) return L('나트륨이 안으로 쏟아져 들어온다. 안쪽의 전압이 양성으로 뒤집힌다.', 'Sodium pours in. The voltage inside turns positive.')
+      if (time < peak) return L('나트륨 이온이 안으로 쏟아져 들어오면서 안쪽 전압이 순식간에 양성으로 뒤집히고 전기 신호(활동 전위)가 생긴다.', 'Sodium ions rush inside, flipping the interior voltage positive and firing an electrical signal (action potential).')
       if (time < shut) return L('채널은 열린 지 약 1밀리초 안에 안쪽의 마개로 막힌다. 이 상태가 불활성화다.', 'Within about 1 millisecond of opening, a plug on the inside blocks the channel. This state is called inactivation.')
       if (time < low + 0.6) return L('이어서 칼륨 채널이 열리고 칼륨이 밖으로 나간다. 전압은 다시 음성으로 돌아온다.', 'Next the potassium channel opens and potassium leaves. The voltage returns to negative.')
       return L('전압이 회복되면 마개가 빠지고 채널은 닫힌 채 다음 신호를 기다린다. 마개가 빠지기 전에는 다시 열리지 못한다.', 'Once the voltage has recovered, the plug comes out and the closed channel waits for the next signal. Until then it cannot open again.')
