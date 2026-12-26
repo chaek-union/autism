@@ -6,7 +6,7 @@
 <title>시냅스가 생기기 전에 SYNGAP1이 하는 일</title>
 </head>
 <body>
-<noscript><img src="syngap1-dividing-cells.png" alt="SYNGAP1 유전자 카피 2개가 작동하는 쪽보다 카피 1개만 작동하는 쪽에서 방사 글리아는 적고 먼저 만들어진 뉴런은 많다" style="width:100%"></noscript>
+<noscript><img src="syngap1-dividing-cells.png" alt="모형에서 SYNGAP1 카피 한 개만 작동하면 두 개가 작동할 때보다 뉴런이 일찍 늘고 방사 글리아는 덜 늘어납니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -296,12 +296,12 @@
       legend(pen, time, view)
     },
     caption(time, { L }) {
-      if (time < ROUND[0] - 0.4) return L('아직 시냅스가 생기기 훨씬 전인 태아기 뇌를 들여다보자. 뉴런을 만드는 줄기세포인 방사 글리아의 발끝에 벌써 SYNGAP1 단백질이 자리 잡고 있다.', 'Look back long before synapses even form. SYNGAP1 protein is already sitting at the base of radial glia, the stem cells that build neurons.')
-      if (time < ROUND[1] - 1) return L('방사 글리아는 갈라지는 방향에 따라 방사 글리아를 늘리기도 하고 뉴런을 만들기도 한다.', 'Depending on the direction in which it divides, a radial glial cell either adds to the radial glia or makes a neuron.')
-      if (time < COUNT) return L('SYNGAP1이 절반이면 뉴런을 만드는 분열이 더 많다. 뉴런이 더 일찍 만들어지고 방사 글리아는 덜 늘어난다.', 'With half the SYNGAP1, more divisions make neurons. Neurons appear earlier, and the radial glia increase less.')
-      return L('시냅스 유전자로 알려진 SYNGAP1이 뉴런이 만들어지는 시기에도 관여한다(Birtele et al. 2023, 사람 뇌 오가노이드). 세포의 수는 모의 데이터다.', 'SYNGAP1, known as a synapse gene, also affects when neurons are made (Birtele et al. 2023, human brain organoids). Cell counts are simulated.')
+      if (time < ROUND[0] - 0.4) return L('뉴런을 만들 방사 글리아에 벌써 SYNGAP1 유전자가 만드는 단백질이 보입니다. 보라색 점을 보십시오.', 'Purple dots show SynGAP at the ends of radial glia, the cells that will give rise to neurons.')
+      if (time < ROUND[1] - 1) return L('이 모형에서는 나란히 갈라지면 둘 다 방사 글리아로 남고 위아래로 갈라지면 하나가 뉴런이 됩니다.', 'In this model, cells that divide side by side produce two radial glia. When one cell forms above the other, one becomes a neuron.')
+      if (time < COUNT) return L('카피 한 개만 작동하는 쪽에서 위아래로 더 자주 갈라지게 했습니다. 다음에 분열할 세포가 얼마나 남을까요?', 'In the model with one working copy, more divisions produce a neuron. How many cells remain to divide again?')
+      return L('한 카피만 작동하는 쪽에 뉴런이 더 많고 방사 글리아는 더 적습니다. 사람 뇌 오가노이드 연구를 본뜬 모의 수치입니다(Birtele et al. 2023).', 'With one working copy there are more early neurons and fewer radial glia. Counts are simulated, based on human brain organoid findings (Birtele et al. 2023).')
     },
-    alt: ({ L }) => L('SYNGAP1 유전자 카피 2개가 작동하는 쪽보다 카피 1개만 작동하는 쪽에서 방사 글리아는 적고 먼저 만들어진 뉴런은 많다', 'With one working copy of SYNGAP1 there are fewer radial glia and more early neurons than with two copies'),
+    alt: ({ L }) => L('모형에서 SYNGAP1 카피 한 개만 작동하면 두 개가 작동할 때보다 뉴런이 일찍 늘고 방사 글리아는 덜 늘어납니다.', 'In this model, one working copy of SYNGAP1 leads to more early neurons and fewer radial glia than two copies.'),
   })
 })()
 </script>
