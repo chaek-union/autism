@@ -6,7 +6,7 @@
 <title>위험비 1.05가 몇 명의 차이인지 세는 과정</title>
 </head>
 <body>
-<noscript><img src="five-percent-of-what.png" alt="같은 어머니의 형제끼리 비교하면 1,000명 가운데 진단받는 아이는 20명과 20명으로 차이가 없다" style="width:100%"></noscript>
+<noscript><img src="five-percent-of-what.png" alt="1,000명 가운데 20명이 진단받는 모의 예에서 형제 비교의 인원을 어림해 반올림하면 두 쪽 모두 20명입니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -155,7 +155,7 @@
     const left = panel[0] + 16
     const title = { size: narrow ? 14 : 15.5, align: 'left' }
     const ty = panel[1] + (narrow ? 25 : 28)
-    text(pen, left, ty, L('전체 인구를 비교할 때: 위험비 1.05, 5% 높다', narrow ? 'Whole population: hazard ratio 1.05' : 'Whole population: hazard ratio 1.05, or 5% higher'), open * (1 - sib), title)
+    text(pen, left, ty, L('전체 인구의 위험비 1.05, 진단 속도 5% 차이', narrow ? 'Whole population: hazard ratio 1.05' : 'Whole population: hazard ratio 1.05, or 5% higher'), open * (1 - sib), title)
     text(pen, left, ty, L('같은 어머니의 형제끼리 비교할 때: 위험비 0.98', narrow ? 'Siblings, same mother: hazard ratio 0.98' : 'Siblings with the same mother: hazard ratio 0.98'), sib, { ...title, color: TEAL })
 
     // 잘못 읽기 쉬운 셈
@@ -194,7 +194,7 @@
     const note = { size: 12, align: 'right', weight: 400 }
     const ny = rows[1] + (narrow ? 20 : 20)
     text(pen, px + h * 0.25, ny, L(`${BASE}명의 5% = 1명`, `5% of ${BASE} = 1`), phase(time, PLUS + 0.8, PLUS + 1.4) * (1 - sib), { ...note, weight: 600, size: 13 })
-    text(pen, px + h * 0.25, ny, L('전체 인구에서 보이던 1명의 차이가 사라졌다', 'The difference of 1 has disappeared'), phase(time, SIB + 2.4, SIB + 3), note)
+    text(pen, px + h * 0.25, ny, L('19.6명을 반올림한 20명', '19.6 rounds to 20'), phase(time, SIB + 2.4, SIB + 3), note)
   }
 
   conceptAnimation({
@@ -206,15 +206,15 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < OPEN) return L('어떤 진단을 받는 아이가 1,000명 가운데 20명이라고 해 보자. 비율로는 2%다.', 'Suppose 20 out of 1,000 children receive a given diagnosis, which is 2%.')
-      if (time < LINE - 0.2) return L('임신 중 아세트아미노펜 복용의 위험비 1.05는 진단 비율이 1.05배, 곧 5% 높다는 뜻이다. 얼핏 1,000명의 5%인 50명이 늘어난다는 말로 오해하기 쉽다.', 'A hazard ratio of 1.05 for acetaminophen in pregnancy means the diagnosis rate is 1.05 times, or 5% higher, which is easy to mishear as 50 extra children out of 1,000.')
-      if (time < SIB - 0.2) return L('5%는 진단받은 20명을 기준으로 잰 값이다. 20명의 5%는 1명이므로 20명이 21명이 된다.', 'The 5% is measured against the 20 diagnosed children. 5% of 20 is 1, so 20 becomes 21.')
-      return L('같은 어머니의 형제끼리 비교하면 1명의 차이도 사라져 20명과 20명이 된다. 위험비는 Ahlqvist et al. (2024)의 값이고, 사람 수는 1,000명에 맞추어 반올림했다.', 'When siblings with the same mother are compared, even the difference of 1 disappears: 20 and 20. Hazard ratios are from Ahlqvist et al. (2024); counts are scaled to 1,000 and rounded.')
+      if (time < OPEN) return L('아이 1,000명 가운데 20명이 진단을 받았다고 합시다. 전체의 2%입니다.', 'Suppose 20 out of 1,000 children receive a given diagnosis, which is 2%.')
+      if (time < LINE - 0.2) return L('위험비가 1.05라면 새로 진단받는 속도가 5% 높습니다. 1,000명 중 50명이 더 진단받을까요?', 'A hazard ratio of 1.05 means the rate of new diagnoses is 5% higher. Would that mean 50 extra diagnoses per 1,000 children?')
+      if (time < SIB - 0.2) return L('진단받은 비율도 약 5% 높다고 어림해 봅시다. 20명의 5%는 한 명이니 모두 21명입니다.', 'Suppose the proportion diagnosed is also about 5% higher. Five percent of 20 is one extra child, for a total of 21.')
+      return L('Ahlqvist et al. (2024)의 형제 비교에서 위험비는 0.98입니다. 이 예에서는 19.6명을 반올림해 20명으로 표시합니다.', 'The sibling hazard ratio was 0.98 in Ahlqvist et al. (2024). In this example, 19.6 rounds to 20.')
     },
     alt: ({ L }) =>
       L(
-        '아이 1,000명 가운데 20명이 진단을 받는다. 전체 인구를 비교한 위험비 1.05로는 약을 먹은 임신에서 21명이 되어 1명이 늘지만, 같은 어머니의 형제끼리 비교하면 20명과 20명으로 차이가 없다.',
-        'Of 1,000 children, 20 receive a diagnosis. A hazard ratio of 1.05 in the whole population makes this 21, one more, but when siblings with the same mother are compared the counts are 20 and 20.'
+        '1,000명 중 20명이 진단받는 모의 예입니다. 스웨덴 연구의 위험비 1.05와 0.98을 써서 인원수를 어림하고 반올림하면 각각 21명과 20명입니다.',
+        'In this example, 20 of 1,000 children receive a diagnosis. Using the Swedish hazard ratios of 1.05 and 0.98 to approximate counts gives 21 and 20 after rounding.'
       ),
   })
 })()
