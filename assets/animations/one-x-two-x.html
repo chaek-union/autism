@@ -263,11 +263,11 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SPLIT[0]) return L('남성의 세포에는 X 염색체가 1개, 여성의 세포에는 2개 들어 있다. 2명 모두 X 염색체 한쪽에 똑같은 유전 변이를 가지고 있다고 해 보자.', 'A male cell has one X chromosome and a female cell has two. Suppose both people carry the exact same variant on one X chromosome.')
-      if (time < REST[0] - 0.4) return L('세포가 나뉠 때마다 염색체도 복제되어 모든 세포에 똑같이 들어간다. 그림에서는 세포 수를 줄였다.', 'Each time the cells divide, the chromosomes are copied into every new cell. Far fewer cells are drawn than in reality.')
-      if (time < SPLIT[3] - 0.4) return L('발생 초기에 여성의 세포는 저마다 X 1개를 뭉쳐서 쉬게 하고 나머지 1개를 쓴다. 어느 X가 쉴지는 세포마다 우연히 정해진다.', 'Early in development, each female cell packs one X away and uses the other. Which one rests is a matter of chance in each cell.')
-      if (time < TELL) return L('세포가 다시 나뉘어도 쉬는 X는 그대로 이어진다.', 'When the cells divide again, the same X stays at rest.')
-      return L('남성에게는 대신 쓸 X가 없어서 변이의 영향이 모든 세포에 미친다. 여성은 절반쯤의 세포가 다른 X를 쓴다. 다만 X 염색체만으로 4대 1의 비율을 설명하기에는 부족하다.', 'A male has no other X to use, so the variant can affect every cell. In a female, about half the cells use the other X. Even so, the X chromosome alone is not enough to explain the 4 to 1 ratio.')
+      if (time < SPLIT[0]) return L('X 염색체가 하나인 남성과 둘인 여성을 비교해 봅시다. 두 사람 모두 X 하나에 같은 변이가 있다고 합시다.', 'A male cell has one X chromosome and a female cell has two. Suppose both people carry the exact same variant on one X chromosome.')
+      if (time < REST[0] - 0.4) return L('세포가 나뉠 때마다 복제한 염색체가 새 세포에 들어갑니다. 그림에서는 세포 수를 줄였습니다.', 'Each time the cells divide, the chromosomes are copied into every new cell. Far fewer cells are drawn than in reality.')
+      if (time < SPLIT[3] - 0.4) return L('발생 초기에 여성의 세포마다 X 하나가 작게 뭉쳐 대부분의 유전자가 활동을 멈춥니다. 어느 쪽인지는 우연히 정해집니다.', 'Early in development, each female cell silences most genes on one X and uses the other. Which one rests is a matter of chance in each cell.')
+      if (time < TELL) return L('세포가 다시 나뉘어도 같은 쪽 X가 쉽니다.', 'When the cells divide again, the same X stays at rest.')
+      return L('남성 쪽은 모든 세포가 변이가 있는 X를 씁니다. 여성 쪽은 이 예에서 16개 중 8개가 다른 X를 씁니다. X만으로는 4대 1의 차이를 다 설명하기 어렵습니다.', 'Here all 16 male cells use the X with the variant. Of the 16 female cells, 8 use the other X. Even so, the X chromosome alone is not enough to explain the 4 to 1 ratio.')
     },
     alt: ({ L }) =>
       L(
