@@ -10,7 +10,7 @@
 <script src="player.js"></script>
 <script>
 /*
- * 5장. 유전율과 가족 내 재발.
+ * 5장. 유전력과 가족 내 재발.
  *
  * 부모의 염색체 두 벌이 섞여 한 벌이 되고, 아이마다 다시 섞인다. 두 아이가 같은 부모에게서 같은 조각을
  * 받은 곳만 색이 남는다. 조부모부터 유전자 전달을 코드로 흉내 내므로 같은 부분의 비율은 계산한 값이다.
@@ -322,7 +322,7 @@
   function caption(time, { L }) {
     if (time < GIVE[1] - 0.4) return L('부모는 저마다 유전체를 두 벌씩 가집니다. 두 벌의 염색체 조각이 섞여 한 벌이 되고 아이는 부모에게서 유전체 한 벌씩을 받습니다. (염색체 23쌍 가운데 4쌍만 그렸습니다.)', 'Each parent carries two genome sets of chromosomes. Pieces shuffle into one set, and the child receives one set from each parent. (Four of the 23 pairs are shown.)')
     if (time < MATCH) return L('다음 아이에게 갈 때는 처음부터 다시 섞입니다. 어떤 조각이 전해질지는 부모가 고르거나 조절할 수 없습니다.', 'For the next child, everything is shuffled again. Parents cannot choose or control which pieces are passed on.')
-    if (time < TABLE) return L('이제 아이 2명을 나란히 견주어 서로 다른 조각을 받은 곳을 회색으로 바꾸어 봅시다. 형제가 함께 물려받은 부분은 평균 절반입니다.', 'Compare the two and turn gray wherever they received different pieces. On average, siblings share half of their DNA.')
+    if (time < TABLE) return L('이제 아이 2명을 나란히 비교해 서로 다른 조각을 받은 곳을 회색으로 바꾸어 봅시다. 형제가 함께 물려받은 부분은 평균 절반입니다.', 'Compare the two and turn gray wherever they received different pieces. On average, siblings share half of their DNA.')
     if (time < BARS) return L('일란성 쌍둥이는 유전체 전부를 함께 물려받습니다. 부모 한쪽만 같은 형제는 평균 4분의 1, 사촌은 평균 8분의 1을 함께 물려받습니다.', 'Identical twins share all of it. Half siblings share a quarter on average, and first cousins an eighth.')
     return L('막대는 친척이 자폐 진단을 받을 위험이 그런 친척이 없는 사람의 몇 배인지를 나타냅니다. 함께 물려받은 부분이 적을수록 배수도 작습니다. 형제는 10.3배이고 20세까지 100명 중 약 13명이 진단을 받습니다.', 'Bars show how many times higher the chance of an autism diagnosis is than without such a relative. The less DNA is shared, the smaller the number. For siblings it is 10.3 times, or about 13 in 100 by age 20.')
   }

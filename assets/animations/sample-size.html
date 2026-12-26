@@ -272,11 +272,11 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < GROW[0]) return L('자폐 진단군과 비교군에서 유전체 자리 2곳에 글자 T를 가진 사람이 얼마나 되는지 견주어 봅시다.', 'Let us compare how often the letter T appears at two genome sites in an autism group and a comparison group.')
+      if (time < GROW[0]) return L('자폐 진단군과 비교군에서 유전체 자리 2곳에 글자 T를 가진 사람이 얼마나 되는지 비교해 봅시다.', 'Let us compare how often the letter T appears at two genome sites in an autism group and a comparison group.')
       if (time < when(SITES[0].split) + 0.6) return L('사람이 적을 때는 우연히 누가 뽑혔는지에 따라 비율이 크게 흔들립니다. 띠의 폭이 그 흔들리는 범위입니다.', 'With few people, the share swings widely depending on who happens to be picked. The band shows the range of that swing.')
       if (time < when(SITES[1].split)) return L('차이가 큰 자리에서는 일찍 두 띠가 갈라집니다. 차이가 작은 자리에서는 아직 겹쳐 있어 차이가 있는지 알 수 없습니다.', 'Where the difference is large, the bands separate early. Where it is small, they still overlap, so no one can tell yet.')
       if (time < END - 3.5) return L('사람이 늘면 띠가 좁아집니다. 많은 사람이 모인 뒤에야 작은 차이도 갈라집니다.', 'As more people join, the bands narrow. Only then does the small difference show.')
-      return L('있는 차이를 찾아내는 이 능력이 통계적 검정력입니다. 효과가 작은 일반 변이를 찾으려면 수만 명이 필요합니다.', 'This ability to find a real difference is statistical power. Finding common variants with small effects takes tens of thousands of people.')
+      return L('있는 차이를 찾아내는 이 능력이 통계적 검정력입니다. 효과가 작은 흔한 유전변이를 찾으려면 수만 명이 필요합니다.', 'This ability to find a real difference is statistical power. Finding common variants with small effects takes tens of thousands of people.')
     },
     alt: ({ L }) => L('같은 수의 사람을 더해 갈 때, 2개 집단의 차이가 큰 자리는 일찍 갈라지고 차이가 작은 자리는 많은 사람이 모인 뒤에야 갈라지는 모습', 'As the same number of people is added at two sites, the large difference separates early and the small one only after many people have joined'),
   })

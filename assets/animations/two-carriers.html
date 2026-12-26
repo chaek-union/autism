@@ -355,7 +355,7 @@
         if (both) {
           const a = phase(t, OPEN + 1.2, OPEN + 2)
           const y = c.y + c.h - 14 - NEED * c.pitch - 13
-          text(pen, L('단백질이 만들어지지 않는다', 'No protein is made'), mid, y, { size: narrow ? 12 : 12.5, weight: 600, align: 'center', color: [178, 78, 56], a })
+          text(pen, L('단백질이 만들어지지 않습니다', 'No protein is made'), mid, y, { size: narrow ? 12 : 12.5, weight: 600, align: 'center', color: [178, 78, 56], a })
         }
       }
     })
@@ -367,14 +367,14 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < LINE - 0.4) return L('아버지와 어머니가 같은 유전자의 카피 2개 가운데 한쪽씩 변이(붉은 줄)를 가지고 있다고 해 보자. 부모 모두 다른 카피에서만 단백질이 만들어진다.', 'Suppose both parents carry a variant (red bar) in one of their two gene copies, so only the other copy makes protein.')
-      if (time < CASE[0] - 0.4) return L('유전자 카피 1개만으로도 필요한 단백질 양이 채워져 겉으로 드러나는 특징이 없다. 이처럼 변이를 지녔지만 증상이 없는 사람을 보인자라고 한다.', 'One working gene copy still makes enough protein, so nothing shows outwardly. Someone who carries the variant without symptoms is called a carrier.')
-      if (time < CASE[2] - 0.2) return L('아이는 정자와 난자로 부모에게서 유전자 카피를 하나씩 받는다. 어느 쪽이 전해질지는 부모가 고르거나 조절할 수 없다.', 'A child receives one gene copy through the sperm and one through the egg. Parents cannot choose or control which copy is passed on.')
-      if (time < CASE[3] + OPEN) return L('바뀐 카피를 1개만 받은 아이는 부모처럼 보인자가 된다. 다른 카피가 필요한 양을 채운다.', 'A child who receives one changed copy is a carrier, like the parents. The other copy makes enough protein.')
-      if (time < CHANCE) return L('유전자 카피 2개가 모두 바뀌면 이 단백질이 만들어지지 않는다. 그때 비로소 영향이 드러나는 변이를 열성 변이라 한다.', 'When both gene copies are changed, this protein is not made. A variant whose effect appears only then is called recessive.')
-      return L('4가지 경우의 확률은 저마다 4분의 1이다. 앞서 태어난 아이가 무엇을 받았든 다음 아이의 확률은 똑같다.', 'Each of the four outcomes has a chance of 1 in 4. The chance is the same for the next child, whatever earlier children received.')
+      if (time < LINE - 0.4) return L('아버지와 어머니가 같은 유전자의 카피 2개 가운데 한쪽씩 변이(붉은 줄)를 가지고 있다고 해 봅시다. 부모 모두 다른 카피에서만 단백질이 만들어집니다.', 'Suppose both parents carry a variant (red bar) in one of their two gene copies, so only the other copy makes protein.')
+      if (time < CASE[0] - 0.4) return L('유전자 카피 1개만으로도 필요한 단백질 양이 채워져 겉으로 드러나는 특징이 없습니다. 이처럼 변이를 지녔지만 증상이 없는 사람을 보인자라고 합니다.', 'One working gene copy still makes enough protein, so nothing shows outwardly. Someone who carries the variant without symptoms is called a carrier.')
+      if (time < CASE[2] - 0.2) return L('아이는 정자와 난자로 부모에게서 유전자 카피를 하나씩 받습니다. 어느 쪽이 전해질지는 부모가 고르거나 조절할 수 없습니다.', 'A child receives one gene copy through the sperm and one through the egg. Parents cannot choose or control which copy is passed on.')
+      if (time < CASE[3] + OPEN) return L('바뀐 카피를 1개만 받은 아이는 부모처럼 보인자가 됩니다. 다른 카피가 필요한 양을 채웁니다.', 'A child who receives one changed copy is a carrier, like the parents. The other copy makes enough protein.')
+      if (time < CHANCE) return L('유전자 카피 2개가 모두 바뀌면 이 단백질이 만들어지지 않습니다. 그때 비로소 영향이 드러나는 변이를 열성 변이라 합니다.', 'When both gene copies are changed, this protein is not made. A variant whose effect appears only then is called recessive.')
+      return L('4가지 경우의 확률은 저마다 4분의 1입니다. 앞서 태어난 아이가 무엇을 받았든 다음 아이의 확률은 똑같습니다.', 'Each of the four outcomes has a chance of 1 in 4. The chance is the same for the next child, whatever earlier children received.')
     },
-    alt: ({ L }) => L('같은 유전자의 카피 1개에 변이가 있는 아버지와 어머니에게서 유전자 카피가 하나씩 아이에게 전해진다. 바뀐 카피를 받지 않거나 1개만 받으면 단백질이 필요한 양을 채우고 2개 모두 받으면 단백질이 만들어지지 않는다. 4가지 경우의 확률은 저마다 4분의 1이다.', 'A father and a mother who each have a variant in one copy of the same gene pass one copy each to a child. With no changed copy or one, there is enough protein. With two, the protein is not made. Each of the four outcomes has a chance of 1 in 4.'),
+    alt: ({ L }) => L('같은 유전자의 카피 1개에 변이가 있는 아버지와 어머니에게서 유전자 카피가 하나씩 아이에게 전해집니다. 바뀐 카피를 받지 않거나 1개만 받으면 단백질이 필요한 양을 채우고 2개 모두 받으면 단백질이 만들어지지 않습니다. 4가지 경우의 확률은 저마다 4분의 1입니다.', 'A father and a mother who each have a variant in one copy of the same gene pass one copy each to a child. With no changed copy or one, there is enough protein. With two, the protein is not made. Each of the four outcomes has a chance of 1 in 4.'),
   })
 })()
 </script>

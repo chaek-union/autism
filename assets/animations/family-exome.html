@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>4인 가족의 엑솜을 견주어 신생변이를 찾는 과정</title>
+<title>4인 가족의 엑솜을 비교해 신생 변이를 찾는 과정</title>
 </head>
 <body>
-<noscript><img src="family-exome.png" alt="4인 가족의 SCN2A 서열을 견주어 자녀에게만 있는 글자 하나를 찾은 모습" style="width:100%"></noscript>
+<noscript><img src="family-exome.png" alt="4인 가족의 SCN2A 서열을 비교해 자녀에게만 있는 글자 하나를 찾은 모습" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
  * 11장 '2012년, 네 편의 동시 발표'. 4인 가족의 엑솜 비교.
  *
  * 서열은 SCN2A의 실제 코딩 서열(NM_021007.3, 아미노산 1005~1017번)이다. 1013번 GGA가 TGA로 바뀌는
- * 넌센스 신생변이(p.G1013X)는 Sanders et al. (2012)에서 보고된 두 변이 중 하나다.
+ * 넌센스 신생 변이(p.G1013X)는 Sanders et al. (2012)에서 보고된 두 변이 중 하나다.
  * 아버지에게서 물려받은 1007번의 글자(GTG에서 GTA, 아미노산은 그대로 발린)와 읽은 조각의 배치는
  * 설명을 위해 만든 것이다.
  */
@@ -28,7 +28,7 @@
   const SEQ = 'ATTGCTGTGGGAAGGATGCAGAAAGGAATCGATTTTGTT' // 1005~1017번 아미노산의 39글자
   const CODE = { ATT: 'I', GCT: 'A', GTG: 'V', GGA: 'G', AGG: 'R', ATG: 'M', CAG: 'Q', AAA: 'K', ATC: 'I', GAT: 'D', TTT: 'F', GTT: 'V', TGA: null }
   const OLD = 8 // 물려받은 글자의 자리(1007번 코돈의 셋째 글자, G에서 A)
-  const NEW = 24 // 신생변이의 자리(1013번 코돈의 첫째 글자, G에서 T)
+  const NEW = 24 // 신생 변이의 자리(1013번 코돈의 첫째 글자, G에서 T)
   const ROWS = 6
   const ALIGN = [1.2, 7] // 조각이 제자리를 찾는 때
   const SCAN = 8.4
@@ -48,7 +48,7 @@
   const reads = []
   PEOPLE.forEach((person, who) => {
     const random = seeded(11 + who * 7)
-    const variantRows = { [OLD]: [0, 2, 5], [NEW]: [1, 2, 4] }
+    const variantRows = { [OLD]: [0, 2, 5], [NEW]: [1, 3, 4] } // 새 글자는 A가 없는 쪽 카피에 있다
     if (who === 0) variantRows[OLD] = [1, 3, 4]
     if (who === 3) variantRows[OLD] = [0, 3, 5]
     for (let row = 0; row < ROWS; row++) {
@@ -139,7 +139,7 @@
         pen.globalAlpha = grow
         pen.fillStyle = rgba(BASE.T)
         pen.fillRect(x - 2, y - 13, 4, 26)
-        text(pen, view, P.narrow ? L('멈춤', 'Stop') : L('여기서 멈춘다', 'Stops here'), x + 9, y + 4.5, P.narrow ? 11.5 : 13, { weight: 600, color: rgba([178, 78, 56]) })
+        text(pen, view, P.narrow ? L('멈춤', 'Stop') : L('여기서 멈춥니다', 'Stops here'), x + 9, y + 4.5, P.narrow ? 11.5 : 13, { weight: 600, color: rgba([178, 78, 56]) })
         pen.globalAlpha = 1
         return
       }
@@ -253,8 +253,8 @@
       lines.forEach(([s, color], i) => text(pen, view, s, x + w / 2, y + 18 + 17 * i, size, { weight: 600, align: 'center', color }))
       pen.globalAlpha = 1
     }
-    verdict(AT_OLD[0] + 0.6, AT_OLD[1] - 0.2, OLD, [[L('아버지에게도 있다', 'Also in the father'), rgba(INK)], [L('물려받은 변이', 'Inherited variant'), rgba(INK)]])
-    verdict(AT_NEW[0] + 0.6, AT_NEW[1] + 0.4, NEW, [[L('부모와 형제에게는 없다', 'Not in parents or sibling'), rgba(INK)], [L('신생변이', 'De novo variant'), rgba(DEEP)]])
+    verdict(AT_OLD[0] + 0.6, AT_OLD[1] - 0.2, OLD, [[L('아버지에게도 있습니다', 'Also in the father'), rgba(INK)], [L('물려받은 변이', 'Inherited variant'), rgba(INK)]])
+    verdict(AT_NEW[0] + 0.6, AT_NEW[1] + 0.4, NEW, [[L('부모와 형제에게는 없습니다', 'Not in parents or sibling'), rgba(INK)], [L('신생 변이', 'De novo variant'), rgba(DEEP)]])
 
     // 두 복사본에서 만들어지는 단백질
     const show = phase(time, CHAIN - 0.6, CHAIN)
@@ -285,12 +285,12 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SCAN) return L('4인 가족의 DNA에서 단백질을 만드는 구간(엑솜)만 짧은 조각으로 읽어 같은 자리끼리 맞추어 보자. 한 자리를 여러 번 읽으므로 유전자 카피 2개의 글자가 모두 보인다.', 'Let us read the protein-coding regions (exome) of all four family members in short pieces and line them up. Reading each spot many times reveals both gene copies.')
-      if (time < AT_OLD[1]) return L('자녀의 조각 절반이 A다. 아버지에게도 같은 글자가 있으므로 물려받은 변이이고, 형제도 함께 받았다.', 'Half of the child’s pieces show A. The father has the same letter, so this variant is inherited, and the sibling inherited it too.')
-      if (time < CHAIN - 0.6) return L('이 자리의 T는 자녀에게만 있다. 부모에게 없던 글자가 새로 생긴 신생변이다.', 'The T at this position is in one child only. Neither parent has it. It is a new, de novo variant.')
-      return L('글자 하나가 T로 바뀌어 단백질을 끝내라는 신호(TGA)가 되었다. 신생변이는 형제에게도 다른 자리에 생기므로, 여러 가족을 모아 같은 유전자에 거듭 나타나는지 살핀다.', 'The change to T makes a stop signal (TGA). Siblings also have de novo variants at other places, so researchers check whether the same gene is hit again in other families.')
+      if (time < SCAN) return L('4인 가족의 DNA에서 단백질을 만드는 구간(엑솜)만 짧은 조각으로 읽어 같은 자리끼리 맞추어 봅시다. 한 자리를 여러 번 읽으므로 유전자 카피 2개의 글자가 모두 보입니다.', 'Let us read the protein-coding regions (exome) of all four family members in short pieces and line them up. Reading each spot many times reveals both gene copies.')
+      if (time < AT_OLD[1]) return L('자녀의 조각 절반이 A입니다. 아버지에게도 같은 글자가 있으므로 물려받은 변이이고, 형제도 함께 받았습니다.', 'Half of the child’s pieces show A. The father has the same letter, so this variant is inherited, and the sibling inherited it too.')
+      if (time < CHAIN - 0.6) return L('이 자리의 T는 자녀에게만 있습니다. 부모에게 없던 글자가 새로 생긴 신생 변이입니다.', 'The T at this position is in one child only. Neither parent has it. It is a new, de novo variant.')
+      return L('글자 하나가 T로 바뀌어 단백질을 끝내라는 신호(TGA)가 되었습니다. 신생 변이는 형제에게도 다른 자리에 생기므로, 여러 가족을 모아 같은 유전자에 거듭 나타나는지 살핍니다.', 'The change to T makes a stop signal (TGA). Siblings also have de novo variants at other places, so researchers check whether the same gene is hit again in other families.')
     },
-    alt: ({ L }) => L('4인 가족의 SCN2A 서열을 견주는 애니메이션. 한 자리의 글자는 아버지에게서 물려받은 것이고 다른 한 자리의 T는 자폐 진단을 받은 자녀에게만 있는 신생변이이며 단백질을 중간에 멈추게 한다.', 'Animation comparing SCN2A sequence in four family members. One variant is inherited from the father. A T at another position is found only in the child with an autism diagnosis and stops the protein early.'),
+    alt: ({ L }) => L('4인 가족의 SCN2A 서열을 비교하는 애니메이션. 한 자리의 글자는 아버지에게서 물려받은 것이고 다른 한 자리의 T는 자폐 진단을 받은 자녀에게만 있는 신생 변이이며 단백질을 중간에 멈추게 합니다.', 'Animation comparing SCN2A sequence in four family members. One variant is inherited from the father. A T at another position is found only in the child with an autism diagnosis and stops the protein early.'),
   })
 })()
 </script>

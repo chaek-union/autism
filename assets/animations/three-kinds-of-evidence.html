@@ -6,7 +6,7 @@
 <title>TADA가 3가지 증거를 합치는 과정</title>
 </head>
 <body>
-<noscript><img src="three-kinds-of-evidence.png" alt="신생변이, 전달된 변이, 진단군과 비교군의 증거를 더했을 때 유전자 A만 기준을 넘는 그림" style="width:100%"></noscript>
+<noscript><img src="three-kinds-of-evidence.png" alt="신생 변이, 전달된 변이, 진단군과 비교군의 증거를 더했을 때 유전자 A만 기준을 넘는 그림" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -28,7 +28,7 @@
   const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
 
   /* ---- 모의 데이터와 계산 ---- */
-  const EXPECT = [0.6, 3] // 우연만으로 기대되는 신생변이 수. 유전자의 길이에 비례한다
+  const EXPECT = [0.6, 3] // 우연만으로 기대되는 신생 변이 수. 유전자의 길이에 비례한다
   const CHANCE = [0, 3] // 우연히 떨어진 한 번의 예
   const NEW = [4, 4]
   const PASS = [[5, 1], [3, 3]] // [전달됨, 전달 안 됨]
@@ -288,7 +288,7 @@
     const come = phase(time, SUM[0] - 0.7, SUM[0])
     if (come <= 0) return
     const names = narrow
-      ? [view.L('신생변이', 'New'), view.L('전달', 'Passed'), view.L('비교', 'Groups')]
+      ? [view.L('신생 변이', 'New'), view.L('전달', 'Passed'), view.L('비교', 'Groups')]
       : [view.L('새로 생긴 변이', 'New variants'), view.L('전달된 변이', 'Passed on'), view.L('집단 비교', 'Groups')]
     const limit = bars.x + BAR * bars.unit
     const bottom = bars.y + bars.gap + bars.h
@@ -385,7 +385,7 @@
     paint,
     caption(time, { L }) {
       if (time < S1) return L('변이는 DNA 어디에나 우연히 생깁니다. 그래서 긴 유전자 B에는 우연만으로도 짧은 유전자 A보다 많은 변이가 생깁니다.', 'New variants arise by chance anywhere in DNA. A long gene such as B collects more of them than a short gene such as A.')
-      if (time < SUM[0] - 0.4) return L('짧은 유전자 A와 긴 유전자 B를 견주어 봅시다. 자폐 진단을 받은 자녀들에게서 부모에게 없던 신생변이가 양쪽 유전자에 4개씩 나왔다고 해 봅시다.', 'Compare short gene A and long gene B. Suppose four de novo variants turn up in each gene among children diagnosed with autism.')
+      if (time < SUM[0] - 0.4) return L('짧은 유전자 A와 긴 유전자 B를 비교해 봅시다. 자폐 진단을 받은 자녀들에게서 부모에게 없던 신생 변이가 양쪽 유전자에 4개씩 나왔다고 해 봅시다.', 'Compare short gene A and long gene B. Suppose four de novo variants turn up in each gene among children diagnosed with autism.')
       if (time < S2) return L('B의 4개는 우연히 생길 만한 수와 비슷합니다. 짧은 A에서 나온 4개는 우연으로 보기 어려워 증거가 크게 쌓입니다.', 'Four in gene B is close to what chance gives. Four in the short gene A is hard to put down to chance, so its evidence grows.')
       if (time < S3) return L('부모가 가진 드문 변이는 보통 절반쯤 자녀에게 전달됩니다. A의 변이는 6번 가운데 5번 전달되었고 B의 변이는 6번 가운데 3번 전달되었다고 해 봅시다.', 'A rare variant in a parent is normally passed on about half the time. Variants in A were passed on five times out of six, those in B three out of six.')
       if (time < SUM[2] + 1.2) return L('자폐 진단을 받은 사람과 받지 않은 사람을 같은 수로 모아 드문 변이를 세었을 때 A의 변이는 진단군에 많고 B의 변이는 2개 집단에 똑같이 있다고 해 봅시다.', 'Count rare variants in equal numbers of people with and without a diagnosis. Variants in A are more common in the autism group; those in B are equal.')

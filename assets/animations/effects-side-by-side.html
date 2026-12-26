@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>변이마다 두 질환의 효과를 견주어 유전적 상관이 되는 과정</title>
+<title>변이마다 두 질환의 효과를 비교해 유전적 상관이 되는 과정</title>
 </head>
 <body>
-<noscript><img src="effects-side-by-side.png" alt="변이 400개의 효과를 조현병과 양극성 장애, 조현병과 알츠하이머병 사이에서 견준 그림 2개" style="width:100%"></noscript>
+<noscript><img src="effects-side-by-side.png" alt="변이 400개의 효과를 조현병과 양극성 장애, 조현병과 알츠하이머병 사이에서 비교한 그림 2개" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -14,7 +14,7 @@
  *
  * 염색체의 한 자리에서 변이를 골라, 이 변이가 조현병과 양극성 장애의 진단 가능성을 각각 높이는지 낮추는지 읽는다.
  * 두 효과가 점 하나의 가로와 세로 자리를 정한다. 변이 400개를 모으면 비스듬한 띠가 되고, 띠의 또렷한 정도가 유전적
- * 상관이다. 상관이 0.70이어도 넷 중 하나는 방향이 반대다. 같은 변이를 알츠하이머병과 견주면 점이 사방으로 흩어진다.
+ * 상관이다. 상관이 0.70이어도 넷 중 하나는 방향이 반대다. 같은 변이를 알츠하이머병과 비교하면 점이 사방으로 흩어진다.
  *
  * 모의 데이터: 조현병의 효과 x와 따로 뽑은 값 e로 y = 0.7x + sqrt(1 - 0.49)e를 계산한다. 이 씨앗에서 400개의 상관은
  *   x와 y가 0.699, x와 e가 -0.002이고 방향이 같은 변이는 75%와 50%다. 이론값은 1/2 + asin(0.7)/pi = 74.7%다.
@@ -39,7 +39,7 @@
   const BAND = 15 // 상관의 값이 나오는 때
   const COUNT = 18 // 방향을 세는 때
   const SLIDE = 23 // 그림이 옆으로 옮겨 가는 때
-  const SECOND = 24.2 // 알츠하이머병과 견주는 때
+  const SECOND = 24.2 // 알츠하이머병과 비교하는 때
   const END = 33
 
   /* ---- 변이 400개의 모의 효과 ---- */
@@ -354,7 +354,7 @@
       text(pen, String(apart), tx, y + c * 8 + 24, { size: 26, weight: 700, color: APART, a: late })
     }
 
-    /* 같은 변이를 알츠하이머병과 견준다 */
+    /* 같은 변이를 알츠하이머병과 비교한다 */
     if (time > SECOND + 0.6) {
       dots.forEach((d, k) => {
         const start = SECOND + 0.7 + 1.6 * (k / N)
@@ -403,7 +403,7 @@
       if (time < SECOND + 4.6) return L('세로축을 알츠하이머병으로 바꿔 봅시다. 상관을 0에 맞춘 이 예에서는 두 방향이 반반입니다.', 'With Alzheimer’s disease on the vertical axis, we simulate a correlation of zero. Half the effects point in opposite directions.')
       return L('유전적 상관은 한 사람이 두 진단을 함께 받을 확률이 아닙니다.', 'Genetic correlation does not give the probability that one person will receive both diagnoses.')
     },
-    alt: ({ L }) => L('변이마다 조현병과 양극성 장애에 주는 효과를 점 하나로 찍어 400개를 모으면 유전적 상관 0.70의 비스듬한 띠가 되고, 알츠하이머병과 견주면 사방으로 흩어지는 애니메이션', 'Animation plotting each variant by its effects on schizophrenia and bipolar disorder until 400 dots form a slanted band with genetic correlation 0.70, then scattering when compared with Alzheimer’s disease'),
+    alt: ({ L }) => L('변이마다 조현병과 양극성 장애에 주는 효과를 점 하나로 찍어 400개를 모으면 유전적 상관 0.70의 비스듬한 띠가 되고, 알츠하이머병과 비교하면 사방으로 흩어지는 애니메이션', 'Animation plotting each variant by its effects on schizophrenia and bipolar disorder until 400 dots form a slanted band with genetic correlation 0.70, then scattering when compared with Alzheimer’s disease'),
   })
 })()
 </script>

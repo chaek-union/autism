@@ -13,11 +13,11 @@
  * 19장. 표현형으로 나눈 뒤의 GWAS (Narita et al. 2020의 원리).
  *
  * 자폐 진단군 48명과 대조군 48명이 저마다 염색체의 한 자리에 글자 두 개를 가진다. 유전체의 자리 60곳을
- * 차례로 읽으며 두 집단에서 드문 글자의 수를 견준다. 진단군을 섞은 채로는 어느 자리도 기준선을 넘지 못한다.
- * 특성 점수가 비슷한 사람끼리 셋으로 나누어 다시 견주면 묶음마다 다른 자리가 기준선을 넘는다.
+ * 차례로 읽으며 두 집단에서 드문 글자의 수를 비교한다. 진단군을 섞은 채로는 어느 자리도 기준선을 넘지 못한다.
+ * 특성 점수가 비슷한 사람끼리 셋으로 나누어 다시 비교하면 묶음마다 다른 자리가 기준선을 넘는다.
  *
  * 글자는 모의 데이터이고, 막대는 아래 fisher()가 화면에 있는 사람들의 글자로 계산한 -log10(p)이다.
- * 기준선은 0.05를 견준 횟수 240(자리 60곳, 비교 4번)으로 나눈 값이다. 노란색은 지금 읽는 자리다.
+ * 기준선은 0.05를 비교한 횟수 240(자리 60곳, 비교 4번)으로 나눈 값이다. 노란색은 지금 읽는 자리다.
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
@@ -50,7 +50,7 @@
 
   const logFact = [0]
   for (let i = 1; i <= 400; i++) logFact.push(logFact[i - 1] + Math.log(i))
-  /** 두 집단에서 드문 글자의 수를 견주는 피셔의 정확 검정(양쪽) */
+  /** 두 집단에서 드문 글자의 수를 비교하는 피셔의 정확 검정(양쪽) */
   function fisher(a, n1, c, n2) {
     const m = a + c
     const n = n1 + n2
@@ -264,7 +264,7 @@
     if (survey > 0) text(pen, left + 2, top - 10, L('특성 점수 4가지', 'Four trait scores'), survey * (1 - sorted), { size: 12.5, weight: 600, color: TEAL })
 
     // 자리마다의 차이
-    // 섞은 채로 견줄 때는 크게 보이고, 묶음의 줄이 들어올 때 작아진다.
+    // 섞은 채로 비교할 때는 크게 보이고, 묶음의 줄이 들어올 때 작아진다.
     const large = 1 - phase(time, SORT[0], SORT[1])
     for (let row = 0; row < 4; row++) {
       const on = row === 0 ? phase(time, SCAN0[0] - 0.7, SCAN0[0] - 0.2) : phase(time, SCAN[row - 1][0] - 0.5, SCAN[row - 1][0])
@@ -337,7 +337,7 @@
     setup,
     paint,
     caption,
-    alt: ({ L }) => L('자폐 진단군 48명을 섞은 채 대조군과 견주면 기준선을 넘는 자리가 없지만 특성 점수가 비슷한 사람끼리 3개 묶음으로 나누면 묶음마다 다른 자리가 기준선을 넘는 모의 과정', 'Simulation: when 48 people with an autism diagnosis are compared together, no site passes the threshold. Sorted into three groups by trait scores, each group shows a different site above it.'),
+    alt: ({ L }) => L('자폐 진단군 48명을 섞은 채 대조군과 비교하면 기준선을 넘는 자리가 없지만 특성 점수가 비슷한 사람끼리 3개 묶음으로 나누면 묶음마다 다른 자리가 기준선을 넘는 모의 과정', 'Simulation: when 48 people with an autism diagnosis are compared together, no site passes the threshold. Sorted into three groups by trait scores, each group shows a different site above it.'),
   })
 })()
 </script>

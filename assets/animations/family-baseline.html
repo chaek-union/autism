@@ -239,7 +239,7 @@
     paint,
     caption(time, { L }) {
       if (time < SAME - 0.2) return L('서로 다른 2가족을 떠올려 봅시다. 가족마다 구성원들의 사회적 특성 점수가 모여 있는 위치가 다릅니다. (설명을 위한 예시입니다.)', 'Picture two illustrative families. In each family, the members’ social trait scores cluster at a different level.')
-      if (time < MEAN[0] - 0.2) return L('자폐 진단을 받은 자녀 2명의 점수가 같다고 해 봅시다. 점수만 견주면 이 2명은 구별되지 않습니다.', 'The two children with an autism diagnosis have the same score. By score alone, they look the same.')
+      if (time < MEAN[0] - 0.2) return L('자폐 진단을 받은 자녀 2명의 점수가 같다고 해 봅시다. 점수만 비교하면 이 2명은 구별되지 않습니다.', 'The two children with an autism diagnosis have the same score. By score alone, they look the same.')
       if (time < RULE[0] - 0.2) return L('나머지 가족의 점수로 가족 평균을 냅니다. 이 자리가 그 가족의 기준이 됩니다.', 'The other family members’ scores give the family average. This becomes the baseline for that family.')
       if (time < ALIGN - 0.2) return L('자의 0을 가족 평균에 대고 자녀까지 잽니다. 2가족에 같은 자를 씁니다.', 'The zero of a ruler is set at the family average and the distance to the child is read. Both families use the same ruler.')
       if (time < ALIGN + 3) return L('2가족의 평균을 한 줄에 맞춥니다.', 'The two family averages are lined up.')

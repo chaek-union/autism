@@ -332,15 +332,15 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < GEN[1] - 0.2) return L('막대 1쌍은 한 사람이 가진 상동 염색체 2가닥을 나타낸다. 먼 조상의 청록색 염색체에 드문 변이 T가 하나 있었다고 해 보자.', 'Each pair of bars represents a person’s homologous chromosome pair. Suppose a distant ancestor carried one rare variant, T, on the teal chromosome.')
-      if (time < GEN[2] - 0.2) return L('부모의 염색체 2개를 오가며 이어 붙인 염색체 1개가 자녀에게 간다. 회색은 이 조상이 아닌 사람에게서 온 부분이다.', 'A parent’s two chromosomes are spliced into one chromosome for the child. Gray parts come from people other than this ancestor.')
-      if (time < GEN[3] - 0.2) return L('세대를 지날 때마다 다시 이어 붙으므로 조상의 조각은 짧아진다. T가 있어도 짝을 이루는 다른 카피가 있어 겉으로 드러나지 않는다.', 'The ancestral piece gets shorter with each generation. Everyone who carries T also has another working copy, so nothing shows.')
-      if (time < LETTER + 0.4) return L('아버지와 어머니에게 같은 조상의 조각이 남아 있었다. 이번에는 양쪽 모두에게서 그 조각이 아이에게 전해졌다.', 'The father and the mother both still had a piece from the same ancestor. This time, both pieces reached the child.')
-      if (time < FOUND) return L('아이의 염색체 2개를 자리마다 견준다. 서로 다른 사람에게서 온 곳에는 글자가 다른 자리(≠)가 섞여 있다.', 'Compare the child’s two chromosomes site by site. Where they came from different people, some letters differ (≠).')
-      if (time < BOTH) return L('같은 조상의 조각이 만난 곳에서는 모든 글자가 같다. 염색체 2개가 이렇게 길게 같은 곳을 동형접합 구간이라 한다.', 'Where two pieces from the same ancestor meet, every letter matches. A long stretch like this is a run of homozygosity.')
-      return L('조상에게 한쪽 카피에만 있던 변이 T가 여기서는 양쪽 카피에 모두 있다. 그래서 숨어 있던 열성 변이가 드러날 수 있다. (모의 자료)', 'The ancestor had T on only one copy. Here it is on both copies, so a hidden recessive variant can show its effect in this stretch. (Simulated data)')
+      if (time < GEN[1] - 0.2) return L('막대 1쌍은 한 사람이 가진 상동 염색체 2가닥을 나타냅니다. 한 조상의 청록색 염색체에 희귀변이 T가 하나 있었다고 해 봅시다.', 'Each pair of bars represents a person’s homologous chromosome pair. Suppose one ancestor carried one rare variant, T, on the teal chromosome.')
+      if (time < GEN[2] - 0.2) return L('부모의 염색체 2개를 오가며 이어 붙인 염색체 1개가 자녀에게 갑니다. 회색은 이 조상이 아닌 사람에게서 온 부분입니다.', 'A parent’s two chromosomes are spliced into one chromosome for the child. Gray parts come from people other than this ancestor.')
+      if (time < GEN[3] - 0.2) return L('세대를 지날 때마다 다시 이어 붙으므로 조상의 조각은 짧아집니다. T가 있어도 짝을 이루는 다른 카피가 있어 겉으로 드러나지 않습니다.', 'The ancestral piece gets shorter with each generation. Everyone who carries T also has another working copy, so nothing shows.')
+      if (time < LETTER + 0.4) return L('아버지와 어머니에게 같은 조상의 조각이 남아 있었습니다. 이번에는 양쪽 모두에게서 그 조각이 아이에게 전해졌습니다.', 'The father and the mother both still had a piece from the same ancestor. This time, both pieces reached the child.')
+      if (time < FOUND) return L('아이의 염색체 2개를 자리마다 비교합니다. 서로 다른 사람에게서 온 곳에는 글자가 다른 자리(≠)가 섞여 있습니다.', 'Compare the child’s two chromosomes site by site. Where they came from different people, some letters differ (≠).')
+      if (time < BOTH) return L('같은 조상의 조각이 만난 곳에서는 모든 글자가 같습니다. 염색체 2개가 이렇게 길게 같은 곳을 동형접합 구간이라 합니다.', 'Where two pieces from the same ancestor meet, every letter matches. A long stretch like this is a run of homozygosity.')
+      return L('조상에게 한쪽 카피에만 있던 변이 T가 여기서는 양쪽 카피에 모두 있습니다. 그래서 숨어 있던 열성 변이가 드러날 수 있습니다. (모의 자료)', 'The ancestor had T on only one copy. Here it is on both copies, so a hidden recessive variant can show its effect in this stretch. (Simulated data)')
     },
-    alt: ({ L }) => L('한 조상의 염색체 조각이 자녀 2명과 아버지, 어머니를 거치며 짧아지고 아이에게서 만난다. 아이의 염색체 2개는 그 구간에서 모든 글자가 같고 조상의 한쪽 카피에만 있던 변이 T가 양쪽 카피에 모두 있다.', 'Pieces of one ancestor’s chromosome pass through two children to the father and the mother, getting shorter, and meet in the child. In that stretch every letter of the child’s two copies matches, and the variant T, which the ancestor had on one copy, is on both.'),
+    alt: ({ L }) => L('한 조상의 염색체 조각이 자녀 2명과 아버지, 어머니를 거치며 짧아지고 아이에게서 만납니다. 아이의 염색체 2개는 그 구간에서 모든 글자가 같고 조상의 한쪽 카피에만 있던 변이 T가 양쪽 카피에 모두 있습니다.', 'Pieces of one ancestor’s chromosome pass through two children to the father and the mother, getting shorter, and meet in the child. In that stretch every letter of the child’s two copies matches, and the variant T, which the ancestor had on one copy, is on both.'),
   })
   window.check = () => ({ LEFT, RIGHT, signs: SITES.map((v) => (v.base[0] === v.base[1] ? '=' : '≠')).join(''), sites: SITES.map((v) => v.base.join('')).join(' ') })
   console.log(JSON.stringify(window.check()))

@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>작은 변이를 물려받은 가족과 신생변이가 생긴 가족</title>
+<title>작은 변이를 물려받은 가족과 신생 변이가 생긴 가족</title>
 </head>
 <body>
-<noscript><img src="two-family-paths.png" alt="작은 변이를 여럿 물려받은 자녀와 신생변이가 생긴 자녀, 그리고 2가족 부모의 자폐적 특성" style="width:100%"></noscript>
+<noscript><img src="two-family-paths.png" alt="작은 변이를 여럿 물려받은 자녀와 신생 변이가 생긴 자녀, 그리고 2가족 부모의 자폐적 특성" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
- * 3장. 연속 분포와 효과가 큰 신생변이의 공존.
+ * 3장. 연속 분포와 효과가 큰 신생 변이의 공존.
  *
  * 두 가족의 염색체 한 쌍을 그린다. 염색체의 줄 하나가 효과가 작은 유전변이 하나다. 변이를 셀 때마다
  * 그 사람이 특성의 축에서 한 걸음 나아간다. 첫 가족은 부모가 작은 변이를 조금 많이 가졌고 자녀가 우연히
  * 더 많이 물려받는다. 둘째 가족은 부모가 일반 인구의 가운데에 있고, 자녀에게 효과가 큰 변이가 새로 생긴다.
  *
  * 줄의 수와 걸음은 모의 데이터다. 자녀의 줄은 부모의 염색체를 이은 자리에서 그대로 온 것이고, 사람의
- * 자리는 줄의 수를 세어 정한다. 신생변이 하나는 작은 변이 9개의 효과로 두었다.
+ * 자리는 줄의 수를 세어 정한다. 신생 변이 하나는 작은 변이 9개의 효과로 두었다.
  */
 (() => {
   const { clamp, mix, phase, seeded, flash } = motion
@@ -29,7 +29,7 @@
   const BLUE = [92, 126, 178]
   const BODY = [[214, 224, 225], [184, 202, 205]] // 부모의 두 염색체. 자녀의 염색체가 이어 붙인 것임을 보여 준다
   const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
-  const NEW = 9 // 신생변이의 효과(작은 변이의 수로 나타낸 것)
+  const NEW = 9 // 신생 변이의 효과(작은 변이의 수로 나타낸 것)
   const LOW = 1
   const HIGH = 21
   const MEAN = 10
@@ -50,7 +50,7 @@
     { start: 0, dad: parent(3, 0.55, [4, 4], [2, 2]), mom: parent(5, 0.46, [5, 5], [2, 2]) },
     { start: 11.6, ...second() },
   ]
-  /** 둘째 가족. 신생변이의 자리에 부모의 작은 변이가 하나도 없는 경우를 찾는다. */
+  /** 둘째 가족. 신생 변이의 자리에 부모의 작은 변이가 하나도 없는 경우를 찾는다. */
   function second() {
     let best = { room: 0 }
     for (let seed = 1; seed < 400 && best.room < 0.062; seed++) {
@@ -184,7 +184,7 @@
     text(pen, X(MEAN), base + 16, L('일반 인구', 'General population'), dim, { size: 11.5, weight: 400, align: 'center' })
     if (come <= 0) return
 
-    text(pen, w / 2, narrow ? 19 : 25, n ? L('신생변이가 생긴 가족', 'A new variant appears') : L('작은 변이를 물려받은 가족', 'Small variants are inherited'), come, { size: 14, align: 'center' })
+    text(pen, w / 2, narrow ? 19 : 25, n ? L('신생 변이가 생긴 가족', 'A new variant appears') : L('작은 변이를 물려받은 가족', 'Small variants are inherited'), come, { size: 14, align: 'center' })
 
     // 부모와 자녀를 잇는 선
     const h = narrow ? 32 : 42
@@ -254,7 +254,7 @@
       text(pen, x + wide + 6, y + 15, L('유전변이 1개', 'effect variant'), a, { size: 11.5, weight: 400 })
     }
 
-    // 신생변이: 부모의 같은 자리에는 없고 자녀에게만 있다.
+    // 신생 변이: 부모의 같은 자리에는 없고 자녀에게만 있다.
     let jump = 0
     if (F.fresh) {
       const { k, v } = F.fresh
@@ -279,7 +279,7 @@
         pen.lineTo(tx - 3, y)
         pen.stroke()
         text(pen, tx, y + 1, L('효과가 큰', 'New variant with'), a, { size: 12, color: CORAL.map((c) => c * 0.86) })
-        text(pen, tx, y + 16, L('신생변이', 'a large effect'), a, { size: 12, color: CORAL.map((c) => c * 0.86) })
+        text(pen, tx, y + 16, L('신생 변이', 'a large effect'), a, { size: 12, color: CORAL.map((c) => c * 0.86) })
       }
       const look = phase(t, LOOK, LOOK + 0.6)
       if (look > 0) {
@@ -344,12 +344,12 @@
       if (time < PICK - 0.3) return L('누구나 효과가 아주 작은 유전변이를 여럿 가지고 있습니다. 이 가족의 부모는 일반 인구의 가운데보다 그런 변이를 조금 더 가졌고, 특성도 약간 더 보인다고 해 봅시다.', 'Everyone carries many variants of small effect. Suppose the parents in this family carry slightly more than average and show slightly more traits.')
       if (time < T2) return L('자녀는 부모의 변이 가운데 일부를 물려받습니다. 어느 조각이 올지는 우연으로 정해집니다. 이 자녀에게는 작은 변이가 많이 모였습니다.', 'A child inherits some of each parent’s variants. Which segments arrive is a matter of chance. Many small variants came together in this child.')
       if (time < T2 + FRESH - 0.3) return L('이번에는 또 다른 가족을 떠올려 봅시다. 이 부모는 일반 인구의 한가운데에 있고, 자녀가 물려받은 작은 변이도 보통 수준입니다.', 'Now picture a different family. Here the parents sit near the population average, and the child inherits an ordinary number of small variants.')
-      if (time < T2 + LOOK + 2.6) return L('그런데 이 자녀에게 부모에게는 없던 신생변이가 새로 생겼다고 해 봅시다. CHD8이나 SHANK3 같은 유전자에 생기면 변이 1개만으로도 영향이 매우 큽니다.', 'Suppose a de novo variant that neither parent carries arises in this child. In genes such as CHD8 or SHANK3, one such variant can have a very large effect.')
+      if (time < T2 + LOOK + 2.6) return L('그런데 이 자녀에게 부모에게는 없던 신생 변이가 새로 생겼다고 해 봅시다. CHD8이나 SHANK3 같은 유전자에 생기면 변이 1개만으로도 영향이 매우 큽니다.', 'Suppose a de novo variant that neither parent carries arises in this child. In genes such as CHD8 or SHANK3, one such variant can have a very large effect.')
       return L('자녀 2명은 비슷한 자리에 있지만 그 자리에 온 길은 다릅니다. 그래서 부모의 특성이 높은 가족도 있고 그렇지 않은 가족도 있습니다. 변이의 수와 자리는 모의 데이터입니다.', 'The two children stand at a similar place but came by different paths. That is why parents show more traits in some families and not in others. Variant numbers and positions are simulated.')
     },
     alt: ({ L }) =>
       L(
-        '2가족의 염색체와 자폐적 특성의 축을 나란히 보여 줍니다. 첫 가족은 부모가 작은 변이를 조금 많이 가졌고 자녀가 그 변이를 많이 물려받았습니다. 둘째 가족은 부모가 일반 인구의 가운데에 있고 자녀에게 효과가 큰 신생변이가 생겼습니다. 자녀 2명은 축에서 비슷한 자리에 있습니다.',
+        '2가족의 염색체와 자폐적 특성의 축을 나란히 보여 줍니다. 첫 가족은 부모가 작은 변이를 조금 많이 가졌고 자녀가 그 변이를 많이 물려받았습니다. 둘째 가족은 부모가 일반 인구의 가운데에 있고 자녀에게 효과가 큰 신생 변이가 생겼습니다. 자녀 2명은 축에서 비슷한 자리에 있습니다.',
         'Two families are shown side by side with their chromosomes and a trait axis. In the first, the parents carry slightly more small variants and the child inherits many of them. In the second, the parents are average and a new variant of large effect appears in the child. Both children end at a similar place on the axis.'
       ),
   })

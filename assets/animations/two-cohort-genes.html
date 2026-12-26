@@ -12,7 +12,7 @@
 /*
  * 19장. 자폐 우세 유전자와 발달 지연 우세 유전자 (Fu et al. 2022).
  *
- * 위쪽: 유전자마다 두 코호트에서 나온 신생변이의 수를 1만 명당으로 바꾸어 사람 그림으로 센다.
+ * 위쪽: 유전자마다 두 코호트에서 나온 신생 변이의 수를 1만 명당으로 바꾸어 사람 그림으로 센다.
  * 수는 논문의 Supplementary Table 15(단백질이 잘리는 변이와 영향이 큰 과오 변이)이고,
  * 참여자는 자폐 코호트 15,036명, 발달 지연 코호트 31,058명이다. 사람 그림의 수는 반올림한 값이다.
  *
@@ -35,7 +35,7 @@
   const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
 
   const PEOPLE = { asd: 15036, dd: 31058 }
-  // [유전자, 자폐 코호트의 신생변이, 발달 지연 코호트의 신생변이]
+  // [유전자, 자폐 코호트의 신생 변이, 발달 지연 코호트의 신생 변이]
   const GENES = [
     [['CHD8', 28, 22], ['ASH1L', 12, 10], ['ANK2', 6, 5]],
     [['ARID1B', 9, 132], ['ANKRD11', 4, 121], ['KMT2D', 0, 54]],
@@ -250,7 +250,7 @@
       })
       pen.restore()
     })
-    text(pen, 10, 22, L('유전자별 1만 명당 신생변이 수', narrow ? 'De novo variants per 10,000 people, by cohort' : 'De novo variants in each gene per 10,000 people, in two cohorts'), phase(time, 0.3, 0.9), { size: 13, weight: 600 })
+    text(pen, 10, 22, L('유전자별 1만 명당 신생 변이 수', narrow ? 'De novo variants per 10,000 people, by cohort' : 'De novo variants in each gene per 10,000 people, in two cohorts'), phase(time, 0.3, 0.9), { size: 13, weight: 600 })
   }
 
   function cortex(pen, time, view) {
@@ -452,7 +452,7 @@
   }
 
   function caption(time, { L }) {
-    if (time < COUNT[0] + 3.3) return L('1만 명당 신생변이 수를 비교해 봅시다. CHD8에서는 자폐 연구 쪽이 더 많습니다.', 'Compare de novo variant counts per 10,000 people. For CHD8, the rate is higher in the autism cohort.')
+    if (time < COUNT[0] + 3.3) return L('1만 명당 신생 변이 수를 비교해 봅시다. CHD8에서는 자폐 연구 쪽이 더 많습니다.', 'Compare de novo variant counts per 10,000 people. For CHD8, the rate is higher in the autism cohort.')
     if (time < GROUPED) return L('ARID1B에서는 발달 지연 연구 쪽이 훨씬 많습니다.', 'Variants in ARID1B are far more frequent in the developmental delay cohort. They lean the opposite way from CHD8.')
     if (time < CORTEX) return L('한쪽에 뚜렷이 치우친 유전자들만 두 묶음으로 나눕니다.', 'Genes that lean clearly to one side form two sets. Many other genes do not lean clearly either way.')
     if (time < DIVIDE[0]) return L('태아의 뇌에서 두 묶음의 RNA를 찾아봅시다. 전구세포에서 뉴런이 생깁니다.', 'When are the two sets used? Look inside the fetal brain. When a gene is on, strands of RNA appear in the cell. A progenitor is a cell that makes neurons.')
@@ -467,7 +467,7 @@
     setup,
     paint,
     caption,
-    alt: ({ L }) => L('신생변이가 자폐 코호트에 치우친 유전자와 발달 지연 코호트에 치우친 유전자를 나누고, 태아의 대뇌피질에서 앞의 묶음은 성숙하는 뉴런에, 뒤의 묶음은 이동하는 어린 뉴런에 RNA가 더 많음을 보이는 과정', 'Genes are split by whether their de novo variants lean toward an autism cohort or a developmental delay cohort. In the fetal cortex, RNA from the first set is more abundant in maturing neurons and RNA from the second in young migrating neurons.'),
+    alt: ({ L }) => L('신생 변이가 자폐 코호트에 치우친 유전자와 발달 지연 코호트에 치우친 유전자를 나누고, 태아의 대뇌피질에서 앞의 묶음은 성숙하는 뉴런에, 뒤의 묶음은 이동하는 어린 뉴런에 RNA가 더 많음을 보이는 과정', 'Genes are split by whether their de novo variants lean toward an autism cohort or a developmental delay cohort. In the fetal cortex, RNA from the first set is more abundant in maturing neurons and RNA from the second in young migrating neurons.'),
   })
 })()
 </script>

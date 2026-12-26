@@ -10,7 +10,7 @@
 
 이 면담 기록에는 자율성을 지켜 주려는 규칙이 오히려 필요한 도움을 막아 버리는 자율성 역설이라 부를 만한 구조적 모순이 두드러진다. 자폐를 가진 사람이 18세가 되어 법적 성인이 되면, 서비스 기관은 본인의 자율적 의사결정을 존중해야 한다. 이 원칙 자체는 정당하다. 그런데 현장에서 그 원칙이 가족을 논의에서 일괄 배제하는 방식으로 굳어질 때 심각한 공백이 생긴다. 복잡한 행정 절차와 전화 예약을 혼자 헤쳐 나가기 어려운 자폐 성인 앞에서 기관이 "성인이므로 본인과만 상담합니다"라며 문을 닫으면 자율성 존중은 순식간에 방치로 바뀐다. 실제로 앞선 면담에서 한 가족은 성인 아들이 집 밖으로 한 발짝도 나오지 못할 만큼 깊은 위기에 빠져 정신건강 팀에 도움을 청했지만 아들이 성인이라는 이유로 가족의 의뢰 접수를 거절당했다고 증언했다([Hamilton et al. 2024](https://doi.org/10.1371/journal.pone.0294232)). 당사자의 자기결정권은 본인이 원하고 지명한 사람과 함께 테이블에 앉아 필요한 지원을 받으며 결정할 수 있도록 보장하는 원칙이어야 한다.
 
-<iframe src="../assets/animations/support-at-the-table.html?v=2" title="17세에 부모가 함께한 상담, 18세에 본인과만 하는 상담, 18세에 본인이 지명한 사람과 함께하는 상담의 신청서와 예약" loading="lazy" style="display:block;width:100%;height:507px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/support-at-the-table.html?v=3" title="17세에 부모가 함께한 상담, 18세에 본인과만 하는 상담, 18세에 본인이 지명한 사람과 함께하는 상담의 신청서와 예약" loading="lazy" style="display:block;width:100%;height:507px;margin:1.5em 0 1em;border:0">
 
 ![17세에 부모가 함께한 상담, 18세에 본인과만 하는 상담, 18세에 본인이 지명한 사람과 함께하는 상담의 신청서와 예약](../assets/animations/support-at-the-table.png)
 
@@ -26,7 +26,7 @@
 
 그렇다면 가족들이 실제로 바라는 지원은 어떤 모습일까? 면담에서 가족들이 제안한 목록은 뜻밖에도 소박하고 구체적이었다([Hamilton et al. 2024](https://doi.org/10.1371/journal.pone.0294232)). 독립적으로 살아가는 자폐 성인 역할 모델, 어려운 회의나 행정 절차에 동석해 당사자의 뜻을 대변하고 권리를 지켜 주도록 당사자가 직접 지정한 지명된 옹호자(nominated advocate), 전담 케이스 매니저, 자폐를 이해하는 전문 인력, 지역 활동 안내 목록, 평일 낮은 물론 저녁과 주말에도 열려 있는 서비스, 그리고 돌봄을 맡은 가족 자신을 위한 상담과 위기 전화선이다. 특히 많은 기관이 몇 회기나 몇 개월로 이용 기한을 딱 잘라 두어 상태가 다시 나빠질 때마다 처음부터 서류를 내고 대기 명단에 올라야 하는 경직성이 큰 고통으로 꼽혔다. 평온한 시기에는 느슨하게 연결만 유지하다가 도움이 필요해지면 지체 없이 다시 들어가 지원을 받고 안정되면 물러날 수 있는 유연한 체계가 있다면 그 소모전을 크게 줄일 수 있다. 이 목록이 가리키는 방향은 분명하다. 가족이 절실히 필요로 하는 것은 일상의 바닥을 꾸준히 받쳐 주는 저강도의 지속적인 지원이다.
 
-<iframe src="../assets/animations/in-and-out-support.html?v=2" title="횟수가 정해진 서비스와 필요할 때 드나드는 서비스에서 같은 사람이 18개월 동안 지원을 받은 때" loading="lazy" style="display:block;width:100%;height:483px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/in-and-out-support.html?v=3" title="횟수가 정해진 서비스와 필요할 때 드나드는 서비스에서 같은 사람이 18개월 동안 지원을 받은 때" loading="lazy" style="display:block;width:100%;height:483px;margin:1.5em 0 1em;border:0">
 
 ![횟수가 정해진 서비스와 필요할 때 드나드는 서비스에서 같은 사람이 18개월 동안 지원을 받은 때](../assets/animations/in-and-out-support.png)
 

@@ -12,7 +12,7 @@
 /*
  * 15장. 3차원 크로마틴과 비코딩 변이.
  *
- * 인핸서에서 신생변이를 하나 찾았다. 펼친 지도에서는 유전자 A가 가장 가깝지만, 세포핵 안에서 DNA가
+ * 인핸서에서 신생 변이를 하나 찾았다. 펼친 지도에서는 유전자 A가 가장 가깝지만, 세포핵 안에서 DNA가
  * 고리를 이루면 인핸서는 유전자 B의 프로모터에 닿는다. 접촉을 지도에 옮기면 변이가 영향을 줄 수 있는
  * 후보가 B로 바뀐다. 실의 길이는 접히는 동안 변하지 않는다(방향각만 바꾸어 적분한다).
  *
@@ -270,7 +270,7 @@
     text(pen, narrow ? 175 : x + w / 2, y - 12, view.L('인핸서의 서열', 'Sequence of the enhancer'), g, { size: 13 })
     const said = phase(time, FLIP + 0.6, FLIP + 1.1) * g
     const lx = x + (narrow ? 11 : 20) + step * (SPOT + 0.5)
-    text(pen, lx, y + h + 18, view.L('신생변이: A가 G로', 'De novo variant: A to G'), said, { size: 13, color: [140, 94, 0] })
+    text(pen, lx, y + h + 18, view.L('신생 변이: A가 G로', 'De novo variant: A to G'), said, { size: 13, color: [140, 94, 0] })
   }
 
   /* 펼친 지도 */
@@ -444,15 +444,15 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < ASK - 0.4) return L('유전자 바깥의 인핸서에서 부모에게 없던 글자 하나를 찾았다고 해 보자. 인핸서는 멀리서 유전자의 작동을 키워 주는 원격 조절 스위치다.', 'Suppose a new single-letter variant turns up outside any gene, inside an enhancer (a remote switch that boosts a gene’s activity).')
-      if (time < FOLD[0]) return L('이 변이는 어느 유전자에 영향을 줄까? 펼친 지도에서는 유전자 A가 가장 가깝지만, 가까운 유전자라고 단정할 수 없다.', 'Which gene could this variant affect? Gene A is the nearest on the unfolded map, but the nearest gene is not always the one.')
-      if (time < FOLD[1] + 0.3) return L('세포핵 안에서 DNA는 접히고 고리를 만든다. 멀리 있던 인핸서와 유전자 B의 프로모터가 가까워진다.', 'Inside the nucleus DNA folds and forms loops. The distant enhancer and the promoter of gene B come close.')
-      if (time < ARC[0] - 0.2) return L('두 곳이 맞닿으면 유전자 B가 활발히 읽혀 RNA가 만들어진다. 유전자 A는 고리에 놓인 채 지나친다.', 'Once the two touch, gene B is read actively and RNA is made. Gene A is passed over, out on the loop.')
-      return L('세포핵 안에서 DNA가 서로 맞닿은 곳을 재는 기법이 Hi-C다. 접촉을 지도에 옮기면 유전자 B가 후보로 드러나며, 실제 영향은 실험으로 확인해야 한다.', 'Hi-C maps which parts of DNA physically touch inside the nucleus. Plotting that contact points to gene B as the candidate, though experiments must confirm its effect.')
+      if (time < ASK - 0.4) return L('유전자 바깥의 인핸서에서 부모에게 없던 글자 하나를 찾았다고 해 봅시다. 인핸서는 멀리서 유전자의 작동을 키워 주는 원격 조절 스위치입니다.', 'Suppose a new single-letter variant turns up outside any gene, inside an enhancer (a remote switch that boosts a gene’s activity).')
+      if (time < FOLD[0]) return L('이 변이는 어느 유전자에 영향을 줄까요? 펼친 지도에서는 유전자 A가 가장 가깝지만, 가까운 유전자라고 단정할 수 없습니다.', 'Which gene could this variant affect? Gene A is the nearest on the unfolded map, but the nearest gene is not always the one.')
+      if (time < FOLD[1] + 0.3) return L('세포핵 안에서 DNA는 접히고 고리를 만듭니다. 멀리 있던 인핸서와 유전자 B의 프로모터가 가까워집니다.', 'Inside the nucleus DNA folds and forms loops. The distant enhancer and the promoter of gene B come close.')
+      if (time < ARC[0] - 0.2) return L('두 곳이 맞닿으면 유전자 B가 활발히 읽혀 RNA가 만들어집니다. 유전자 A는 고리에 놓인 채 지나칩니다.', 'Once the two touch, gene B is read actively and RNA is made. Gene A is passed over, out on the loop.')
+      return L('세포핵 안에서 DNA가 서로 맞닿은 곳을 재는 기법이 Hi-C입니다. 접촉을 지도에 옮기면 유전자 B가 후보로 드러나며, 실제 영향은 실험으로 확인해야 합니다.', 'Hi-C maps which parts of DNA physically touch inside the nucleus. Plotting that contact points to gene B as the candidate, though experiments must confirm its effect.')
     },
     alt: ({ L }) =>
       L(
-        '인핸서에서 신생변이 하나를 찾는다. 펼친 지도에서는 유전자 A가 가깝지만, DNA가 고리를 이루자 인핸서가 멀리 있던 유전자 B의 프로모터에 닿고 유전자 B에서 RNA가 만들어진다. 이 접촉을 지도에 옮기면 유전자 B가 후보로 나온다.',
+        '인핸서에서 신생 변이 하나를 찾습니다. 펼친 지도에서는 유전자 A가 가깝지만, DNA가 고리를 이루자 인핸서가 멀리 있던 유전자 B의 프로모터에 닿고 유전자 B에서 RNA가 만들어집니다. 이 접촉을 지도에 옮기면 유전자 B가 후보로 나옵니다.',
         'A de novo variant is found in an enhancer. Gene A is nearest on the unfolded map, but when the DNA forms a loop the enhancer touches the promoter of the distant gene B, and RNA is made from gene B. Placed on the map, the contact points to gene B as the candidate.'
       ),
   })

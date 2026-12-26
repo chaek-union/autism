@@ -6,15 +6,15 @@
 <title>진단 수율 14.1%의 뜻</title>
 </head>
 <body>
-<noscript><img src="diagnostic-yield.png" alt="100명 중 약 14명에게서 원인으로 지목할 변이가 나오고, 나머지에게도 일반 변이 수천 개가 작용한다" style="width:100%"></noscript>
+<noscript><img src="diagnostic-yield.png" alt="100명 중 약 14명에게서 자폐와 연관된 희귀변이가 나오고, 나머지에게도 흔한 유전변이 수천 개가 작용합니다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
  * 14장 MSSNG 절. 진단 수율 14.1%(Trost et al. 2022)를 100명으로 센다.
  *
- * 자폐 진단을 받은 100명의 유전체를 차례로 읽는다. 원인으로 지목할 변이가 나온 약 14명과 나오지 않은
+ * 자폐 진단을 받은 100명의 유전체를 차례로 읽는다. 자폐와 연관된 희귀변이가 나온 약 14명과 나오지 않은
  * 약 86명이 두 무리로 나뉜다. 두 무리에서 한 사람씩 골라 염색체를 펼치면, 한 사람에게는 효과가 큰 변이가
- * 하나 있고, 두 사람 모두에게 효과가 작은 일반 변이가 수천 개 흩어져 있다. 지목할 변이가 없다는 말이
+ * 하나 있고, 두 사람 모두에게 효과가 작은 흔한 유전변이가 수천 개 흩어져 있다. 연관된 변이가 없다는 말이
  * 유전적 요인이 없다는 뜻이 아님을 보인다.
  *
  * 염색체의 길이와 동원체 자리는 GRCh38이다. 누가 14명인지, 변이가 어디 있는지는 설명을 위한 예시다.
@@ -45,7 +45,7 @@
   const RAIN = [19.4, 25]
   const END = 28.5
 
-  // 지목할 변이가 나온 사람. 한곳에 몰리지 않게 고른 예시다
+  // 연관된 변이가 나온 사람. 한곳에 몰리지 않게 고른 예시다
   const picked = (() => {
     const random = seeded(29)
     const set = new Set()
@@ -53,7 +53,7 @@
     for (let i = 0; set.size < FOUND; i++) set.add((i * 37) % TOTAL)
     return [...set].sort((a, b) => a - b)
   })()
-  /** 염색체 위에 흩어진 일반 변이. 두 사람의 자리가 다르다 */
+  /** 염색체 위에 흩어진 흔한 유전변이. 두 사람의 자리가 다르다 */
   const scatter = (seed) => {
     const random = seeded(seed)
     return Array.from({ length: DOTS }, () => {
@@ -152,7 +152,7 @@
       const y = P.y0 + P.rows * P.step[1] + (n ? 10 : 24)
       if (time > READ[0]) {
         person(pen, P.x0 + 1, y - 8, 0.72, rgba(CORAL, 1))
-        label(pen, L(`원인으로 지목할 변이가 나온 사람 ${got}명`, `A variant that can be named as a cause: ${got}`), P.x0 + 14, y + 2, n ? 12.5 : 14, 600, rgba(INK, 1))
+        label(pen, L(`자폐와 연관된 희귀변이가 나온 사람 ${got}명`, `With an autism-associated rare variant: ${got}`), P.x0 + 14, y + 2, n ? 12.5 : 14, 600, rgba(INK, 1))
       }
       pen.restore()
     }
@@ -161,8 +161,8 @@
     pen.save()
     pen.globalAlpha = after
     const names = [
-      [L('약 14명', 'About 14'), L('원인으로 지목할 변이가 나왔다', 'a variant named as a cause')],
-      [L('약 86명', 'About 86'), L('지목할 변이가 나오지 않았다', 'no single variant to name')],
+      [L('약 14명', 'About 14'), L('연관된 희귀변이가 나왔습니다', 'with an associated rare variant')],
+      [L('약 86명', 'About 86'), L('연관된 변이가 나오지 않았습니다', 'no associated variant found')],
     ]
     names.forEach(([count, text], g) => {
       const x = P.half.x[g] + 3
@@ -220,7 +220,7 @@
       pen.stroke()
       pen.restore()
     })
-    // 일반 변이
+    // 흔한 유전변이
     pen.fillStyle = rgba(DOT, 0.95)
     for (const d of SMALL[g]) {
       const at = mix(RAIN[0], RAIN[1] - 0.4, d.at)
@@ -252,8 +252,8 @@
     const n = P.n
     const rows = [
       [0, BIG + 0.3, CORAL, L('효과가 큰 변이 1개', 'one variant with a large effect')],
-      [0, RAIN[0] + 0.4, DOT, L('효과가 작은 일반 변이 수천 개', 'thousands of common variants, small effects')],
-      [1, RAIN[0] + 0.4, DOT, L('효과가 작은 일반 변이 수천 개', 'thousands of common variants, small effects')],
+      [0, RAIN[0] + 0.4, DOT, L('효과가 작은 흔한 유전변이 수천 개', 'thousands of common variants, small effects')],
+      [1, RAIN[0] + 0.4, DOT, L('효과가 작은 흔한 유전변이 수천 개', 'thousands of common variants, small effects')],
     ]
     rows.forEach(([g, at, color, text], i) => {
       const a = phase(time, at, at + 0.5)
@@ -287,11 +287,11 @@
   }
 
   function caption(time, { L }) {
-    if (time < SPLIT[0] - 0.2) return L('자폐 진단을 받은 100명의 유전체를 한 사람씩 처음부터 끝까지 읽어 본다고 해 보자. 원인으로 지목할 수 있는 변이가 나오는 사람은 약 14명이다.', 'Imagine reading the entire genome of 100 people with an autism diagnosis, one by one. In about 14 of them, a variant turns up that can be named as a cause.')
-    if (time < OPEN[0]) return L('이 비율을 진단 수율이라고 한다. 연구에서 나온 값은 14.1%였다(Trost et al. 2022).', 'This share is called the diagnostic yield. The study measured 14.1% (Trost et al. 2022).')
-    if (time < RAIN[0] - 0.3) return L('이제 2개 무리에서 1명씩 골라 염색체를 펼쳐 보자. 왼쪽 사람에게는 효과가 커서 하나만으로도 원인으로 지목할 수 있는 변이가 있다.', 'Now open the chromosomes of one person from each group. The first person carries a single variant with an effect large enough to point to on its own.')
-    if (time < RAIN[1]) return L('2명 모두에게 일반 변이 수천 개가 흩어져 있다. 하나하나의 효과는 작지만 모두 더해져 작용한다. 점 하나가 변이 하나이고 자리는 예시다.', 'Both people carry thousands of common variants. Each has a small effect, and the effects add up. One dot is one variant, at an example position.')
-    return L('지목할 변이가 나오지 않았다는 말은 유전적 요인이 없다는 뜻이 아니다. 수천 개의 작은 효과와 아직 해석하지 못한 변이가 남아 있다.', 'Finding no single variant to name does not mean that genetics plays no part. Thousands of small effects remain, along with variants not yet understood.')
+    if (time < SPLIT[0] - 0.2) return L('자폐 진단을 받은 100명의 유전체를 한 사람씩 처음부터 끝까지 읽어 본다고 해 봅시다. 자폐와 연관된 희귀변이가 나오는 사람은 약 14명입니다.', 'Imagine reading the entire genome of 100 people with an autism diagnosis, one by one. In about 14 of them, a rare variant associated with autism turns up.')
+    if (time < OPEN[0]) return L('이 비율을 진단 수율이라고 합니다. 연구에서 나온 값은 14.1%였습니다(Trost et al. 2022).', 'This share is called the diagnostic yield. The study measured 14.1% (Trost et al. 2022).')
+    if (time < RAIN[0] - 0.3) return L('이제 2개 무리에서 1명씩 골라 염색체를 펼쳐 봅시다. 왼쪽 사람에게는 자폐가 나타나는 데 크게 기여했을 희귀변이가 하나 있습니다.', 'Now open the chromosomes of one person from each group. The first person carries one rare variant that probably contributed strongly to autism.')
+    if (time < RAIN[1]) return L('2명 모두에게 흔한 유전변이 수천 개가 흩어져 있습니다. 하나하나의 효과는 작지만 모두 더해져 작용합니다. 점 하나가 변이 하나이고 자리는 예시입니다.', 'Both people carry thousands of common variants. Each has a small effect, and the effects add up. One dot is one variant, at an example position.')
+    return L('연관된 변이가 나오지 않았다는 말은 유전적 요인이 없다는 뜻이 아닙니다. 수천 개의 작은 효과와 아직 해석하지 못한 변이가 남아 있습니다.', 'Finding no associated variant does not mean that genetics plays no part. Thousands of small effects remain, along with variants not yet understood.')
   }
 
   conceptAnimation({
@@ -300,7 +300,7 @@
     setup,
     paint,
     caption: (time, view) => caption(time, view).replace(view.narrow ? '왼쪽 사람' : '\u0000', '위쪽 사람'),
-    alt: ({ L }) => L('자폐 진단을 받은 100명의 유전체를 읽는 애니메이션. 약 14명에게서 원인으로 지목할 변이가 나온다. 2개 무리에서 1명씩을 펼치면 2명 모두에게 효과가 작은 일반 변이 수천 개가 흩어져 있다.', 'Animation of reading the genomes of 100 people with an autism diagnosis. In about 14, a variant can be named as a cause. One person from each group is opened up, and both carry thousands of common variants with small effects.'),
+    alt: ({ L }) => L('자폐 진단을 받은 100명의 유전체를 읽는 애니메이션. 약 14명에게서 자폐와 연관된 희귀변이가 나옵니다. 2개 무리에서 1명씩을 펼치면 2명 모두에게 효과가 작은 흔한 유전변이 수천 개가 흩어져 있습니다.', 'Animation of reading the genomes of 100 people with an autism diagnosis. In about 14, a rare variant associated with autism is found. One person from each group is opened up, and both carry thousands of common variants with small effects.'),
   })
 })()
 </script>

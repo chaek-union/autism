@@ -8,7 +8,7 @@
 
 특정 단백질이 광활한 DNA 사슬 위의 어느 지점에 붙어 있는지 알아내려면 정밀한 낚시 기술이 필요하다. 연구진은 인간 태아 뇌(임신 23주)와 마우스 배아 뇌에서 ChIP-seq(chromatin immunoprecipitation sequencing)라는 기법을 사용해 다섯 전사 조절 인자 각각의 결합 지도를 그렸다([Fazel Darbandi et al. 2024](https://doi.org/10.1016/j.celrep.2024.114329)). ChIP-seq는 크로마틴에서 특정 단백질과 DNA를 함께 건져 내어(면역침강) 서열을 읽는다(시퀀싱)는 뜻이다. 원리는 자석 낚시와 지도 대조의 결합으로 이해하면 쉽다. 먼저 세포 속 DNA를 잘게 자른 뒤, 원래 면역 체계가 특정 표적에만 자석처럼 정확히 달라붙도록 만드는 단백질인 항체를 넣어 찾고 싶은 전사 조절 인자가 붙어 있는 DNA 조각만 골라 건져 낸다. 이어 건져 낸 DNA 조각들의 염기 서열을 시퀀싱으로 읽어 인간 유전체 지도 위에 되돌려 놓으면 단백질이 실제로 결합해 있던 위치마다 조각들이 탑처럼 쌓이며 뚜렷한 봉우리를 이룬다.
 
-<iframe src="../assets/animations/chip-seq-peaks.html?v=2" title="항체로 건진 DNA 조각이 TBR1의 결합 봉우리가 되는 과정" loading="lazy" style="display:block;width:100%;height:548px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/chip-seq-peaks.html?v=3" title="항체로 건진 DNA 조각이 TBR1의 결합 봉우리가 되는 과정" loading="lazy" style="display:block;width:100%;height:548px;margin:1.5em 0 1em;border:0">
 
 ![항체로 건진 DNA 조각이 TBR1의 결합 봉우리가 되는 과정](../assets/animations/chip-seq-peaks.png)
 
@@ -28,7 +28,7 @@ TBR1이라는 전사 조절 인자가 DNA의 어느 자리에 붙어 있는지 C
 
 이 지도가 들려주는 생물학적 이야기는 명확하다. ARID1B에 변이를 지닌 사람, FOXP1에 변이를 지닌 사람, TBR1에 변이를 지닌 사람은 유전체에서 달라진 유전자 이름이 서로 다르다. 하지만 이 유전자들이 만들어 내는 단백질들은 태아 뇌의 세포핵 안에서 똑같은 프로모터 주소에 모여, 상류 스위치가 눌릴 때 지시를 받아 발현량이 달라지는 아래쪽 유전자 곧 같은 하류 유전자들을 공동으로 조율하고 있다. 다섯 명의 현장 감독관이 한 건물의 같은 전력 설비를 함께 관리하는 상황을 떠올려 보자. 어느 감독관이 자리를 비우든 결국 같은 설비의 가동 방식이 달라진다. 연구진은 이 해석을 살아 있는 세포에서 직접 시험했다([Fazel Darbandi et al. 2024](https://doi.org/10.1016/j.celrep.2024.114329)). 갓 태어난 마우스의 대뇌 피질 세포를 실험실 접시에서 영양액을 주며 배양한 뒤 유전자 염기 서열을 잘라내지 않고 발현 스위치만 눌러 양을 낮추는 CRISPRi(CRISPR interference) 기술로 ARID1B와 TBR1의 발현을 각각 억제해 보았다. 그 결과 ARID1B를 낮추었을 때와 TBR1을 낮추었을 때 변화하는 하류 유전자들의 방향이 서로 닮아 있었고 그 변화의 방향은 자폐 진단군의 사후 뇌 조직에서 관찰되는 전사체 변화와도 비슷한 흐름을 보였다. 자폐 진단군의 뇌에서 발현이 줄어드는 유전자 묶음에는 실험에서 발현이 줄어든 유전자가 많이 들어 있었고 발현이 늘어나는 묶음에는 늘어난 유전자가 많이 포함되었다. 다만 배양 실험에서 뉴런의 비율이 줄고 성상세포의 비율이 늘어났기 때문에 관찰된 발현 변화의 상당 부분은 세포 안의 조절 변화와 함께 세포 구성 비율이 달라진 결과일 수도 있다. 연구진이 남긴 이 단서까지 함께 읽을 때 결합 지도와 기능 실험이 서로를 보완하며 수렴을 뒷받침한다는 결론이 한층 단단해진다.
 
-<iframe src="../assets/animations/two-knockdowns.html?v=2" title="ARID1B와 TBR1을 따로 억제해도 같은 하류 유전자들의 RNA가 비슷한 방향으로 바뀌는 과정" loading="lazy" style="display:block;width:100%;height:579px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/two-knockdowns.html?v=3" title="ARID1B와 TBR1을 따로 억제해도 같은 하류 유전자들의 RNA가 비슷한 방향으로 바뀌는 과정" loading="lazy" style="display:block;width:100%;height:579px;margin:1.5em 0 1em;border:0">
 
 ![ARID1B와 TBR1을 따로 억제해도 같은 하류 유전자들의 RNA가 비슷한 방향으로 바뀌는 과정](../assets/animations/two-knockdowns.png)
 
