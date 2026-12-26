@@ -363,12 +363,12 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < LINE[0]) return L('뇌 조직 시료마다 각 유전자가 만든 전령 분자(mRNA)를 세어 보자. mRNA가 많을수록 그 유전자가 활발히 켜져(발현되어) 있다는 뜻이다.', 'Let us count each gene’s messenger RNA (mRNA) across brain tissue samples. More mRNA means the gene is more actively expressed.')
-      if (time < THIRD - 0.4) return L('유전자 A가 높은 시료에서는 B도 높고, A가 낮은 시료에서는 B도 낮다. 이렇게 박자를 맞추어 함께 오르내리는 것을 공발현이라고 한다.', 'Where gene A is high, B is high too; where A is low, so is B. Moving up and down together like this is called co-expression.')
-      if (time < SHRINK) return L('유전자 C는 A와 다른 시료에서 높다. 노란 칸은 유전자 2개가 어긋난 정도다.', 'Gene C is high in different samples from A. The yellow bars show how far apart the two genes are.')
-      if (time < GROUP) return L('유전자 18개를 2개씩 모두 비교해 함께 오르내리는 정도를 쌍마다 계산한다.', 'All 18 genes are compared two at a time, and how closely each pair moves together is calculated.')
-      if (time < NAMED) return L('오르내림이 닮은 유전자끼리 한 묶음이 된다. 이 묶음이 모듈이다.', 'Genes that rise and fall alike gather into one group. This group is a module.')
-      return L('기능을 모른 채 오르내림만 보고 묶었는데, 묶고 나서 기능을 찾아보면 한 모듈에 비슷한 일을 하는 유전자가 많다.', 'The genes were grouped only by how they rise and fall. Looking up their functions afterwards shows that a module often holds genes with similar roles.')
+      if (time < LINE[0]) return L('시료 12개에서 유전자마다 전령 RNA(mRNA)를 세어 봅시다. 모의 자료입니다.', 'Let us count messenger RNA (mRNA) for each gene in 12 simulated tissue samples.')
+      if (time < THIRD - 0.4) return L('A와 B의 발현이 함께 오르내립니다. 두 유전자가 공발현합니다.', 'A and B tend to rise and fall together across samples. This is called co-expression.')
+      if (time < SHRINK) return L('A와 C의 mRNA 양이 얼마나 다른지 노란 칸으로 표시했습니다.', 'The yellow bars show the difference in mRNA levels between A and C in each sample.')
+      if (time < GROUP) return L('유전자 18개를 둘씩 짝지어 얼마나 비슷하게 오르내리는지 계산합니다.', 'All 18 genes are compared two at a time, and how closely each pair moves together is calculated.')
+      if (time < NAMED) return L('비슷하게 오르내리는 유전자끼리 묶습니다. 한 묶음이 모듈입니다.', 'Genes that rise and fall alike gather into one group. This group is a module.')
+      return L('묶은 뒤에야 각 모듈에 어떤 일을 하는 유전자가 많은지 살펴봅니다.', 'The genes were grouped only by how they rise and fall. Looking up their functions afterwards shows that a module often holds genes with similar roles.')
     },
     alt: ({ L }) =>
       L(
