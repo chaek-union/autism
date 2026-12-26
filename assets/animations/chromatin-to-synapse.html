@@ -669,18 +669,18 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < IN[1] - 0.4) return L('뉴런 하나를 크게 들여다보자. 세포핵 안에 DNA가 들어 있고, 뻗어 나온 돌기가 다른 뉴런과 만나 신호를 주고받는 곳이 시냅스다.', 'Let us zoom inside one neuron. Its nucleus holds DNA, and the synapse is where a branch meets another neuron to pass signals.')
-      if (time < PUSH[0] - 1) return L('유전자가 실패 모양의 히스톤 단백질에 단단히 감겨 있으면, 유전자를 켜는 전사 조절 인자가 다가가도 붙지 못한다. 그러면 이 유전자는 읽히지 않는다.', 'While DNA stays tightly wound around spool-like histone proteins, a gene-activating transcription factor cannot attach, so the gene stays unread.')
-      if (time < BIND[0] - 0.1) return L('크로마틴 리모델러가 히스톤을 밀어 유전자를 드러낸다. CHD8 유전자가 이런 단백질을 만든다.', 'A chromatin remodeler pushes the histones aside and exposes the gene. The CHD8 gene makes such a protein.')
-      if (time < OUT[0]) return L('드러난 자리에 전사 조절 인자가 붙으면 유전자가 읽히고 RNA가 만들어진다. TBR1 유전자가 이런 인자를 만든다.', 'Once a transcription factor attaches to the exposed site, the gene is read and RNA is made. The TBR1 gene makes such a factor.')
-      if (time < ALONG[0]) return L('RNA는 핵 밖으로 나온다. 리보솜이 RNA를 따라가며 시냅스에서 쓸 단백질을 만든다.', 'The RNA leaves the nucleus. Ribosomes move along it and make a protein for the synapse.')
-      if (time < SIGNAL) return L('단백질은 돌기를 따라 시냅스로 가서 수용체를 붙드는 뼈대가 된다. SHANK3 유전자가 이런 단백질을 만든다.', 'The protein travels along the branch to the synapse and joins the scaffold that holds receptors. The SHANK3 gene makes such a protein.')
-      if (time < BACK[0]) return L('다른 뉴런이 보낸 신호를 수용체가 받아 세포 안으로 전한다.', 'The receptors catch the signal from the other neuron and pass it into the cell.')
-      return L('3개 경로는 한 세포 안에서 이어진다. 크로마틴이 열리고 유전자가 읽히며 그 단백질이 시냅스에서 일한다.', 'The three pathways connect inside one cell. Chromatin opens, the gene is read, and its protein works at the synapse.')
+      if (time < IN[1] - 0.4) return L('뉴런 하나를 들여다봅시다. 핵에 DNA가 있고, 돌기가 다른 뉴런과 신호를 주고받는 곳에 시냅스가 있습니다.', 'Let us zoom inside one neuron. Its nucleus holds DNA, and the synapse is where a branch meets another neuron to pass signals.')
+      if (time < PUSH[0] - 1) return L('여기서는 히스톤에 DNA가 감겨 있어 파란 전사 조절 인자가 붙을 자리가 가려져 있습니다.', 'Here the DNA wraps around histones, hiding the site where the blue transcription factor would bind.')
+      if (time < BIND[0] - 0.1) return L('보라색 리모델러가 히스톤을 밀어 자리를 드러냅니다. CHD8이 이런 단백질을 만듭니다.', 'A chromatin remodeler pushes the histones aside and exposes the gene. The CHD8 gene makes such a protein.')
+      if (time < OUT[0]) return L('파란 인자가 붙고 유전자에서 RNA가 만들어집니다. TBR1이 이런 인자를 만듭니다.', 'Once a transcription factor attaches to the exposed site, the gene is read and RNA is made. The TBR1 gene makes such a factor.')
+      if (time < ALONG[0]) return L('핵을 빠져나온 RNA를 리보솜이 읽으면서 시냅스에서 쓸 단백질을 만듭니다.', 'The RNA leaves the nucleus. Ribosomes move along it and make a protein for the synapse.')
+      if (time < SIGNAL) return L('단백질이 돌기를 따라가 수용체 아래 뼈대에 합류합니다. SHANK3가 이런 단백질을 만듭니다.', 'The protein travels along the branch to the synapse and joins the scaffold that holds receptors. The SHANK3 gene makes such a protein.')
+      if (time < BACK[0]) return L('수용체가 다른 뉴런에서 건너온 신호를 받아 세포 안으로 전합니다.', 'The receptors catch the signal from the other neuron and pass it into the cell.')
+      return L('핵에서 유전자가 드러나고 RNA가 만들어집니다. 그 RNA를 읽어 만든 단백질은 시냅스에서 일합니다.', 'The three pathways connect inside one cell. Chromatin opens, the gene is read, and its protein works at the synapse.')
     },
     alt: ({ L }) =>
       L(
-        '뉴런 하나의 핵에서 크로마틴 리모델러가 히스톤을 밀어 유전자를 드러내고, 전사 조절 인자가 붙어 RNA가 만들어진다. RNA는 핵 밖으로 나와 단백질을 만들고, 단백질은 돌기를 따라 시냅스로 가서 수용체 아래에 놓인다.',
+        '뉴런의 핵 안에서 리모델러가 히스톤을 밀어낸 자리에 전사 조절 인자가 붙고 RNA가 만들어집니다. 핵 밖에서 리보솜이 이 RNA를 읽어 만든 단백질이 돌기를 따라가 시냅스의 수용체 아래에 놓입니다.',
         'In the nucleus of one neuron a chromatin remodeler pushes histones aside and exposes a gene, a transcription factor attaches, and RNA is made. The RNA leaves the nucleus and yields protein, which travels along a branch to the synapse and settles under the receptors.'
       ),
   })

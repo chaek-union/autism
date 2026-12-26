@@ -490,15 +490,15 @@ const tag = 0.42 * phase(time, 1.9, 2.4) + 0.58 * phase(time, 1.9, 2.4) * Math.m
     setup,
     paint,
     caption(time, { L }) {
-      if (time < START[1] - 0.4) return L('뉴런 4개에 똑같은 시냅스 유전자 카피를 2개씩 놓고 비교해 보자. 변이가 없으면 카피 2개 모두 열리고 읽혀 시냅스 단백질을 만든다.', 'Let us compare four neurons, each shown with two gene copies of the same synaptic gene. Without a variant, both copies open, get read, and produce synaptic protein.')
-      if (time < START[2] - 0.4) return L('크로마틴 유전자에 변이가 있으면 리모델러가 적게 만들어진다. 여기서는 유전자 카피 1개가 열리지 않아 단백질이 적어진다.', 'A variant in a chromatin gene leaves fewer remodelers. Here one gene copy stays closed and less protein is made.')
-      if (time < START[3] - 0.4) return L('전사 조절 유전자에 변이가 있으면 카피 2개가 다 열려도 붙을 인자가 적다. 역시 단백질이 적어진다.', 'A variant in a transcription factor gene leaves fewer factors, even though both copies are open. Less protein is made again.')
-      if (time < TOGETHER - 0.2) return L('시냅스 유전자에 변이가 있으면 카피 2개가 다 읽혀도 한쪽 RNA에서는 단백질이 끝까지 만들어지지 않는다.', 'With a variant in the synaptic gene itself, both copies are read, but one RNA does not yield a complete protein.')
-      return L('변이가 있는 유전자와 달라진 단계는 저마다 다르다. 그래도 변화는 같은 곳, 시냅스에서 나타날 수 있다.', 'The genes with the variant differ, and so do the steps that change. Yet the change can appear in the same place, the synapse.')
+      if (time < START[1] - 0.4) return L('뉴런 4개를 비교해 봅시다. 맨 위에서는 두 카피에서 단백질이 만들어져 여덟 자리가 찬다고 합시다.', 'Compare four neurons with two copies of the same synaptic gene. In this example, both copies in the top row yield protein.')
+      if (time < START[2] - 0.4) return L('둘째 줄에서는 리모델러가 모자랍니다. 한쪽 카피가 열리지 않아 단백질이 적게 만들어집니다.', 'In the second row, fewer remodelers are available. One gene copy stays closed and less protein is made.')
+      if (time < START[3] - 0.4) return L('셋째 줄에서는 전사 조절 인자가 모자랍니다. 두 카피가 열려도 한쪽에만 인자가 붙습니다.', 'In the third row, fewer transcription factors are available. Both copies open, but only one binds a factor.')
+      if (time < TOGETHER - 0.2) return L('맨 아래에서는 두 카피가 다 읽힙니다. 변이가 있는 카피에서 나온 RNA로는 단백질을 완성하지 못합니다.', 'In the bottom row, both copies are read, but the RNA from the altered copy does not yield a complete protein.')
+      return L('서로 다른 유전자에 변이가 있는 세 뉴런 모두 시냅스에 단백질이 놓일 자리가 네 곳씩 비었습니다.', 'The genes with the variant differ, and so do the steps that change. Yet the change can appear in the same place, the synapse.')
     },
     alt: ({ L }) =>
       L(
-        '뉴런 4개를 나란히 그렸다. 변이가 없을 때는 유전자 카피 2개에서 시냅스 단백질이 만들어진다. 크로마틴 유전자에 변이가 있으면 카피 1개가 열리지 않고 전사 조절 유전자에 변이가 있으면 인자가 한쪽에만 붙고 시냅스 유전자에 변이가 있으면 한쪽 RNA에서 단백질이 완성되지 않는다. 3가지 경우 모두 시냅스에 놓이는 단백질의 양이 달라진다.',
+        '뉴런 4개를 나란히 그렸습니다. 첫째 줄에서는 두 카피에서 단백질이 만들어집니다. 둘째 줄에서는 한 카피가 열리지 않고 셋째 줄에서는 인자가 한 카피에만 붙습니다. 넷째 줄에서는 한쪽 RNA로 단백질을 완성하지 못합니다. 아래 세 줄 모두 시냅스에 놓인 단백질이 첫째 줄보다 적습니다.',
         'Four neurons side by side. With no variant, both copies of a gene yield synaptic protein. With a variant in a chromatin gene one copy stays closed, with a variant in a transcription factor gene the factor sits on one copy only, and with a variant in the synaptic gene one RNA yields no complete protein. In all three the amount of protein at the synapse changes.'
       ),
   })
