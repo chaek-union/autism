@@ -392,7 +392,7 @@
       disc(pen, x, y - 4, 4, rgba(color, 1))
       text(pen, x + 10, y, label, 1, { size: 12.5, weight: 400 })
     })
-    const note = L('세포의 크기와 수는 모식이다', 'Cell size and number are schematic')
+    const note = L('세포의 크기와 수는 예시입니다.', 'Cell size and number are schematic')
     if (narrow) text(pen, lx - 4, ly + 48, note, 1, { size: 12, weight: 400 })
     else text(pen, 708, ly, note, 1, { size: 12.5, weight: 400, align: 'right' })
     pen.restore()
@@ -414,13 +414,13 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SPLITS[0] - 0.2) return L('사람의 몸은 수정란 하나에서 시작한다. 이 수정란에 들어 있는 PTEN 유전자 카피 2개 가운데 1개에 변이가 있다고 해 보자.', 'Every body starts as a single fertilized egg. Suppose one of the two PTEN gene copies in this egg carries a variant.')
-      if (time < BODY) return L('세포는 나뉠 때마다 DNA를 그대로 베낀다. 변이도 함께 베껴진다.', 'Each time a cell divides, it copies its DNA. The variant is copied too.')
-      if (time < ORGANS + 0.6) return L('그래서 온몸의 세포에 같은 변이가 들어 있다. 뇌의 세포에도 갑상샘의 세포에도 있다.', 'So every cell in the body has the same variant, in the brain and in the thyroid alike.')
-      if (time < GROW_BRAIN[0] - 0.2) return L('PTEN 단백질은 세포가 자라고 나뉘는 속도를 늦춘다. 변이가 있으면 이 단백질이 줄어든다.', 'The PTEN protein slows down how fast cells grow and divide. With the variant, there is less of it.')
-      if (time < GROW_GLAND[0] - 0.3) return L('뇌가 자라는 시기에 세포가 더 많이 늘어 머리가 커진다. PTEN 변이는 자폐가 있는 사람 일부에게서도 발견된다.', 'While the brain grows, more cells form and the head becomes larger. PTEN variants are also found in some autistic people.')
-      if (time < 28.6) return L('갑상샘 같은 다른 기관에서는 자란 뒤에 혹이나 암이 생길 가능성이 높아진다. 그래서 정기 검진을 받도록 권한다.', 'In other organs such as the thyroid, a growth or cancer becomes more likely later in life. Regular check-ups are therefore advised.')
-      return L('이렇게 한 유전자가 여러 특징에 관여하는 것을 다면발현이라 한다. 어떤 특징이 나타나는지는 사람마다 다르다.', 'When one gene affects several features like this, it is called pleiotropy. Which features appear differs from person to person.')
+      if (time < SPLITS[0] - 0.2) return L('수정란의 PTEN 두 카피 중 하나에 변이가 있다고 합시다.', 'Suppose one of the two PTEN copies in a fertilized egg carries a variant.')
+      if (time < BODY) return L('세포가 나뉠 때 DNA를 복사하면 변이도 함께 복사됩니다.', 'Each time a cell divides, it copies its DNA. The variant is copied too.')
+      if (time < ORGANS + 0.6) return L('뇌와 갑상샘의 세포에도 같은 변이가 들어 있습니다.', 'So every cell in the body has the same variant, in the brain and in the thyroid alike.')
+      if (time < GROW_BRAIN[0] - 0.2) return L('PTEN은 세포의 성장과 분열을 늦춥니다. 이 예에서는 변이로 그 기능이 줄어듭니다.', 'PTEN slows cell growth and division. In this example the variant weakens that effect.')
+      if (time < GROW_GLAND[0] - 0.3) return L('뇌세포가 더 많이 생겨 머리가 커질 수 있습니다. 자폐가 있는 사람에게서도 이런 변이가 나옵니다.', 'More brain cells may form and the head may grow larger. Some autistic people have such variants.')
+      if (time < 28.6) return L('코든 증후군이 있는 사람은 갑상샘에 혹이나 암이 생길 가능성이 더 높습니다.', 'People with Cowden syndrome have a higher chance of developing thyroid growths or cancer.')
+      return L('한 유전자가 여러 특성에 영향을 미치는 현상을 다면발현이라고 합니다. 나타나는 특성은 사람마다 다릅니다.', 'One gene affecting several traits is called pleiotropy. The traits can vary from person to person.')
     },
     alt: ({ L }) =>
       L(

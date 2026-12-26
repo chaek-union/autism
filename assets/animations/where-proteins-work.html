@@ -423,8 +423,8 @@
 
   function summary(pen, time, L) {
     const rows = [
-      [MEMBRANE, L('세포막과 시냅스의 단백질', 'Membrane and synapse proteins'), L('뇌전증이 함께 나타나는 경향', 'Epilepsy tends to co-occur')],
-      [NUCLEAR, L('핵 안의 단백질', 'Proteins in the nucleus'), L('뇌전증 없이 자폐와 지적장애가', 'Autism and intellectual disability'), L('나타나는 경향', 'tend to occur without epilepsy')],
+      [MEMBRANE, L('세포막과 시냅스의 단백질', 'Membrane and synapse proteins'), L('뇌전증 관련 근거가 많습니다.', 'Strong evidence of a link to epilepsy.')],
+      [NUCLEAR, L('핵 안의 단백질', 'Proteins in the nucleus'), L('당시 네 자료에는 뇌전증과의', 'No link to epilepsy was listed'), L('관련 기록이 없습니다.', 'in the four sources at the time.')],
     ]
     rows.forEach(([color, title, ...lines], n) => {
       const a = phase(time, GROUP + 0.9 * n, GROUP + 0.7 + 0.9 * n)
@@ -470,12 +470,12 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 4.4) return L('뉴런 하나를 가까이에서 들여다보자. 세포핵 속 유전자에서 만들어진 단백질들은 종류마다 일하는 자리가 다르다.', 'Let us look closely at a single neuron. Proteins built from genes in its nucleus each head to a different workplace.')
-      if (time < 13.6) return L('SCN1A, KCNB1, GABRA1은 이온 채널을 만드는 유전자다. 이온 채널은 전기를 띤 입자가 지나는 통로이고, 세포막과 시냅스에 자리를 잡는다.', 'SCN1A, KCNB1 and GABRA1 encode ion channels. These are gates for charged particles, and they settle in the cell membrane and the synapse.')
-      if (time < 19) return L('이 채널들은 뉴런의 전기 신호를 만들고 멈추는 일을 직접 한다. 발작은 많은 뉴런이 한꺼번에 신호를 낼 때 일어난다.', 'These channels directly start and stop the electrical signals of the neuron. A seizure happens when many neurons fire at the same time.')
-      if (time < 23.6) return L('CHD8, ARID1B, SRSF11의 단백질은 만들어진 뒤 핵으로 되돌아간다.', 'The proteins of CHD8, ARID1B and SRSF11 return to the nucleus after they are made.')
-      if (time < GROUP) return L('이 단백질들은 DNA와 RNA에 붙어 어느 유전자를 얼마나 쓸지 조절한다.', 'They attach to DNA and RNA and control which genes are used and how much.')
-      return L('유전변이가 어느 자리의 단백질을 바꾸는지에 따라 동반 질환이 달라지는 경향이 있다. 예외도 있어서 CHD8 변이가 있는 사람에게 뇌전증이 나타나기도 한다.', 'Co-occurring conditions tend to differ with where the changed protein works. There are exceptions: some people with CHD8 variants have epilepsy.')
+      if (time < 4.4) return L('뉴런 하나를 살펴봅시다. 단백질마다 일하는 자리가 다릅니다.', 'Let us look closely at a single neuron. Proteins built from genes in its nucleus each head to a different workplace.')
+      if (time < 13.6) return L('SCN1A와 KCNB1 단백질은 이온이 지나는 통로를 이룹니다. GABRA1 단백질은 통로의 한 부분입니다.', 'SCN1A and KCNB1 proteins form channels for ions. The GABRA1 protein is part of a channel at the synapse.')
+      if (time < 19) return L('세 단백질은 뉴런의 전기 신호를 조절합니다. 세 유전자 모두 뇌전증과 관련이 깊습니다.', 'These proteins help regulate electrical signals. All three genes have strong links to epilepsy.')
+      if (time < 23.6) return L('CHD8, ARID1B, SRSF11의 단백질은 핵 안으로 들어갑니다.', 'The proteins made from CHD8, ARID1B and SRSF11 enter the nucleus.')
+      if (time < GROUP) return L('앞의 두 단백질은 크로마틴의 구조를 바꾸고, SRSF11 단백질은 RNA를 다듬는 데 관여합니다.', 'The first two help remodel chromatin. SRSF11 helps process RNA.')
+      return L('당시 네 자료에는 CHD8과 뇌전증의 관련성이 실리지 않았습니다. 그래도 CHD8 변이가 있는 사람 중에 발작을 겪은 사람이 있었습니다.', 'None of the four sources linked CHD8 to epilepsy at the time. Some people with CHD8 variants did have seizures.')
     },
     alt: ({ L }) =>
       L(
