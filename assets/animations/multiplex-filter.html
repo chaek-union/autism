@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>다발성 가족에서 유전된 변이의 후보를 좁히는 과정</title>
+<title>멀티플렉스 가족에서 유전된 변이의 후보를 좁히는 과정</title>
 </head>
 <body>
-<noscript><img src="multiplex-filter.png" alt="다발성 가족에서 자폐 진단을 받은 자녀 2명에게만 함께 전달된 희귀 변이" style="width:100%"></noscript>
+<noscript><img src="multiplex-filter.png" alt="멀티플렉스 가족에서 자폐 진단을 받은 자녀 2명에게만 함께 전달된 희귀 변이" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
- * 12장. 다발성 가족.
+ * 12장. 멀티플렉스 가족.
  *
  * 부모는 염색체를 두 복사본씩 가진다. 자녀가 받는 복사본은 그 두 복사본의 조각이 이어진 것이다.
  * 그래서 부모의 희귀 변이 가운데 어떤 것을 받는지는 자녀마다 다르다. 자폐 진단을 받은 두 자녀에게는
@@ -39,7 +39,7 @@
   const VARIANTS = [[0.04, 2], [0.11, 0], [0.18, 1], [0.25, 2], [0.33, 0], [0.4, 1], [0.47, 3], [0.54, 0], [0.61, 3], [0.68, 2], [0.75, 1], [0.82, 0], [0.89, 3], [0.96, 0]]
   const holds = (kid, copy, at) => KIDS[kid][copy < 2 ? 0 : 1].find(([, end]) => at < end)[0] === copy
   const kept = VARIANTS.map(([at, copy]) => holds(0, copy, at) && holds(1, copy, at) && !holds(2, copy, at))
-  // 다른 다발성 가족에서 같은 방법으로 남은 후보. 0.68 근처가 같은 유전자다.
+  // 다른 멀티플렉스 가족에서 같은 방법으로 남은 후보. 0.68 근처가 같은 유전자다.
   const GENE = [0.66, 0.7]
   const OTHERS = [[0.12, 0.67], [0.5, 0.93], [0.24, 0.692], [0.41, 0.8], [0.08, 0.684]]
 
@@ -248,12 +248,12 @@
     },
     paint,
     caption(time, { L }) {
-      if (time < 3.2) return L('자녀 2명 이상이 자폐 진단을 받은 다발성 가족을 떠올려 보자. 이 가족의 부모는 둘 다 진단을 받지 않았다고 가정해 보자.', 'Imagine a multiplex family where two or more children have an autism diagnosis, while neither parent has one.')
+      if (time < 3.2) return L('자녀 2명 이상이 자폐 진단을 받은 멀티플렉스 가족을 떠올려 보자. 이 가족의 부모는 둘 다 진단을 받지 않았다고 가정해 보자.', 'Imagine a multiplex family where two or more children have an autism diagnosis, while neither parent has one.')
       if (time < DROP - 0.2) return L('부모는 염색체를 한 쌍씩 가지고 있고, 거기에 희귀 변이(보라색)가 여럿 있다. 희귀 변이는 누구에게나 있다.', 'Each parent carries a pair of chromosomes with several rare variants (purple) on them. Everyone carries rare variants.')
       if (time < SCAN[0] - 0.3) return L('자녀는 부모의 염색체 2개에서 조각을 이어 받는다. 어느 조각을 받는지는 우연이어서 물려받은 변이도 자녀마다 다르다.', 'Each child receives stretches from each parent’s two chromosomes. Which stretches is a matter of chance, so the variants differ from child to child.')
       if (time < SCAN[1]) return L('변이마다 자녀 3명을 견준다. 진단을 받은 자녀 2명에게 모두 있고 진단을 받지 않은 자녀에게는 없는 변이만 남긴다.', 'The three children are compared at every variant. Only variants found in both children with a diagnosis and not in the child without one are kept.')
       if (time < MOVE[0]) return L('이 가족에서는 2개가 남았다. 우연히 함께 물려받았을 수도 있으므로 아직 후보다.', 'Two are left in this family. They may have been inherited together by chance, so they are only candidates.')
-      if (time < TELL) return L('다른 다발성 가족에서도 같은 방법으로 후보를 찾아 같은 자리에 맞춰 놓는다.', 'Other multiplex families are searched in the same way, and their candidates are lined up by position.')
+      if (time < TELL) return L('다른 멀티플렉스 가족에서도 같은 방법으로 후보를 찾아 같은 자리에 맞춰 놓는다.', 'Other multiplex families are searched in the same way, and their candidates are lined up by position.')
       return L('여러 가족에서 같은 유전자에 거듭 나온 변이는 더 유력한 후보다. 이 변이를 물려준 어머니는 자폐 진단을 받지 않았다. (모의 자료)', 'Variants that turn up in the same gene in several families are stronger candidates. The mother who passed this one on has no autism diagnosis. (Simulated data)')
     },
     alt: ({ L }) =>

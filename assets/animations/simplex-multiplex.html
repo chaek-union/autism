@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>단발성 가족과 다발성 가족에서 찾기 쉬운 변이</title>
+<title>심플렉스 가족과 멀티플렉스 가족에서 찾기 쉬운 변이</title>
 </head>
 <body>
-<noscript><img src="simplex-multiplex.png" alt="단발성 가족에서는 자녀 1명에게만 새로 생긴 변이가 있고 다발성 가족에서는 부모가 가진 변이를 자녀 2명이 함께 물려받았다" style="width:100%"></noscript>
+<noscript><img src="simplex-multiplex.png" alt="심플렉스 가족에서는 자녀 1명에게만 새로 생긴 변이가 있고 멀티플렉스 가족에서는 부모가 가진 변이를 자녀 2명이 함께 물려받았다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
- * 6장. 단발성 가족과 다발성 가족.
+ * 6장. 심플렉스 가족과 멀티플렉스 가족.
  *
- * 사람은 염색체를 두 가닥씩 가지고 자녀는 부모에게서 한 가닥씩 받는다. 단발성 가족에서는 부모의
- * 네 가닥 어디에도 없던 글자가 한 자녀의 가닥에서 새로 생긴다. 다발성 가족에서는 부모의 한 가닥에
+ * 사람은 염색체를 두 가닥씩 가지고 자녀는 부모에게서 한 가닥씩 받는다. 심플렉스 가족에서는 부모의
+ * 네 가닥 어디에도 없던 글자가 한 자녀의 가닥에서 새로 생긴다. 멀티플렉스 가족에서는 부모의 한 가닥에
  * 있던 글자가 두 자녀에게 함께 전달된다. 노란색은 지금 보는 글자다.
  * 부모 가운데 누구인지는 정하지 않으므로 아버지, 어머니로 적지 않는다.
  */
@@ -33,7 +33,7 @@
   // 시각(초)
   const DIAG = 2.4
   const PAIR = 5
-  const PASS = [8.6, 16.6] // 단발성, 다발성 가족의 전달
+  const PASS = [8.6, 16.6] // 심플렉스, 멀티플렉스 가족의 전달
   const TRIP = 3.4
   const COMPARE = 23
   const END = 31
@@ -201,7 +201,7 @@
     pen.roundRect(px, py, pw, PH, 12)
     pen.fill()
     pen.globalAlpha = come
-    text(pen, px + pw / 2, py + 26, f ? L('다발성 가족', 'Multiplex family') : L('단발성 가족', 'Simplex family'), 1, { size: 15, weight: 600, color: TEAL })
+    text(pen, px + pw / 2, py + 26, f ? L('멀티플렉스 가족', 'Multiplex family') : L('심플렉스 가족', 'Simplex family'), 1, { size: 15, weight: 600, color: TEAL })
 
     const parents = [0, 1].map((i) => P.unit(f, 0, i))
     const kids = [0, 1].map((i) => P.unit(f, 1, i))
@@ -303,11 +303,11 @@
 
   function caption(time, { L }) {
     if (time < DIAG) return L('부모 2명과 자녀 2명으로 이루어진 2가족을 떠올려 보자.', 'Imagine two families, each with two parents and two children.')
-    if (time < PAIR) return L('자폐 진단을 받은 사람이 1명이면 단발성 가족, 2명 이상이면 다발성 가족이라고 부른다.', 'A family with one person diagnosed with autism is called simplex. A family with two or more is called multiplex.')
+    if (time < PAIR) return L('자폐 진단을 받은 사람이 1명이면 심플렉스 가족, 2명 이상이면 멀티플렉스 가족이라고 부른다.', 'A family with one person diagnosed with autism is called simplex. A family with two or more is called multiplex.')
     if (time < PASS[0]) return L('사람은 염색체를 2가닥씩 가진다. 자녀는 양쪽 부모에게서 1가닥씩 받는다.', 'Everyone has chromosomes in pairs. A child receives one copy from each parent.')
-    if (time < PASS[1] - 1.6) return L('먼저 단발성 가족의 경우를 보자. 자녀 1명이 받은 가닥에서 글자 1개가 C에서 T로 바뀌었는데 부모와 형제자매에게는 없는 신생변이이며 우연히 생긴다.', 'Look first at a simplex family. In the copy one child received, a single letter changed from C to T, a de novo variant absent from parents and sibling that arises by chance.')
-    if (time < COMPARE) return L('이번에는 다발성 가족을 살펴보자. 부모 1명이 원래 가지고 있던 T가 자녀 2명에게 함께 전달되었고 이 부모 자신은 자폐 진단을 받지 않았다.', 'Now look at a multiplex family. A T that one parent already carried was passed to both children, while this parent has no autism diagnosis.')
-    return L('단발성 가족에서는 새로 생긴 변이를, 다발성 가족에서는 전달된 변이를 찾기가 더 쉽다. 가족마다 실제 원인은 다를 수 있다.', 'Simplex families make new variants easier to find, and multiplex families make inherited ones easier to find. The actual cause can differ from family to family.')
+    if (time < PASS[1] - 1.6) return L('먼저 심플렉스 가족의 경우를 보자. 자녀 1명이 받은 가닥에서 글자 1개가 C에서 T로 바뀌었는데 부모와 형제자매에게는 없는 신생변이이며 우연히 생긴다.', 'Look first at a simplex family. In the copy one child received, a single letter changed from C to T, a de novo variant absent from parents and sibling that arises by chance.')
+    if (time < COMPARE) return L('이번에는 멀티플렉스 가족을 살펴보자. 부모 1명이 원래 가지고 있던 T가 자녀 2명에게 함께 전달되었고 이 부모 자신은 자폐 진단을 받지 않았다.', 'Now look at a multiplex family. A T that one parent already carried was passed to both children, while this parent has no autism diagnosis.')
+    return L('심플렉스 가족에서는 새로 생긴 변이를, 멀티플렉스 가족에서는 전달된 변이를 찾기가 더 쉽다. 가족마다 실제 원인은 다를 수 있다.', 'Simplex families make new variants easier to find, and multiplex families make inherited ones easier to find. The actual cause can differ from family to family.')
   }
 
   conceptAnimation({
@@ -316,7 +316,7 @@
     setup(view) { setup(view); P.font = view.font },
     paint,
     caption,
-    alt: ({ L }) => L('단발성 가족에서는 부모에게 없던 글자가 자녀 1명의 염색체에서 새로 생기고 다발성 가족에서는 부모의 염색체에 있던 글자가 자녀 2명에게 전달되는 과정', 'In a simplex family a letter absent from the parents arises anew on one child’s chromosome. In a multiplex family a letter on a parent’s chromosome is passed to both children.'),
+    alt: ({ L }) => L('심플렉스 가족에서는 부모에게 없던 글자가 자녀 1명의 염색체에서 새로 생기고 멀티플렉스 가족에서는 부모의 염색체에 있던 글자가 자녀 2명에게 전달되는 과정', 'In a simplex family a letter absent from the parents arises anew on one child’s chromosome. In a multiplex family a letter on a parent’s chromosome is passed to both children.'),
   })
 })()
 </script>
