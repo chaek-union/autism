@@ -6,7 +6,7 @@
 <title>나트륨 채널이 열리고 막히며 활동 전위가 생기는 과정</title>
 </head>
 <body>
-<noscript><img src="sodium-channel-cycle.png" alt="세포막의 나트륨 채널과 칼륨 채널, 그 아래에 활동 전위의 전압 그래프. 채널이 닫힘, 열림, 불활성화를 거쳐 다시 닫힌다" style="width:100%"></noscript>
+<noscript><img src="sodium-channel-cycle.png" alt="나트륨 채널이 열리고 불활성화를 거쳐 다시 닫히는 동안 세포막 전압이 어떻게 달라지는지 보여 줍니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -450,18 +450,18 @@
     paint,
     caption(time, { L }) {
       const [, , second, limit, open, peak, shut, low] = PACE.map((p) => p[0])
-      if (time < 3.4) return L('뉴런의 세포막을 가까이에서 들여다보자. 평상시에는 안쪽 전압이 바깥쪽보다 약 70밀리볼트 낮고, 나트륨 통로(채널)는 닫혀 있다.', 'Zoom in on a neuron’s membrane. At rest, the inside sits about 70 millivolts lower than the outside, and the sodium channel stays closed.')
-      if (time < second) return L('자극이 약하면 전압이 조금 올랐다가 되돌아간다. 문턱값에 닿지 않으면 채널은 열리지 않는다.', 'After a weak input the voltage rises a little and falls back. Below the threshold the channel stays closed.')
-      if (time < open) return L('자극이 충분하면 전압이 문턱값을 넘는다. 채널 안의 전압 감지기가 움직이면서 문이 열린다.', 'With enough input the voltage passes the threshold. The voltage sensor in the channel moves and the gate opens.')
-      if (time < peak) return L('나트륨 이온이 안으로 쏟아져 들어오면서 안쪽 전압이 순식간에 양성으로 뒤집히고 전기 신호(활동 전위)가 생긴다.', 'Sodium ions rush inside, flipping the interior voltage positive and firing an electrical signal (action potential).')
-      if (time < shut) return L('채널은 열린 지 약 1밀리초 안에 안쪽의 마개로 막힌다. 이 상태가 불활성화다.', 'Within about 1 millisecond of opening, a plug on the inside blocks the channel. This state is called inactivation.')
-      if (time < low + 0.6) return L('이어서 칼륨 채널이 열리고 칼륨이 밖으로 나간다. 전압은 다시 음성으로 돌아온다.', 'Next the potassium channel opens and potassium leaves. The voltage returns to negative.')
-      return L('전압이 회복되면 마개가 빠지고 채널은 닫힌 채 다음 신호를 기다린다. 마개가 빠지기 전에는 다시 열리지 못한다.', 'Once the voltage has recovered, the plug comes out and the closed channel waits for the next signal. Until then it cannot open again.')
+      if (time < 3.4) return L('뉴런 안쪽 전압은 바깥보다 약 70밀리볼트 낮습니다. 나트륨 채널은 닫혀 있습니다.', 'Zoom in on a neuron’s membrane. At rest, the inside sits about 70 millivolts lower than the outside, and the sodium channel stays closed.')
+      if (time < second) return L('약한 자극에 전압이 조금 오르지만 문턱값에 못 미쳐 신호가 생기지 않습니다.', 'A weak input raises the voltage a little. It stays below threshold, so no action potential fires.')
+      if (time < open) return L('더 센 자극에 전압이 문턱값을 넘습니다. 전압 감지기가 움직이면서 채널이 열립니다.', 'With enough input the voltage passes the threshold. The voltage sensor in the channel moves and the gate opens.')
+      if (time < peak) return L('나트륨 이온이 들어오면서 안쪽 전압이 0을 넘어섭니다. 활동 전위가 생깁니다.', 'Sodium ions rush inside, flipping the interior voltage positive and firing an electrical signal (action potential).')
+      if (time < shut) return L('약 1밀리초 안에 나트륨이 지나는 길이 막힙니다. 그림의 마개는 불활성화를 나타냅니다.', 'Within about 1 millisecond, sodium stops flowing. The plug represents inactivation.')
+      if (time < low + 0.6) return L('칼륨 이온이 밖으로 나가면서 안쪽 전압이 다시 0 아래로 내려갑니다.', 'Next the potassium channel opens and potassium leaves. The voltage returns to negative.')
+      return L('전압이 내려가면 나트륨 채널이 불활성화에서 풀립니다. 이제 다음 자극에 열릴 수 있습니다.', 'As the voltage falls, the sodium channel recovers from inactivation and can open again.')
     },
     alt: ({ L }) =>
       L(
-        '세포막에 놓인 나트륨 채널과 칼륨 채널의 단면. 자극이 문턱값인 영하 55밀리볼트를 넘으면 나트륨 채널이 열려 나트륨이 뉴런 안으로 들어오고 전압이 양성으로 오른다. 곧 마개가 채널을 막고, 칼륨이 밖으로 나가면서 전압이 영하 70밀리볼트 근처로 돌아온다. 아래 그래프에 채널의 상태가 닫힘, 열림, 불활성화, 다시 닫힘의 차례로 표시된다.',
-        'Cross-sections of a sodium channel and a potassium channel in the cell membrane. When an input passes the threshold of minus 55 millivolts, the sodium channel opens, sodium enters the neuron and the voltage becomes positive. A plug then blocks the channel, potassium leaves, and the voltage returns to about minus 70 millivolts. The graph below marks the channel states: closed, open, inactivated, closed again.'
+        '약한 자극에는 전압이 조금 오르다 내려갑니다. 센 자극에 전압이 약 −55밀리볼트를 넘으면 나트륨 이온이 밀려들어 전압이 0을 넘어섭니다. 채널이 불활성화하고 칼륨 이온이 나가면 전압은 약 −70밀리볼트로 돌아갑니다. 그래프 아래에 채널이 닫혀 있다가 열리고 불활성화를 거쳐 다시 닫히는 과정이 보입니다.',
+        'In the model, a weak input produces a small voltage change. A stronger one takes the voltage past about −55 millivolts. Sodium enters and the voltage turns positive. Sodium channels inactivate and potassium leaves. The voltage returns to about −70 millivolts. The graph shows the channel closed, open, inactivated and closed again.'
       ),
   })
 })()
