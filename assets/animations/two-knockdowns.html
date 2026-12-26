@@ -285,8 +285,8 @@
         pen.roundRect(x - cell * 0.4, y, cell * 0.8, 8, 2)
         pen.fill()
       }
-      if (!narrow) text(pen, gx + 2, top[r] + 22, L('하류 유전자 열 개의 RNA', 'RNA from ten downstream genes'), come, { align: 'left', size: 12.5, color: [58, 88, 138] })
-      else text(pen, gx + 2, y - 9.6 * pile - 8, L('하류 유전자 열 개의 RNA', 'RNA from ten downstream genes'), r === 2 ? 0 : come, { align: 'left', size: 11.5, color: [58, 88, 138] })
+      if (!narrow) text(pen, gx + 2, top[r] + 22, L('하류 유전자 10개의 RNA', 'RNA from ten downstream genes'), come, { align: 'left', size: 12.5, color: [58, 88, 138] })
+      else text(pen, gx + 2, y - 9.6 * pile - 8, L('하류 유전자 10개의 RNA', 'RNA from ten downstream genes'), r === 2 ? 0 : come, { align: 'left', size: 11.5, color: [58, 88, 138] })
       const note = r === 2 ? L('점선: 비진단군', 'Dashed: people without a diagnosis') : L('점선: 억제하기 전', 'Dashed: before')
       if (!narrow) text(pen, gx + gw - 2, top[r] + 22, note, come * (r === 2 ? 1 : phase(time, row.start + 4, row.start + 5)), { align: 'right', size: 11.5, weight: 500, color: [84, 100, 102] })
       else text(pen, gx + gw - 2, y - 9.6 * pile - 8, note, come * (r === 2 ? 1 : phase(time, row.start + 4, row.start + 5)), { align: 'right', size: 11, weight: 500, color: [84, 100, 102] })
@@ -306,7 +306,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 4.6) return L('마우스 뇌세포에서 ARID1B와 TBR1 유전자가 각자 단백질을 만들고 있다고 해 보자. ' + (P.narrow ? '아래쪽' : '오른쪽') + ' 열 개는 두 단백질의 지시를 받아 움직이는 하류 유전자들이다.', 'Suppose ARID1B and TBR1 each make their protein in mouse brain cells. The ten downstream genes shown are regulated by both proteins.')
+      if (time < 4.6) return L('마우스 뇌세포에서 ARID1B와 TBR1 유전자가 각자 단백질을 만들고 있다고 해 보자. ' + (P.narrow ? '아래쪽' : '오른쪽') + ' 10개는 양쪽 단백질의 지시를 받아 움직이는 하류 유전자들이다.', 'Suppose ARID1B and TBR1 each make their protein in mouse brain cells. The ten downstream genes shown are regulated by both proteins.')
       if (time < 9) return L('DNA를 자르지 않고 스위치만 눌러 작동을 줄이는 CRISPRi 기법을 써 보자. dCas9 단백질이 ARID1B의 시작 스위치(프로모터)를 막자 RNA와 단백질이 줄어든다.', 'Using CRISPRi, a method that dims a gene without cutting DNA, dCas9 sits on the ARID1B start switch (promoter) so less RNA and protein are made.')
       if (time < 14.2) return L('ARID1B가 줄자 하류 유전자의 RNA가 바뀐다. 어떤 유전자는 줄고 어떤 유전자는 는다.', 'With less ARID1B, RNA from the downstream genes changes. Some genes make less and some make more.')
       if (time < 20.2) return L('이번에는 다른 세포에서 TBR1만 억제해 보자. 똑같은 하류 유전자들의 RNA가 다시 달라진다.', 'Now, in a separate set of cells, let us reduce only TBR1. RNA from those exact same downstream genes shifts again.')

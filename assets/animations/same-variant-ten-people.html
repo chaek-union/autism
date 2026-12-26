@@ -6,7 +6,7 @@
 <title>같은 신생변이를 지닌 사람들의 차이</title>
 </head>
 <body>
-<noscript><img src="same-variant-ten-people.png" alt="같은 신생변이를 지닌 열 사람의 컵. 효과가 작은 변이가 많은 네 사람의 컵만 넘친다" style="width:100%"></noscript>
+<noscript><img src="same-variant-ten-people.png" alt="같은 신생변이를 지닌 10명의 컵. 효과가 작은 변이가 많은 4명의 컵만 넘친다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -267,8 +267,8 @@
     const two = 1 - phase(time, MOVE[0] - 0.4, MOVE[0] + 0.1)
 
     /* 제목과 색의 뜻 */
-    text(pen, L('같은 신생변이를 지닌 두 사람', 'Two people with the same de novo variant'), narrow ? 14 : 22, 24, { size: 13.5, weight: 600, a: on * two })
-    text(pen, L('같은 신생변이를 지닌 열 사람', 'Ten people with the same de novo variant'), narrow ? 14 : 22, 24, { size: 13.5, weight: 600, a: wide })
+    text(pen, L('같은 신생변이를 지닌 2명', 'Two people with the same de novo variant'), narrow ? 14 : 22, 24, { size: 13.5, weight: 600, a: on * two })
+    text(pen, L('같은 신생변이를 지닌 10명', 'Ten people with the same de novo variant'), narrow ? 14 : 22, 24, { size: 13.5, weight: 600, a: wide })
     const key = (x, y, c, s, a) => {
       if (a <= 0) return
       pen.fillStyle = rgba(c, a)
@@ -426,14 +426,14 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < POUR[0] - 0.4) return L('A와 B 두 사람이 염색체의 똑같은 자리에 같은 신생변이를 지녔다고 해 보자. 각자의 컵에 담긴 물은 그 사람의 유전적 부담을 뜻한다.', 'Suppose two people, A and B, carry the exact same de novo variant at the same spot. The water in each cup stands for their genetic liability.')
+      if (time < POUR[0] - 0.4) return L('A와 B 2명이 염색체의 똑같은 자리에 같은 신생변이를 지녔다고 해 보자. 각자의 컵에 담긴 물은 그 사람의 유전적 부담을 뜻한다.', 'Suppose two people, A and B, carry the exact same de novo variant at the same spot. The water in each cup stands for their genetic liability.')
       if (time < DRIP[0] - 0.6) return L('효과가 큰 신생변이는 컵에 물을 한꺼번에 많이 붓는다. 두 컵은 같은 높이까지 차지만 아직 넘치지 않는다.', 'A de novo variant with a large effect pours in a lot at once. Both cups fill to the same level, but neither spills.')
       if (time < DRIP[1]) return L('효과가 작은 변이도 하나에 한 방울씩 물을 더한다. 이런 변이의 수는 사람마다 다르다.', 'Variants of small effect add one drop each. How many of them a person has differs from person to person.')
       if (time < MOVE[0] + 0.6) return L('B의 컵만 테두리를 넘었다. 같은 신생변이를 지녀도 나머지 변이에 따라 자폐가 나타나기도 하고 나타나지 않기도 한다.', 'Only B’s cup spills over. With the same de novo variant, autism may or may not appear depending on the other variants.')
-      if (time < DRIP2[1] + 0.6) return L('이제 같은 신생변이를 지닌 열 사람으로 넓혀 살펴보자. 신생변이가 채우는 물의 높이는 모두 같지만, 그 위에 더해지는 물방울의 수가 사람마다 다르다.', 'Now let us look at ten people with that same variant. The large pour fills every cup to the same level, while the extra drops on top differ.')
-      return L('열 사람 가운데 네 사람에게 자폐가 나타났다. 역치 모형은 신생변이 하나로 결과가 정해지지 않는 까닭을 이렇게 설명한다.', 'Autism appears in four of these ten people. This is how the threshold model explains why one de novo variant alone does not settle the outcome.')
+      if (time < DRIP2[1] + 0.6) return L('이제 같은 신생변이를 지닌 10명으로 넓혀 살펴보자. 신생변이가 채우는 물의 높이는 모두 같지만 그 위에 더해지는 물방울의 수가 사람마다 다르다.', 'Now let us look at ten people with that same variant. The large pour fills every cup to the same level, while the extra drops on top differ.')
+      return L('10명 가운데 4명에게 자폐가 나타났다. 역치 모형은 신생변이 1개로 결과가 정해지지 않는 까닭을 이렇게 설명한다.', 'Autism appears in four of these ten people. This is how the threshold model explains why one de novo variant alone does not settle the outcome.')
     },
-    alt: ({ L }) => L('같은 신생변이의 큰 물이 두 컵을 같은 높이까지 채운 뒤 효과가 작은 변이가 한 방울씩 더해져 한 컵만 넘치고, 같은 신생변이를 지닌 열 사람 가운데 네 사람의 컵이 넘치는 애니메이션', 'Animation in which the same de novo variant fills two cups to the same level, small-effect variants add drops until only one spills over, and then four of ten cups spill'),
+    alt: ({ L }) => L('같은 신생변이의 큰 물이 컵 2개를 같은 높이까지 채운 뒤 효과가 작은 변이가 한 방울씩 더해져 컵 1개만 넘치고 같은 신생변이를 지닌 10명 가운데 4명의 컵이 넘치는 애니메이션', 'Animation in which the same de novo variant fills two cups to the same level, small-effect variants add drops until only one spills over, and then four of ten cups spill'),
   })
 })()
 </script>

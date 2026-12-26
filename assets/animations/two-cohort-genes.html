@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>두 코호트에서 갈리는 유전자와 뉴런이 자라는 시기</title>
+<title>2개 코호트에서 갈리는 유전자와 뉴런이 자라는 시기</title>
 </head>
 <body>
 <noscript><img src="two-cohort-genes.png" alt="발달 지연 우세 유전자의 RNA는 이동하는 어린 뉴런에, 자폐 우세 유전자의 RNA는 성숙하는 뉴런에 많다" style="width:100%"></noscript>
@@ -454,11 +454,11 @@
   function caption(time, { L }) {
     if (time < COUNT[0] + 3.3) return L('자폐 연구 집단(코호트)과 발달 지연 연구 집단에서 유전자마다 신생변이가 얼마나 나오는지 세어 보자. CHD8 변이는 자폐 집단에서 더 자주 나타난다.', 'Let us count de novo variants gene by gene in an autism cohort and a developmental-delay cohort. CHD8 variants appear more often in the autism cohort.')
     if (time < GROUPED) return L('ARID1B의 변이는 발달 지연 코호트에서 훨씬 자주 나온다. CHD8과는 치우친 쪽이 반대다.', 'Variants in ARID1B are far more frequent in the developmental delay cohort. They lean the opposite way from CHD8.')
-    if (time < CORTEX) return L('한쪽으로 뚜렷하게 치우친 유전자를 모으면 두 묶음이 된다. 나머지 많은 유전자는 어느 쪽으로도 뚜렷하게 치우치지 않는다.', 'Genes that lean clearly to one side form two sets. Many other genes do not lean clearly either way.')
-    if (time < DIVIDE[0]) return L('두 묶음이 언제 쓰이는지 태아의 뇌에서 본다. 유전자가 켜지면 세포 안에 RNA 가닥이 나온다. 전구세포는 뉴런을 만드는 세포다.', 'When are the two sets used? Look inside the fetal brain. When a gene is on, strands of RNA appear in the cell. A progenitor is a cell that makes neurons.')
+    if (time < CORTEX) return L('한쪽으로 뚜렷하게 치우친 유전자를 모으면 2개 묶음이 된다. 나머지 많은 유전자는 어느 쪽으로도 뚜렷하게 치우치지 않는다.', 'Genes that lean clearly to one side form two sets. Many other genes do not lean clearly either way.')
+    if (time < DIVIDE[0]) return L('2개 묶음이 언제 쓰이는지 태아의 뇌에서 본다. 유전자가 켜지면 세포 안에 RNA 가닥이 나온다. 전구세포는 뉴런을 만드는 세포다.', 'When are the two sets used? Look inside the fetal brain. When a gene is on, strands of RNA appear in the cell. A progenitor is a cell that makes neurons.')
     if (time < SETTLE[0]) return L('갓 태어난 뉴런이 뇌의 바깥쪽으로 올라간다. 이때는 발달 지연 우세 유전자의 RNA가 더 많다.', 'A newborn neuron climbs toward the outer surface of the brain. At this stage, RNA from the developmental-delay-predominant genes is more abundant.')
     if (time < DONE) return L('자리를 잡은 뉴런이 가지를 뻗으며 성숙한다. 이때는 자폐 우세 유전자의 RNA가 더 많아진다.', 'Once in place, the neuron branches out and matures. Now RNA from the autism-predominant genes becomes more abundant.')
-    return L('두 묶음은 서로 다른 시기에 많이 쓰인다. 묶음 전체의 경향이며 유전자 하나하나는 다를 수 있다. RNA 가닥의 수는 설명을 위해 정했다.', 'The two sets are used most at different times. This is a trend of each set, and single genes can differ. The numbers of RNA strands are chosen for illustration.')
+    return L('2개 묶음은 서로 다른 시기에 많이 쓰인다. 묶음 전체의 경향이며 유전자 하나하나는 다를 수 있다. RNA 가닥의 수는 설명을 위해 정했다.', 'The two sets are used most at different times. This is a trend of each set, and single genes can differ. The numbers of RNA strands are chosen for illustration.')
   }
 
   conceptAnimation({

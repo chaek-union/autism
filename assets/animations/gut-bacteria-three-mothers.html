@@ -6,7 +6,7 @@
 <title>어미 마우스의 장내 세균에 따라 달라지는 면역 반응</title>
 </head>
 <body>
-<noscript><img src="gut-bacteria-three-mothers.png" alt="어미 마우스 셋의 장 단면. SFB가 있는 두 어미에게서만 혈액의 IL-17a가 늘고 새끼의 행동이 달라진다" style="width:100%"></noscript>
+<noscript><img src="gut-bacteria-three-mothers.png" alt="어미 마우스 3마리의 장 단면. SFB가 있는 어미 2마리에게서만 혈액의 IL-17a가 늘고 새끼의 행동이 달라진다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -455,15 +455,15 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < MOVE - 0.4) return L('세 어미 마우스의 장 단면을 나란히 들여다보자. 장벽에 실 모양의 세균 SFB가 붙어 있으면 그 안쪽에 TH17 면역 세포가 많이 모여 있다.', 'Look side by side at gut cross-sections from three mother mice. Where thread-like SFB bacteria cling to the gut wall, TH17 immune cells gather inside.')
+      if (time < MOVE - 0.4) return L('어미 마우스 3마리의 장 단면을 나란히 들여다보자. 장벽에 실 모양의 세균 SFB가 붙어 있으면 그 안쪽에 TH17 면역 세포가 많이 모여 있다.', 'Look side by side at gut cross-sections from three mother mice. Where thread-like SFB bacteria cling to the gut wall, TH17 immune cells gather inside.')
       if (time < SHOT - 0.7) return L('SFB가 없던 어미에게 SFB를 옮겨 넣으면 장벽 안에 TH17 세포가 늘어난다.', 'When a mother without SFB is given the bacteria, TH17 cells increase inside her gut wall.')
-      if (time < GROWN - 1.4) return L('세 어미가 임신 중에 똑같이 폴리아이씨 주사를 받는다. SFB가 있는 두 어미에게서만 혈액의 IL-17a가 크게 늘어난다.', 'During pregnancy, all three receive the same poly(I:C) injection. IL-17a in the blood rises sharply only in the two mothers with SFB.')
+      if (time < GROWN - 1.4) return L('어미 3마리가 임신 중에 똑같이 폴리아이씨 주사를 받는다. SFB가 있는 어미 2마리에게서만 혈액의 IL-17a가 크게 늘어난다.', 'During pregnancy, all three receive the same poly(I:C) injection. IL-17a in the blood rises sharply only in the two mothers with SFB.')
       if (time < GROWN + RUN + 0.6) return L('새끼가 자란 뒤 다른 마우스와 물건이 있는 상자에 넣고 어느 쪽 곁에 머무는지 본다.', 'After the offspring grow up, each is placed in a box with another mouse and an object, to see which one it stays near.')
       return L('같은 자극을 받아도 어미의 장내 세균에 따라 새끼의 행동이 달라졌다. 마우스 실험이며 사람의 임신에 그대로 적용할 수 없다.', 'With the same stimulus, the offspring’s behavior differed depending on the mother’s gut bacteria. This is a mouse experiment and cannot be applied directly to human pregnancy.')
     },
     alt: ({ L }) =>
       L(
-        '어미 마우스 셋의 장 단면과 자란 새끼의 행동. 같은 폴리아이씨 주사를 받았지만, 세균 SFB가 있던 어미와 옮겨 받은 어미에게서만 혈액의 IL-17a가 늘고 새끼가 다른 마우스 곁에 머문 시간이 짧다. SFB가 없는 어미의 새끼는 다른 마우스 곁에 더 오래 머문다.',
+        '어미 마우스 3마리의 장 단면과 자란 새끼의 행동. 같은 폴리아이씨 주사를 받았지만 세균 SFB가 있던 어미와 옮겨 받은 어미에게서만 혈액의 IL-17a가 늘고 새끼가 다른 마우스 곁에 머문 시간이 짧다. SFB가 없는 어미의 새끼는 다른 마우스 곁에 더 오래 머문다.',
         'Gut cross-sections of three mother mice and the behavior of their grown offspring. All received the same poly(I:C) injection, but IL-17a rose in the blood and offspring spent less time by another mouse only when the mother had the bacteria SFB or was given them. Offspring of the mother without SFB stayed longer by the other mouse.'
       ),
   })

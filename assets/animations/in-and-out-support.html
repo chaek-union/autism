@@ -6,7 +6,7 @@
 <title>횟수가 정해진 서비스와 필요할 때 드나드는 서비스</title>
 </head>
 <body>
-<noscript><img src="in-and-out-support.png" alt="같은 사람에게 필요한 도움의 높낮이와, 두 가지 서비스에서 지원을 받은 때" style="width:100%"></noscript>
+<noscript><img src="in-and-out-support.png" alt="같은 사람에게 필요한 도움의 높낮이와 2가지 서비스에서 지원을 받은 때" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -242,14 +242,14 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < at(5.6)) return L('같은 사람의 18개월을 두 가지 지원 방식으로 견주어 보자. 위는 네 번만 만나기로 횟수가 정해져 있고, 아래는 횟수를 정하지 않았다.', 'Let us compare the same 18 months of one person’s life under two service models: four fixed sessions above, and flexible ongoing contact below.')
+      if (time < at(5.6)) return L('같은 사람의 18개월을 2가지 지원 방식으로 견주어 보자. 위는 4번만 만나기로 횟수가 정해져 있고 아래는 횟수를 정하지 않았다.', 'Let us compare the same 18 months of one person’s life under two service models: four fixed sessions above, and flexible ongoing contact below.')
       if (time < at(9.8)) return L('필요한 도움이 줄어들면 위에서는 문이 닫힌다. 아래에서는 만나는 횟수만 줄이고 계속 이어진다.', 'When less help is needed, the upper door closes. The lower service only meets less often and stays connected.')
       if (time < at(14.5)) return L('도움이 다시 많이 필요해졌다. 위에서는 새로 신청하고 기다려야 하지만, 아래에서는 바로 더 자주 만난다.', 'More help is needed again. Above, the person must apply again and wait; below, the meetings become more frequent at once.')
       return L('위에서는 힘든 때가 지나간 뒤에야 문이 다시 열렸다. 아래에서는 드물게라도 이어져 있어서 필요할 때 바로 늘렸다.', 'Above, the door reopens only after the hard period. Below, light contact had continued, so support could grow right away.')
     },
     alt: ({ L }) =>
       L(
-        '같은 사람에게 필요한 도움이 18개월 동안 두 번 높아진다. 횟수가 정해진 서비스는 네 번 만나고 끝나서, 두 번째로 힘들 때 다시 신청하고 기다린다. 드나드는 서비스는 힘들 때 자주, 잔잔할 때 드물게 만나며 계속 이어진다. 모의 자료다.',
+        '같은 사람에게 필요한 도움이 18개월 동안 2번 높아진다. 횟수가 정해진 서비스는 4번 만나고 끝나서 두 번째로 힘들 때 다시 신청하고 기다린다. 드나드는 서비스는 힘들 때 자주, 잔잔할 때 드물게 만나며 계속 이어진다. 모의 자료다.',
         'The help one person needs rises twice in 18 months. The service with a fixed number of sessions ends after four, so in the second hard period the person applies again and waits. The in-and-out service meets often in hard periods and rarely in calm ones, and stays connected. Simulated data.'
       ),
   })

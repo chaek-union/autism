@@ -6,7 +6,7 @@
 <title>51,801개의 범주를 한꺼번에 검정할 때 우연을 가리는 과정</title>
 </head>
 <body>
-<noscript><img src="category-tests.png" alt="범주 51,801개 가운데 엄격한 기준을 넘은 범주 하나를 보여 주는 그림" style="width:100%"></noscript>
+<noscript><img src="category-tests.png" alt="범주 51,801개 가운데 엄격한 기준을 넘은 범주 1개를 보여 주는 그림" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -461,14 +461,14 @@
     caption(time, { L }) {
       if (time < OUT[0]) return L('프로모터(유전자 시작 스위치)처럼 비슷한 성격의 유전체 구간을 하나의 범주로 묶고, 거기에 든 신생변이를 자폐 진단군과 형제로 나누어 세어 보자. 작은 차이는 우연일 수 있다.', 'Group similar genome regions (such as promoters, the start switches of genes) into one category, and count de novo variants in autistic participants versus siblings. A small gap can happen by chance.')
       if (time < LIGHT) return L('유전체를 여러 기준으로 나누면 이런 범주가 51,801개나 된다. 이 모두를 똑같이 하나씩 검정한다고 해 보자.', 'Dividing the genome by many functional criteria yields 51,801 such categories. Imagine testing every single one of them.')
-      if (time < RAISE[0]) return L('한 번 검정할 때 쓰는 느슨한 기준을 그대로 쓰면, 차이가 없는 범주에서도 2천 개가 넘게 우연히 켜진다.', 'With the loose threshold meant for a single test, more than 2,000 light up by chance, even where there is no difference.')
+      if (time < RAISE[0]) return L('한 번 검정할 때 쓰는 느슨한 기준을 그대로 쓰면 차이가 없는 범주에서도 2,000개가 넘게 우연히 켜진다.', 'With the loose threshold meant for a single test, more than 2,000 light up by chance, even where there is no difference.')
       if (time < SHOW) return L('그래서 검정한 횟수만큼 기준을 엄격하게 한다. 우연히 켜진 범주가 꺼진다.', 'So the threshold is made stricter to match the number of tests. The categories lit by chance go dark.')
       if (time < GROW[0]) return L('그런데 실제로 차이가 있는 범주도 함께 꺼졌다. 지금의 가족 수로는 엄격한 기준에 닿지 못한다.', 'But a category with a real difference has gone dark as well. With this many families it cannot reach the strict threshold.')
-      return L('같은 비율의 차이라도 가족이 네 배로 늘면 우연과 구별된다. 작은 표본에서 보이지 않았다고 기여가 없다고 말하기는 어렵다.', 'The same proportional difference stands apart from chance once there are four times as many families. Seeing nothing in a small sample does not show that there is no contribution.')
+      return L('같은 비율의 차이라도 가족이 4배로 늘면 우연과 구별된다. 작은 표본에서 보이지 않았다고 기여가 없다고 말하기는 어렵다.', 'The same proportional difference stands apart from chance once there are four times as many families. Seeing nothing in a small sample does not show that there is no contribution.')
     },
     alt: ({ L }) =>
       L(
-        '범주 하나에서 자폐 진단군과 형제의 신생변이를 센 뒤, 화면이 물러나며 범주 51,801개가 나타난다. 느슨한 기준에서는 2천 개가 넘게 우연히 켜지고 엄격한 기준에서는 모두 꺼진다. 실제 차이가 있는 범주 하나는 가족이 네 배로 늘어난 뒤에 엄격한 기준을 넘는다. 모의 자료다.',
+        '범주 1개에서 자폐 진단군과 형제의 신생변이를 센 뒤 화면이 물러나며 범주 51,801개가 나타난다. 느슨한 기준에서는 2,000개가 넘게 우연히 켜지고 엄격한 기준에서는 모두 꺼진다. 실제 차이가 있는 범주 1개는 가족이 4배로 늘어난 뒤에 엄격한 기준을 넘는다. 모의 자료다.',
         'De novo variants in one category are counted in the autistic group and in siblings, then the view pulls back to 51,801 categories. More than 2,000 light up by chance under a loose threshold and all go dark under a strict one. One category with a real difference passes the strict threshold after the number of families grows fourfold. The data are simulated.'
       ),
   })

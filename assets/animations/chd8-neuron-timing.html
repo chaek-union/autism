@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CHD8 변이가 있을 때 두 뉴런이 만들어지는 시기</title>
+<title>CHD8 변이가 있을 때 2가지 뉴런이 만들어지는 시기</title>
 </head>
 <body>
 <noscript><img src="chd8-neuron-timing.png" alt="CHD8 변이가 있는 오가노이드에서는 억제성 뉴런이 더 일찍, 흥분성 뉴런이 더 늦게 만들어진다" style="width:100%"></noscript>
@@ -231,7 +231,7 @@
     pen.fillStyle = '#e9eeee'
     pen.fillRect(0, 0, W, H)
     const day = dayAt(time)
-    const names = [L('CHD8 두 카피 작동', 'Two working copies of CHD8'), L('CHD8 한 카피만 작동', 'One working copy of CHD8')]
+    const names = [L('CHD8 카피 2개 작동', 'Two working copies of CHD8'), L('CHD8 카피 1개만 작동', 'One working copy of CHD8')]
     const off = phase(time, 1.4, 2.4)
     for (const n of [0, 1]) {
       organoid(pen, n, time, day)
@@ -336,12 +336,12 @@
     pen.lineTo(d1 + 20, ly - 4)
     pen.stroke()
     pen.setLineDash([])
-    text(pen, d1 + 26, ly, L('두 카피 작동', narrow ? 'Two copies' : 'Two working copies'), seen, { size: 11.5, align: 'left', weight: 400 })
+    text(pen, d1 + 26, ly, L(narrow ? '카피 2개' : '카피 2개 작동', narrow ? 'Two copies' : 'Two working copies'), seen, { size: 11.5, align: 'left', weight: 400 })
     pen.fillStyle = rgba(INH, 0.5 * seen)
     pen.fillRect(d2, ly - 10, 10, 11)
     pen.fillStyle = rgba(EXC, 0.5 * seen)
     pen.fillRect(d2 + 10, ly - 10, 10, 11)
-    text(pen, d2 + 26, ly, L('한 카피만 작동', narrow ? 'One copy' : 'One working copy'), seen, { size: 11.5, align: 'left', weight: 400 })
+    text(pen, d2 + 26, ly, L(narrow ? '카피 1개만' : '카피 1개만 작동', narrow ? 'One copy' : 'One working copy'), seen, { size: 11.5, align: 'left', weight: 400 })
     text(pen, narrow ? 328 : 676, narrow ? base + 34 : 306, L('모의 데이터', 'Simulated data'), seen * 0.8, { size: 11, weight: 400, align: 'right' })
   }
 
@@ -351,15 +351,15 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 4.4) return L('사람은 CHD8 유전자 카피를 두 개 가지고 있다. 이제 오른쪽 오가노이드에만 한 카피가 작동하지 않는 변이를 넣었다고 해 보자.', 'People carry two gene copies of CHD8. Suppose we introduce a variant into the right-hand organoid so only one copy works.')
-      if (time < 9.5) return L('두 오가노이드를 같은 날짜에 자른 면으로 견준다. 가운데의 방사 글리아가 뉴런을 만든다.', 'Slices of the two organoids are compared on the same days. Radial glia at the center make the neurons.')
-      if (time < 18.4) return L('60일 무렵, 한 카피만 작동하는 쪽에서는 억제성 뉴런이 먼저 많아지고 흥분성 뉴런은 아직 적다.', 'Around day 60, the side with one working copy already has many inhibitory neurons and still few excitatory ones.')
-      if (time < 26) return L('시간이 지나면 흥분성 뉴런도 늘어난다. 120일에는 한 카피만 작동하는 쪽이 더 크다.', 'Later, excitatory neurons increase as well. By day 120, the side with one working copy is larger.')
-      return L('두 쪽 모두 같은 종류의 뉴런을 만들지만 만드는 시기가 다르다(Villa et al. 2022). 곡선과 세포 수는 모의 데이터다.', 'Both make the same kinds of neurons, at different times (Villa et al. 2022). The curves and cell counts are simulated.')
+      if (time < 4.4) return L('사람은 CHD8 유전자 카피를 2개 가지고 있다. 이제 오른쪽 오가노이드에만 카피 1개가 작동하지 않는 변이를 넣었다고 해 보자.', 'People carry two gene copies of CHD8. Suppose we introduce a variant into the right-hand organoid so only one copy works.')
+      if (time < 9.5) return L('오가노이드 2개를 같은 날짜에 자른 면으로 견준다. 가운데의 방사 글리아가 뉴런을 만든다.', 'Slices of the two organoids are compared on the same days. Radial glia at the center make the neurons.')
+      if (time < 18.4) return L('60일 무렵, 카피 1개만 작동하는 쪽에서는 억제성 뉴런이 먼저 많아지고 흥분성 뉴런은 아직 적다.', 'Around day 60, the side with one working copy already has many inhibitory neurons and still few excitatory ones.')
+      if (time < 26) return L('시간이 지나면 흥분성 뉴런도 늘어난다. 120일에는 카피 1개만 작동하는 쪽이 더 크다.', 'Later, excitatory neurons increase as well. By day 120, the side with one working copy is larger.')
+      return L('양쪽 모두 같은 종류의 뉴런을 만들지만 만드는 시기가 다르다(Villa et al. 2022). 곡선과 세포 수는 모의 데이터다.', 'Both make the same kinds of neurons, at different times (Villa et al. 2022). The curves and cell counts are simulated.')
     },
     alt: ({ L }) =>
       L(
-        'CHD8 두 카피가 작동하는 오가노이드와 한 카피만 작동하는 오가노이드의 비교. 한 카피만 작동하면 억제성 뉴런이 더 일찍, 흥분성 뉴런이 더 늦게 만들어지고 120일에 크기가 더 크다.',
+        'CHD8 카피 2개가 작동하는 오가노이드와 카피 1개만 작동하는 오가노이드의 비교. 카피 1개만 작동하면 억제성 뉴런이 더 일찍, 흥분성 뉴런이 더 늦게 만들어지고 120일에 크기가 더 크다.',
         'An organoid with two working copies of CHD8 beside one with a single working copy. With one copy, inhibitory neurons are made earlier and excitatory neurons later, and the organoid is larger at day 120.'
       ),
   })

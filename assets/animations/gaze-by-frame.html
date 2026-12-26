@@ -6,7 +6,7 @@
 <title>영상의 장면마다 어른과 아이가 보는 곳을 읽어 함께 본 비율을 재는 과정</title>
 </head>
 <body>
-<noscript><img src="gaze-by-frame.png" alt="어른과 아이가 노는 영상, 장면마다 두 사람이 본 곳, 같은 물건을 함께 본 장면의 비율" style="width:100%"></noscript>
+<noscript><img src="gaze-by-frame.png" alt="어른과 아이가 노는 영상, 장면마다 2명이 본 곳, 같은 물건을 함께 본 장면의 비율" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -334,13 +334,13 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < START) return L('어른과 아이가 노는 영상을 장면으로 나누고, 장면마다 두 사람의 눈이 향한 곳을 찾는다.', 'A video of an adult and a child playing is split into frames, and each frame is checked for where the two are looking.')
-      if (time < START + 6 * STEP) return L('어른이 선반의 비행기를 가리켜도 아이는 아직 블록을 본다. 두 사람이 본 곳을 장면마다 적는다.', 'The adult points to the plane on the shelf while the child is still looking at the blocks. Each frame records both.')
+      if (time < START) return L('어른과 아이가 노는 영상을 장면으로 나누어 장면마다 2명의 눈이 향한 곳을 찾는다고 해 보자.', 'A video of an adult and a child playing is split into frames, and each frame is checked for where the two are looking.')
+      if (time < START + 6 * STEP) return L('어른이 선반의 비행기를 가리켜도 아이는 아직 블록을 본다. 2명이 본 곳을 장면마다 적는다.', 'The adult points to the plane on the shelf while the child is still looking at the blocks. Each frame records both.')
       if (time < START + 14 * STEP) return L('아이도 비행기를 보면 같은 물건을 함께 본 장면이 된다. 이것을 공동 주의라고 한다.', 'When the child looks at the plane too, the frame counts as looking together. This is called joint attention.')
       if (time < COUNT) return L('짧은 순간의 눈길도 빠뜨리지 않고 같은 방식으로 센다.', 'Even brief glances are counted, always in the same way.')
       return L('함께 본 장면의 비율은 여러 행동 신호 가운데 하나다. 이 숫자 하나로 자폐를 판정하지 않는다. 장면의 수와 시선은 설명을 위한 예다.', 'The share of frames spent looking together is one of many behavioral signals. No single number identifies autism. The frames shown here are an example.')
     },
-    alt: ({ L }) => L(`어른과 아이가 노는 영상을 ${N}장면으로 나누어 두 사람이 본 곳을 적는다. 같은 물건을 함께 본 장면은 ${TOTAL}장면이다.`, `A video of an adult and a child playing is split into ${N} frames, noting where each is looking. They look at the same toy in ${TOTAL} frames.`),
+    alt: ({ L }) => L(`어른과 아이가 노는 영상을 ${N}장면으로 나누어 2명이 본 곳을 적는다. 같은 물건을 함께 본 장면은 ${TOTAL}장면이다.`, `A video of an adult and a child playing is split into ${N} frames, noting where each is looking. They look at the same toy in ${TOTAL} frames.`),
   })
 })()
 </script>

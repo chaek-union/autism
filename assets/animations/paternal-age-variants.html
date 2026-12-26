@@ -355,14 +355,14 @@
     chromosomes(pen, map, count, { time: time < GROW[1] + 0.5 ? time : 0, quiet, dot: narrow ? 2 : 2.4 })
     const ty = map.y + map.h + 27
     text(pen, map.x + 4, ty, L(`정자에 담긴 새 변이 약 ${count}개`, `About ${count} new variants in a sperm`), 1, { size: 15, weight: 600 })
-    text(pen, map.x + 4, ty + 20, L('정자 하나의 DNA 약 30억 글자 가운데', 'Out of about 3 billion letters of DNA'), 0.85, { size: 12 })
+    text(pen, map.x + 4, ty + 20, L('정자 1개의 DNA 약 30억 글자 가운데', 'Out of about 3 billion letters of DNA'), 0.85, { size: 12 })
     if (quiet > 0) {
       pen.fillStyle = rgba(MARK, quiet)
       box(pen, map.x + 4, ty + 32, 15, 10, 4)
       pen.fill()
       pen.fillStyle = rgba(VARIANT, quiet)
       pen.fillRect(map.x + 6, ty + 36, 11, 2.4)
-      text(pen, map.x + 25, ty + 41, L('단백질 정보가 적힌 자리에 놓인 변이: 한두 개', 'In protein-coding DNA: one or two'), quiet, { size: 12, weight: 600 })
+      text(pen, map.x + 25, ty + 41, L('단백질 정보가 적힌 자리에 놓인 변이: 1~2개', 'In protein-coding DNA: one or two'), quiet, { size: 12, weight: 600 })
       pen.fillStyle = rgba([178, 188, 189], quiet)
       pen.fillRect(map.x + 6, ty + 55, 11, 2.4)
       text(pen, map.x + 25, ty + 61, L('그 밖의 자리에 놓인 변이: 대부분 형질에 영향이 없다', 'Elsewhere: most have no effect on traits'), quiet, { size: 12 })
@@ -419,17 +419,17 @@
 
   function caption(time, { L }) {
     if (time < SPLIT) return L('정자를 만드는 세포는 나뉠 때마다 DNA를 처음부터 끝까지 베낀다. 아주 드물게 한 글자가 다르게 적힌다.', 'Each time a sperm-forming cell divides, it copies its DNA from end to end. Very rarely, one letter is written differently.')
-    if (time < 9.4) return L('갈라진 세포 하나는 정자가 되고, 하나는 남아 다시 나뉜다. 남성이면 누구에게나 일어나는 일이다.', 'One of the two cells goes on to become sperm. The other stays and divides again. This happens in every man.')
-    if (time < GENE) return L('이런 변화는 아버지의 나이가 한 살 늘 때마다 약 2개씩 쌓인다. 스무 살에 약 30개이던 새 변이는 쉰 살이면 약 90개가 된다.', `About two such changes add up with each year of the father's age, from about 30 at age 20 to about 90 at age 50.`)
-    if (time < RISK) return L('단백질 정보가 적힌 자리는 전체 DNA의 약 1.5%뿐이다. 새 변이 90개 가운데 거기에 놓이는 것은 한두 개이고, 나머지는 대부분 겉으로 드러나는 특성(형질)에 영향이 없다.', 'Protein-coding DNA is only about 1.5% of the genome. Of 90 new variants, one or two land there, while most of the rest have no effect on observable traits.')
-    return L('아버지가 50세 이상이면 자녀의 자폐 위험은 20대 아버지의 1.66배로 보고되었다. 100명 중 약 3명이 약 5명이 되는 정도이고, 약 95명은 자폐 진단을 받지 않는다.', 'Fathers aged 50 or older were reported to have 1.66 times the risk of fathers in their 20s. That is about 5 children in 100 instead of about 3. About 95 are not diagnosed with autism.')
+    if (time < 9.4) return L('갈라진 세포 1개는 정자가 되고 1개는 남아 다시 나뉜다. 남성이면 누구에게나 일어나는 일이다.', 'One of the two cells goes on to become sperm. The other stays and divides again. This happens in every man.')
+    if (time < GENE) return L('이런 변화는 아버지의 나이가 한 살 늘 때마다 약 2개씩 쌓인다. 20세에 약 30개이던 새 변이는 50세이면 약 90개가 된다.', `About two such changes add up with each year of the father's age, from about 30 at age 20 to about 90 at age 50.`)
+    if (time < RISK) return L('단백질 정보가 적힌 자리는 전체 DNA의 약 1.5%뿐이다. 새 변이 90개 가운데 거기에 놓이는 것은 1~2개이고 나머지는 대부분 겉으로 드러나는 특성(형질)에 영향이 없다.', 'Protein-coding DNA is only about 1.5% of the genome. Of 90 new variants, one or two land there, while most of the rest have no effect on observable traits.')
+    return L('아버지가 50세 이상이면 자녀의 자폐 위험은 20대 아버지의 1.66배로 보고되었다. 100명 중 약 3명이 약 5명이 되는 정도이고 약 95명은 자폐 진단을 받지 않는다.', 'Fathers aged 50 or older were reported to have 1.66 times the risk of fathers in their 20s. That is about 5 children in 100 instead of about 3. About 95 are not diagnosed with autism.')
   }
 
   conceptAnimation({
     seconds: END,
     size: ({ narrow }) => (narrow ? [350, 468] : [722, 414]),
     setup, paint, caption,
-    alt: ({ L }) => L('정자를 만드는 세포가 나뉘며 DNA를 베끼고, 드물게 생기는 새 변이가 아버지의 나이와 함께 약 30개에서 약 90개로 쌓인다. 자녀 100명 중 자폐 진단은 약 3명에서 약 5명이 되는 정도다.', "Sperm-forming cells copy their DNA as they divide, and rare new variants add up with the father's age, from about 30 to about 90. Of 100 children, about 5 instead of about 3 are diagnosed with autism."),
+    alt: ({ L }) => L('정자를 만드는 세포가 나뉘며 DNA를 베끼고 드물게 생기는 새 변이가 아버지의 나이와 함께 약 30개에서 약 90개로 쌓인다. 자녀 100명 중 자폐 진단은 약 3명에서 약 5명이 되는 정도다.', "Sperm-forming cells copy their DNA as they divide, and rare new variants add up with the father's age, from about 30 to about 90. Of 100 children, about 5 instead of about 3 are diagnosed with autism."),
   })
 })()
 </script>

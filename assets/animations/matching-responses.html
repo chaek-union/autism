@@ -170,7 +170,7 @@
       text(pen, slot(0, 0)[0], P.y - 15, L('시냅스 유전자', 'Synaptic genes'), grouped, { size, color: DEEP })
       text(pen, slot(1, 0)[0], P.y - 15, L('크로마틴 리모델링 유전자', narrow ? 'Chromatin genes' : 'Chromatin remodeling genes'), grouped, { size, color: [122, 82, 142] })
     }
-    text(pen, narrow ? 10 : 16, P.y - 15, L('유전자 하나를 바꾸었을 때 RNA 열두 가지의 변화', narrow ? 'RNA changes after one gene is changed' : 'Changes in twelve RNAs after one gene is changed'), 1 - phase(time, SWAP[0], SWAP[0] + 0.6), { size: narrow ? 12.5 : 14.5 })
+    text(pen, narrow ? 10 : 16, P.y - 15, L('유전자 하나를 바꾸었을 때 RNA 12가지의 변화', narrow ? 'RNA changes after one gene is changed' : 'Changes in twelve RNAs after one gene is changed'), 1 - phase(time, SWAP[0], SWAP[0] + 0.6), { size: narrow ? 12.5 : 14.5 })
 
     // 카드
     ;['SHANK3', 'CHD8', 'ARID1B', 'SYNGAP1'].forEach((name, k) => card(pen, name, time, phase(time, 0.5 + 0.5 * k, 2.2 + 0.5 * k), L))
@@ -219,7 +219,7 @@
       if (time < TRY[2][2] - 0.4) return L('SYNGAP1에 겹치면 대부분의 막대가 닮았다.', 'Laid over SYNGAP1, most of the bars are alike.')
       if (time < SWAP[0]) return L('CHD8과 ARID1B의 반응도 서로 닮았다.', 'The CHD8 and ARID1B responses are also alike.')
       if (time < GUEST) return L('반응이 닮은 유전자끼리 모으면 시냅스 유전자와 DNA가 감긴 구조를 조절하는 크로마틴 리모델링 유전자로 나뉜다.', 'Grouping genes with matching responses separates synapse genes from chromatin-remodeling genes, which adjust how tightly DNA is wound.')
-      if (time < JOIN[0] - 0.2) return L('역할을 모르는 유전자의 반응도 두 묶음에 차례로 겹쳐 본다.', 'The response of a gene with an unknown role is laid over each group in turn.')
+      if (time < JOIN[0] - 0.2) return L('역할을 모르는 유전자가 새로 나왔다고 해 보자. 그 반응도 2개 묶음에 차례로 겹쳐 본다.', 'The response of a gene with an unknown role is laid over each group in turn.')
       return L('반응이 닮은 유전자는 같은 과정에 관여할 가능성이 있다. 역할을 확인하려면 후속 연구가 필요하다.', 'Genes with similar responses may take part in the same process. Confirming the role needs further research.')
     },
     alt: ({ L }) =>

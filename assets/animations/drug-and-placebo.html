@@ -290,10 +290,10 @@
   }
 
   function caption(time, { L }) {
-    if (time < LINE[0]) return L('두 아이가 겉모습이 똑같은 캡슐을 받았다고 해 보자. 가족도 평가자도 어느 쪽에 진짜 약이 들었는지는 모른다(이중맹검).', 'Suppose two children receive identical-looking capsules, and neither the families nor the raters know which holds the drug (double-blind).')
-    if (time < CRACK[0] - 0.1) return L('점수는 오르내리다가 두 아이 모두 좋아졌다고 세는 선을 넘었다.', 'The scores go up and down, and both children end above the line that counts as improved.')
-    if (time < CROWD[0]) return L('한쪽 캡슐에는 약이 없었다. 부모와 평가자의 기대만으로도 좋아졌다는 답이 늘 수 있어서, 한 아이만 보고는 약 때문인지 알 수 없다.', 'One capsule held no drug. Hope alone can raise the ratings of parents and raters, so one child cannot show whether the drug was the reason.')
-    if (time < SORT[0] - 0.2) return L('그래서 많은 사람을 두 집단으로 나누어 견주어 보자. 약을 받은 집단에서도, 약 성분이 없는 위약을 받은 집단에서도 좋아진 사람이 나온다.', 'So let us split many participants into two groups and compare them. People improve in the drug group, and people improve on the inactive placebo too.')
+    if (time < LINE[0]) return L('아이 2명이 겉모습이 똑같은 캡슐을 받았다고 해 보자. 가족도 평가자도 어느 쪽에 진짜 약이 들었는지는 모른다(이중맹검).', 'Suppose two children receive identical-looking capsules, and neither the families nor the raters know which holds the drug (double-blind).')
+    if (time < CRACK[0] - 0.1) return L('점수는 오르내리다가 아이 2명 모두 좋아졌다고 세는 선을 넘었다.', 'The scores go up and down, and both children end above the line that counts as improved.')
+    if (time < CROWD[0]) return L('한쪽 캡슐에는 약이 없었다. 부모와 평가자의 기대만으로도 좋아졌다는 답이 늘 수 있어서 아이 1명만 보고는 약 때문인지 알 수 없다.', 'One capsule held no drug. Hope alone can raise the ratings of parents and raters, so one child cannot show whether the drug was the reason.')
+    if (time < SORT[0] - 0.2) return L('그래서 많은 사람을 2개 집단으로 나누어 견주어 보자. 약을 받은 집단에서도, 약 성분이 없는 위약을 받은 집단에서도 좋아진 사람이 나온다.', 'So let us split many participants into two groups and compare them. People improve in the drug group, and people improve on the inactive placebo too.')
     if (time < SLIDE[0] - 0.2) return L('좋아진 사람을 앞줄에 모으면 30명과 25명이다.', 'With those who improved moved to the front, there are 30 and 25.')
     if (time < REST) return L('위약군에서도 25명이 좋아졌다. 약을 받고 좋아진 30명 가운데 이만큼은 약이 없었어도 좋아졌을 몫이다.', 'Of the 30 in the drug group, about 25 would be expected to improve even without the drug.')
     return L('약의 효과는 30명이 아니라 5명이다. 위약군에서 좋아지는 사람이 많을수록 약의 효과를 가려내기 어렵다.', 'The effect of the drug is 5 people, not 30. The more people improve on placebo, the harder it is to see what a drug does.')

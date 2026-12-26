@@ -384,7 +384,7 @@
     text(pen, b[0] + (narrow ? 14 : 18), b[1] + 26, L('구체적으로 물을 때', 'Asked in concrete terms'), 1, { size: big, weight: 700 })
     const rows = [
       [where, L('어디가 아픈가요?', 'Where does it hurt?'), L('오른쪽 윗배', 'Upper right belly'), Q[0] + 2.4],
-      [when, L('언제 아픈가요?', 'When does it hurt?'), L(narrow ? '밥을 먹고\n한 시간쯤 뒤' : '밥 먹고 한 시간쯤 뒤', narrow ? 'About an hour\nafter meals' : 'An hour after meals'), Q[1] + 3.2],
+      [when, L('언제 아픈가요?', 'When does it hurt?'), L(narrow ? '밥을 먹고\n1시간쯤 뒤' : '밥 먹고 1시간쯤 뒤', narrow ? 'About an hour\nafter meals' : 'An hour after meals'), Q[1] + 3.2],
       [rest, L('아플 때 무엇을 하나요?', 'What do you do then?'), L('일을 멈추고 눕는다', 'Stops work, lies down'), Q[2] + 3.1],
     ]
     rows.forEach(([draw, ask, said, at], i) => {
@@ -442,7 +442,7 @@
     paint,
     caption(time, { L }) {
       if (time < ASK) return L('배가 아픈 자폐 성인이 진료실에 찾아온 상황을 떠올려 보자. 의사는 질문을 통해 이 통증의 정체를 알아내야 한다.', 'Imagine an autistic adult visiting a clinic with belly pain, where the doctor needs to learn about the pain through questions.')
-      if (time < WRITE) return L('숫자로 물으면 기준을 정하기 어렵다. 걸을 수 있다는 점을 떠올리면 3점 같고, 누워야 한다는 점을 떠올리면 8점 같다.', 'A number needs a yardstick. Thinking of still being able to walk suggests 3; thinking of having to lie down suggests 8.')
+      if (time < WRITE) return L('숫자로 물으면 기준을 정하기 어렵다. 걸을 수 있다는 점을 떠올리면 3점 같고 누워야 한다는 점을 떠올리면 8점 같다.', 'A number needs a yardstick. Thinking of still being able to walk suggests 3; thinking of having to lie down suggests 8.')
       if (time < OPEN) return L('기록에는 5점이라는 숫자가 남는다. 어디가 언제 아픈지는 적히지 않았다.', 'The record now says 5. It does not say where or when it hurts.')
       if (time < Q[1]) return L('이번에는 똑같은 통증을 구체적인 질문으로 물어보자. 말로 설명하기 어려우면 몸 그림에서 아픈 곳을 직접 짚을 수 있다.', 'Now let us ask about that exact same pain in concrete terms. If words are hard to find, the person can point directly on a body diagram.')
       if (time < Q[2]) return L('하루의 시간표에 아팠던 때를 표시하면 밥을 먹은 뒤마다 아팠다는 것이 드러난다.', 'Marking the painful times on a timetable of the day shows that the pain follows each meal.')
@@ -451,7 +451,7 @@
     },
     alt: ({ L }) =>
       L(
-        '배가 아픈 한 사람에게 두 가지 방법으로 묻는다. 숫자로 물으면 3점과 8점을 오가다가 기록에 5점만 남는다. 구체적으로 물으면 몸 그림에서 오른쪽 윗배를 짚고, 밥을 먹고 한 시간쯤 뒤에 아프며, 아플 때 일을 멈추고 눕는다는 답이 기록에 남는다.',
+        '배가 아픈 한 사람에게 2가지 방법으로 묻는다. 숫자로 물으면 3점과 8점을 오가다가 기록에 5점만 남는다. 구체적으로 물으면 몸 그림에서 오른쪽 윗배를 짚고 밥을 먹고 1시간쯤 뒤에 아프며 아플 때 일을 멈추고 눕는다는 답이 기록에 남는다.',
         'One person with belly pain is asked in two ways. Asked for a number, the answer moves between 3 and 8 and the record says only 5. Asked in concrete terms, the person points to the upper right belly on a drawing, marks pain an hour after meals and reports stopping work to lie down, and all three are recorded.'
       ),
   })

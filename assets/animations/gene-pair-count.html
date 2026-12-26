@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>두 유전자의 변이를 함께 가진 사람을 세는 과정</title>
+<title>유전자 2개의 변이를 함께 가진 사람을 세는 과정</title>
 </head>
 <body>
-<noscript><img src="gene-pair-count.png" alt="유전자를 하나씩 세면 두 집단이 같고, 둘 다 가진 사람을 세면 자폐 진단군에 더 많다" style="width:100%"></noscript>
+<noscript><img src="gene-pair-count.png" alt="유전자를 하나씩 세면 2개 집단이 같고 둘 다 가진 사람을 세면 자폐 진단군에 더 많다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -206,7 +206,7 @@
           pen.roundRect(x + 6, base - (narrow ? 25 : 31), pw - 12, narrow ? 29 : 36, 4)
           pen.fill()
         }
-        const label = [L('유전자 A에 변이', 'Variant in A'), L('유전자 B에 변이', 'Variant in B'), L('두 유전자 모두', 'Both genes')][row]
+        const label = [L('유전자 A에 변이', 'Variant in A'), L('유전자 B에 변이', 'Variant in B'), L('유전자 2개 모두', 'Both genes')][row]
         text(pen, x + 12, base - (narrow ? 6 : 9), label, show, { size: 12.5, align: 'left', color: row < 2 ? GENE[row] : INK })
         const found = group.filter(test)
         found.forEach((p, n) => {
@@ -229,16 +229,16 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SHRINK - 0.2) return L('한 사람이 유전자 A와 유전자 B에 드문 글자 차이를 하나씩 함께 가지고 있다고 해 보자. 사람 그림 속 두 칸이 이 두 유전자를 나타낸다.', 'Suppose a person carries a rare one-letter difference in both gene A and gene B. The two bars on the figure stand for those two genes.')
-      if (time < COUNT[0] - 0.2) return L('이제 자폐 진단군과 비교군의 모든 사람에게서 두 유전자를 차례로 살펴보자.', 'Now let us inspect both genes across everyone in the autism group and the comparison group.')
-      if (time < COUNT[1] - 0.2) return L('유전자 A에 변이가 있는 사람을 센다. 두 집단의 수가 같다.', 'People with a variant in gene A are counted. The two groups have the same number.')
+      if (time < SHRINK - 0.2) return L('한 사람이 유전자 A와 유전자 B에 드문 글자 차이를 하나씩 함께 가지고 있다고 해 보자. 사람 그림 속 2칸이 이 유전자 2개를 나타낸다.', 'Suppose a person carries a rare one-letter difference in both gene A and gene B. The two bars on the figure stand for those two genes.')
+      if (time < COUNT[0] - 0.2) return L('이제 자폐 진단군과 비교군의 모든 사람에게서 유전자 2개를 차례로 살펴보자.', 'Now let us inspect both genes across everyone in the autism group and the comparison group.')
+      if (time < COUNT[1] - 0.2) return L('유전자 A에 변이가 있는 사람을 센다. 2개 집단의 수가 같다.', 'People with a variant in gene A are counted. The two groups have the same number.')
       if (time < COUNT[2] - 0.2) return L('유전자 B에 변이가 있는 사람을 센다. 이번에도 수가 같다. 유전자를 하나씩 보면 차이가 없다.', 'People with a variant in gene B are counted. The numbers are again the same. One gene at a time, there is no difference.')
-      if (time < COUNT[2] + 5) return L('두 유전자에 모두 변이가 있는 사람을 센다. 자폐 진단군에 더 많다.', 'People with variants in both genes are counted. There are more in the autism group.')
+      if (time < COUNT[2] + 5) return L('유전자 2개에 모두 변이가 있는 사람을 센다. 자폐 진단군에 더 많다.', 'People with variants in both genes are counted. There are more in the autism group.')
       return L('하나씩 셀 때 보이지 않던 차이가 조합을 셀 때 드러난다. 둘 다 가진 사람은 비교군에도 있다.', 'A difference hidden gene by gene appears when the combination is counted. Some people in the comparison group also carry both.')
     },
     alt: ({ L }) =>
       L(
-        '자폐 진단군과 비교군 40명씩의 모의 데이터. 유전자 A에 변이가 있는 사람과 유전자 B에 변이가 있는 사람은 두 집단 모두 10명씩이다. 두 유전자 모두에 변이가 있는 사람은 자폐 진단군에 6명, 비교군에 1명이다.',
+        '자폐 진단군과 비교군 40명씩의 모의 데이터. 유전자 A에 변이가 있는 사람과 유전자 B에 변이가 있는 사람은 2개 집단 모두 10명씩이다. 유전자 2개 모두에 변이가 있는 사람은 자폐 진단군에 6명, 비교군에 1명이다.',
         'Simulated data for 40 people in an autism group and 40 in a comparison group. Ten people in each group have a variant in gene A, and ten have a variant in gene B. Six people in the autism group and one in the comparison group have variants in both genes.'
       ),
   })

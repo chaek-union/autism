@@ -6,7 +6,7 @@
 <title>DNA 글자는 그대로인데 결과지의 변이 분류가 자료와 함께 바뀌는 과정</title>
 </head>
 <body>
-<noscript><img src="variant-reclassified.png" alt="처음에 의미 불명이던 두 변이가 자료가 쌓인 뒤 하나는 병원성, 하나는 양성으로 다시 분류된다" style="width:100%"></noscript>
+<noscript><img src="variant-reclassified.png" alt="처음에 의미 불명이던 변이 2개가 자료가 쌓인 뒤 1개는 병원성, 1개는 양성으로 다시 분류된다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -291,13 +291,13 @@
   }
 
   function caption(time, { L }) {
-    if (time < 4.4) return L('두 아이의 유전자 검사 결과지에 한 글자 변이가 하나씩 적혀 나왔다고 해 보자. 처음에는 두 변이 모두 의미 불명으로 분류되어 있다.', 'Suppose genetic test reports for two children each list a single-letter variant, and both start out classified as uncertain significance.')
+    if (time < 4.4) return L('아이 2명의 유전자 검사 결과지에 1글자 변이가 하나씩 적혀 나왔다고 해 보자. 처음에는 변이 2개 모두 의미 불명으로 분류되어 있다.', 'Suppose genetic test reports for two children each list a single-letter variant, and both start out classified as uncertain significance.')
     if (time < 7.6) return L('의미 불명은 원인이라는 뜻도, 원인이 아니라는 뜻도 아니다. 판단할 자료가 아직 모자란다는 뜻이다.', 'Uncertain significance does not mean cause, and it does not mean harmless. It means there is not enough data to judge.')
     if (time < 12.4) return L('몇 해 뒤, 첫째 변이가 다른 가족의 아이에게서도 새로 생긴 것이 확인된다. 그러자 원인으로 추정된다는 뜻의 병원성 추정으로 분류가 바뀐다.', 'Years later, the first variant turns up as a new change in another family’s child, shifting its label to likely pathogenic (likely a cause).')
     if (time < 17) return L('둘째 변이는 다르다. 일반 인구 자료가 커지자 같은 글자를 가진 사람들이 나온다. 분류가 양성 추정으로 바뀐다.', 'The second variant goes the other way. As population data grow, people with the same letter turn up. It becomes likely benign.')
-    if (time < 21.8) return L('첫째 변이가 새로 생긴 가족이 넷으로 늘었다. 우연으로 보기 어려워져 병원성으로 분류된다.', 'Now four families have the first variant as a new change. Chance is an unlikely explanation, and it is classified as pathogenic.')
+    if (time < 21.8) return L('첫째 변이가 새로 생긴 가족이 4곳으로 늘었다. 우연으로 보기 어려워져 병원성으로 분류된다.', 'Now four families have the first variant as a new change. Chance is an unlikely explanation, and it is classified as pathogenic.')
     if (time < SAME) return L('둘째 변이는 실험에서도 단백질이 하는 일을 바꾸지 않았다. 양성, 곧 원인이 아니라고 보는 변이로 분류된다.', 'In a lab test the second variant does not change what the protein does. It is classified as benign, meaning not a cause.')
-    return L('두 아이의 DNA 글자는 처음과 똑같다. 바뀐 것은 쌓인 자료와 결과지의 분류다. 두 변이는 설명을 위해 만든 예시다.', 'The children’s DNA letters have not changed. The data and the classification have. Both variants are made-up examples.')
+    return L('아이 2명의 DNA 글자는 처음과 똑같다. 바뀐 것은 쌓인 자료와 결과지의 분류다. 변이 2개는 설명을 위해 만든 예시다.', 'The children’s DNA letters have not changed. The data and the classification have. Both variants are made-up examples.')
   }
 
   conceptAnimation({
@@ -306,7 +306,7 @@
     setup(view) { setup(view); P.font = view.font },
     paint,
     caption,
-    alt: ({ L }) => L('의미 불명으로 분류된 두 변이 가운데 하나는 같은 변이가 새로 생긴 가족이 모이며 병원성으로, 하나는 일반 인구 자료와 실험이 쌓이며 양성으로 다시 분류되는 과정', 'Two variants start as uncertain significance. One becomes pathogenic as more families with the same new variant are found. The other becomes benign as population data and a lab test accumulate.'),
+    alt: ({ L }) => L('의미 불명으로 분류된 변이 2개 가운데 1개는 같은 변이가 새로 생긴 가족이 모이며 병원성으로, 1개는 일반 인구 자료와 실험이 쌓이며 양성으로 다시 분류되는 과정', 'Two variants start as uncertain significance. One becomes pathogenic as more families with the same new variant are found. The other becomes benign as population data and a lab test accumulate.'),
   })
 })()
 </script>

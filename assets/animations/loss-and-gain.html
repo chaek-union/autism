@@ -6,7 +6,7 @@
 <title>같은 자극에 기능 상실과 기능 획득이 반대로 반응하는 모습</title>
 </head>
 <body>
-<noscript><img src="loss-and-gain.png" alt="같은 자극 10번에 SCN2A 변이가 없는 뉴런은 다섯 번, 기능 상실 변이가 있는 뉴런은 세 번, 기능 획득 변이가 있는 뉴런은 열 번 신호를 낸다. 나트륨 채널 차단제를 쓰면 각각 한 번과 일곱 번이 된다" style="width:100%"></noscript>
+<noscript><img src="loss-and-gain.png" alt="같은 자극 10번에 SCN2A 변이가 없는 뉴런은 5번, 기능 상실 변이가 있는 뉴런은 3번, 기능 획득 변이가 있는 뉴런은 10번 신호를 낸다. 나트륨 채널 차단제를 쓰면 각각 1번과 7번이 된다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -348,11 +348,11 @@
     caption(time, { L }) {
       const [usual, loss, gain] = ROWS.map((r) => r.before.spikes.length)
       const [lossAfter, gainAfter] = ROWS.slice(1).map((r) => r.after.spikes.length)
-      if (time < 3.4) return L('세 뉴런에 크고 작은 자극이 똑같이 10번 들어온다고 해 보자. 유전변이는 두 유전자 카피 중 한쪽에만 있어서 채널의 절반만 성질이 달라진다.', 'Suppose three neurons receive the exact same 10 inputs, some strong and some weak. Because the variant affects one of two gene copies, half of the channels change.')
+      if (time < 3.4) return L('뉴런 3개에 크고 작은 자극이 똑같이 10번 들어온다고 해 보자. 유전변이는 유전자 카피 2개 중 한쪽에만 있어서 채널의 절반만 성질이 달라진다.', 'Suppose three neurons receive the exact same 10 inputs, some strong and some weak. Because the variant affects one of two gene copies, half of the channels change.')
       if (time < 8.8) return L(`SCN2A 변이가 없는 뉴런은 충분히 큰 자극에만 신호를 낸다. 10번 가운데 ${usual}번이다.`, `The neuron without an SCN2A variant fires only after a strong enough input: ${usual} times out of 10.`)
       if (time < 14.2) return L(`기능 상실 변이가 있으면 들어오는 나트륨이 줄어 신호가 ${loss}번으로 준다. 자폐와 연관된 변이에서 측정된 방향이다.`, `With a loss-of-function variant less sodium enters, and the signals drop to ${loss}. This is the direction measured for variants associated with autism.`)
       if (time < TAKE - 0.4) return L(`기능 획득 변이가 있으면 채널이 쉽게 열려 약한 자극에도 신호를 낸다. 10번 가운데 ${gain}번이다. 영아기 발작과 연관된 변이에서 보이는 방향이다.`, `With a gain-of-function variant the channels open easily, and even weak inputs trigger a signal, ${gain} out of 10. This is the direction seen in variants associated with infantile seizures.`)
-      if (time < 21.2) return L('이제 두 변이 뉴런에 똑같은 약을 써 보자. 나트륨 채널 차단제는 말 그대로 채널의 구멍을 막는 약이다.', 'Now let us give the exact same drug to both variant neurons. A sodium channel blocker literally plugs the channel’s pore.')
+      if (time < 21.2) return L('이제 변이 뉴런 2개에 똑같은 약을 써 보자. 나트륨 채널 차단제는 말 그대로 채널의 구멍을 막는 약이다.', 'Now let us give the exact same drug to both variant neurons. A sodium channel blocker literally plugs the channel’s pore.')
       if (time < 26.6) return L(`기능 상실 쪽에서는 이미 적던 신호가 ${loss}번에서 ${lossAfter}번으로 더 준다.`, `On the loss-of-function side, signals that were already few drop further, from ${loss} to ${lossAfter}.`)
       if (time < 31.8) return L(`기능 획득 쪽에서는 지나치게 많던 신호가 ${gain}번에서 ${gainAfter}번으로 줄어 변이가 없는 뉴런의 ${usual}번에 가까워진다.`, `On the gain-of-function side, the excess signals fall from ${gain} to ${gainAfter}, closer to the ${usual} of the neuron without a variant.`)
       return L('같은 유전자, 같은 약인데 결과가 갈린다. 그래서 변이가 기능을 어느 방향으로 바꾸는지를 먼저 확인한다. 횟수는 모형으로 계산한 모의 결과다.', 'The gene and the drug are the same, but the outcomes part. This is why the direction of the variant is checked first. The counts are simulated with a model.')
@@ -361,7 +361,7 @@
       const [usual, loss, gain] = ROWS.map((r) => r.before.spikes.length)
       const [lossAfter, gainAfter] = ROWS.slice(1).map((r) => r.after.spikes.length)
       return L(
-        `세 뉴런의 막에 놓인 나트륨 채널과 전압 기록. 같은 자극 10번에 SCN2A 변이가 없는 뉴런은 ${usual}번, 기능 상실 변이가 있는 뉴런은 ${loss}번, 기능 획득 변이가 있는 뉴런은 ${gain}번 신호를 낸다. 나트륨 채널 차단제를 쓰면 기능 상실은 ${lossAfter}번, 기능 획득은 ${gainAfter}번이 된다. 모의 결과다.`,
+        `뉴런 3개의 막에 놓인 나트륨 채널과 전압 기록. 같은 자극 10번에 SCN2A 변이가 없는 뉴런은 ${usual}번, 기능 상실 변이가 있는 뉴런은 ${loss}번, 기능 획득 변이가 있는 뉴런은 ${gain}번 신호를 낸다. 나트륨 채널 차단제를 쓰면 기능 상실은 ${lossAfter}번, 기능 획득은 ${gainAfter}번이 된다. 모의 결과다.`,
         `Sodium channels in the membranes of three neurons and their voltage records. After the same 10 inputs, the neuron without an SCN2A variant fires ${usual} times, the one with a loss-of-function variant ${loss} times and the one with a gain-of-function variant ${gain} times. With a sodium channel blocker these become ${lossAfter} and ${gainAfter}. Simulated result.`
       )
     },

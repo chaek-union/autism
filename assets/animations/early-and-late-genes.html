@@ -6,7 +6,7 @@
 <title>이른 단계의 유전자와 늦은 단계의 유전자</title>
 </head>
 <body>
-<noscript><img src="early-and-late-genes.png" alt="전구세포가 늘고, 뉴런이 되고, 뉴런이 자라 연결되는 세 단계. 발달 지연 우세 유전자는 이른 쪽에서, 자폐 우세 유전자는 늦은 쪽에서 상대적으로 더 많이 쓰인다" style="width:100%"></noscript>
+<noscript><img src="early-and-late-genes.png" alt="전구세포가 늘고 뉴런이 되고 뉴런이 자라 연결되는 3단계. 발달 지연 우세 유전자는 이른 쪽에서, 자폐 우세 유전자는 늦은 쪽에서 상대적으로 더 많이 쓰인다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -353,8 +353,8 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < MOVE[0]) return L('뇌가 자라는 이른 단계부터 따라가 보자. 처음에는 뉴런을 만드는 전구세포가 나뉘어 늘어난다. 아래 언덕은 두 유전자 묶음이 상대적으로 많이 쓰이는 시기다(모의 데이터).', 'Let us follow brain development from its early stage, when neuron-making progenitors multiply. The hills show when two gene sets are relatively more active (simulated).')
-      if (time < MOVE[1]) return L('늘어난 세포가 돌기를 내며 뉴런이 된다. 두 묶음을 견주면 발달 지연 우세 유전자는 이른 단계 쪽에 상대적으로 치우쳐 있다.', 'The cells put out processes and become neurons. Compared with the other set, genes predominant in developmental delay lean more toward earlier stages.')
+      if (time < MOVE[0]) return L('뇌가 자라는 이른 단계부터 따라가 보자. 처음에는 뉴런을 만드는 전구세포가 나뉘어 늘어난다. 아래 언덕은 유전자 묶음 2개가 상대적으로 많이 쓰이는 시기다(모의 데이터).', 'Let us follow brain development from its early stage, when neuron-making progenitors multiply. The hills show when two gene sets are relatively more active (simulated).')
+      if (time < MOVE[1]) return L('늘어난 세포가 돌기를 내며 뉴런이 된다. 2개 묶음을 견주면 발달 지연 우세 유전자는 이른 단계 쪽에 상대적으로 치우쳐 있다.', 'The cells put out processes and become neurons. Compared with the other set, genes predominant in developmental delay lean more toward earlier stages.')
       if (time < EARLY) return L('뉴런이 자라 가지를 뻗고 시냅스로 이어진다. 자폐 우세 유전자는 이렇게 성숙하는 뉴런 쪽에 상대적으로 치우쳐 있다.', 'Neurons grow branches and connect through synapses. Genes predominant in autism lean more toward these maturing neurons.')
       if (time < LATE) return L('이른 단계의 유전자가 달라지면 뉴런이 만들어지는 과정부터 영향을 받는다. 전반적인 발달 지연과 지적장애가 함께 나타나는 경향이 있다.', 'When an early gene changes, the effect begins with how neurons are made. Global developmental delay and intellectual disability tend to occur together.')
       if (time < LAST) return L('늦은 단계의 유전자가 달라지면 뉴런은 만들어지고 뉴런 사이의 연결이 영향을 받는다. 사회적 의사소통에 어려움이 나타나는 경향이 있다.', 'When a late gene changes, neurons are made and the connections between them are affected. Difficulties in social communication tend to appear.')
@@ -362,7 +362,7 @@
     },
     alt: ({ L }) =>
       L(
-        '전구세포 하나가 여덟으로 늘고, 뉴런이 되고, 자라서 시냅스로 이어지는 세 단계. 발달 지연 우세 유전자 82개는 이른 단계에서, 자폐 우세 유전자 36개는 늦은 단계에서 상대적으로 많이 쓰인다. 이른 단계의 유전자가 달라지면 그 뒤의 단계까지, 늦은 단계의 유전자가 달라지면 연결되는 단계가 영향을 받는다.',
+        '전구세포 1개가 8개로 늘고 뉴런이 되고 자라서 시냅스로 이어지는 3단계. 발달 지연 우세 유전자 82개는 이른 단계에서, 자폐 우세 유전자 36개는 늦은 단계에서 상대적으로 많이 쓰인다. 이른 단계의 유전자가 달라지면 그 뒤의 단계까지, 늦은 단계의 유전자가 달라지면 연결되는 단계가 영향을 받는다.',
         'Three stages: one progenitor becomes eight, the cells become neurons, and the neurons grow and connect through synapses. Eighty-two genes predominant in developmental delay are relatively more active early, and 36 genes predominant in autism are relatively more active late. A change in an early gene affects that stage and those after it; a change in a late gene affects the stage of connection.'
       ),
   })

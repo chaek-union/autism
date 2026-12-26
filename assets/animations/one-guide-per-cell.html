@@ -6,7 +6,7 @@
 <title>세포마다 다른 안내서가 들어가고 안내서와 RNA를 함께 읽는 과정</title>
 </head>
 <body>
-<noscript><img src="one-guide-per-cell.png" alt="세포 스무 개를 하나씩 읽은 표. 안내서가 같은 세포끼리 모으면 유전자마다 달라진 RNA가 드러난다" style="width:100%"></noscript>
+<noscript><img src="one-guide-per-cell.png" alt="세포 20개를 하나씩 읽은 표. 안내서가 같은 세포끼리 모으면 유전자마다 달라진 RNA가 드러난다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -271,7 +271,7 @@
       pen.fill()
       pen.restore()
       text(pen, tx, ty - (narrow ? 14 : 15), L('안내서', 'Guide'), 1, { size: small })
-      text(pen, tx + tag + 4, ty - (narrow ? 14 : 15), L('유전자 열 개의 RNA 양', narrow ? 'RNA from ten genes' : 'Amount of RNA from ten genes'), 1, { size: small })
+      text(pen, tx + tag + 4, ty - (narrow ? 14 : 15), L('유전자 10개의 RNA 양', narrow ? 'RNA from ten genes' : 'Amount of RNA from ten genes'), 1, { size: small })
       text(pen, tx + tag + gw * GENES, ty - (narrow ? 14 : 15), L('모의 데이터', 'Simulated data'), 1, { size: narrow ? 11 : 12, align: 'right', weight: 400, color: [96, 112, 114] })
       pen.restore()
     }
@@ -365,7 +365,7 @@
     },
     alt: ({ L }) =>
       L(
-        '세포 스무 개에 안내서가 하나씩 들어간다. 세포를 하나씩 읽어 안내서와 유전자 열 개의 RNA 양을 한 줄에 적고, 안내서가 같은 줄끼리 모으면 A, B, C마다 달라진 RNA가 드러난다.',
+        '세포 20개에 안내서가 하나씩 들어간다. 세포를 하나씩 읽어 안내서와 유전자 10개의 RNA 양을 한 줄에 적고 안내서가 같은 줄끼리 모으면 A, B, C마다 달라진 RNA가 드러난다.',
         'Twenty cells each receive one guide. Every cell is read into a row holding its guide and the amount of RNA from ten genes, and grouping rows by guide reveals the RNAs that changed for A, B and C.'
       ),
   })

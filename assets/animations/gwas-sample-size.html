@@ -6,7 +6,7 @@
 <title>사람이 늘어나면 GWAS 봉우리가 솟는 과정</title>
 </head>
 <body>
-<noscript><img src="gwas-sample-size.png" alt="자폐 진단군 18,381명과 대조군 27,969명을 견준 모의 GWAS에서 기준선을 넘은 봉우리 다섯 개" style="width:100%"></noscript>
+<noscript><img src="gwas-sample-size.png" alt="자폐 진단군 18,381명과 대조군 27,969명을 견준 모의 GWAS에서 기준선을 넘은 봉우리 5개" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -332,14 +332,14 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < STOP) return L('자폐 진단군과 대조군의 DNA를 나란히 놓고 한 자리씩 글자를 견주어 보자. 대부분의 자리에서는 두 집단의 글자가 똑같다.', 'Let us line up DNA from an autism group and a control group and compare them letter by letter. At most spots, everyone carries the same letter.')
-      if (time < DOT) return L('사람마다 글자가 다른 자리에서는 두 묶음의 비율을 센다. 열 명 중 한 명 차이는 우연히도 자주 생긴다.', 'Where people differ, we count the letters in each group. A difference of one in ten often arises by chance.')
+      if (time < STOP) return L('자폐 진단군과 대조군의 DNA를 나란히 놓고 한 자리씩 글자를 견주어 보자. 대부분의 자리에서는 2개 집단의 글자가 똑같다.', 'Let us line up DNA from an autism group and a control group and compare them letter by letter. At most spots, everyone carries the same letter.')
+      if (time < DOT) return L('사람마다 글자가 다른 자리에서는 2개 묶음의 비율을 센다. 10명 중 1명 차이는 우연히도 자주 생긴다.', 'Where people differ, we count the letters in each group. A difference of one in ten often arises by chance.')
       if (time < SWEEP[0]) return L('비교 하나가 점 하나가 된다. 우연으로 보기 어려울수록 점이 높이 올라간다.', 'One comparison becomes one dot. The harder it is to explain by chance, the higher the dot.')
       if (time < GROW[0]) return L('이렇게 유전체 전체를 훑어 차이를 찾는 분석이 GWAS(전장유전체연관분석)다. 1,000명쯤으로는 우연과 구별되는 엄격한 기준선에 닿는 점이 없다.', 'Scanning the whole genome this way is called a GWAS (genome-wide association study). With about 1,000 people, no dot crosses the strict chance cutoff.')
       if (time < GROW[1]) return L('사람이 늘어나면 우연한 차이는 낮게 남고, 실제로 차이가 있는 자리만 점점 솟아오른다.', 'As people are added, chance differences stay low and only the places with a real difference keep rising.')
       return L('Grove et al. (2019) 연구는 이 규모에 추가 집단의 결과를 더해 처음으로 5곳을 찾았다. 기준선에 닿지 못한 작은 효과는 더 많은 사람이 모여야 보인다.', 'At this size, plus results from follow-up groups, Grove et al. (2019) found five such places for the first time. Smaller effects below the line need even more people.')
     },
-    alt: ({ L }) => L('두 묶음의 DNA 글자를 자리마다 견주어 점으로 찍고, 사람이 1,000명에서 46,350명으로 늘어나는 동안 실제 차이가 있는 다섯 자리의 점이 기준선 위로 솟는 애니메이션', 'Animation comparing DNA letters between two groups at every place and plotting each as a dot; as people grow from 1,000 to 46,350, five places with real differences rise above the threshold'),
+    alt: ({ L }) => L('2개 묶음의 DNA 글자를 자리마다 견주어 점으로 찍고 사람이 1,000명에서 46,350명으로 늘어나는 동안 실제 차이가 있는 5개 자리의 점이 기준선 위로 솟는 애니메이션', 'Animation comparing DNA letters between two groups at every place and plotting each as a dot; as people grow from 1,000 to 46,350, five places with real differences rise above the threshold'),
   })
 })()
 </script>

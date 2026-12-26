@@ -6,7 +6,7 @@
 <title>같은 유전자 안에서도 변이의 자리에 따라 특징이 달라지는 모습</title>
 </head>
 <body>
-<noscript><img src="place-in-the-gene.png" alt="MACF1 단백질에서 뇌 영상의 모양이 같은 아홉 명의 변이는 모두 미세소관을 붙잡는 끝부분에 모여 있고, 그 모양이 보이지 않은 사람들의 변이는 다른 자리에 흩어져 있다" style="width:100%"></noscript>
+<noscript><img src="place-in-the-gene.png" alt="MACF1 단백질에서 뇌 영상의 모양이 같은 9명의 변이는 모두 미세소관을 붙잡는 끝부분에 모여 있고 그 모양이 보이지 않은 사람들의 변이는 다른 자리에 흩어져 있다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -311,9 +311,9 @@
 
   function caption(time, { L }) {
     if (time < FEW[0] - 0.4) return L('MACF1 단백질은 한쪽 끝으로 액틴 섬유를, 다른 쪽 끝으로 미세소관을 붙잡는다. 둘 다 세포의 뼈대다.', 'The MACF1 protein holds an actin filament with one end and a microtubule with the other. Both are parts of the cell’s skeleton.')
-    if (time < MANY[0] - 0.4) return L('이 유전자에 변이가 있는 사람이 먼저 다섯 명 모였다고 해 보자. 다섯 명만으로는 변이의 위치와 특징 사이에 관련이 있는지 알 수 없다.', 'Suppose five people with a variant in this gene are found first. With only five, it is too early to tell whether position and traits align.')
+    if (time < MANY[0] - 0.4) return L('이 유전자에 변이가 있는 사람이 먼저 5명 모였다고 해 보자. 5명만으로는 변이의 위치와 특징 사이에 관련이 있는지 알 수 없다.', 'Suppose five people with a variant in this gene are found first. With only five, it is too early to tell whether position and traits align.')
     if (time < LENS) return L('사람이 더 모이면서 변이의 자리가 하나씩 채워진다.', 'As more people join, the positions of their variants fill in one by one.')
-    if (time < REST) return L('뇌 영상에서 같은 모양이 보인 아홉 명의 변이는 모두 미세소관을 붙잡는 끝부분에 모여 있다.', 'In the nine people who share a brain-imaging pattern, every variant lies in the end that holds the microtubule.')
+    if (time < REST) return L('뇌 영상에서 같은 모양이 보인 9명의 변이는 모두 미세소관을 붙잡는 끝부분에 모여 있다.', 'In the nine people who share a brain-imaging pattern, every variant lies in the end that holds the microtubule.')
     if (time < LAST) return L('다른 자리에 변이가 있는 사람들은 특징이 저마다 달랐다. 변이가 원인인지도 아직 확실하지 않다.', 'People with variants elsewhere had varied traits, and it is still unclear whether their variants are a cause.')
     return L('같은 유전자라도 변이의 자리에 따라 설명이 달라진다. 유전자 이름만 검색해서는 결과를 해석하기 어렵다.', 'Within one gene, the explanation depends on where the variant is. Looking up the gene name alone is not enough.')
   }
@@ -324,7 +324,7 @@
     setup(view) { setup(view); P.font = view.font },
     paint,
     caption,
-    alt: ({ L }) => L('MACF1 유전자에 변이가 있는 사람들이 모이면서, 뇌 영상의 모양이 같은 아홉 명의 변이가 모두 미세소관을 붙잡는 끝부분에 있다는 것이 드러나는 과정', 'As people with MACF1 variants are gathered, it becomes clear that all nine who share a brain-imaging pattern have variants in the end of the protein that holds the microtubule.'),
+    alt: ({ L }) => L('MACF1 유전자에 변이가 있는 사람들이 모이면서 뇌 영상의 모양이 같은 9명의 변이가 모두 미세소관을 붙잡는 끝부분에 있다는 것이 드러나는 과정', 'As people with MACF1 variants are gathered, it becomes clear that all nine who share a brain-imaging pattern have variants in the end of the protein that holds the microtubule.'),
   })
 })()
 </script>

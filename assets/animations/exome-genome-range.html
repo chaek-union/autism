@@ -41,7 +41,7 @@
   // 실에 놓인 차례대로 번호를 붙인다.
   const CUT = [290000, 312000]
   const FINDS = [
-    { at: 301000, name: ['큰 결실', 'Large deletion'], cut: ['AAGG', 'TCTC'], note: ['글자 2만 2천 개가 빠졌다', '22,000 letters missing'] },
+    { at: 301000, name: ['큰 결실', 'Large deletion'], cut: ['AAGG', 'TCTC'], note: ['글자 22,000개가 빠졌다', '22,000 letters missing'] },
     { at: 495330, name: ['프로모터의 변이', 'Promoter variant'], seq: 'TGGTTCCAC', to: 'C' },
     { at: 610302, name: ['엑손의 변이', 'Exon variant'], seq: 'GATGCAGAA', to: 'T', exon: true },
     { at: 699680, name: ['인핸서의 변이', 'Enhancer variant'], seq: 'GATGAAGTG', to: 'G' },
@@ -394,7 +394,7 @@
         pen.fillRect(x0 + 4 * size - 3, y - 3, size + 6, 23)
       }
       ;[...f.seq].forEach((b, k) => tile(k === 4 ? f.to : b, x0 + k * size, y, k === 4))
-      label(pen, L(`글자 하나가 ${f.seq[4]}에서 ${f.to}로`, `one letter, ${f.seq[4]} to ${f.to}`), cw / 2, 58, 11, 400, rgba(INK, 0.9), 'center')
+      label(pen, L(`글자 1개가 ${f.seq[4]}에서 ${f.to}로`, `one letter, ${f.seq[4]} to ${f.to}`), cw / 2, 58, 11, 400, rgba(INK, 0.9), 'center')
     }
     // 어느 방법에서 보이는가
     const who = f.exon ? phase(time, seenAt(f.at), seenAt(f.at) + 0.4) : 1
@@ -429,7 +429,7 @@
     setup,
     paint,
     caption,
-    alt: ({ L }) => L('2번 염색체의 글자 100만 개 구간을 두 방법으로 읽는 애니메이션. 엑솜 시퀀싱은 약 1.5%인 엑손만 읽고, 전장 유전체 시퀀싱은 전체를 읽어 프로모터, 인핸서, 큰 결실의 변이까지 찾는다.', 'Animation of one million letters of chromosome 2 read in two ways. Exome sequencing reads only the exons, about 1.5%. Whole-genome sequencing reads all of it and also finds variants in a promoter, an enhancer and a large deletion.'),
+    alt: ({ L }) => L('2번 염색체의 글자 100만 개 구간을 2가지 방법으로 읽는 애니메이션. 엑솜 시퀀싱은 약 1.5%인 엑손만 읽고 전장 유전체 시퀀싱은 전체를 읽어 프로모터, 인핸서, 큰 결실의 변이까지 찾는다.', 'Animation of one million letters of chromosome 2 read in two ways. Exome sequencing reads only the exons, about 1.5%. Whole-genome sequencing reads all of it and also finds variants in a promoter, an enhancer and a large deletion.'),
   })
 })()
 </script>

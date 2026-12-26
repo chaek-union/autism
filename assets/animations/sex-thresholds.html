@@ -298,7 +298,7 @@
       pen.beginPath()
       pen.arc(x0 + 7, base[0] + 24, 6, 0, 7)
       pen.stroke()
-      text(pen, x0 + 19, base[0] + 28, L('유전적 부담이 같은 두 사람', narrow ? 'Pair with equal burden' : 'Two people with the same burden'), key, { size: 12, weight: 400 })
+      text(pen, x0 + 19, base[0] + 28, L('유전적 부담이 같은 2명', narrow ? 'Pair with equal burden' : 'Two people with the same burden'), key, { size: 12, weight: 400 })
     }
 
     // 두 사람의 변이가 같다는 표시와 축 이름
@@ -327,11 +327,11 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < FOLD[0]) return L('남성 한 명과 여성 한 명이 똑같은 유전 변이를 가지고 있다고 해 보자. 변이를 하나씩 더해 보면 두 사람의 유전적 부담은 같은 자리에 놓인다.', 'Suppose a male and a female carry the exact same genetic variants. Adding them up one by one places both at the same genetic burden.')
-      if (time < LINE[0]) return L('이제 남성 300명과 여성 300명을 유전적 부담 순서대로 세워 보자. 이 모형에서는 두 집단의 분포가 똑같다고 가정한다.', 'Now let us line up 300 males and 300 females by genetic burden. In this model, both groups share the exact same distribution.')
+      if (time < FOLD[0]) return L('남성 1명과 여성 1명이 똑같은 유전 변이를 가지고 있다고 해 보자. 변이를 하나씩 더해 보면 2명의 유전적 부담은 같은 자리에 놓인다.', 'Suppose a male and a female carry the exact same genetic variants. Adding them up one by one places both at the same genetic burden.')
+      if (time < LINE[0]) return L('이제 남성 300명과 여성 300명을 유전적 부담 순서대로 세워 보자. 이 모형에서는 2개 집단의 분포가 똑같다고 가정한다.', 'Now let us line up 300 males and 300 females by genetic burden. In this model, both groups share the exact same distribution.')
       if (time < SLIDE[0] - 0.4) return L('유전적 부담이 일정한 기준선(역치)을 넘으면 자폐 진단을 받는다고 해 보자. 기준선이 같다면 진단받는 사람 수와 그들의 평균 부담도 같다.', 'Suppose autism is diagnosed whenever genetic burden crosses a cutoff line (the threshold). With the same threshold, both groups have equal numbers diagnosed and equal mean burden.')
       if (time < GAP[0] - 0.4) return L('이제 여성의 기준선(역치)만 조금 높여 보자. 진단받는 여성은 줄어드는 대신, 진단을 받은 여성들의 평균 부담은 점점 커진다.', 'Now let us raise only the female threshold. Fewer females cross the line, while the average burden of those diagnosed climbs higher.')
-      return L('원 안의 두 사람은 유전적 부담이 같지만 남성만 진단을 받는다. 진단받은 사람의 비율은 4대 1이 되고, 평균 부담은 여성이 더 크다. 이것은 여성 보호 효과를 그린 모형이며 확인된 기전은 아니다.', 'The two circled people have the same burden, but only the male is diagnosed. The ratio becomes 4 to 1, and diagnosed females have the higher mean burden. This is a model of the female protective effect, not a confirmed mechanism.')
+      return L('원 안의 2명은 유전적 부담이 같지만 남성만 진단을 받는다. 진단받은 사람의 비율은 4대 1이 되고 평균 부담은 여성이 더 크다. 이것은 여성 보호 효과를 그린 모형이며 확인된 기전은 아니다.', 'The two circled people have the same burden, but only the male is diagnosed. The ratio becomes 4 to 1, and diagnosed females have the higher mean burden. This is a model of the female protective effect, not a confirmed mechanism.')
     },
     alt: ({ L }) =>
       L(

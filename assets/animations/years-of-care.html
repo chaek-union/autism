@@ -6,7 +6,7 @@
 <title>부모와 자녀가 함께 나이 드는 동안 돌봄의 일을 나누어 두는 과정</title>
 </head>
 <body>
-<noscript><img src="years-of-care.png" alt="부모가 혼자 하던 다섯 가지 일이 본인과 여러 지원으로 차례로 옮겨 가, 자녀의 평생에 걸쳐 이어지는 그림" style="width:100%"></noscript>
+<noscript><img src="years-of-care.png" alt="부모가 혼자 하던 5가지 일이 본인과 여러 지원으로 차례로 옮겨 가, 자녀의 평생에 걸쳐 이어지는 그림" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -233,15 +233,15 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < ASK - 0.6) return L('자녀가 자라는 동안 부모도 나이가 든다. 자녀가 성인이 된 뒤에도 일상의 여러 일을 부모가 이어서 맡는다.', 'As the child grows up, the parents grow older too. Even in adulthood, the parents go on doing many everyday tasks.')
+      if (time < ASK - 0.6) return L('자녀가 자라는 동안 부모도 나이가 든다. 자녀가 성인이 된 뒤에도 일상의 여러 일을 부모가 혼자 이어서 맡는 상황을 떠올려 보자.', 'As the child grows up, the parents grow older too. Even in adulthood, the parents go on doing many everyday tasks.')
       if (time < BACK) return L('부모가 모두 맡고 있으면 그다음은 빈칸이다. “내가 없으면 어떻게 되는가”라는 물음이 여기서 나온다.', 'If the parents do everything, what comes next is blank. This is where the question “What happens when I am gone?” comes from.')
       if (time < AGAIN + 0.4) return L('자녀가 20세이던 때로 돌아가 보자. 부모가 곁에 있는 동안 준비를 시작한다.', 'Go back to when the child was 20. Preparation starts while the parents are still there.')
-      if (time < DONE - 3.4) return L('일을 하나씩 나눈다. 두 색이 겹친 동안에는 부모와 새로 맡은 사람이 함께 하면서 익숙해진다.', 'The tasks are shared one by one. Where two colors overlap, the parent and the new person work together until it becomes familiar.')
+      if (time < DONE - 3.4) return L('일을 하나씩 나눈다. 2가지 색이 겹친 동안에는 부모와 새로 맡은 사람이 함께 하면서 익숙해진다.', 'The tasks are shared one by one. Where two colors overlap, the parent and the new person work together until it becomes familiar.')
       return L('띠가 평생 이어진다. 본인이 하는 일도 있고 사회가 맡는 일도 있다. 형제자매는 의무를 떠맡지 않고 가족으로 곁에 있다.', 'The support now lasts a lifetime, shared by the person and by services. The sibling stays close as family, without the duty being assumed.')
     },
     alt: ({ L }) =>
       L(
-        '15년마다 찍은 가족사진 아래에 다섯 가지 일을 누가 하는지 색 띠로 보여 준다. 부모가 모두 맡으면 부모가 할 수 없는 때부터 띠가 비어 있다. 자녀가 20세인 때로 돌아가 일을 하나씩 나누면 본인, 저녁과 주말 서비스, 케이스 매니저, 지명된 옹호자, 교육받은 인력의 색으로 띠가 끝까지 이어지고, 마지막 사진에는 본인과 형제자매와 지원하는 사람들이 함께 있다.',
+        '15년마다 찍은 가족사진 아래에 5가지 일을 누가 하는지 색 띠로 보여 준다. 부모가 모두 맡으면 부모가 할 수 없는 때부터 띠가 비어 있다. 자녀가 20세인 때로 돌아가 일을 하나씩 나누면 본인, 저녁과 주말 서비스, 케이스 매니저, 지명된 옹호자, 교육받은 인력의 색으로 띠가 끝까지 이어지고 마지막 사진에는 본인과 형제자매와 지원하는 사람들이 함께 있다.',
         'Under family photos taken every 15 years, colored bands show who does five tasks. When the parents do everything, the bands are blank once they no longer can. Going back to when the child was 20 and sharing the tasks one by one, the bands continue to the end in the colors of the person, evening services, a case manager, a nominated advocate and trained staff. The last photo shows the person with the sibling and supporters.'
       ),
   })

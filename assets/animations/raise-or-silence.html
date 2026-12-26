@@ -231,7 +231,7 @@
     pen.globalAlpha = 1
     pen.fillStyle = '#e9eeee'
     pen.fillRect(0, 0, W, H)
-    const cols = [[L('반수 불충분', 'Haploinsufficiency'), L('한 카피가 멈춤', 'One copy stopped')], [L('우성 음성', 'Dominant negative'), L('변이 단백질이 섞임', 'Variant protein mixes in')]]
+    const cols = [[L('반수 불충분', 'Haploinsufficiency'), L('카피 1개가 멈춤', 'One copy stopped')], [L('우성 음성', 'Dominant negative'), L('변이 단백질이 섞임', 'Variant protein mixes in')]]
     cols.forEach(([a, b], c) => {
       if (narrow) {
         text(pen, P.col[c] + 8, 20, a, 1, { size: 13.5, color: DEEP })
@@ -245,7 +245,7 @@
     })
     const rows = [
       [L('치료 전', 'Before'), ''],
-      [L('두 카피의', 'Raise output'), L('발현을 높인다', 'of both copies')],
+      [L('카피 2개의', 'Raise output'), L('발현을 높인다', 'of both copies')],
       [L('변이 카피만', 'Silence only'), L('끈다', 'the variant')],
     ]
     rows.forEach(([a, b], r) => {
@@ -269,8 +269,8 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < START[1] - 0.6) return L('두 세포를 나란히 놓고 치료 방향을 견주어 보자. 왼쪽은 한 카피가 멈춰 단백질이 모자란 상태이고, 오른쪽은 변이 단백질이 복합체에 끼어 있는 상태다.', 'Let us compare treatment strategies in two cells side by side: the left is short of protein from a stopped copy, while the right has variant protein jamming its complexes.')
-      if (time < START[1] + 5) return L('먼저 두 세포 모두 유전자가 만드는 양을 두 배로 높여 본다.', 'First, double how much the genes make in both cells.')
+      if (time < START[1] - 0.6) return L('세포 2개를 나란히 놓고 치료 방향을 견주어 보자. 왼쪽은 카피 1개가 멈춰 단백질이 모자란 상태이고 오른쪽은 변이 단백질이 복합체에 끼어 있는 상태다.', 'Let us compare treatment strategies in two cells side by side: the left is short of protein from a stopped copy, while the right has variant protein jamming its complexes.')
+      if (time < START[1] + 5) return L('먼저 세포 2개 모두 유전자가 만드는 양을 2배로 높여 본다.', 'First, double how much the genes make in both cells.')
       if (time < START[2] - 0.6) return L('왼쪽은 8개에서 16개가 되어 기준을 채운다. 오른쪽은 변이 단백질도 함께 늘어 2개에 그친다.', 'The left cell goes from 8 to 16, the usual number. In the right cell the variant protein doubles too, so only 2 work.')
       if (time < START[2] + 5) return L('이번에는 변이 카피에서 나온 mRNA만 없애, 변이 단백질이 만들어지지 않게 한다.', 'Now remove only the mRNA from the variant copy, so that no variant protein is made.')
       if (time < BEST - 0.2) return L('오른쪽은 1개에서 8개로 늘어난다. 왼쪽은 멈춘 카피에 끌 것이 없어 그대로 8개다.', 'The right cell goes from 1 to 8. The left cell has nothing to switch off in its stopped copy, so it stays at 8.')
@@ -278,7 +278,7 @@
     },
     alt: ({ L }) =>
       L(
-        '두 방법을 두 세포에 써 본 표. 반수 불충분에서는 발현을 높이면 일하는 복합체가 8개에서 16개가 되고 변이 카피를 끄면 그대로 8개다. 우성 음성에서는 발현을 높이면 1개에서 2개, 변이 카피만 끄면 8개가 된다.',
+        '2가지 방법을 세포 2개에 써 본 표. 반수 불충분에서는 발현을 높이면 일하는 복합체가 8개에서 16개가 되고 변이 카피를 끄면 그대로 8개다. 우성 음성에서는 발현을 높이면 1개에서 2개, 변이 카피만 끄면 8개가 된다.',
         'Two treatments tried in two cells. In haploinsufficiency, raising output takes working complexes from 8 to 16 and silencing leaves 8. In the dominant-negative cell, raising output takes them from 1 to 2, and silencing the variant copy gives 8.'
       ),
   })

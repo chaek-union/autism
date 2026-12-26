@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>흩어져 있던 열 가족의 기록이 모여 다음 가족의 설명이 되는 과정</title>
+<title>흩어져 있던 10가족의 기록이 모여 다음 가족의 설명이 되는 과정</title>
 </head>
 <body>
-<noscript><img src="ten-families.png" alt="SHANK2 유전자에 변이가 있는 열 명의 기록이 모여 특징마다 몇 명에게 나타나는지 알 수 있고, 다음 가족이 그 기록으로 설명을 듣는다" style="width:100%"></noscript>
+<noscript><img src="ten-families.png" alt="SHANK2 유전자에 변이가 있는 10명의 기록이 모여 특징마다 몇 명에게 나타나는지 알 수 있고 다음 가족이 그 기록으로 설명을 듣는다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -184,7 +184,7 @@
         pen.stroke()
       }
     }
-    text(pen, x + w / 2, y + h - 18, L('여러 나라의 열 가족, 화상 면담', 'Ten families in several countries, by video'), 1, { size: 11.5, color: [255, 255, 255] })
+    text(pen, x + w / 2, y + h - 18, L('여러 나라의 10가족, 화상 면담', 'Ten families in several countries, by video'), 1, { size: 11.5, color: [255, 255, 255] })
     pen.restore()
   }
 
@@ -327,13 +327,13 @@
   }
 
   function caption(time, { L }) {
-    if (time < FIND) return L('세계 여러 곳의 병원 열 곳에 저마다 다른 까닭으로 찾아온 가족들이 있다고 해 보자.', 'Imagine families visiting ten different hospitals around the world for all sorts of reasons.')
-    if (time < CALL) return L('SHANK2 유전자의 변이는 드물다. 병원 한 곳에서는 이 변이가 있는 사람(보라색)을 여러 명 만나기 어렵다.', 'SHANK2 variants are rare. A single hospital seldom meets more than one person who has one (purple).')
-    if (time < SHEET + 0.6) return L('SHANK2 재단과 연구 기관이 소식을 알리자, 여러 나라의 열 가족이 화상 면담과 설문으로 한 연구에 모였다.', 'After the SHANK2 Foundation and a research center spread the word, ten families from several countries joined one study by video and questionnaire.')
-    if (time < REST - 0.3) return L('한 명의 기록만으로는 그 특징이 유전자와 함께 나타나는 것인지, 그 사람에게만 있는 것인지 알 수 없다.', 'One record cannot tell which traits go with the gene and which belong only to that person.')
+    if (time < FIND) return L('세계 여러 곳의 병원 10곳에 저마다 다른 까닭으로 찾아온 가족들이 있다고 해 보자.', 'Imagine families visiting ten different hospitals around the world for all sorts of reasons.')
+    if (time < CALL) return L('SHANK2 유전자의 변이는 드물다. 병원 1곳에서는 이 변이가 있는 사람(보라색)을 여러 명 만나기 어렵다.', 'SHANK2 variants are rare. A single hospital seldom meets more than one person who has one (purple).')
+    if (time < SHEET + 0.6) return L('SHANK2 재단과 연구 기관이 소식을 알리자 여러 나라의 10가족이 화상 면담과 설문으로 한 연구에 모였다.', 'After the SHANK2 Foundation and a research center spread the word, ten families from several countries joined one study by video and questionnaire.')
+    if (time < REST - 0.3) return L('1명의 기록만으로는 그 특징이 유전자와 함께 나타나는 것인지, 그 사람에게만 있는 것인지 알 수 없다.', 'One record cannot tell which traits go with the gene and which belong only to that person.')
     if (time < SORT) return L('가족이 하나씩 더해질 때마다 특징마다 몇 명에게 나타나는지 셀 수 있게 된다.', 'With each family added, it becomes possible to count how many people show each trait.')
-    if (time < NEXT) return L('언어 발달은 열 명 모두 늦었고 아홉 명이 자폐 진단을 받았다. 뇌전증이 있는 사람은 없었다.', 'All ten had language delay and nine had an autism diagnosis. None had epilepsy.')
-    return L('다음 가족은 이 기록으로 무엇을 살펴야 하는지 듣는다. 열 명도 서로 달랐으므로 한 아이의 앞날을 정해 주지는 않는다.', 'The next family can hear what to watch for. The ten differed from one another, so the record does not decide any one child’s future.')
+    if (time < NEXT) return L('언어 발달은 10명 모두 늦었고 9명이 자폐 진단을 받았다. 뇌전증이 있는 사람은 없었다.', 'All ten had language delay and nine had an autism diagnosis. None had epilepsy.')
+    return L('다음 가족은 이 기록으로 무엇을 살펴야 하는지 듣는다. 10명도 서로 달랐으므로 한 아이의 앞날을 정해 주지는 않는다.', 'The next family can hear what to watch for. The ten differed from one another, so the record does not decide any one child’s future.')
   }
 
   conceptAnimation({
@@ -342,7 +342,7 @@
     setup(view) { setup(view); P.font = view.font },
     paint,
     caption,
-    alt: ({ L }) => L('병원마다 한 명씩 흩어져 있던 SHANK2 변이가 있는 열 명의 가족이 화상 면담으로 모이고, 특징마다 몇 명에게 나타나는지 센 기록이 다음 가족의 유전 상담에 쓰이는 과정', 'Ten families with SHANK2 variants, scattered one per hospital, gather by video. Their records show how many people have each trait and are used in the next family’s genetic counseling.'),
+    alt: ({ L }) => L('병원마다 1명씩 흩어져 있던 SHANK2 변이가 있는 10명의 가족이 화상 면담으로 모이고 특징마다 몇 명에게 나타나는지 센 기록이 다음 가족의 유전 상담에 쓰이는 과정', 'Ten families with SHANK2 variants, scattered one per hospital, gather by video. Their records show how many people have each trait and are used in the next family’s genetic counseling.'),
   })
 })()
 </script>

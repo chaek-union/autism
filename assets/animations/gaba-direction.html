@@ -6,7 +6,7 @@
 <title>GABA 신호의 방향을 바꾸려던 부메타나이드의 발상과 임상시험</title>
 </head>
 <body>
-<noscript><img src="gaba-direction.png" alt="염소 이온이 뉴런 안에 적으면 GABA가 신호를 멎게 하고, 안에 쌓이면 신호를 늘린다. 부메타나이드로 되돌리려던 발상은 합해 422명이 참여한 3상 임상시험 두 건에서 위약과 차이가 없었다" style="width:100%"></noscript>
+<noscript><img src="gaba-direction.png" alt="염소 이온이 뉴런 안에 적으면 GABA가 신호를 멎게 하고 안에 쌓이면 신호를 늘린다. 부메타나이드로 되돌리려던 발상은 합해 422명이 참여한 3상 임상시험 2건에서 위약과 차이가 없었다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -358,8 +358,8 @@
     const arms = [[214, DRUG, L('부메타나이드를 받은 사람', 'Given bumetanide')], [208, [118, 136, 139], L('위약을 받은 사람', 'Given placebo')]]
     pen.fillStyle = rgba(INK, 0.16 * come)
     pen.fillRect(8, q.y - 40, P.W - 16, 1)
-    text(pen, 9, q.y - 20, L('3상 시험 두 건, 합해 422명', 'Two phase 3 trials, 422 people'), come, { size: 14 })
-    text(pen, P.W - 9, q.y - 20, L('두 시험 모두 차이 없음', narrow ? 'No difference' : 'No difference in either trial'), phase(time, RESULT, RESULT + 0.6), { size: 14, align: 'right', color: [45, 106, 106] })
+    text(pen, 9, q.y - 20, L('3상 시험 2건, 합해 422명', 'Two phase 3 trials, 422 people'), come, { size: 14 })
+    text(pen, P.W - 9, q.y - 20, L('2건 모두 차이 없음', narrow ? 'No difference' : 'No difference in either trial'), phase(time, RESULT, RESULT + 0.6), { size: 14, align: 'right', color: [45, 106, 106] })
     arms.forEach(([n, color, name], g) => {
       const x0 = narrow ? 8 : 8 + g * 360
       const y0 = q.y + (narrow ? g * 80 : 0)
@@ -388,8 +388,8 @@
     if (time < PANEL[2].show - 0.2) return L('그러면 같은 GABA에도 염소 이온이 거꾸로 나가고, 멎어야 할 신호가 오히려 늘어난다.', 'Then the same GABA makes chloride flow out instead, and signals increase rather than stop.')
     if (time < PANEL[2].gaba - 0.3) return L('이뇨제인 부메타나이드는 들여오는 펌프를 막는다. 안쪽의 염소 이온이 줄면 방향이 되돌아올 것이라고 기대했다.', 'Bumetanide, a diuretic, blocks the inward pump. The hope was that with less chloride inside, the direction would switch back.')
     if (time < PEOPLE) return L('이 발상대로라면 GABA가 다시 신호를 멎게 한다. 세포와 동물 연구에서 나온 발상이고, 초기의 작은 시험에서는 긍정적인 결과도 있었다.', 'If the idea holds, GABA stops the signals again. It came from cell and animal studies, and small early trials looked positive.')
-    if (time < RESULT) return L('사람에게 도움이 되는지는 따로 확인해야 한다. 시험 두 건에 합해 422명이 참여해 약이나 위약(약 성분이 없는 가짜 약)을 받았다.', 'Whether it helps people has to be tested separately. In two trials with 422 people in total, each person received the drug or a placebo, a look-alike without the drug.')
-    return L('두 시험 모두 약과 위약의 차이가 없었다. 세포에서 그럴듯한 기전도 사람에게서 도움이 되는지는 시험해 보아야 안다.', 'Neither trial found a difference between drug and placebo. A mechanism that makes sense in cells still has to be tested in people.')
+    if (time < RESULT) return L('사람에게 도움이 되는지는 따로 확인해야 한다. 시험 2건에 합해 422명이 참여해 약이나 위약(약 성분이 없는 가짜 약)을 받았다.', 'Whether it helps people has to be tested separately. In two trials with 422 people in total, each person received the drug or a placebo, a look-alike without the drug.')
+    return L('2개 시험 모두 약과 위약의 차이가 없었다. 세포에서 그럴듯한 기전도 사람에게서 도움이 되는지는 시험해 보아야 안다.', 'Neither trial found a difference between drug and placebo. A mechanism that makes sense in cells still has to be tested in people.')
   }
 
   conceptAnimation({
@@ -399,7 +399,7 @@
     paint,
     caption,
     alt: ({ L }) => L(
-      '뉴런 안에 염소 이온이 적으면 GABA가 신호를 멎게 하고, 안에 쌓여 있으면 GABA가 신호를 늘린다. 부메타나이드로 들여오는 펌프를 막아 방향을 되돌리려 했지만 합해 422명이 참여한 3상 임상시험 두 건에서 위약과 차이가 없었다.',
+      '뉴런 안에 염소 이온이 적으면 GABA가 신호를 멎게 하고 안에 쌓여 있으면 GABA가 신호를 늘린다. 부메타나이드로 들여오는 펌프를 막아 방향을 되돌리려 했지만 합해 422명이 참여한 3상 임상시험 2건에서 위약과 차이가 없었다.',
       'With little chloride inside a neuron, GABA stops its signals. With chloride built up inside, GABA increases them. Bumetanide was meant to switch the direction back by blocking the inward pump, but two phase 3 trials with 422 people in total found no difference from placebo.'
     ),
   })

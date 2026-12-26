@@ -6,7 +6,7 @@
 <title>같은 16p11.2 결실을 가진 사람들의 특징이 달라지는 까닭</title>
 </head>
 <body>
-<noscript><img src="same-deletion-different-places.png" alt="같은 16p11.2 결실이 네 사람을 같은 쪽으로 옮기지만 출발한 자리가 달라 도착한 자리도 다르다" style="width:100%"></noscript>
+<noscript><img src="same-deletion-different-places.png" alt="같은 16p11.2 결실이 4명을 같은 쪽으로 옮기지만 출발한 자리가 달라 도착한 자리도 다르다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -321,10 +321,10 @@
   }
 
   function caption(time, { L }) {
-    if (time < PLACE[0] - 0.6) return L('네 사람의 1번부터 22번 염색체를 나란히 펼쳐 보자. 파란 줄은 효과가 작은 일반 변이이며 사람마다 다르게 섞여 있다.', 'Let us lay out chromosomes 1 through 22 for four people. Blue ticks mark common variants of small effect, mixed differently in each person.')
+    if (time < PLACE[0] - 0.6) return L('4명의 1번부터 22번 염색체를 나란히 펼쳐 보자. 파란 줄은 효과가 작은 일반 변이이며 사람마다 다르게 섞여 있다.', 'Let us lay out chromosomes 1 through 22 for four people. Blue ticks mark common variants of small effect, mixed differently in each person.')
     if (time < DELETE - 0.8) return L('이 배경이 다르면 인지 기능과 자폐 특성도 사람마다 다른 자리에서 출발한다.', 'With different backgrounds, people start from different places in cognitive function and autistic traits.')
-    if (time < MOVE[0] - 0.2) return L('네 사람 모두 16번 염색체의 같은 자리, 16p11.2가 빠져 있다고 해 보자.', 'Suppose all four are missing the same place on chromosome 16, called 16p11.2.')
-    if (time < CHANCE[0] - 0.2) return L('같은 결실은 네 사람을 같은 쪽으로 비슷한 만큼 옮긴다.', 'The same deletion moves all four in the same direction by a similar amount.')
+    if (time < MOVE[0] - 0.2) return L('4명 모두 16번 염색체의 같은 자리, 16p11.2가 빠져 있다고 해 보자.', 'Suppose all four are missing the same place on chromosome 16, called 16p11.2.')
+    if (time < CHANCE[0] - 0.2) return L('같은 결실은 4명을 같은 쪽으로 비슷한 만큼 옮긴다.', 'The same deletion moves all four in the same direction by a similar amount.')
     if (time < NAME - 0.8) return L('환경과 발달 과정의 우연도 자리를 조금씩 바꾼다.', 'Environment and chance during development also change each place a little.')
     if (time < MANY[0] - 0.2) return L('출발한 자리가 달랐으므로 도착한 자리도 다르다. 결실은 같지만 진단과 특징은 저마다 다르다.', 'They started in different places, so they end in different places. The deletion is the same, but diagnoses and traits differ.')
     return L('같은 결실을 가진 사람을 더 모아도 한곳에 모이지 않고 넓게 퍼진다. 사람의 자리와 경계는 모의 데이터다.', 'With more people who share the deletion, they spread widely and do not gather in one place. Positions and boundaries are simulated data.')
@@ -336,7 +336,7 @@
     setup,
     paint,
     caption,
-    alt: ({ L }) => L('일반 변이의 배경이 다른 네 사람이 서로 다른 자리에서 출발하고, 같은 16p11.2 결실로 같은 쪽으로 옮겨져 서로 다른 자리에 도착하는 과정', 'Four people with different backgrounds of common variants start in different places, are moved in the same direction by the same 16p11.2 deletion, and end in different places.'),
+    alt: ({ L }) => L('일반 변이의 배경이 다른 4명이 서로 다른 자리에서 출발하고 같은 16p11.2 결실로 같은 쪽으로 옮겨져 서로 다른 자리에 도착하는 과정', 'Four people with different backgrounds of common variants start in different places, are moved in the same direction by the same 16p11.2 deletion, and end in different places.'),
   })
 })()
 </script>

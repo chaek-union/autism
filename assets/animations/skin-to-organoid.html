@@ -397,8 +397,8 @@
         pen.restore()
       })
     })
-    if (!narrow) text(pen, side[0], side[1] + 26, L('네 전사 인자', 'Four factors'), show(2, 7), { align: 'left', size: 13 })
-    else text(pen, 175, 424, L('네 전사 인자', 'Four transcription factors'), show(2, 7), { size: 12.5 })
+    if (!narrow) text(pen, side[0], side[1] + 26, L('전사 인자 4개', 'Four factors'), show(2, 7), { align: 'left', size: 13 })
+    else text(pen, 175, 424, L('전사 인자 4개', 'Four transcription factors'), show(2, 7), { size: 12.5 })
 
     // 단면의 이름표
     const legend = phase(time, GROW + 2.2, GROW + 2.8)
@@ -496,7 +496,7 @@
     paint,
     caption(time, { L }) {
       if (time < 2) return L('사람에게서 얻은 피부 세포를 배양 접시에서 기르는 과정부터 따라가 보자.', 'Let us follow how skin cells taken from a person can be grown in a lab dish.')
-      if (time < ROUND) return L('세포에 네 가지 전사 인자를 넣는다. 전사 인자는 어떤 유전자를 켤지 정하는 단백질이다.', 'Four transcription factors are added to the cells. These proteins set which genes are switched on.')
+      if (time < ROUND) return L('세포에 4가지 전사 인자를 넣는다. 전사 인자는 어떤 유전자를 켤지 정하는 단백질이다.', 'Four transcription factors are added to the cells. These proteins set which genes are switched on.')
       if (time < BALL) return L('일부 세포가 어떤 세포로도 자랄 수 있는 줄기세포로 되돌아간다. 이 세포가 나뉘어 무리를 이룬다.', 'Some cells return to a stem cell state, able to become many cell types. They divide and form a colony.')
       if (time < GROW) return L('줄기세포를 배양액에 띄워 기르면 서로 뭉쳐 공 모양이 된다.', 'When the stem cells are grown floating in liquid, they gather into a ball.')
       if (time < GROW + 4) return L('뇌 세포로 자라도록 이끌면 몇 주에 걸쳐 커진다. 단면을 보면 빈 공간 둘레에 뉴런을 만들어 내는 방사 글리아가 늘어선다.', 'Guided toward brain tissue, the ball grows over weeks. Inside, neuron-making radial glia line up around hollow spaces.')

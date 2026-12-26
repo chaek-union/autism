@@ -6,7 +6,7 @@
 <title>사람 시냅스의 느린 성숙과 SYNGAP1</title>
 </head>
 <body>
-<noscript><img src="syngap1-slow-synapses.png" alt="사람 뉴런의 가지에 난 가시의 수를 4개월부터 7개월까지 견준 그림. SYNGAP1 한 카피만 작동하는 뉴런이 같은 수에 한 달 먼저 이른다" style="width:100%"></noscript>
+<noscript><img src="syngap1-slow-synapses.png" alt="사람 뉴런의 가지에 난 가시의 수를 4개월부터 7개월까지 견준 그림. SYNGAP1 카피 1개만 작동하는 뉴런이 같은 수에 1개월 먼저 이른다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -216,7 +216,7 @@
     pen.globalAlpha = a
     card(pen, box)
     const c = COLOR[k]
-    const title = k ? L('한 카피만 작동', 'One working copy') : L('두 카피 작동', 'Two working copies')
+    const title = k ? L('카피 1개만 작동', 'One working copy') : L('카피 2개 작동', 'Two working copies')
     if (narrow) text(pen, x + 14, y + 22, `SYNGAP1 ${title}`.replace(/(SYNGAP1) (\w+ working cop\w+)/, '$2 of $1'), 1, { size: 13.5, weight: 600, color: dark(c, 0.85) })
     else {
       text(pen, x + 16, y + mid - 5, 'SYNGAP1', 1, { size: 14.5, weight: 600, color: dark(c, 0.85) })
@@ -350,7 +350,7 @@
       pen.lineTo(tip + 9, low - 5)
       pen.lineTo(tip + 9, low + 5)
       pen.fill()
-      text(pen, (X(6) + X(7)) / 2, low - 8, L('한 달 먼저', narrow ? '1 mo earlier' : 'One month earlier'), phase(time, SAME + 0.9, SAME + 1.4), { size: narrow ? 12 : 13, weight: 600, align: 'center' })
+      text(pen, (X(6) + X(7)) / 2, low - 8, L('1개월 먼저', narrow ? '1 mo earlier' : 'One month earlier'), phase(time, SAME + 0.9, SAME + 1.4), { size: narrow ? 12 : 13, weight: 600, align: 'center' })
     }
     COUNT.forEach((list, k) => {
       pen.strokeStyle = rgba(COLOR[k])
@@ -373,8 +373,8 @@
       }
     })
     const names = phase(time, MONTH[0], MONTH[0] + 0.6)
-    text(pen, X(4) + (narrow ? 14 : 40), Y(narrow ? 17.6 : 18.4), L('한 카피만 작동', 'One working copy'), names, { size: 12, weight: 600, color: dark(ONE, 0.85) })
-    text(pen, X(4) + (narrow ? 50 : 96), Y(8.2), L('두 카피 작동', 'Two working copies'), names, { size: 12, weight: 600, color: TWO })
+    text(pen, X(4) + (narrow ? 14 : 40), Y(narrow ? 17.6 : 18.4), L('카피 1개만 작동', 'One working copy'), names, { size: 12, weight: 600, color: dark(ONE, 0.85) })
+    text(pen, X(4) + (narrow ? 50 : 96), Y(8.2), L('카피 2개 작동', 'Two working copies'), names, { size: 12, weight: 600, color: TWO })
     pen.restore()
   }
 
@@ -392,13 +392,13 @@
       chart(pen, time, view)
     },
     caption(time, { L }) {
-      if (time < OPEN[1] + 0.4) return L('사람 뉴런을 마우스의 뇌에 옮겨 심으면 그 안에서도 사람의 속도로 천천히 자란다.', 'Human neurons moved into a mouse brain still grow slowly, at the human pace.')
-      if (time < MONTH[1]) return L('뉴런의 가지에 난 돌기가 가시다. 가시 하나에 대개 시냅스가 하나 놓인다.', 'The small bumps on a branch are spines. Most spines carry one synapse.')
+      if (time < OPEN[1] + 0.4) return L('사람 뉴런을 마우스의 뇌에 옮겨 심었다고 가정해 보자. 그 안에서도 사람 뉴런은 사람의 속도로 천천히 자란다.', 'Human neurons moved into a mouse brain still grow slowly, at the human pace.')
+      if (time < MONTH[1]) return L('뉴런의 가지에 난 돌기가 가시다. 가시 1개에 대개 시냅스 1개가 놓인다.', 'The small bumps on a branch are spines. Most spines carry one synapse.')
       if (time < MONTH[2]) return L('가시는 새로 나고 없어지기를 되풀이하며 여러 달에 걸쳐 늘어난다. 이 기간에 시냅스가 경험에 맞추어 조정될 수 있다.', 'Spines come and go and slowly add up over months. During this time, experience can adjust the synapses.')
-      if (time < SAME) return L('SYNGAP1 유전자 카피가 하나만 작동하는 뉴런에서는 가시가 더 일찍 늘어난다.', 'In neurons with one working copy of SYNGAP1, spines increase earlier.')
-      return L('두 카피가 작동하는 뉴런이 7개월에 이른 수에 한 카피만 작동하는 뉴런은 6개월에 이르렀다. 수는 Vermaercke et al. (2024)의 중앙값이고 가시의 자리는 모의 데이터다.', 'Neurons with one working copy reached by month 6 what the others reached by month 7. Counts follow the medians in Vermaercke et al. (2024); spine positions are simulated.')
+      if (time < SAME) return L('SYNGAP1 유전자 카피 1개만 작동하는 뉴런에서는 가시가 더 일찍 늘어난다.', 'In neurons with one working copy of SYNGAP1, spines increase earlier.')
+      return L('카피 2개가 작동하는 뉴런이 7개월에 이른 수에 카피 1개만 작동하는 뉴런은 6개월에 이르렀다. 수는 Vermaercke et al. (2024)의 중앙값이고 가시의 자리는 모의 데이터다.', 'Neurons with one working copy reached by month 6 what the others reached by month 7. Counts follow the medians in Vermaercke et al. (2024); spine positions are simulated.')
     },
-    alt: ({ L }) => L('사람 뉴런의 가지에 난 가시의 수를 4개월부터 7개월까지 견준 그림. SYNGAP1 한 카피만 작동하는 뉴런이 같은 수에 한 달 먼저 이른다', 'Spine counts on human neurons from month 4 to month 7. Neurons with one working copy of SYNGAP1 reach the same count one month earlier'),
+    alt: ({ L }) => L('사람 뉴런의 가지에 난 가시의 수를 4개월부터 7개월까지 견준 그림. SYNGAP1 카피 1개만 작동하는 뉴런이 같은 수에 1개월 먼저 이른다', 'Spine counts on human neurons from month 4 to month 7. Neurons with one working copy of SYNGAP1 reach the same count one month earlier'),
   })
 })()
 </script>

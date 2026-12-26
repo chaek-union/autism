@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CHD8의 미스센스 변이 세 가지가 하는 일의 비교</title>
+<title>CHD8의 미스센스 변이 3가지가 하는 일의 비교</title>
 </head>
 <body>
-<noscript><img src="chd8-missense.png" alt="변이가 없는 CHD8과 미스센스 변이가 있는 CHD8 세 가지가 히스톤을 미는 모습의 비교" style="width:100%"></noscript>
+<noscript><img src="chd8-missense.png" alt="변이가 없는 CHD8과 미스센스 변이가 있는 CHD8 3가지가 히스톤을 미는 모습의 비교" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -241,11 +241,11 @@
     size: () => (innerWidth < 560 ? [350, 538] : [722, 450]),
     setup, paint,
     caption(time, { L }) {
-      if (time < COME[0]) return L('CHD8 단백질에서 아미노산 하나가 바뀐 미스센스 변이 세 가지를 변이가 없는 단백질과 나란히 견주어 보자. 붉은 점이 바뀐 자리다.', 'Let us compare three missense variants, each swapping one amino acid in CHD8, side by side with the unchanged protein. Red dots mark the changed sites.')
-      if (time < PUSH[0]) return L('네 단백질 모두 히스톤에 감긴 DNA에 붙는다.', 'All four proteins attach to DNA wrapped around histones.')
-      if (time < LATER[0] - 0.4) return L('셋은 히스톤을 밀어 가려진 DNA를 드러낸다. 1,242번째 아미노산이 바뀐 단백질은 붙어 있어도 거의 밀지 못한다.', 'Three of them push the histones and uncover the DNA. The protein changed at amino acid 1,242 stays attached but can hardly push.')
+      if (time < COME[0]) return L('CHD8 단백질에서 아미노산 1개가 바뀐 미스센스 변이 3가지를 변이가 없는 단백질과 나란히 견주어 보자. 붉은 점이 바뀐 자리다.', 'Let us compare three missense variants, each swapping one amino acid in CHD8, side by side with the unchanged protein. Red dots mark the changed sites.')
+      if (time < PUSH[0]) return L('단백질 4가지 모두 히스톤에 감긴 DNA에 붙는다.', 'All four proteins attach to DNA wrapped around histones.')
+      if (time < LATER[0] - 0.4) return L('3가지는 히스톤을 밀어 가려진 DNA를 드러낸다. 1,242번째 아미노산이 바뀐 단백질은 붙어 있어도 거의 밀지 못한다.', 'Three of them push the histones and uncover the DNA. The protein changed at amino acid 1,242 stays attached but can hardly push.')
       if (time < RESULT[0]) return L('1,072번째 아미노산이 바뀐 단백질은 잘 밀지만, 보통은 붙지 않는 자리에도 붙는다.', 'The protein changed at amino acid 1,072 pushes well but also attaches where CHD8 usually does not.')
-      return L('마우스의 행동은 아래 두 변이에서만 달라졌다. 자폐 진단을 받은 사람에게서 발견된 변이라도 모두 원인은 아니다.', 'Mouse behavior changed only with the lower two variants. Not every variant found in an autistic person is the cause.')
+      return L('마우스의 행동은 아래 변이 2가지에서만 달라졌다. 자폐 진단을 받은 사람에게서 발견된 변이라도 모두 원인은 아니다.', 'Mouse behavior changed only with the lower two variants. Not every variant found in an autistic person is the cause.')
     },
     alt: ({ L }) => L('변이가 없는 CHD8, 영향이 없던 변이, 히스톤을 밀지 못하는 변이, 다른 자리에도 붙는 변이를 나란히 비교하는 애니메이션', 'CHD8 without a variant compared with a variant without effect, one that cannot push histones and one that binds extra places'),
   })

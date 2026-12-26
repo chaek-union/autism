@@ -6,7 +6,7 @@
 <title>CHD8의 양이 줄 때 변화가 여러 유전자로 번지는 과정</title>
 </head>
 <body>
-<noscript><img src="chd8-many-genes.png" alt="CHD8 유전자 카피가 하나만 작동하는 마우스의 앞뇌에서 발현이 달라진 유전자를 유전자 11,936개 가운데 표시한 그림" style="width:100%"></noscript>
+<noscript><img src="chd8-many-genes.png" alt="CHD8 유전자 카피 1개만 작동하는 마우스의 앞뇌에서 발현이 달라진 유전자를 유전자 11,936개 가운데 표시한 그림" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -204,7 +204,7 @@
     }
     const size = narrow ? 12.5 : 13.5
     tag(pen, x + 22, y + (narrow ? 80 : 94), L('CHD8 유전자', 'CHD8 gene'), 1, { size, color: dark(REMODEL, 0.78) })
-    const label = off < 0.5 ? L('두 카피 작동', 'Two working copies') : L('한 카피만 작동', 'One working copy')
+    const label = off < 0.5 ? L('카피 2개 작동', 'Two working copies') : L('카피 1개만 작동', 'One working copy')
     if (narrow) tag(pen, 122, 18 + 12, label, Math.abs(2 * off - 1), { size, align: 'left' })
     else tag(pen, x + 22, 40, label, Math.abs(2 * off - 1), { size })
     // 단백질: 여덟 개에서 네 개로
@@ -258,7 +258,7 @@
     tag(pen, fx + 16, y + 25, L('네모 하나가 유전자 하나, 모두 11,936개', 'One square is one gene, 11,936 in all'), a, { size, align: 'left', weight: 400 })
     sw(fx, y + 52, CHANGED)
     tag(pen, fx + 16, y + 52, L(`발현이 달라진 유전자 ${n}개`, `${n} genes with changed expression`), a, { size: size + 2, align: 'left', color: dark(CHANGED, 0.8) })
-    tag(pen, narrow ? fx : W - fx, y + (narrow ? 76 : 25), L('CHD8 한 카피만 작동하는 마우스의 앞뇌', 'Forebrain of mice with one working copy of CHD8'), a, { size: narrow ? 12 : 13, align: narrow ? 'left' : 'right', weight: 400 })
+    tag(pen, narrow ? fx : W - fx, y + (narrow ? 76 : 25), L('CHD8 카피 1개만 작동하는 마우스의 앞뇌', 'Forebrain of mice with one working copy of CHD8'), a, { size: narrow ? 12 : 13, align: narrow ? 'left' : 'right', weight: 400 })
   }
 
   function paint(pen, time, view) {
@@ -291,12 +291,12 @@
     caption(time, { L }) {
       if (time < 2.6) return L('CHD8 단백질이 여러 유전자 앞에 붙어 일하는 모습을 살펴보자. 물결선은 유전자마다 만들어지는 RNA다.', 'Watch how CHD8 sits in front of many genes at once. Each wavy line is RNA made by that gene.')
       if (time < 6) return L('CHD8이 붙는 유전자 가운데는 다른 유전자를 조절하는 단백질을 만드는 것도 있다. 여기서는 유전자 B가 그렇다.', 'Some genes that CHD8 sits on make proteins that control other genes. Here that is gene B.')
-      if (time < DIRECT[0]) return L('이제 CHD8 유전자 카피 두 개 가운데 하나가 기능을 잃었다고 해 보자. 그러면 CHD8 단백질의 양이 줄어든다.', 'Now suppose one of the two CHD8 gene copies stops working, leaving less CHD8 protein in the cell.')
+      if (time < DIRECT[0]) return L('이제 CHD8 유전자 카피 2개 가운데 1개가 기능을 잃었다고 해 보자. 그러면 CHD8 단백질의 양이 줄어든다.', 'Now suppose one of the two CHD8 gene copies stops working, leaving less CHD8 protein in the cell.')
       if (time < SECOND[0]) return L('CHD8이 붙던 유전자 A와 B의 RNA가 먼저 달라진다. 유전자 C와 H처럼 달라지지 않는 것도 있다.', 'RNA from genes A and B, where CHD8 used to sit, changes first. Others, such as C and H, stay the same.')
       if (time < OUT[0]) return L('유전자 B의 단백질이 줄면서 그 단백질이 조절하던 유전자 E, G, I도 달라진다. 줄어드는 것도 있고 늘어나는 것도 있다.', 'With less protein from gene B, the genes it controls, E, G and I, change too. Some go down and some go up.')
       return L('마우스의 앞뇌에서 유전자 11,936개를 살핀 연구에서는 510개의 발현이 달라졌다. 하나하나의 변화는 대부분 1.5배에 못 미칠 만큼 작았다.', 'In a study of 11,936 genes in the mouse forebrain, 510 changed in expression. Almost every single change was small, less than 1.5-fold.')
     },
-    alt: ({ L }) => L('CHD8 유전자 카피 하나가 기능을 잃자 CHD8이 붙던 유전자와 그 유전자가 조절하던 유전자의 RNA가 차례로 달라지고, 마우스 앞뇌의 유전자 11,936개 가운데 510개가 달라진 것을 보여 주는 애니메이션', 'After one CHD8 copy stops working, RNA changes first in genes CHD8 sits on and then in genes they control; in the mouse forebrain 510 of 11,936 genes changed'),
+    alt: ({ L }) => L('CHD8 유전자 카피 1개가 기능을 잃자 CHD8이 붙던 유전자와 그 유전자가 조절하던 유전자의 RNA가 차례로 달라지고 마우스 앞뇌의 유전자 11,936개 가운데 510개가 달라진 것을 보여 주는 애니메이션', 'After one CHD8 copy stops working, RNA changes first in genes CHD8 sits on and then in genes they control; in the mouse forebrain 510 of 11,936 genes changed'),
   })
 })()
 </script>

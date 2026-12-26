@@ -309,10 +309,10 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < CUT_A) return L('CAG라는 세 글자가 20번 나란히 이어진 DNA 구간을 떠올려 보자. 줄무늬 하나가 CAG 한 마디다.', 'Picture a stretch of DNA where the three letters CAG repeat 20 times in a row. Each stripe stands for one CAG.')
+      if (time < CUT_A) return L('CAG라는 3글자가 20번 나란히 이어진 DNA 구간을 떠올려 보자. 줄무늬 하나가 CAG 한 마디다.', 'Picture a stretch of DNA where the three letters CAG repeat 20 times in a row. Each stripe stands for one CAG.')
       if (time < OPEN_A - 0.6) return L('숏리드 시퀀싱 장비는 이 DNA를 약 150글자 길이의 짧은 조각으로 나누어 읽는다. DNA와 조각은 같은 축척이다.', 'A short-read sequencing machine reads this DNA in fragments about 150 letters long, drawn here to the same scale.')
       if (time < SHOW_B) return L('조각 하나에 적힌 글자를 펼친다. 반복의 앞뒤에 있는 다른 글자까지 들어 있어서 CAG가 20번이라고 셀 수 있다.', 'Open one read and look at its letters. The different letters on both sides are included, so the CAGs can be counted: 20.')
-      if (time < CUT_B) return L('이번에는 CAG가 100번 이어진 경우를 생각해 보자. 반복 구간만 300글자여서 짧은 조각 하나의 두 배 길이다.', 'Now suppose CAG repeats 100 times. The repeat itself spans 300 letters, twice the length of a single short read.')
+      if (time < CUT_B) return L('이번에는 CAG가 100번 이어진 경우를 생각해 보자. 반복 구간만 300글자여서 짧은 조각 1개의 2배 길이다.', 'Now suppose CAG repeats 100 times. The repeat itself spans 300 letters, twice the length of a single short read.')
       if (time < OPEN_B - 0.6) return L('조각은 시작만 걸친 것, 끝만 걸친 것, 반복 안에 묻힌 것으로 나뉜다. 시작과 끝을 함께 담은 조각은 하나도 없다.', 'Some reads catch only the start, some only the end, and some are buried inside the repeat. No read holds both ends.')
       if (time < GUESS) return L('묻힌 조각을 펼치면 처음부터 끝까지 CAG뿐이다. 50번까지 세어도 반복이 어디에서 시작하고 끝나는지 알 수 없다.', 'A buried read is CAG from its first letter to its last. Even after counting 50, there is no telling where the repeat starts or ends.')
       return L('반복이 길수록 묻힌 조각이 많아진다. ExpansionHunter Denovo 같은 도구는 이런 조각을 모아 반복 횟수를 어림한다. (모의 서열)', 'The longer the repeat, the more reads are buried in it. Tools such as ExpansionHunter Denovo use these reads to estimate the repeat number. (Simulated sequence)')

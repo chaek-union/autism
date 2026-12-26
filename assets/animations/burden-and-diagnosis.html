@@ -6,7 +6,7 @@
 <title>이어진 유전적 부담이 둘로 나뉘는 진단이 되는 과정</title>
 </head>
 <body>
-<noscript><img src="burden-and-diagnosis.png" alt="유전적 부담의 순서로 선 200명과 역치, 그리고 진단으로 나눈 두 집단" style="width:100%"></noscript>
+<noscript><img src="burden-and-diagnosis.png" alt="유전적 부담의 순서로 선 200명과 역치, 그리고 진단으로 나눈 2개 집단" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -355,11 +355,11 @@
       if (time < CROWD[0]) return L('변이를 더 많이 가진 사람은 더 오른쪽에 선다. 이런 변이가 하나도 없는 사람은 없다.', 'A person with more of these variants stops further right. Nobody has none of them.')
       if (time < LINE) return L('이렇게 200명을 저마다의 자리에 세워 보면 가운데가 볼록한 종 모양이 된다. 유전적 부담은 끊긴 곳 없이 이어져 있다.', 'When 200 people take their places this way, they form a bell shape. Genetic liability runs continuously without any break.')
       if (time < SPLIT) return L('역치 모형은 부담이 어느 선을 넘으면 자폐가 나타난다고 본다. 이 선이 역치다.', 'The threshold model says that autism appears once liability passes a certain line, the threshold.')
-      if (time < NEAR) return L('같은 200명을 진단으로 나누면 두 묶음이 된다. 부담이 얼마였는지는 더 이상 보이지 않는다.', 'Sort the same 200 people by diagnosis and only two groups remain. How much liability each had is no longer visible.')
+      if (time < NEAR) return L('같은 200명을 진단으로 나누면 2개 묶음이 된다. 부담이 얼마였는지는 더 이상 보이지 않는다.', 'Sort the same 200 people by diagnosis and only two groups remain. How much liability each had is no longer visible.')
       if (time < FAR) return L('A와 B는 부담이 거의 같은데, 역치를 사이에 두고 진단이 갈린다.', 'A and B carry almost the same liability, yet the threshold falls between them.')
       return L('B와 C는 진단이 같은데 부담은 크게 다르다. 진단은 둘로 나뉘지만 그 밑의 부담은 이어져 있다.', 'B and C share a diagnosis but differ widely in liability. Diagnosis comes in two kinds; the liability beneath it is continuous.')
     },
-    alt: ({ L }) => L('유전변이를 읽을 때마다 사람이 한 걸음씩 옮겨 200명이 종 모양으로 서고, 역치를 그어 진단으로 나누면 부담이 거의 같은 두 사람도 다른 묶음에 들어가는 애니메이션', 'Animation in which each variant moves a person one step, 200 people form a bell shape, and a threshold sorts them into two groups, separating two people with almost equal liability'),
+    alt: ({ L }) => L('유전변이를 읽을 때마다 사람이 한 걸음씩 옮겨 200명이 종 모양으로 서고 역치를 그어 진단으로 나누면 부담이 거의 같은 2명도 다른 묶음에 들어가는 애니메이션', 'Animation in which each variant moves a person one step, 200 people form a bell shape, and a threshold sorts them into two groups, separating two people with almost equal liability'),
   })
 })()
 </script>

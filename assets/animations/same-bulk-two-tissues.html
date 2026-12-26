@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>조직 전체의 양은 같아도 까닭이 다른 두 경우</title>
+<title>조직 전체의 양은 같아도 까닭이 다른 2가지 경우</title>
 </head>
 <body>
-<noscript><img src="same-bulk-two-tissues.png" alt="조직에서 잰 두 유전자의 양은 똑같지만 한쪽은 미세아교세포의 수가 다르고 한쪽은 세포 안의 양이 다르다" style="width:100%"></noscript>
+<noscript><img src="same-bulk-two-tissues.png" alt="조직에서 잰 유전자 2개의 양은 똑같지만 한쪽은 미세아교세포의 수가 다르고 한쪽은 세포 안의 양이 다르다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -273,8 +273,8 @@
     const rows = P.narrow ? P.half : P.half.slice(0, 1)
     rows.forEach(({ y }, n) => {
       const [bulk, inside, one] = P.narrow
-        ? [L('조직에서\n잰 양', 'Whole\ntissue'), L('조직 속', 'Inside'), L('세포\n하나', 'One\ncell')]
-        : [L('조직에서\n잰 양', 'Whole\ntissue'), L('조직 속\n세포', 'Cells\ninside'), L('미세아교세포\n하나', 'One\nmicroglia')]
+        ? [L('조직에서\n잰 양', 'Whole\ntissue'), L('조직 속', 'Inside'), L('세포\n1개', 'One\ncell')]
+        : [L('조직에서\n잰 양', 'Whole\ntissue'), L('조직 속\n세포', 'Cells\ninside'), L('미세아교세포\n1개', 'One\nmicroglia')]
       const x = P.label
       const show = phase(time, 0.1, 0.7)
       const mid = y + P.base - (P.narrow ? 56 : 74)
@@ -316,15 +316,15 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < LINK) return L('뇌 조직 덩어리 두 묶음에서 유전자 A와 B의 mRNA를 통째로 꺼내 세어 보자. 어느 세포에서 나온 것인지는 아직 알 수 없다.', 'Suppose we extract and count mRNA for genes A and B from whole pieces of two brain tissue sets, without knowing which cells produced it.')
-      if (time < OPEN[0]) return L('두 묶음 모두 A와 B가 시료마다 함께 오르내린다. 잰 값만 보면 두 묶음은 똑같다.', 'In both sets, A and B rise and fall together across the samples. By these numbers the two sets are identical.')
-      if (time < OPEN[1]) return L('묶음 1의 조직 속을 들여다보면 뇌 속 면역 세포인 미세아교세포의 수가 시료마다 다르다. 세포 하나에 든 A와 B의 양은 늘 같다.', 'Looking inside set 1, the number of microglia (the brain’s immune cells) varies across samples, while the amount of A and B inside each cell stays constant.')
-      if (time < 25.4) return L('묶음 2는 세포의 수가 같다. 세포 하나에 든 A와 B의 양이 함께 오르내린다.', 'In set 2, the number of cells is the same. The amounts of A and B in one cell rise and fall together.')
-      return L('까닭은 다른데 조직에서 잰 양은 같다. 그래서 조직을 통째로 잰 자료만으로는 두 경우를 구분하기 어렵다.', 'The reasons differ, yet the amounts measured in the tissue are the same. Whole-tissue data alone can hardly tell the two apart.')
+      if (time < LINK) return L('뇌 조직 덩어리 2개 묶음에서 유전자 A와 B의 mRNA를 통째로 꺼내 세어 보자. 어느 세포에서 나온 것인지는 아직 알 수 없다.', 'Suppose we extract and count mRNA for genes A and B from whole pieces of two brain tissue sets, without knowing which cells produced it.')
+      if (time < OPEN[0]) return L('2개 묶음 모두 A와 B가 시료마다 함께 오르내린다. 잰 값만 보면 2개 묶음은 똑같다.', 'In both sets, A and B rise and fall together across the samples. By these numbers the two sets are identical.')
+      if (time < OPEN[1]) return L('묶음 1의 조직 속을 들여다보면 뇌 속 면역 세포인 미세아교세포의 수가 시료마다 다르다. 세포 1개에 든 A와 B의 양은 늘 같다.', 'Looking inside set 1, the number of microglia (the brain’s immune cells) varies across samples, while the amount of A and B inside each cell stays constant.')
+      if (time < 25.4) return L('묶음 2는 세포의 수가 같다. 세포 1개에 든 A와 B의 양이 함께 오르내린다.', 'In set 2, the number of cells is the same. The amounts of A and B in one cell rise and fall together.')
+      return L('까닭은 다른데 조직에서 잰 양은 같다. 그래서 조직을 통째로 잰 자료만으로는 2가지 경우를 구분하기 어렵다.', 'The reasons differ, yet the amounts measured in the tissue are the same. Whole-tissue data alone can hardly tell the two apart.')
     },
     alt: ({ L }) =>
       L(
-        '두 묶음의 뇌 조직 시료에서 잰 유전자 A와 B의 양은 똑같이 함께 오르내린다. 한 묶음은 미세아교세포의 수가 시료마다 다르고 세포 하나의 양은 같다. 다른 묶음은 세포의 수가 같고 세포 하나에 든 A와 B의 양이 함께 달라진다.',
+        '2개 묶음의 뇌 조직 시료에서 잰 유전자 A와 B의 양은 똑같이 함께 오르내린다. 한쪽 묶음은 미세아교세포의 수가 시료마다 다르고 세포 1개의 양은 같다. 다른 묶음은 세포의 수가 같고 세포 1개에 든 A와 B의 양이 함께 달라진다.',
         'In two sets of brain tissue samples, the measured amounts of genes A and B rise and fall together in exactly the same way. In one set the number of microglia differs and the amount per cell is constant. In the other the number of cells is constant and the amounts of A and B in each cell change together.'
       ),
   })
