@@ -45,14 +45,14 @@
 * [8장. 자폐 시퀀싱 컨소시엄과 국제 협력](part2/chapter8.md)
 * [9장. 한국의 자폐 코호트: K-ARC의 여정](part2/chapter9.md)
 
-### 파트 3. 유전 변이의 지형도
+### 파트 3. 유전변이의 지형도
 
 * [10장. 신생 구조 변이의 발견](part3/chapter10.md)
 * [11장. 엑솜 시퀀싱과 신생 코딩 변이](part3/chapter11.md)
-* [12장. 유전되는 희귀 변이](part3/chapter12.md)
-* [13장. 일반 변이와 양적유전 구조](part3/chapter13.md)
+* [12장. 유전되는 희귀변이](part3/chapter12.md)
+* [13장. 흔한 유전변이와 양적유전 구조](part3/chapter13.md)
 * [14장. 전장 유전체 시퀀싱의 기여](part3/chapter14.md)
-* [15장. 비코딩 유전 변이](part3/chapter15.md)
+* [15장. 비코딩 유전변이](part3/chapter15.md)
 * [16장. 반복 서열과 단축 반복의 확장](part3/chapter16.md)
 * [17장. 열성 변이와 동형접합 구간](part3/chapter17.md)
 

@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>한 집단의 자료로만 보면 흔한 변이가 드물어 보이는 일</title>
+<title>한 집단의 자료로만 보면 흔한 유전변이가 드물어 보이는 일</title>
 </head>
 <body>
 <noscript><img src="rare-or-common.png" alt="유럽계 자료에는 없지만 동아시아계 자료에는 여러 번 나오는 변이" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
- * 8장. 견줄 자료가 한 조상 집단에 치우치면 다른 집단에서 흔한 변이가 드문 변이처럼 보인다.
+ * 8장. 견줄 자료가 한 집단에 치우치면 다른 집단에서 흔한 유전변이가 드문 변이처럼 보인다.
  *
  * 한 아이의 서열에서 다른 글자 하나를 다른 사람들의 같은 자리와 견준다. 처음에는 유럽계 자료가
  * 대부분이고, 나중에 다른 집단의 자료가 같은 수로 모인다. 서열과 사람 수는 모의 데이터다.
@@ -232,9 +232,9 @@
       if (time < SCAN[0] - 0.6) return L('한 아이의 DNA에서 남들과 다른 글자 하나가 발견되었다고 해 봅시다. 이것이 정말 드문 변이인지 알려면 다른 사람들의 같은 자리도 확인해 보아야 합니다.', "Suppose one letter differs in a child's DNA. To know whether it is truly rare, we have to check the same position in many other people.")
       if (time < TELL) return L('지금까지 모인 참고 자료가 대부분 유럽계 사람의 것이라고 가정해 봅시다. 한 줄씩 훑으며 아이와 같은 글자가 있는지 찾아봅니다.', 'Suppose the available reference database consists mostly of people of European ancestry. We scan row by row for the same letter.')
       if (time < FILL[0]) return L('같은 글자를 가진 사람이 없습니다. 이 자료만 보면 아이의 변이는 드문 변이처럼 보입니다.', 'Nobody has it. From these data alone, the variant looks rare.')
-      if (time < AGAIN[0]) return L('이제 비어 있던 다른 조상 집단의 자료가 함께 모였다고 해 봅시다.', 'Now imagine data from other ancestry groups filling in the empty slots.')
+      if (time < AGAIN[0]) return L('이제 비어 있던 다른 집단의 자료가 함께 모였다고 해 봅시다.', 'Now imagine data from other ancestry groups filling in the empty slots.')
       if (time < TELL2) return L('새로 모인 자료에서도 같은 자리를 읽습니다. 같은 글자를 가진 사람이 나옵니다.', 'Read the same position again. People with the same letter appear.')
-      return L('한 집단에서 흔한 변이를 드문 변이로 잘못 볼 수 있습니다. 여러 조상 집단의 자료가 있어야 변이가 정말 드문지 알 수 있습니다.', 'A variant common in one group can be mistaken for a rare one. Data from many ancestry groups show whether it is truly rare.')
+      return L('한 집단에서 흔한 유전변이를 드문 변이로 잘못 볼 수 있습니다. 여러 집단의 자료가 있어야 변이가 정말 드문지 알 수 있습니다.', 'A variant common in one group can be mistaken for a rare one. Data from many ancestry groups show whether it is truly rare.')
     },
     alt: ({ L }) =>
       L(

@@ -12,7 +12,7 @@
 /*
  * 15장. 3차원 크로마틴과 비코딩 변이.
  *
- * 인핸서에서 신생변이를 하나 찾았다. 펼친 지도에서는 유전자 A가 가장 가깝지만, 세포핵 안에서 DNA가
+ * 인핸서에서 신생 변이를 하나 찾았다. 펼친 지도에서는 유전자 A가 가장 가깝지만, 세포핵 안에서 DNA가
  * 고리를 이루면 인핸서는 유전자 B의 프로모터에 닿는다. 접촉을 지도에 옮기면 변이가 영향을 줄 수 있는
  * 후보가 B로 바뀐다. 실의 길이는 접히는 동안 변하지 않는다(방향각만 바꾸어 적분한다).
  *
@@ -270,7 +270,7 @@
     text(pen, narrow ? 175 : x + w / 2, y - 12, view.L('인핸서의 서열', 'Sequence of the enhancer'), g, { size: 13 })
     const said = phase(time, FLIP + 0.6, FLIP + 1.1) * g
     const lx = x + (narrow ? 11 : 20) + step * (SPOT + 0.5)
-    text(pen, lx, y + h + 18, view.L('신생변이: A가 G로', 'De novo variant: A to G'), said, { size: 13, color: [140, 94, 0] })
+    text(pen, lx, y + h + 18, view.L('신생 변이: A가 G로', 'De novo variant: A to G'), said, { size: 13, color: [140, 94, 0] })
   }
 
   /* 펼친 지도 */
@@ -452,7 +452,7 @@
     },
     alt: ({ L }) =>
       L(
-        '인핸서에서 신생변이 하나를 찾습니다. 펼친 지도에서는 유전자 A가 가깝지만, DNA가 고리를 이루자 인핸서가 멀리 있던 유전자 B의 프로모터에 닿고 유전자 B에서 RNA가 만들어집니다. 이 접촉을 지도에 옮기면 유전자 B가 후보로 나옵니다.',
+        '인핸서에서 신생 변이 하나를 찾습니다. 펼친 지도에서는 유전자 A가 가깝지만, DNA가 고리를 이루자 인핸서가 멀리 있던 유전자 B의 프로모터에 닿고 유전자 B에서 RNA가 만들어집니다. 이 접촉을 지도에 옮기면 유전자 B가 후보로 나옵니다.',
         'A de novo variant is found in an enhancer. Gene A is nearest on the unfolded map, but when the DNA forms a loop the enhancer touches the promoter of the distant gene B, and RNA is made from gene B. Placed on the map, the contact points to gene B as the candidate.'
       ),
   })

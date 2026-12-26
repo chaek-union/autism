@@ -12,7 +12,7 @@
 /*
  * 15장. 범주 전체 연관 분석(CWAS)과 다중 검정 보정.
  *
- * 범주 하나는 카드 한 장이다. 카드에는 그 범주에 든 신생변이를 자폐 진단군과 형제로 나누어 센 막대가
+ * 범주 하나는 카드 한 장이다. 카드에는 그 범주에 든 신생 변이를 자폐 진단군과 형제로 나누어 센 막대가
  * 있다. 화면이 물러나면 카드 51,801장이 한눈에 들어온다. 차이가 없는 범주에서도 두 막대는 우연히
  * 어긋나므로 느슨한 기준(p < 0.05)에서는 2천 장이 넘게 켜지고, 검정 횟수만큼 엄격하게 하면 꺼진다.
  * 실제로 차이가 있는 범주 하나도 함께 꺼지고, 같은 비율이라도 가족이 네 배로 늘면 기준을 넘는다.
@@ -235,7 +235,7 @@
     return { x: mix(fx, W / 2, s), y: mix(fy - low, H / 2, s), z }
   }
 
-  /* 유전체 위의 신생변이가 자기 범주의 막대로 내려온다 */
+  /* 유전체 위의 신생 변이가 자기 범주의 막대로 내려온다 */
   function genome(pen, time, view, cam) {
     const { W, H, narrow, at, first, cell } = P
     const off = 1 - phase(time, OUT[0] - 0.6, OUT[0] + 0.5)
@@ -304,8 +304,8 @@
     const lx = a + w * 0.24 + (narrow ? 62 : 70)
     text(pen, lx, y + 27, view.L('유전자', 'Gene'), on, { size: 13, color: [90, 108, 110] })
     pen.font = `600 13px ${P.font}`
-    const sib = view.L('형제의 신생변이', "Siblings' variants")
-    const asd = view.L('자폐 진단군의 신생변이', "Autistic group's de novo variants")
+    const sib = view.L('형제의 신생 변이', "Siblings' variants")
+    const asd = view.L('자폐 진단군의 신생 변이', "Autistic group's de novo variants")
     const ly = narrow ? 24 : y + 27
     let x = b - pen.measureText(sib).width
     const put = (xx, color, str) => {
@@ -459,7 +459,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < OUT[0]) return L('프로모터(유전자 시작 스위치)처럼 비슷한 성격의 유전체 구간을 하나의 범주로 묶고, 거기에 든 신생변이를 자폐 진단군과 형제로 나누어 세어 봅시다. 작은 차이는 우연일 수 있습니다.', 'Group similar genome regions (such as promoters, the start switches of genes) into one category, and count de novo variants in autistic participants versus siblings. A small gap can happen by chance.')
+      if (time < OUT[0]) return L('프로모터(유전자 시작 스위치)처럼 비슷한 성격의 유전체 구간을 하나의 범주로 묶고, 거기에 든 신생 변이를 자폐 진단군과 형제로 나누어 세어 봅시다. 작은 차이는 우연일 수 있습니다.', 'Group similar genome regions (such as promoters, the start switches of genes) into one category, and count de novo variants in autistic participants versus siblings. A small gap can happen by chance.')
       if (time < LIGHT) return L('유전체를 여러 기준으로 나누면 이런 범주가 51,801개나 됩니다. 이 모두를 똑같이 하나씩 검정한다고 해 봅시다.', 'Dividing the genome by many functional criteria yields 51,801 such categories. Imagine testing every single one of them.')
       if (time < RAISE[0]) return L('한 번 검정할 때 쓰는 느슨한 기준을 그대로 쓰면 차이가 없는 범주에서도 2,000개가 넘게 우연히 켜집니다.', 'With the loose threshold meant for a single test, more than 2,000 light up by chance, even where there is no difference.')
       if (time < SHOW) return L('그래서 검정한 횟수만큼 기준을 엄격하게 합니다. 우연히 켜진 범주가 꺼집니다.', 'So the threshold is made stricter to match the number of tests. The categories lit by chance go dark.')
@@ -468,7 +468,7 @@
     },
     alt: ({ L }) =>
       L(
-        '범주 1개에서 자폐 진단군과 형제의 신생변이를 센 뒤 화면이 물러나며 범주 51,801개가 나타납니다. 느슨한 기준에서는 2,000개가 넘게 우연히 켜지고 엄격한 기준에서는 모두 꺼집니다. 실제 차이가 있는 범주 1개는 가족이 4배로 늘어난 뒤에 엄격한 기준을 넘습니다. 모의 자료입니다.',
+        '범주 1개에서 자폐 진단군과 형제의 신생 변이를 센 뒤 화면이 물러나며 범주 51,801개가 나타납니다. 느슨한 기준에서는 2,000개가 넘게 우연히 켜지고 엄격한 기준에서는 모두 꺼집니다. 실제 차이가 있는 범주 1개는 가족이 4배로 늘어난 뒤에 엄격한 기준을 넘습니다. 모의 자료입니다.',
         'De novo variants in one category are counted in the autistic group and in siblings, then the view pulls back to 51,801 categories. More than 2,000 light up by chance under a loose threshold and all go dark under a strict one. One category with a real difference passes the strict threshold after the number of families grows fourfold. The data are simulated.'
       ),
   })
