@@ -272,13 +272,13 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 7) return L('가벼운(경도) 지적장애가 있는 사람의 형제자매 100명이 지능검사를 받고 자기 등급 자리에 선다고 해 보자.', 'Suppose 100 siblings of people with mild intellectual disability (ID) take an intelligence test and stand at their score.')
-      if (time < panels[0].end) return L('회색 바탕은 전체 인구의 점수다. 형제자매 100명이 늘어설수록 두 모양이 어긋난다.', 'The gray shape is the whole population. As 100 siblings take their places, the two shapes no longer match.')
-      if (time < panels[1].start - 0.2) return L('경도 지적장애가 있는 사람의 형제자매는 점수도 전체 인구보다 낮은 쪽에 모인다.', 'Siblings of people with mild ID also score lower than the population as a whole.')
-      if (time < panels[1].end) return L('이번에는 도움이 더 많이 필요한(중도) 지적장애인의 형제자매 100명을 같은 방법으로 살펴보자.', 'Now let us do the same for 100 siblings of people with severe ID, who need greater support.')
-      if (time < CAUSE[0]) return L('중도 지적장애가 있는 사람의 형제자매는 점수의 분포가 전체 인구와 같다.', 'Siblings of people with severe ID score the same as the whole population.')
-      if (time < CAUSE[1]) return L('경도에서는 형제자매도 나누어 가진 원인이 작용했다는 뜻이다. 전체 인구의 점수 차이를 만드는 원인과 이어져 있다.', 'For mild ID, this points to causes that siblings share, the same ones that shape scores across the population.')
-      return L('중도에서는 형제자매와 나누지 않은 원인이 따로 있다는 뜻이다. 새로 생긴 변이가 후보로 꼽힌다.', 'For severe ID, it points to separate causes that siblings do not share. New variants are one candidate.')
+      if (time < 7) return L('경도 지적장애가 있는 사람의 형제자매 100명이 지능검사 점수에 따라 선다고 합시다.', 'Suppose 100 siblings of people with mild intellectual disability (ID) line up by test score.')
+      if (time < panels[0].end) return L('회색은 전체 인구의 분포입니다. 인원과 평균은 모의 실험을 위해 정했습니다.', 'Gray shows the population distribution. The counts and averages here are illustrative.')
+      if (time < panels[1].start - 0.2) return L('형제자매의 평균은 전체 평균보다 낮습니다.', 'These siblings score lower on average than the population as a whole.')
+      if (time < panels[1].end) return L('이번에는 중도 지적장애가 있는 사람의 형제자매 100명을 같은 방법으로 세워 봅시다.', 'Now let us do the same for 100 siblings of people with severe ID, who need greater support.')
+      if (time < CAUSE[0]) return L('이번에는 형제자매의 점수 분포가 전체 인구의 분포와 비슷합니다.', 'Here the siblings’ scores follow a distribution similar to that of the whole population.')
+      if (time < CAUSE[1]) return L('경도 집단에서는 형제자매가 함께 물려받은 변이나 함께 자란 환경을 생각해 볼 수 있습니다.', 'For mild ID, shared genetic or environmental influences could help explain the pattern.')
+      return L('중도 집단에서는 한 사람에게만 생긴 신생변이나 그 사람만 겪은 환경도 고려합니다.', 'For severe ID, the researchers also considered de novo variants or experiences unique to one sibling.')
     },
     alt: ({ L }) => L('경도 지적장애가 있는 사람의 형제자매 100명은 지능검사 점수가 전체 인구보다 낮은 쪽에 모이고 중도 지적장애가 있는 사람의 형제자매 100명은 전체 인구와 같은 모양으로 서는 애니메이션', 'Animation in which 100 siblings of people with mild intellectual disability gather toward lower scores than the population, while 100 siblings of people with severe intellectual disability match the population'),
   })
