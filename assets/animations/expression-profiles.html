@@ -353,12 +353,12 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < GENE[1]) return L('기증된 뇌의 피질에서 한 유전자가 만든 전령 분자(mRNA)를 세어 보자. C4A 유전자는 대조군이 10가닥일 때 자폐 진단군이 19가닥꼴로 더 많았다.', 'Let us count the messenger RNA (mRNA) made by a gene in donated brain cortex. For every 10 strands of C4A in controls, the autism group averaged about 19.')
-      if (time < ROWS) return L('다른 유전자는 거꾸로 줄어 있다. 대조군과 견준 차이를 유전자마다 막대 하나로 나타낸다.', 'Another gene shows less. The difference from controls becomes one bar for each gene.')
-      if (time < SIZE) return L('유전자를 나란히 놓고 질환마다 같은 순서, 같은 눈금으로 막대를 그린다.', 'Line up the genes and draw the bars for each condition, in the same order and on the same scale.')
-      if (time < ZOOM) return L('같은 눈금에서는 자폐 진단군의 막대가 가장 길다. 조현병과 양극성 장애는 서로 비슷하고, 주요 우울장애가 가장 작다.', 'On the same scale the autism bars are the longest. Schizophrenia and bipolar disorder are alike, and depression is the smallest.')
-      if (time < GROUP) return L('폭이 작은 줄을 확대해 눈금을 맞춘다. 이제 길이 대신 모양을 견줄 수 있다.', 'Now enlarge the smaller rows to match. This lets us compare shape instead of size.')
-      return L('자폐, 조현병, 양극성 장애에서는 같은 유전자들이 함께 늘거나 줄어든 일이 많았다. 여러 사람의 조직에서 잰 평균이며, 한 사람이 겪는 어려움의 크기가 아니다.', 'In autism, schizophrenia and bipolar disorder many of the same genes rise or fall together. These are averages over tissue from many people, not the size of anyone’s difficulties.')
+      if (time < GENE[1]) return L('C4A의 전령 RNA 양을 가닥 수로 나타내 봅시다. 대조군이 10가닥이면 자폐 진단군은 약 19가닥꼴입니다.', 'To illustrate the reported ratio of C4A mRNA levels, we show 10 strands in controls and about 19 in the autism group.')
+      if (time < ROWS) return L('두 번째 유전자는 대조군에 10가닥, 자폐 진단군에 7가닥이 있다고 가정했습니다.', 'For the second gene we use made-up counts of 10 strands in controls and 7 in the autism group.')
+      if (time < SIZE) return L('모의 자료로 유전자 48개의 막대를 같은 순서와 눈금으로 그립니다.', 'We plot simulated values for 48 genes in the same order and on the same scale in each row.')
+      if (time < ZOOM) return L('연구에서 구한 직선의 기울기에 맞춰 막대를 그리면 자폐 진단군의 막대가 대체로 가장 깁니다.', 'We scale the bars using the slopes from the study. The autism group generally has the longest bars.')
+      if (time < GROUP) return L('막대가 짧은 줄을 확대해 봅시다. 위아래로 뻗은 모양이 얼마나 비슷할까요?', 'Now enlarge the smaller rows to match. This lets us compare shape instead of size.')
+      return L('자폐와 조현병, 양극성 장애에서는 같은 방향으로 발현이 달라진 유전자가 많았습니다. 막대 길이로 개인의 어려움을 판단할 수는 없습니다.', 'In autism, schizophrenia and bipolar disorder many genes differed from controls in the same direction. Bar lengths cannot tell us how much difficulty a person experiences.')
     },
     alt: ({ L }) => L('뇌 피질에서 유전자마다 mRNA의 양을 대조군과 견주어 막대로 그리고 4개 질환의 막대를 나란히 놓아 달라진 폭과 모양을 차례로 견주는 애니메이션', 'Animation turning mRNA counts in brain cortex into one bar per gene, then lining up four conditions to compare first the size and then the shape of the changes'),
   })

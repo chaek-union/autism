@@ -395,13 +395,13 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SLOW[0] + SLOW[1]) return L('염색체의 한 자리에서 유전 변이를 하나 골라 보자. 이 변이가 조현병과 양극성 장애의 진단 가능성을 각각 아주 조금 높이는지 낮추는지 살핀다.', 'Let us pick one variant on a chromosome and check whether it makes schizophrenia and bipolar disorder slightly more or less likely.')
-      if (time < FAST[0]) return L('두 효과가 점 하나의 자리를 정한다. 두 질환을 같은 방향으로 움직이는 변이도 있고, 반대 방향으로 움직이는 변이도 있다.', 'The two effects set the place of one dot. Some variants push both conditions the same way, others push them in opposite ways.')
-      if (time < BAND) return L('변이를 많이 모으면 점들이 비스듬한 띠를 이룬다. 한쪽을 높이는 변이가 다른 쪽도 높이는 일이 많다는 뜻이다.', 'With many variants the dots form a slanted band. A variant that raises one often raises the other too.')
-      if (time < COUNT) return L('이 띠가 또렷한 정도를 숫자로 나타낸 것이 유전적 상관이다. 조현병과 양극성 장애 사이는 약 0.70이다.', 'Genetic correlation is a number for how clear this band is. Between schizophrenia and bipolar disorder it is about 0.70.')
-      if (time < SECOND) return L('0.70이어도 변이 100개 중 25개쯤은 방향이 반대다. 겹치는 부분이 크지만 겹치지 않는 부분도 있다.', 'Even at 0.70, about 25 of 100 variants point in opposite ways. Much is shared, and some is not.')
-      if (time < SECOND + 4.6) return L('같은 변이들을 알츠하이머병과 견주면 점이 사방으로 흩어진다. 같은 방향과 반대 방향이 반씩이다.', 'Compare the same variants with Alzheimer’s disease and the dots scatter everywhere. Same and opposite come out half and half.')
-      return L('유전적 상관은 변이들의 방향이 얼마나 함께 가는지를 잰 값이다. 높아도 두 질환은 서로 다르며, 한 사람의 진단을 알려 주는 값도 아니다.', 'Genetic correlation measures how far variants move together. Even when it is high the two conditions are different, and it does not tell any one person’s diagnosis.')
+      if (time < SLOW[0] + SLOW[1]) return L('한 변이가 조현병과 양극성 장애의 진단 가능성을 각각 높일지 낮출지 살펴봅시다.', 'Let us pick one variant on a chromosome and check whether it makes schizophrenia and bipolar disorder slightly more or less likely.')
+      if (time < FAST[0]) return L('두 효과에 따라 점을 찍습니다. 세 번째 점은 왜 오른쪽 아래에 있을까요?', 'The two effects set the place of one dot. Some variants push both conditions the same way, others push them in opposite ways.')
+      if (time < BAND) return L('모의 변이 400개를 모으면 점들이 오른쪽 위로 비스듬한 띠를 이룹니다.', 'The 400 simulated variants form a band sloping upward to the right.')
+      if (time < COUNT) return L('이 모의 자료에서 두 질환의 유전적 상관은 약 0.70입니다.', 'In this simulation the genetic correlation between the two conditions is about 0.70.')
+      if (time < SECOND) return L('상관이 0.70인 이 예에서도 변이 100개 중 약 25개는 두 효과의 방향이 반대입니다.', 'In this example with a correlation of 0.70, about 25 in 100 variants have effects in opposite directions.')
+      if (time < SECOND + 4.6) return L('세로축을 알츠하이머병으로 바꿔 봅시다. 상관을 0에 맞춘 이 예에서는 두 방향이 반반입니다.', 'With Alzheimer’s disease on the vertical axis, we simulate a correlation of zero. Half the effects point in opposite directions.')
+      return L('유전적 상관은 한 사람이 두 진단을 함께 받을 확률이 아닙니다.', 'Genetic correlation does not give the probability that one person will receive both diagnoses.')
     },
     alt: ({ L }) => L('변이마다 조현병과 양극성 장애에 주는 효과를 점 하나로 찍어 400개를 모으면 유전적 상관 0.70의 비스듬한 띠가 되고, 알츠하이머병과 견주면 사방으로 흩어지는 애니메이션', 'Animation plotting each variant by its effects on schizophrenia and bipolar disorder until 400 dots form a slanted band with genetic correlation 0.70, then scattering when compared with Alzheimer’s disease'),
   })
