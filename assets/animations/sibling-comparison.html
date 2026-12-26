@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>같은 어머니의 형제끼리 견주는 과정</title>
+<title>같은 어머니의 형제끼리 비교하는 과정</title>
 </head>
 <body>
 <noscript><img src="sibling-comparison.png" alt="형제 가운데 1명만 진단받은 100쌍을 나누면 약을 먹은 임신의 아이가 진단받은 쌍과 먹지 않은 임신의 아이가 진단받은 쌍이 49쌍과 51쌍으로 거의 같다" style="width:100%"></noscript>
@@ -245,7 +245,7 @@
     pen.lineTo(at(1), ay)
     pen.stroke()
     pen.setLineDash([])
-    const words = [L(narrow ? '전체 인구' : '전체 인구를 견줄 때', 'Whole population'), L(narrow ? '같은 어머니의 형제' : '같은 어머니의 형제끼리 견줄 때', 'Siblings, same mother')]
+    const words = [L(narrow ? '전체 인구' : '전체 인구를 비교할 때', 'Whole population'), L(narrow ? '같은 어머니의 형제' : '같은 어머니의 형제끼리 비교할 때', 'Siblings, same mother')]
     RESULT.forEach((r, k) => {
       const t0 = AXIS + 0.6 + 1.6 * k
       const a = phase(time, t0, t0 + 0.6)
@@ -292,7 +292,7 @@
       if (time < DROP) return L('이런 형제를 많은 가족에서 모은다. 실제로는 아이 2명 모두 진단이 없는 가족이 훨씬 많다.', 'Such siblings are gathered from many families. In reality, families in which neither child has a diagnosis are far more common.')
       if (time < SORT - 0.6) return L('아이 2명의 결과가 같으면 약의 차이를 알 수 없다. 1명만 진단받은 쌍을 남긴다.', 'If both children have the same outcome, the pair says nothing about the medicine. Pairs with one diagnosed child remain.')
       if (time < AXIS - 0.2) return L('약이 진단을 늘린다면 왼쪽이 뚜렷이 많아야 한다. 1명만 진단받은 100쌍은 49쌍과 51쌍으로 거의 반씩 나뉜다.', 'If the medicine raised the number of diagnoses, the left side would be clearly larger. The 100 pairs split almost in half, 49 and 51.')
-      return L('전체 인구에서 보이던 약한 연관은 같은 어머니의 형제끼리 견주면 사라진다. 위험비는 Ahlqvist et al. (2024)의 값이고 쌍의 수는 위험비 0.98을 100쌍에 맞추어 계산했다.', 'The weak association seen in the whole population disappears when siblings with the same mother are compared. Hazard ratios are from Ahlqvist et al. (2024); the pairs are calculated from the ratio 0.98 for 100 pairs.')
+      return L('전체 인구에서 보이던 약한 연관은 같은 어머니의 형제끼리 비교하면 사라진다. 위험비는 Ahlqvist et al. (2024)의 값이고 쌍의 수는 위험비 0.98을 100쌍에 맞추어 계산했다.', 'The weak association seen in the whole population disappears when siblings with the same mother are compared. Hazard ratios are from Ahlqvist et al. (2024); the pairs are calculated from the ratio 0.98 for 100 pairs.')
     },
     alt: ({ L }) =>
       L(

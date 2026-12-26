@@ -202,7 +202,7 @@
       const home = line - 16 - rh * f.level - rh / 2
       const mid = f === P.first ? 1 : 0
       if (mid) {
-        // 첫 조각은 유전체 위에 멈추어 서열을 견준 뒤 내려앉는다
+        // 첫 조각은 유전체 위에 멈추어 서열을 비교한 뒤 내려앉는다
         const out = phase(time, READ, READ + 1.1)
         const down = phase(time, REST - 0.7, REST - 0.1)
         x = mix(x, (f.a + f.b) / 2, out)

@@ -14,7 +14,7 @@
  *
  * 왼쪽 둥근 창은 뇌 조직에서 세포, 핵, RNA로 들어간다. DNA의 세 유전자 가운데 A는 많이, B는 조금 읽히고 C는 읽히지 않는다.
  * 조직의 RNA를 모아 조각으로 자르고 글자를 읽은 뒤, 서열이 맞는 유전자 자리에 쌓는다. 쌓인 수가 발현량이다.
- * 서열과 조각의 수는 모의 데이터다. 조각의 자리는 서열을 견주어 찾는다.
+ * 서열과 조각의 수는 모의 데이터다. 조각의 자리는 서열을 비교해 찾는다.
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
@@ -280,7 +280,7 @@
     shape(pen, '#fff', rgba(INK, 0.6), 2, () => pen.roundRect(-60, -122, 120, 12, 4))
   }
 
-  /** 읽은 조각을 세 유전자의 서열과 견준다. */
+  /** 읽은 조각을 세 유전자의 서열과 비교한다. */
   function matchView(pen, time, view) {
     const step = 18
     const x0 = -(12 * step) / 2 + 12
@@ -445,9 +445,9 @@
       if (time < MATCH - 0.2) return L('조직에서 RNA를 뽑아 짧은 조각으로 자른다. 이 RNA 전체가 그 조직의 전사체다.', 'RNA is taken out of the tissue and cut into short pieces. All of this RNA is the transcriptome of the tissue.')
       if (time < SECOND - 0.5) return L('조각의 글자를 읽고, 같은 글자가 있는 유전자를 찾아 그 자리에 쌓는다. 쌓인 조각의 수가 그 유전자의 발현량이다.', 'Each piece is read and stacked on the gene with the same letters. The number of pieces shows how active the gene was.')
       if (time < COMPARE - 0.2) return L('자폐 진단을 받은 사람의 조직도 같은 방법으로 읽어 센다.', 'Tissue from people with an autism diagnosis is read and counted in the same way.')
-      return L('조직 2개를 견주면 어떤 유전자의 발현이 더 많거나 적은지 알 수 있다. 실제 연구는 수만 개의 유전자를 한꺼번에 센다. 조각의 수는 모의 데이터다.', 'Comparing the two shows which genes are more or less active. Real studies count tens of thousands of genes at once. The numbers here are simulated.')
+      return L('조직 2개를 비교하면 어떤 유전자의 발현이 더 많거나 적은지 알 수 있다. 실제 연구는 수만 개의 유전자를 한꺼번에 센다. 조각의 수는 모의 데이터다.', 'Comparing the two shows which genes are more or less active. Real studies count tens of thousands of genes at once. The numbers here are simulated.')
     },
-    alt: ({ L }) => L('기증받은 뇌 조직에서 RNA를 뽑아 조각으로 자르고 조각의 글자가 맞는 유전자 자리에 쌓아 조직 2개의 발현량을 견주는 과정', 'RNA is taken from donated brain tissue, cut into pieces, matched to genes by its letters and stacked, so that two tissues can be compared'),
+    alt: ({ L }) => L('기증받은 뇌 조직에서 RNA를 뽑아 조각으로 자르고 조각의 글자가 맞는 유전자 자리에 쌓아 조직 2개의 발현량을 비교하는 과정', 'RNA is taken from donated brain tissue, cut into pieces, matched to genes by its letters and stacked, so that two tissues can be compared'),
   })
 })()
 </script>

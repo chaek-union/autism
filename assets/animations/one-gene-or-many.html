@@ -14,7 +14,7 @@
  *
  * 진단이 같은 열두 사람에게서 변이가 있는 자리를 찾는다. 낭포성 섬유증은 모두 CFTR 한 곳이고,
  * 자폐스펙트럼장애는 열두 곳이다. 이어서 알려진 자폐 위험 유전자 185개를 모두 표시하고,
- * 유전자 하나를 겨냥한 약이 몇 사람에게 해당하는지 견준다.
+ * 유전자 하나를 겨냥한 약이 몇 사람에게 해당하는지 비교한다.
  *
  * 염색체의 길이, 동원체와 유전자의 자리는 GRCh38의 실제 비율이다. 185개는 Fu et al. (2022)의
  * 보충 표 11에서 ASD185로 표시된 유전자이고, 자리는 Ensembl에서 얻은 유전자의 가운데다.
@@ -296,7 +296,7 @@
   function caption(time, { L }) {
     if (time < FIND[0][0] - 0.2) return L('낭포성 섬유증 진단을 받은 12명이 모여 있다고 해 보자. 아래에는 1번부터 22번까지의 염색체가 펼쳐져 있다.', 'Imagine twelve people diagnosed with cystic fibrosis, with chromosomes 1 through 22 laid out below.')
     if (time < COME[1] - 0.2) return L('한 사람씩 변이가 있는 자리를 찾는다. 12명 모두 7번 염색체의 CFTR 유전자다.', 'The variant is located for each person in turn. For all twelve it lies in one gene, CFTR on chromosome 7.')
-    if (time < FIND[1][0] - 0.2) return L('이번에는 효과가 큰 희귀 변이가 확인된 자폐스펙트럼장애 진단자 12명을 떠올려 보자.', 'Now imagine twelve people with an autism diagnosis, each carrying a known rare variant of large effect.')
+    if (time < FIND[1][0] - 0.2) return L('이번에는 효과가 큰 희귀변이가 확인된 자폐스펙트럼장애 진단자 12명을 떠올려 보자.', 'Now imagine twelve people with an autism diagnosis, each carrying a known rare variant of large effect.')
     if (time < FILL[0] - 0.2) return L('진단은 같지만 변이의 자리는 저마다 다르다. 16p11.2는 여러 유전자가 함께 빠진 구간이다.', 'The diagnosis is the same, but the variants lie in different places. 16p11.2 is a region where several genes are missing together.')
     if (time < PILL[0] - 0.2) return L('지금까지 확인된 자폐 위험 유전자 185개를 모두 표시하면 염색체 곳곳에 퍼져 있다. 전체 수는 약 1,000개로 추정된다.', 'All 185 autism genes identified so far are spread across the chromosomes. The total is estimated at about 1,000.')
     if (time < PILL[1] - 0.2) return L('CFTR의 기능을 돕는 약은 12명에게 공통된 유전자를 겨냥한다. 변이의 종류에 따라 듣지 않는 사람도 있다.', 'A drug that supports CFTR targets the gene all twelve have in common. It does not work for every type of CFTR variant.')

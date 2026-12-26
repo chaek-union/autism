@@ -34,7 +34,7 @@
 
 자폐 관련 유전변이가 이 미세아교세포의 가지치기 균형을 어떻게 바꾸는지 보여 준 대표 연구가 SCN2A 유전자 실험이다([Wu et al. 2024](https://doi.org/10.1038/s41380-024-02518-4)). 39장에서 자세히 살필 SCN2A는 세포막에 뚫려 있어 나트륨 이온이 드나들며 전기 신호를 일으키는 통로인 나트륨 채널을 만드는 유전자로 이 유전자의 기능이 줄어들면 뉴런의 전기적 활성(firing)이 약해진다. SCN2A 기능이 줄어든 마우스의 뇌를 관찰하자 생후 10일에는 대조군과 시냅스 수가 비슷했지만 생후 30일 무렵에는 보체 C3 표지가 붙은 시냅스가 크게 늘고 미세아교세포가 시냅스를 더 많이 삼키고 있었다. 연구진은 보체 C3가 이 과잉 가지치기에 관여한다고 해석했지만 뉴런 활성 감소가 직접 C3를 늘렸는지, C3를 차단하면 가지치기가 줄어드는지까지는 이 실험에서 시험하지 않았다. 대신 미세아교세포의 생존에 필요한 수용체(CSF1R)를 차단하는 약물(PLX3397)로 미세아교세포 수를 줄이자 시냅스 밀도와 흥분성 시냅스 전달이 부분적으로 회복되었다. 다만 억제성 신호는 회복되지 않았고 대조군 마우스에서도 같은 약물을 투여하자 흥분성 신호가 늘었다. 연구진은 인간 SCN2A 변이를 지닌 뇌 오가노이드에 미세아교세포를 넣은 모델에서도 같은 과잉 가지치기 현상을 확인했다.
 
-<iframe src="../assets/animations/scn2a-microglia-mice.html?v=2" title="SCN2A의 작용이 줄어든 마우스에서 미세아교세포가 시냅스를 더 많이 삼키는 과정" loading="lazy" style="display:block;width:100%;height:581px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/scn2a-microglia-mice.html?v=3" title="SCN2A의 작용이 줄어든 마우스에서 미세아교세포가 시냅스를 더 많이 삼키는 과정" loading="lazy" style="display:block;width:100%;height:581px;margin:1.5em 0 1em;border:0">
 
 ![SCN2A의 작용이 줄어든 마우스에서 미세아교세포가 시냅스를 더 많이 삼키는 과정](../assets/animations/scn2a-microglia-mice.png)
 

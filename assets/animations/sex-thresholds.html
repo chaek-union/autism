@@ -12,7 +12,7 @@
 /*
  * 20장. 여성 보호 효과를 역치 두 개로 그린 모형.
  *
- * 유전 변이가 똑같은 남성과 여성이 유전적 부담 축에서 같은 자리까지 걸어간다. 이어 남성 300명과 여성 300명이
+ * 유전변이가 똑같은 남성과 여성이 유전적 부담 축에서 같은 자리까지 걸어간다. 이어 남성 300명과 여성 300명이
  * 같은 종 모양 분포로 선다. 역치가 같을 때는 진단받는 수와 그들의 평균 부담이 같다. 여성 쪽 역치만 오른쪽으로
  * 옮기면 진단받는 여성은 줄고, 남은 여성의 평균 부담은 커진다.
  *
@@ -62,7 +62,7 @@
   const BURDEN = Array.from({ length: N }, (_, i) => quantile((i + 0.5) / N))
   const PAIR = 292 // 두 역치 사이에 오는 사람. 남성과 여성의 부담이 같다.
 
-  // 두 사람의 상염색체 22쌍과 자폐와 관련된 유전 변이의 자리. 두 사람이 같은 것을 쓴다.
+  // 두 사람의 상염색체 22쌍과 자폐와 관련된 유전변이의 자리. 두 사람이 같은 것을 쓴다.
   const MB = [248, 242, 198, 190, 182, 171, 159, 145, 138, 134, 135, 133, 114, 107, 102, 90, 83, 80, 59, 64, 47, 51]
   const VARIANTS = (() => {
     const random = seeded(20)
@@ -234,7 +234,7 @@
         if (e > 0) person(pen, p.x, p.y - 12 * (1 - e), ph, blend(SOFT, DX, over[g][k] * lit), e)
       })
 
-      // 유전 변이가 똑같은 두 사람
+      // 유전변이가 똑같은 두 사람
       const me = list[0]
       const h = mix(narrow ? 40 : 46, ph, fold)
       const px = n > 0 ? mix(mix(x0 + 12, X(me.z), part), me.x, fold) : x0 + 12
@@ -308,8 +308,8 @@
       const lx = narrow ? strip.x + 20 : strip.x + strip.w * 0.52
       pen.fillStyle = rgba(VAR, early)
       pen.fillRect(lx, ly - 5.5, 10, 3.4)
-      text(pen, lx + 16, ly, L('자폐와 관련된 유전 변이', 'Variants linked to autism'), early, { size: 12, weight: 400 })
-      text(pen, lx + 16, ly + base[1] - base[0], L('똑같은 유전 변이', 'The same variants'), early, { size: 12, weight: 400 })
+      text(pen, lx + 16, ly, L('자폐와 관련된 유전변이', 'Variants linked to autism'), early, { size: 12, weight: 400 })
+      text(pen, lx + 16, ly + base[1] - base[0], L('똑같은 유전변이', 'The same variants'), early, { size: 12, weight: 400 })
       pen.fillStyle = rgba(VAR, early)
       pen.fillRect(lx, ly - 5.5 + base[1] - base[0], 10, 3.4)
     }
@@ -327,7 +327,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < FOLD[0]) return L('남성 1명과 여성 1명이 똑같은 유전 변이를 가지고 있다고 해 보자. 변이를 하나씩 더해 보면 2명의 유전적 부담은 같은 자리에 놓인다.', 'Suppose a male and a female carry the exact same genetic variants. Adding them up one by one places both at the same genetic burden.')
+      if (time < FOLD[0]) return L('남성 1명과 여성 1명이 똑같은 유전변이를 가지고 있다고 해 보자. 변이를 하나씩 더해 보면 2명의 유전적 부담은 같은 자리에 놓인다.', 'Suppose a male and a female carry the exact same genetic variants. Adding them up one by one places both at the same genetic burden.')
       if (time < LINE[0]) return L('이제 남성 300명과 여성 300명을 유전적 부담 순서대로 세워 보자. 이 모형에서는 2개 집단의 분포가 똑같다고 가정한다.', 'Now let us line up 300 males and 300 females by genetic burden. In this model, both groups share the exact same distribution.')
       if (time < SLIDE[0] - 0.4) return L('유전적 부담이 일정한 기준선(역치)을 넘으면 자폐 진단을 받는다고 해 보자. 기준선이 같다면 진단받는 사람 수와 그들의 평균 부담도 같다.', 'Suppose autism is diagnosed whenever genetic burden crosses a cutoff line (the threshold). With the same threshold, both groups have equal numbers diagnosed and equal mean burden.')
       if (time < GAP[0] - 0.4) return L('이제 여성의 기준선(역치)만 조금 높여 보자. 진단받는 여성은 줄어드는 대신, 진단을 받은 여성들의 평균 부담은 점점 커진다.', 'Now let us raise only the female threshold. Fewer females cross the line, while the average burden of those diagnosed climbs higher.')

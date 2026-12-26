@@ -13,11 +13,11 @@
  * 19장. 표현형으로 나눈 뒤의 GWAS (Narita et al. 2020의 원리).
  *
  * 자폐 진단군 48명과 대조군 48명이 저마다 염색체의 한 자리에 글자 두 개를 가진다. 유전체의 자리 60곳을
- * 차례로 읽으며 두 집단에서 드문 글자의 수를 견준다. 진단군을 섞은 채로는 어느 자리도 기준선을 넘지 못한다.
- * 특성 점수가 비슷한 사람끼리 셋으로 나누어 다시 견주면 묶음마다 다른 자리가 기준선을 넘는다.
+ * 차례로 읽으며 두 집단에서 드문 글자의 수를 비교한다. 진단군을 섞은 채로는 어느 자리도 기준선을 넘지 못한다.
+ * 특성 점수가 비슷한 사람끼리 셋으로 나누어 다시 비교하면 묶음마다 다른 자리가 기준선을 넘는다.
  *
  * 글자는 모의 데이터이고, 막대는 아래 fisher()가 화면에 있는 사람들의 글자로 계산한 -log10(p)이다.
- * 기준선은 0.05를 견준 횟수 240(자리 60곳, 비교 4번)으로 나눈 값이다. 노란색은 지금 읽는 자리다.
+ * 기준선은 0.05를 비교한 횟수 240(자리 60곳, 비교 4번)으로 나눈 값이다. 노란색은 지금 읽는 자리다.
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
@@ -50,7 +50,7 @@
 
   const logFact = [0]
   for (let i = 1; i <= 400; i++) logFact.push(logFact[i - 1] + Math.log(i))
-  /** 두 집단에서 드문 글자의 수를 견주는 피셔의 정확 검정(양쪽) */
+  /** 두 집단에서 드문 글자의 수를 비교하는 피셔의 정확 검정(양쪽) */
   function fisher(a, n1, c, n2) {
     const m = a + c
     const n = n1 + n2
@@ -264,7 +264,7 @@
     if (survey > 0) text(pen, left + 2, top - 10, L('특성 점수 4가지', 'Four trait scores'), survey * (1 - sorted), { size: 12.5, weight: 600, color: TEAL })
 
     // 자리마다의 차이
-    // 섞은 채로 견줄 때는 크게 보이고, 묶음의 줄이 들어올 때 작아진다.
+    // 섞은 채로 비교할 때는 크게 보이고, 묶음의 줄이 들어올 때 작아진다.
     const large = 1 - phase(time, SORT[0], SORT[1])
     for (let row = 0; row < 4; row++) {
       const on = row === 0 ? phase(time, SCAN0[0] - 0.7, SCAN0[0] - 0.2) : phase(time, SCAN[row - 1][0] - 0.5, SCAN[row - 1][0])
@@ -324,10 +324,10 @@
 
   function caption(time, { L }) {
     if (time < SCAN0[0] - 0.3) return L('자폐 진단군과 대조군의 유전체에서 같은 자리의 글자를 나란히 읽어 보자. 사람은 누구나 부모에게서 하나씩 받은 글자 2개를 가진다.', 'Let us read the same genome site side by side in an autism group and a comparison group. Everyone carries two letters, one from each parent.')
-    if (time < SCAN0[1] + 0.3) return L('자리를 옮겨 가며 글자의 수가 2개 집단에서 얼마나 다른지 견준다. 진단군을 섞은 채로는 우연으로 보기 어려운 기준선을 넘는 자리가 없다.', 'Moving from site to site, the letters are counted and compared. With everyone together, no site passes the threshold that would make chance unlikely.')
-    if (time < PROFILE[0]) return L('노란 자리에서는 진단군에 T가 더 많다. 그러나 일부에게만 많아서 전체를 견주면 차이가 희석된다.', 'At the yellow site, T is more common in people with a diagnosis. But only some of them carry it, so the difference is diluted in the whole group.')
+    if (time < SCAN0[1] + 0.3) return L('자리를 옮겨 가며 글자의 수가 2개 집단에서 얼마나 다른지 비교한다. 진단군을 섞은 채로는 우연으로 보기 어려운 기준선을 넘는 자리가 없다.', 'Moving from site to site, the letters are counted and compared. With everyone together, no site passes the threshold that would make chance unlikely.')
+    if (time < PROFILE[0]) return L('노란 자리에서는 진단군에 T가 더 많다. 그러나 일부에게만 많아서 전체를 비교하면 차이가 희석된다.', 'At the yellow site, T is more common in people with a diagnosis. But only some of them carry it, so the difference is diluted in the whole group.')
     if (time < SCAN[0][0] - 0.4) return L('이제 유전 정보는 보지 않고 특성 점수의 모양이 비슷한 사람끼리만 진단군을 3개 묶음으로 나누어 보자.', 'Now, without looking at their DNA, let us sort the diagnosed participants into three groups with similar trait-score profiles.')
-    if (time < DONE) return L('묶음마다 대조군과 다시 견준다. 사람 수는 줄었지만 같은 글자를 가진 사람이 모여 있어 차이가 또렷해진다.', 'Each group is compared with the comparison group again. There are fewer people, but those who share a letter are now together, so the difference stands out.')
+    if (time < DONE) return L('묶음마다 대조군과 다시 비교한다. 사람 수는 줄었지만 같은 글자를 가진 사람이 모여 있어 차이가 또렷해진다.', 'Each group is compared with the comparison group again. There are fewer people, but those who share a letter are now together, so the difference stands out.')
     return L('묶음마다 다른 자리가 드러났다. 이렇게 찾은 자리는 우연일 수도 있으므로 다른 참여자에게서도 나오는지 다시 확인해야 한다.', 'A different site appears in each group. Such a site can still arise by chance, so it must be checked again in other participants.')
   }
 
@@ -337,7 +337,7 @@
     setup,
     paint,
     caption,
-    alt: ({ L }) => L('자폐 진단군 48명을 섞은 채 대조군과 견주면 기준선을 넘는 자리가 없지만 특성 점수가 비슷한 사람끼리 3개 묶음으로 나누면 묶음마다 다른 자리가 기준선을 넘는 모의 과정', 'Simulation: when 48 people with an autism diagnosis are compared together, no site passes the threshold. Sorted into three groups by trait scores, each group shows a different site above it.'),
+    alt: ({ L }) => L('자폐 진단군 48명을 섞은 채 대조군과 비교하면 기준선을 넘는 자리가 없지만 특성 점수가 비슷한 사람끼리 3개 묶음으로 나누면 묶음마다 다른 자리가 기준선을 넘는 모의 과정', 'Simulation: when 48 people with an autism diagnosis are compared together, no site passes the threshold. Sorted into three groups by trait scores, each group shows a different site above it.'),
   })
 })()
 </script>
