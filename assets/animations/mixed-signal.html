@@ -319,16 +319,16 @@
       }
     }
     const on = phase(time, SCAN0[0] - 0.7, SCAN0[0] - 0.2)
-    text(pen, tx + tw + 2, H - 7, L('유전체에서 읽은 자리 60곳, 막대가 높을수록 2개 집단의 차이가 크다', narrow ? '60 genome sites. Taller bar: bigger difference' : '60 sites read across the genome. A taller bar means a bigger difference'), on, { size: 11.5, align: 'right', color: [84, 102, 105] })
+    text(pen, tx + tw + 2, H - 7, L('60곳을 비교했습니다. 막대가 높을수록 P값이 작습니다.', narrow ? '60 sites. Taller bars mean smaller P values.' : 'At these 60 sites, taller bars mean smaller P values.'), on, { size: 11.5, align: 'right', color: [84, 102, 105] })
   }
 
   function caption(time, { L }) {
-    if (time < SCAN0[0] - 0.3) return L('자폐 진단군과 대조군의 유전체에서 같은 자리의 글자를 나란히 읽어 보자. 사람은 누구나 부모에게서 하나씩 받은 글자 2개를 가진다.', 'Let us read the same genome site side by side in an autism group and a comparison group. Everyone carries two letters, one from each parent.')
-    if (time < SCAN0[1] + 0.3) return L('자리를 옮겨 가며 글자의 수가 2개 집단에서 얼마나 다른지 견준다. 진단군을 섞은 채로는 우연으로 보기 어려운 기준선을 넘는 자리가 없다.', 'Moving from site to site, the letters are counted and compared. With everyone together, no site passes the threshold that would make chance unlikely.')
-    if (time < PROFILE[0]) return L('노란 자리에서는 진단군에 T가 더 많다. 그러나 일부에게만 많아서 전체를 견주면 차이가 희석된다.', 'At the yellow site, T is more common in people with a diagnosis. But only some of them carry it, so the difference is diluted in the whole group.')
-    if (time < SCAN[0][0] - 0.4) return L('이제 유전 정보는 보지 않고 특성 점수의 모양이 비슷한 사람끼리만 진단군을 3개 묶음으로 나누어 보자.', 'Now, without looking at their DNA, let us sort the diagnosed participants into three groups with similar trait-score profiles.')
-    if (time < DONE) return L('묶음마다 대조군과 다시 견준다. 사람 수는 줄었지만 같은 글자를 가진 사람이 모여 있어 차이가 또렷해진다.', 'Each group is compared with the comparison group again. There are fewer people, but those who share a letter are now together, so the difference stands out.')
-    return L('묶음마다 다른 자리가 드러났다. 이렇게 찾은 자리는 우연일 수도 있으므로 다른 참여자에게서도 나오는지 다시 확인해야 한다.', 'A different site appears in each group. Such a site can still arise by chance, so it must be checked again in other participants.')
+    if (time < SCAN0[0] - 0.3) return L('같은 자리에서 한 사람당 두 글자씩 읽어 봅시다.', 'In this simulation, we read two letters per person at each site.')
+    if (time < SCAN0[1] + 0.3) return L('두 집단에서 글자별로 개수를 셉니다. 아직 기준선을 넘는 자리는 없습니다.', 'Moving from site to site, the letters are counted and compared. With everyone together, no site passes the threshold that would make chance unlikely.')
+    if (time < PROFILE[0]) return L('노란 자리의 T는 진단군에 14개, 대조군에 4개입니다.', 'At the highlighted site, the autism group has 14 copies of T and the comparison group has 4.')
+    if (time < SCAN[0][0] - 0.4) return L('유전체를 보지 않고 특성 점수가 비슷한 사람끼리 세 묶음으로 나누어 봅시다.', 'Now, without looking at their DNA, let us sort the diagnosed participants into three groups with similar trait-score profiles.')
+    if (time < DONE) return L('묶음마다 같은 대조군과 비교합니다. 첫 묶음에 T 14개 중 12개가 모여 있습니다.', 'We compare each group with the same controls. The first group accounts for 12 of the 14 copies of T at the first highlighted site.')
+    return L('묶음마다 다른 자리가 기준선을 넘었습니다. 우연일 수도 있어 다른 참여자들로 다시 시험해야 합니다.', 'A different site appears in each group. Such a site can still arise by chance, so it must be checked again in other participants.')
   }
 
   conceptAnimation({

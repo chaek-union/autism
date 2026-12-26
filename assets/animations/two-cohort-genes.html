@@ -250,7 +250,7 @@
       })
       pen.restore()
     })
-    text(pen, 10, 22, L('1만 명 가운데 그 유전자에 신생변이가 있는 사람 수', narrow ? 'De novo variants per 10,000 people, by cohort' : 'De novo variants in each gene per 10,000 people, in two cohorts'), phase(time, 0.3, 0.9), { size: 13, weight: 600 })
+    text(pen, 10, 22, L('유전자별 1만 명당 신생변이 수', narrow ? 'De novo variants per 10,000 people, by cohort' : 'De novo variants in each gene per 10,000 people, in two cohorts'), phase(time, 0.3, 0.9), { size: 13, weight: 600 })
   }
 
   function cortex(pen, time, view) {
@@ -452,13 +452,13 @@
   }
 
   function caption(time, { L }) {
-    if (time < COUNT[0] + 3.3) return L('자폐 연구 집단(코호트)과 발달 지연 연구 집단에서 유전자마다 신생변이가 얼마나 나오는지 세어 보자. CHD8 변이는 자폐 집단에서 더 자주 나타난다.', 'Let us count de novo variants gene by gene in an autism cohort and a developmental-delay cohort. CHD8 variants appear more often in the autism cohort.')
-    if (time < GROUPED) return L('ARID1B의 변이는 발달 지연 코호트에서 훨씬 자주 나온다. CHD8과는 치우친 쪽이 반대다.', 'Variants in ARID1B are far more frequent in the developmental delay cohort. They lean the opposite way from CHD8.')
-    if (time < CORTEX) return L('한쪽으로 뚜렷하게 치우친 유전자를 모으면 2개 묶음이 된다. 나머지 많은 유전자는 어느 쪽으로도 뚜렷하게 치우치지 않는다.', 'Genes that lean clearly to one side form two sets. Many other genes do not lean clearly either way.')
-    if (time < DIVIDE[0]) return L('2개 묶음이 언제 쓰이는지 태아의 뇌에서 본다. 유전자가 켜지면 세포 안에 RNA 가닥이 나온다. 전구세포는 뉴런을 만드는 세포다.', 'When are the two sets used? Look inside the fetal brain. When a gene is on, strands of RNA appear in the cell. A progenitor is a cell that makes neurons.')
-    if (time < SETTLE[0]) return L('갓 태어난 뉴런이 뇌의 바깥쪽으로 올라간다. 이때는 발달 지연 우세 유전자의 RNA가 더 많다.', 'A newborn neuron climbs toward the outer surface of the brain. At this stage, RNA from the developmental-delay-predominant genes is more abundant.')
-    if (time < DONE) return L('자리를 잡은 뉴런이 가지를 뻗으며 성숙한다. 이때는 자폐 우세 유전자의 RNA가 더 많아진다.', 'Once in place, the neuron branches out and matures. Now RNA from the autism-predominant genes becomes more abundant.')
-    return L('2개 묶음은 서로 다른 시기에 많이 쓰인다. 묶음 전체의 경향이며 유전자 하나하나는 다를 수 있다. RNA 가닥의 수는 설명을 위해 정했다.', 'The two sets are used most at different times. This is a trend of each set, and single genes can differ. The numbers of RNA strands are chosen for illustration.')
+    if (time < COUNT[0] + 3.3) return L('1만 명당 신생변이 수를 비교해 봅시다. CHD8에서는 자폐 연구 쪽이 더 많습니다.', 'Compare de novo variant counts per 10,000 people. For CHD8, the rate is higher in the autism cohort.')
+    if (time < GROUPED) return L('ARID1B에서는 발달 지연 연구 쪽이 훨씬 많습니다.', 'Variants in ARID1B are far more frequent in the developmental delay cohort. They lean the opposite way from CHD8.')
+    if (time < CORTEX) return L('한쪽에 뚜렷이 치우친 유전자들만 두 묶음으로 나눕니다.', 'Genes that lean clearly to one side form two sets. Many other genes do not lean clearly either way.')
+    if (time < DIVIDE[0]) return L('태아의 뇌에서 두 묶음의 RNA를 찾아봅시다. 전구세포에서 뉴런이 생깁니다.', 'When are the two sets used? Look inside the fetal brain. When a gene is on, strands of RNA appear in the cell. A progenitor is a cell that makes neurons.')
+    if (time < SETTLE[0]) return L('어린 뉴런이 바깥쪽으로 이동합니다. 어린 뉴런에서는 발달 지연 우세 유전자들이 두드러집니다.', 'A young neuron moves outward. Genes in the developmental-delay set stand out in immature neurons.')
+    if (time < DONE) return L('뉴런이 가지를 뻗습니다. 성숙하는 흥분성 뉴런에서는 자폐 우세 유전자들이 두드러집니다.', 'The neuron grows branches. Genes in the autism set stand out in maturing excitatory neurons.')
+    return L('묶음 전체의 경향이라 유전자마다 다를 수 있습니다. RNA 가닥 수는 모의 수치입니다.', 'Individual genes can differ from the trend for their set. RNA strand counts are illustrative.')
   }
 
   conceptAnimation({
