@@ -6,7 +6,7 @@
 <title>425명 가운데 판정이 나온 아이와 판정이 보류된 아이를 세어 민감도의 뜻을 푸는 과정</title>
 </head>
 <body>
-<noscript><img src="who-got-an-answer.png" alt="아이 425명이 양성 78명, 음성 57명, 판정 보류 290명으로 나뉘고, 민감도 98.4%는 판정이 나온 아이들 안에서 계산된다" style="width:100%"></noscript>
+<noscript><img src="who-got-an-answer.png" alt="아이 425명이 양성 78명, 음성 57명, 판정 보류 290명으로 나뉘고 민감도 98.4%는 판정이 나온 아이들 안에서 계산됩니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -224,10 +224,10 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < MOVE - 0.3) return L(`두 평가를 모두 마친 생후 18~72개월 아이 ${ALL}명을 화면에 표시해 봅시다.`, `Let us place all ${ALL} children aged 18 to 72 months who completed the study on screen without leaving anyone out.`)
+      if (time < MOVE - 0.3) return L(`두 평가를 모두 마친 생후 18~72개월 아이 ${ALL}명 전원을 나타냅니다.`, `All ${ALL} children aged 18 to 72 months who completed the study are shown without leaving anyone out.`)
       if (time < EXAM) return L(`기기는 135명(약 32%)에게 양성이나 음성 판정을 내렸고 290명(약 68%)에게는 판정을 보류했습니다.`, `The device gave 135 children (about 32%) a positive or negative result and held back for the other 290 (about 68%).`)
-      if (time < OTHER) return L('전문가들도 모든 아이를 따로 평가했습니다. 청록색 점은 자폐 진단을 받은 아이입니다.', 'Specialists evaluated every child separately. Teal marks the children they diagnosed as autistic.')
-      if (time < SENS) return L(`양성 ${GROUPS[0].n}명 중 ${GROUPS[0].n - FOUND}명은 다른 발달상의 어려움이 있었습니다. 양성만으로 자폐를 확진할 수 없습니다.`, `Of the ${GROUPS[0].n} children with a positive result, ${GROUPS[0].n - FOUND} had a different developmental condition, not autism. A positive result is not yet a diagnosis.`)
+      if (time < OTHER) return L('전문가들도 모든 아이를 따로 평가했습니다. 청록색 표시는 자폐 진단을 받은 아이입니다.', 'Specialists evaluated every child separately. Teal marks the children they diagnosed as autistic.')
+      if (time < SENS) return L(`양성 ${GROUPS[0].n}명 중 ${GROUPS[0].n - FOUND}명은 다른 발달상의 어려움이 있었습니다. 양성 결과 하나로는 자폐를 확진할 수 없습니다.`, `Of the ${GROUPS[0].n} children with a positive result, ${GROUPS[0].n - FOUND} had a different developmental condition, not autism. A positive result is not yet a diagnosis.`)
       if (time < NPV) return L(`판정이 나온 아이 중 자폐 진단을 받은 ${ASD}명 가운데 기기가 ${FOUND}명을 양성으로 판정했습니다. 이 비율이 민감도입니다.`, `Among children with a result, ${ASD} were diagnosed as autistic, and the device had marked ${FOUND} of them positive. This share is the sensitivity.`)
       if (time < HELD) return L(`음성 ${GROUPS[1].n}명 중 ${CLEAR}명은 전문가도 자폐가 없다고 보았습니다. 이 비율이 음성 예측도입니다.`, `Of the ${GROUPS[1].n} children with a negative result, ${CLEAR} were not autistic. This share is the negative predictive value.`)
       if (time < END - 1.6) return L(`보류된 ${GROUPS[2].n}명은 두 비율에서 모두 빠집니다. 이 중 ${SHARE}%는 자폐나 다른 발달상의 어려움이 있었습니다.`, `The ${GROUPS[2].n} children without a result are in neither share. Of them, ${SHARE}% had autism or another neurodevelopmental condition and needed further evaluation.`)

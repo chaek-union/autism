@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GABA 신호의 방향을 바꾸려던 부메타나이드의 발상과 임상시험</title>
+<title>GABA 신호의 방향을 바꾸려던 부메타나이드 가설과 임상시험 결과</title>
 </head>
 <body>
-<noscript><img src="gaba-direction.png" alt="염소 이온이 뉴런 안에 적으면 GABA가 신호를 멎게 하고 안에 쌓이면 신호를 늘린다. 부메타나이드로 되돌리려던 발상은 합해 422명이 참여한 3상 임상시험 2건에서 위약과 차이가 없었다" style="width:100%"></noscript>
+<noscript><img src="gaba-direction.png" alt="염소 이온이 뉴런 안에 적으면 GABA가 신호를 멎게 하고 안에 쌓이면 신호를 늘립니다. 부메타나이드로 되돌리려던 발상은 합해 422명이 참여한 3상 임상시험 2건에서 위약과 차이가 없었습니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -382,13 +382,13 @@
   }
 
   function caption(time, { L }) {
-    if (time < PANEL[0].gaba - 0.2) return L('다 자란 신경세포를 들여다봅시다. 염소 이온을 밖으로 내보내서 안쪽에 남은 이온이 적습니다.', 'Let us zoom in on the membrane around a mature neuron, which pumps chloride ions out so little stays inside.')
+    if (time < PANEL[0].gaba - 0.2) return L('다 자란 뉴런에서는 염소 이온을 밖으로 내보내서 안쪽 이온이 적습니다.', 'Around the membrane of a mature neuron, the cell pumps chloride ions out so little stays inside.')
     if (time < PANEL[1].show - 0.2) return L('GABA가 붙으면 통로가 열립니다. 여기서는 음전하를 띤 염소 이온이 들어와 전기 신호가 줄어듭니다.', 'When GABA, a calming neurotransmitter, binds, the channel opens and negatively charged chloride flows in, quieting the neuron.')
-    if (time < PANEL[1].gaba - 0.3) return L('자폐가 있는 사람의 일부 신경세포에 염소 이온이 쌓여 있을 수 있다는 가설이 있었습니다.', 'One hypothesis held that chloride builds up inside some neurons in autistic people.')
+    if (time < PANEL[1].gaba - 0.3) return L('자폐가 있는 사람의 일부 뉴런에 염소 이온이 쌓여 있을 수 있다는 가설이 있었습니다.', 'One hypothesis held that chloride builds up inside some neurons in autistic people.')
     if (time < PANEL[2].show - 0.2) return L('가운데 칸에서는 같은 통로로 염소 이온이 나갑니다. 전기 신호가 늘어나는 경우를 그렸습니다.', 'In the middle panel, chloride flows out through the same channel. This example shows one possible result, an increase in firing.')
     if (time < PANEL[2].gaba - 0.3) return L('부메타나이드는 노란색으로 그린 단백질을 막습니다. GABA가 여는 초록색 통로는 그대로입니다.', 'Bumetanide, a diuretic, blocks the inward pump. The hope was that with less chloride inside, the direction would switch back.')
     if (time < PEOPLE) return L('이 가설대로라면 GABA가 다시 신호를 억제합니다. 초기의 작은 시험에서는 약이 도움이 됐다는 보고도 있었습니다.', 'If the idea holds, GABA stops the signals again. It came from cell and animal studies, and small early trials looked positive.')
-    if (time < RESULT) return L('임상시험 두 건에 참여한 422명이 부메타나이드나 위약을 받았습니다.', 'Whether it helps people has to be tested separately. In two trials with 422 people in total, each person received the drug or a placebo, a look-alike without the drug.')
+    if (time < RESULT) return L('임상시험 2건에 참여한 422명이 부메타나이드나 위약을 받았습니다.', 'Whether it helps people has to be tested separately. In two trials with 422 people in total, each person received the drug or a placebo, a look-alike without the drug.')
     return L('두 시험 모두 26주 동안 평가 점수가 내려간 정도는 약을 받은 쪽과 위약을 받은 쪽에서 비슷했습니다.', 'In both trials, scores fell over 26 weeks. Neither found a significant difference in this change between groups.')
   }
 
@@ -399,7 +399,7 @@
     paint,
     caption,
     alt: ({ L }) => L(
-      '뉴런 안에 염소 이온이 적으면 GABA가 신호를 멎게 하고 안에 쌓여 있으면 GABA가 신호를 늘린다. 부메타나이드로 들여오는 펌프를 막아 방향을 되돌리려 했지만 합해 422명이 참여한 3상 임상시험 2건에서 위약과 차이가 없었다.',
+      '뉴런 안에 염소 이온이 적으면 GABA가 신호를 멎게 하고 안에 쌓여 있으면 GABA가 신호를 늘립니다. 부메타나이드로 들여오는 펌프를 막아 방향을 되돌리려 했지만 합해 422명이 참여한 3상 임상시험 2건에서 위약과 차이가 없었습니다.',
       'With little chloride inside a neuron, GABA stops its signals. With chloride built up inside, GABA increases them. Bumetanide was meant to switch the direction back by blocking the inward pump, but two phase 3 trials with 422 people in total found no difference from placebo.'
     ),
   })

@@ -357,13 +357,13 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < HEARD) return L('검사자와 참여자의 대화를 녹음했다고 해 봅시다. 두 사람의 말이 한 파일에 담깁니다.', 'Suppose we record a conversation between an examiner and a participant, capturing both voices in one continuous audio track.')
-      if (time < SPLIT) return L('같은 문장이 두 번 나옵니다. 한 사람이 거듭 말했는지 상대가 따라 했는지 글만으로는 알 수 없습니다.', 'The transcript shows the same sentence twice. The text alone cannot tell whether one person repeated it or the other person echoed it.')
-      if (time < FIND) return L('목소리에 따라 두 사람의 말을 두 줄로 나눕니다. 이 과정을 화자 분리라고 합니다.', 'The recording is separated by voice into one line for each person. This step is called speaker diarization.')
+      if (time < HEARD) return L('검사자와 참여자의 대화를 녹음하면 2명의 말이 1개 파일에 담깁니다.', 'Suppose we record a conversation between an examiner and a participant, capturing both voices in one continuous audio track.')
+      if (time < SPLIT) return L('같은 문장이 2번 나옵니다. 1명이 거듭 말했는지 상대가 따라 했는지 글만 보고는 알 수 없습니다.', 'The transcript shows the same sentence twice. The text alone cannot tell whether one person repeated it or the other person echoed it.')
+      if (time < FIND) return L('목소리에 따라 2명의 말을 2줄로 나눕니다. 이 과정을 화자 분리라고 합니다.', 'The recording is separated by voice into one line for each person. This step is called speaker diarization.')
       if (time < END - 4) return L('참여자가 검사자의 물음을 그대로 되풀이한 곳이 보입니다. 이렇게 되풀이한 말을 반향어라고 합니다.', 'Now the places where the participant echoed the question can be found. This is called echolalia.')
-      return L('언어 모형은 화자를 표시한 글에서 말의 특징을 찾습니다. 이 특징만으로 자폐를 진단하지는 않습니다. 대화는 지어낸 예입니다.', 'The language model reads a conversation marked with who said what, and looks for features of language. These features alone do not diagnose autism. The conversation is an example.')
+      return L('언어 모형은 화자를 표시한 글에서 말의 특징을 찾습니다. 이 특징 하나로는 자폐를 진단하지 않습니다. 대화는 지어낸 예입니다.', 'The language model reads a conversation marked with who said what, and looks for features of language. These features alone do not diagnose autism. The conversation is an example.')
     },
-    alt: ({ L }) => L('녹음 한 줄이 말한 사람에 따라 두 줄로 나뉩니다. 참여자는 대답 3번 중 2번에서 검사자의 물음을 되풀이했습니다.', 'A recording of an examiner and a participant is split into one line per speaker, showing that the participant echoed the question in two of three replies.'),
+    alt: ({ L }) => L('녹음 1줄이 말한 사람에 따라 2줄로 나뉩니다. 참여자는 대답 3번 중 2번에서 검사자의 물음을 되풀이했습니다.', 'A recording of an examiner and a participant is split into one line per speaker, showing that the participant echoed the question in two of three replies.'),
   })
 })()
 </script>

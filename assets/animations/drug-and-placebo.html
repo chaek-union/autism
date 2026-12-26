@@ -6,7 +6,7 @@
 <title>약물군과 위약군이 함께 좋아질 때 약의 효과를 세는 과정</title>
 </head>
 <body>
-<noscript><img src="drug-and-placebo.png" alt="약물군 100명 가운데 30명, 위약군 100명 가운데 25명이 좋아졌다면 약이 더한 몫은 5명이다" style="width:100%"></noscript>
+<noscript><img src="drug-and-placebo.png" alt="약물군 100명 가운데 30명, 위약군 100명 가운데 25명이 좋아졌다면 약이 더한 몫은 5명입니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -290,12 +290,12 @@
   }
 
   function caption(time, { L }) {
-    if (time < LINE[0]) return L('두 아이가 똑같이 생긴 캡슐을 받았다고 합시다. 가족도 평가자도 어느 쪽에 약이 들었는지 모릅니다.', 'Suppose two children receive identical-looking capsules, and neither the families nor the raters know which holds the drug (double-blind).')
+    if (time < LINE[0]) return L('아이 2명이 똑같이 생긴 캡슐을 받았다고 합시다. 가족도 평가자도 어느 쪽에 약이 들었는지 모릅니다.', 'Suppose two children receive identical-looking capsules, and neither the families nor the raters know which holds the drug (double-blind).')
     if (time < CRACK[0] - 0.1) return L('두 아이의 점수가 오르내리다가 모두 좋아졌다고 세는 선을 넘었습니다.', 'The scores go up and down, and both children end above the line that counts as improved.')
-    if (time < CROWD[0]) return L('한쪽 캡슐에는 약 성분이 없었습니다. 한 아이의 변화만 보고 약이 도왔는지 알 수 있을까요?', 'One capsule contained no drug. Can a change in one child tell us whether the drug helped?')
+    if (time < CROWD[0]) return L('한쪽 캡슐에는 약 성분이 없었습니다. 아이 1명의 변화만 보고는 약이 도왔는지 알 수 없습니다.', 'One capsule contained no drug. A change in one child alone cannot tell whether the drug helped.')
     if (time < SORT[0] - 0.2) return L('100명에게 약을, 다른 100명에게 위약을 주었다고 합시다. 두 집단 모두에서 좋아진 사람이 있습니다.', 'So let us split many participants into two groups and compare them. People improve in the drug group, and people improve on the inactive placebo too.')
     if (time < SLIDE[0] - 0.2) return L('앞줄에 모인 사람은 약을 받은 쪽에서 30명, 위약을 받은 쪽에서 25명입니다.', 'With those who improved moved to the front, there are 30 and 25.')
-    if (time < REST) return L('약 성분이 없어도 몇 명이 좋아졌을까요? 위약을 받고 좋아진 25명을 위쪽에 포개 봅시다.', 'Of the 30 in the drug group, about 25 would be expected to improve even without the drug.')
+    if (time < REST) return L('위약을 받고 좋아진 25명을 약물군 위쪽에 포개면 약 성분이 없어도 좋아질 인원이 드러납니다.', 'Of the 30 in the drug group, about 25 would be expected to improve even without the drug.')
     return L('이 모의 시험에서 두 집단의 차이는 100명당 5명입니다. 누가 약 덕분에 좋아졌는지는 알 수 없습니다.', 'In this example, 5 more people per 100 improved with the drug. We cannot tell which people it helped.')
   }
 
@@ -306,7 +306,7 @@
     paint,
     caption,
     alt: ({ L }) => L(
-      '약을 받은 100명 가운데 30명, 위약을 받은 100명 가운데 25명이 좋아진 가상의 시험. 위약군에서도 좋아진 25명만큼을 빼면 약이 더한 몫은 5명이다.',
+      '약을 받은 100명 가운데 30명, 위약을 받은 100명 가운데 25명이 좋아진 가상의 시험. 위약군에서도 좋아진 25명만큼을 빼면 약이 더한 몫은 5명입니다.',
       'A made-up trial in which 30 of 100 people given a drug and 25 of 100 given placebo improve. Subtracting the 25 who would improve on placebo leaves 5 people as the effect of the drug.'
     ),
   })

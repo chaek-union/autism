@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>한 글자가 다른 RNA만 골라 줄이기</title>
+<title>1글자가 다른 변이 RNA와 기준 RNA를 구분해 줄이는 과정</title>
 </head>
 <body>
 <noscript><img src="one-letter-silencing.png" alt="변이 RNA와 기준 RNA가 모두 줄었고 배양한 뉴런의 신경돌기는 대조 뉴런과 비슷한 길이로 자랐습니다." style="width:100%"></noscript>
@@ -249,12 +249,12 @@
       dish(pen, time, view)
     },
     caption(time, { L }) {
-      if (time < COME[0] - 0.2) return L('PPP2R5D의 두 카피에서 나온 RNA를 비교해 봅시다. 한쪽에 G가 있는 자리에 다른 쪽에는 A가 있습니다.', 'Suppose only one of a gene’s two copies carries a variant, producing two kinds of RNA that differ by just one letter, G versus A.')
-      if (time < COUNT - 0.6) return L('변이 RNA는 스무 글자가 모두 맞고 기준 RNA는 한 글자가 맞지 않습니다. 그림에서는 변이 RNA만 잘립니다.', 'All 20 letters pair with the variant RNA. One mismatches the reference RNA. Only the variant RNA is shown being cut.')
+      if (time < COME[0] - 0.2) return L('PPP2R5D의 2카피에서 나온 RNA를 비교해 봅시다. 한쪽에 G가 있는 자리에 다른 쪽에는 A가 있습니다.', 'Suppose only one of a gene’s two copies carries a variant, producing two kinds of RNA that differ by just one letter, G versus A.')
+      if (time < COUNT - 0.6) return L('변이 RNA는 20글자가 모두 맞고 기준 RNA는 1글자가 맞지 않습니다. 화면에서는 변이 RNA만 잘립니다.', 'All 20 letters pair with the variant RNA. One mismatches the reference RNA. Only the variant RNA is shown being cut.')
       if (time < GROW[0] - 1) return L('실험에서는 비교용 ASO를 넣었을 때보다 변이 RNA가 81%, 기준 RNA도 36% 줄었습니다.', 'Compared with a control ASO, this ASO reduced variant RNA by 81% and reference RNA by 36% in the experiment.')
       return L('신경돌기가 대조 뉴런과 비슷한 길이로 자랐습니다(Young et al. 2025). 배양한 세포에서 얻은 결과입니다.', 'Neurons given this ASO grew branches (neurites) about as long as control neurons did (Young et al. 2025), a lab-dish finding rather than a human treatment.')
     },
-    alt: ({ L }) => L('변이 RNA와 기준 RNA가 모두 줄었고 배양한 뉴런의 신경돌기는 대조 뉴런과 비슷한 길이로 자랐습니다.', 'An ASO matched to the variant letter reduced variant RNA more, and cultured neurons given the ASO grew neurites about as long as the controls'),
+    alt: ({ L }) => L('변이 RNA와 기준 RNA가 모두 줄었고 배양한 뉴런의 신경돌기는 대조 뉴런과 비슷한 길이로 자랐습니다.', 'An ASO matched to the variant letter reduced variant RNA more, and cultured neurons given the ASO grew neurites about as long as the controls.'),
   })
 })()
 </script>

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>뇌의 글루타메이트를 재어 나누었을 때 메만틴 시험의 결과가 달라지는 과정</title>
+<title>뇌의 글루탐산을 측정해 나누었을 때 메만틴 시험 결과가 달라지는 과정</title>
 </head>
 <body>
-<noscript><img src="glutamate-subgroup.png" alt="메만틴 집단과 위약 집단의 반응률은 전체에서 56.2%와 21.0%, 글루타메이트가 높은 참여자만 보면 80.0%와 20.0%이다" style="width:100%"></noscript>
+<noscript><img src="glutamate-subgroup.png" alt="메만틴 집단과 위약 집단의 반응률은 전체에서 56.2%와 21.0%, 글루탐산이 높은 참여자만 보면 80.0%와 20.0%입니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -266,12 +266,12 @@
   }
 
   function caption(time, { L }) {
-    if (time < FILL[0] - 0.3) return L('메만틴 시험에 참여한 42명 중 약의 효과를 분석한 35명을 두 집단으로 나누어 그렸습니다.', 'Let us look at a memantine trial enrolling 42 autistic youths, showing the 35 analyzed participants split between drug and placebo.')
-    if (time < BRAIN - 0.6) return L('두 가지 기준을 모두 채운 사람을 초록색으로 표시했습니다. 메만틴 쪽은 9명, 위약 쪽은 4명입니다.', 'Green marks those who met both response criteria, 9 on memantine and 4 on placebo.')
-    if (time < PEAKS[0][0] - 0.2) return L('약을 주기 전에 뇌 앞쪽 깊숙한 전대상피질에서 흥분 신호를 전하는 글루탐산의 양을 쟀습니다.', 'Before treatment, researchers measured glutamate in the anterior cingulate cortex. Memantine acts on a receptor for glutamate.')
-    if (time < BARS[0] - 0.2) return L('자기공명분광법으로 잰 신호에는 물질마다 다른 자리에 봉우리가 생깁니다. 글루탐산 봉우리의 높이를 비교해 봅시다.', 'In magnetic resonance spectroscopy, an MRI technique that measures brain chemicals, each substance forms a peak whose height varies from person to person.')
+    if (time < FILL[0] - 0.3) return L('메만틴 시험에 참여한 42명 중 약의 효과를 분석한 35명을 두 집단으로 나누어 그렸습니다.', 'In a memantine trial enrolling 42 autistic youths, the 35 analyzed participants are split between drug and placebo.')
+    if (time < BRAIN - 0.6) return L('2가지 기준을 모두 채운 사람을 초록색으로 표시했습니다. 메만틴 쪽은 9명, 위약 쪽은 4명입니다.', 'Green marks those who met both response criteria, 9 on memantine and 4 on placebo.')
+    if (time < PEAKS[0][0] - 0.2) return L('약을 주기 전에 뇌 앞쪽 깊숙한 전대상피질에서 흥분 신호를 전하는 글루탐산의 양을 측정했습니다.', 'Before treatment, researchers measured glutamate in the anterior cingulate cortex. Memantine acts on a receptor for glutamate.')
+    if (time < BARS[0] - 0.2) return L('자기공명분광법으로 측정한 신호에는 물질마다 다른 자리에 봉우리가 생깁니다. 사람마다 글루탐산 봉우리의 높이가 다릅니다.', 'In magnetic resonance spectroscopy, an MRI technique that measures brain chemicals, each substance forms a peak whose height varies from person to person.')
     if (time < SORT[0] - 0.2) return L('머리 위의 막대는 글루탐산의 양을 나타냅니다. 측정값이 없는 사람에게는 막대가 없습니다.', 'The bar above each head is that person’s glutamate. High and lower levels are mixed in both groups. Those not measured have no bar.')
-    if (time < PART + 0.4) return L('두 집단에서 글루탐산 수치가 높은 사람만 모아 다시 세어 봅시다.', 'Those with high glutamate are brought together and counted again.')
+    if (time < PART + 0.4) return L('두 집단에서 글루탐산 수치가 높은 사람만 모아 다시 세면 비율이 달라집니다.', 'Those with high glutamate are brought together and counted again.')
     return L('글루탐산 수치가 높은 사람 중 기준을 채운 비율은 80.0%와 20.0%입니다. 10명씩 비교한 결과라 더 큰 시험에서 확인해야 합니다.', 'Among those with high glutamate, the gap widens to 80.0% against 20.0%. But this compares only 10 people with 10, so chance may play a large part and bigger trials are needed.')
   }
 
@@ -282,7 +282,7 @@
     paint,
     caption,
     alt: ({ L }) => L(
-      '메만틴 시험에서 좋아진 비율은 메만틴 16명 가운데 56.2%, 위약 19명 가운데 21.0%이다. 뇌의 전대상피질에서 잰 글루타메이트가 높은 사람만 10명씩 모으면 80.0%와 20.0%이다.',
+      '메만틴 시험에서 좋아진 비율은 메만틴 16명 가운데 56.2%, 위약 19명 가운데 21.0%입니다. 뇌의 전대상피질에서 측정한 글루탐산이 높은 사람만 10명씩 모으면 80.0%와 20.0%입니다.',
       'In the memantine trial, 56.2% of 16 people on memantine and 21.0% of 19 on placebo improved. Among the 10 people in each group with high glutamate in the anterior cingulate cortex, the rates were 80.0% and 20.0%.'
     ),
   })

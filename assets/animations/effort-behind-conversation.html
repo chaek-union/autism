@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>대화를 맞추는 동안 쌓이는 피로</title>
+<title>대화를 맞추는 동안 피로가 쌓이는 과정</title>
 </head>
 <body>
 <noscript><img src="effort-behind-conversation.png" alt="드라마에서 배운 대화를 하루 동안 하나씩 떠올려 쓰고 밤에 집에서 혼자 쉬는 여성과 그동안 쌓인 피로" style="width:100%"></noscript>
@@ -471,14 +471,14 @@
     paint,
     caption(time, { L }) {
       if (time < LUNCH) return L('한 여성이 내일 나눌 대화를 미리 연습한다고 합시다. 드라마를 돌려 보며 어떤 말에 어떻게 답하는지 적어 둡니다.', 'Imagine a woman rewinding a TV drama the evening before to jot down how people respond to one another, preparing for the next day’s conversations.')
-      if (time < 15.8) return L('점심에 동료가 말을 걸자 적어 둔 답을 떠올립니다. 이 예에서는 한 번 떠올릴 때마다 피로가 한 칸씩 올라갑니다.', 'At lunch she recalls the reply she wrote down. In this example each recall adds one mark and one step of fatigue.')
-      if (time < MEET) return L('언제 웃고 언제 고개를 끄덕일지도 떠올립니다. 곁에서 보면 네 사람 모두 비슷하게 대화를 나눕니다.', 'She also recalls when to laugh and when to nod. To the others, all four people seem to be talking in the same way.')
-      if (time < HOME) return L('회의 때도 퇴근길에도 적어 둔 몸짓을 떠올립니다. 동료들은 이 여성이 얼마나 애쓰는지 알기 어렵습니다.', 'The same work continues in a meeting and on the way home. She seems to fit in, so the people around her can hardly notice the effort.')
+      if (time < 15.8) return L('점심에 동료가 말을 걸자 적어 둔 답을 떠올립니다. 이 예에서는 1번 떠올릴 때마다 피로가 1칸씩 올라갑니다.', 'At lunch she recalls the reply she wrote down. In this example each recall adds one mark and one step of fatigue.')
+      if (time < MEET) return L('언제 웃고 언제 고개를 끄덕일지도 떠올립니다. 곁에서 보면 4명 모두 비슷하게 대화를 나눕니다.', 'She also recalls when to laugh and when to nod. To the others, all four people seem to be talking in the same way.')
+      if (time < HOME) return L('회의 때도 퇴근길에도 적어 둔 말과 몸짓을 떠올립니다. 동료들은 이 여성이 얼마나 애쓰는지 알기 어렵습니다.', 'The same work continues in a meeting and on the way home. She seems to fit in, so the people around her can hardly notice the effort.')
       return L('집에 와서 혼자 쉴 때쯤이면 몹시 지칩니다. 피로의 높이는 공책을 떠올린 횟수로 정한 모의 자료입니다.', 'By the time she rests alone at home, she is exhausted. The simulated fatigue graph counts how often she recalled her notes.')
     },
     alt: ({ L }) =>
       L(
-        '한 여성이 저녁에 드라마를 되돌려 보며 대화하는 방법을 공책에 적습니다. 다음 날 점심시간에, 회의 때, 퇴근길에 적어 둔 말과 몸짓을 하나씩 떠올립니다. 이 예에서는 한 번 떠올릴 때마다 피로가 한 칸씩 올라갑니다. 밤에는 집에서 혼자 쉽니다.',
+        '한 여성이 저녁에 드라마를 되돌려 보며 대화하는 방법을 공책에 적습니다. 다음 날 점심시간에, 회의 때, 퇴근길에 적어 둔 말과 몸짓을 하나씩 떠올립니다. 이 예에서는 1번 떠올릴 때마다 피로가 1칸씩 올라갑니다. 밤에는 집에서 혼자 쉽니다.',
         'In the evening a woman rewinds a TV drama and writes down how conversations work. The next day, at lunch, in a meeting and on the way home, she recalls those words and gestures one by one. In this example each recall adds one step to a simulated fatigue graph. At night she rests alone at home.'
       ),
   })

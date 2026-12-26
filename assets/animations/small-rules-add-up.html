@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>작은 규칙들이 차례로 더해져 양성, 음성, 판정 보류가 갈리는 과정</title>
+<title>작은 규칙 9개가 차례로 더해져 아이 3명의 판정이 갈리는 과정</title>
 </head>
 <body>
 <noscript><img src="small-rules-add-up.png" alt="보호자 설문, 가정 영상, 의료인 설문의 답이 표시를 왼쪽이나 오른쪽으로 조금씩 밀어 아이 3명의 결과가 양성, 음성, 판정 보류로 갈리는 모습" style="width:100%"></noscript>
@@ -365,13 +365,13 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < RUN[0][0]) return L('보호자와 의료인의 설문에 집에서 찍은 영상의 평가를 더해 아이 3명의 판정을 내려 봅시다.', 'A parent questionnaire, an assessment of home videos and a clinician questionnaire are brought together.')
-      if (time < DONE[0]) return L('규칙 하나가 답을 읽고 표시를 옮깁니다. 다음 규칙은 그 자리에서 시작합니다.', 'Each simple rule reads one answer and nudges the marker. The next rule starts from where the last one left it.')
+      if (time < RUN[0][0]) return L('보호자와 의료인의 설문에 집에서 찍은 영상의 평가를 더해 아이 3명의 판정이 갈리는 과정을 따라갑니다.', 'A parent questionnaire, an assessment of home videos and a clinician questionnaire are brought together.')
+      if (time < DONE[0]) return L('규칙 1개가 답을 읽고 표시를 옮깁니다. 다음 규칙은 그 자리에서 시작합니다.', 'Each simple rule reads one answer and nudges the marker. The next rule starts from where the last one left it.')
       if (time < RUN[2][0] - 0.3) return L('마지막 답까지 더했을 때 표시가 기준선을 넘으면 양성이나 음성 판정이 나옵니다.', 'If the marker is past a dashed line after the last answer, the result is positive or negative.')
-      if (time < DONE[2] + 1.6) return L('아이 다의 표시는 마지막까지 두 선 사이에 남습니다. 이때는 판정을 보류합니다.', 'Child C’s marker ends between the two lines. The device withholds a result.')
+      if (time < DONE[2] + 1.6) return L('아이 다의 표시는 마지막까지 2개 기준선 사이에 머뭅니다. 이때는 판정을 보류합니다.', 'Child C’s marker ends between the two lines. The device withholds a result.')
       return L('판정 보류는 전문 평가가 더 필요하다는 뜻입니다. 규칙과 표시를 옮기는 거리는 설명을 위해 정했습니다.', 'No result (indeterminate) means these inputs cannot settle the question and a specialist evaluation is needed. The rules and step sizes are an example.')
     },
-    alt: ({ L }) => L('규칙 9개가 세 가지 자료에 담긴 답을 차례로 읽습니다. 아이 가는 양성, 아이 나는 음성 쪽 기준선을 넘습니다. 아이 다는 두 선 사이에 남아 판정이 보류됩니다.', 'Nine rules read answers from three sources in turn. Child A passes the positive line, child B passes the negative line, and child C stays between the lines and gets no result.'),
+    alt: ({ L }) => L('규칙 9개가 3가지 자료에 담긴 답을 차례로 읽습니다. 아이 가는 양성, 아이 나는 음성 쪽 기준선을 넘습니다. 아이 다는 2개 기준선 사이에 머물러 판정이 보류됩니다.', 'Nine rules read answers from three sources in turn. Child A passes the positive line, child B passes the negative line, and child C stays between the lines and gets no result.'),
   })
 })()
 </script>

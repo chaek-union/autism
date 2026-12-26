@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>짝이 맞는 자리를 찾아 붙는 ASO</title>
+<title>ASO가 mRNA에 붙어 절단하거나 번역을 막는 과정</title>
 </head>
 <body>
 <noscript><img src="aso-cut-or-block.png" alt="ASO가 붙으면 mRNA가 잘리거나 리보솜이 붙을 자리가 막혀 단백질이 덜 만들어집니다." style="width:100%"></noscript>
@@ -304,12 +304,12 @@
       for (const k of [0, 1, 2]) lane(pen, time, view, k)
     },
     caption(time, { L }) {
-      if (time < RUN - 1) return L('짧은 핵산 가닥인 ASO는 스무 글자 안팎입니다. 여기서는 A와 U, G와 C가 차례로 짝을 이룹니다.', 'An ASO (antisense oligonucleotide) is about twenty letters long. Here A pairs with U, and G with C. A mismatch need not prevent binding.')
+      if (time < RUN - 1) return L('짧은 핵산 가닥인 ASO는 20글자 안팎입니다. 여기서는 A와 U, G와 C가 차례로 짝을 이룹니다.', 'An ASO (antisense oligonucleotide) is about twenty letters long. Here A pairs with U, and G with C.')
       if (time < BIND - 1) return L('리보솜이 mRNA에 붙어 글자를 읽으며 단백질을 만든다고 합시다.', 'Ribosomes settle on an mRNA and travel along it, building protein as they go.')
       if (time < CUT + 3) return L('가운데 줄에서는 RNase H라는 효소가 mRNA를 자릅니다. 맨 아래에서는 ASO가 리보솜이 붙을 자리를 가립니다.', 'Some ASOs draw in an enzyme called RNase H, which cuts the mRNA at that spot. Others sit where the ribosome would land and block it.')
       return L('두 경우 모두 새로 만드는 단백질이 줄어듭니다. 글자는 예시이고 단백질 수는 모의 자료입니다.', 'Both mechanisms reduce protein production. The sequence is an example and the protein counts are simulated.')
     },
-    alt: ({ L }) => L('ASO가 붙으면 mRNA가 잘리거나 리보솜이 붙을 자리가 막혀 단백질이 덜 만들어집니다.', 'Once an ASO pairs with its matching site, the mRNA is cut or the ribosome is blocked, and less protein is made'),
+    alt: ({ L }) => L('ASO가 붙으면 mRNA가 잘리거나 리보솜이 붙을 자리가 막혀 단백질이 덜 만들어집니다.', 'Once an ASO pairs with its matching site, the mRNA is cut or the ribosome is blocked, and less protein is made.'),
   })
 })()
 </script>
