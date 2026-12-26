@@ -356,11 +356,11 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < MANY[0]) return L('보호자가 아이의 놀이, 관계, 대처 모습을 답해 점수를 매긴다고 가정해 보자. 2세부터 26세까지 8번 재면 선 1개가 된다.', 'A caregiver describes the child’s play, relationships and coping, which gives a score. Eight scores from age 2 to 26 make one line.')
-      if (time < SPLIT[0]) return L('많은 사람을 같은 방법으로 24년 동안 따라간다. 선 하나가 한 사람이다.', 'Many people are followed in the same way for 24 years. Each line is one person.')
-      if (time < AFTER - 1.4) return L('모양이 비슷한 선끼리 나누면 2개 집단이 되고 굵은 선은 각 집단의 평균이다. 2개 집단 모두 청년기까지 점수가 오른다.', 'Lines with similar shapes form two groups, and the thick lines are the group averages. Both groups gain through young adulthood.')
-      if (time < EACH) return L('21세부터 26세 사이에 한 평균은 멈추고 다른 평균은 줄어든다. 연구진은 학교를 마치며 받던 지원이 크게 줄어드는 때와 겹친다고 보았다.', 'From 21 to 26, one average levels off and the other declines. The authors link this to leaving school, when many people lose services.')
-      return L('굵은 선은 집단의 평균이고 한 아이의 앞날을 정하지 않는다. 21세 뒤에도 오르는 사람이 있고 평균에서 먼 사람도 있다.', 'The thick lines are group averages and do not decide any one child’s future. Some people keep rising after 21, and some are far from the average.')
+      if (time < MANY[0]) return L('한 사람의 사회적 적응 점수를 이어 봅시다. 2세부터 26세까지 여덟 번 모두 조사에 참여했다고 합시다.', 'Imagine one person took part at all eight ages from 2 to 26. We connect the scores based on caregiver interviews.')
+      if (time < SPLIT[0]) return L('가는 선마다 한 사람의 24년을 그렸습니다. 개인별 점수는 설명을 위해 만든 모의 자료입니다.', 'Each thin line follows one person over 24 years. The individual scores are simulated.')
+      if (time < AFTER - 1.4) return L('굵은 선은 두 집단의 평균입니다. 청년기 초입까지는 두 집단 모두 점수가 오릅니다.', 'The thick lines show the two group averages. Both rise into early adulthood.')
+      if (time < EACH) return L('21세부터 26세까지 한쪽 평균은 거의 그대로이고 다른 쪽은 낮아집니다. 학교를 떠나 지원이 줄어들 수 있는 때입니다.', 'From 21 to 26, one average levels off and the other falls. The authors note that support can drop after school ends.')
+      return L('주황색 선을 따라가 봅시다. 같은 집단에서도 21세 뒤에 한 사람의 점수는 오르고 다른 사람의 점수는 내릴 수 있습니다.', 'Follow the orange lines. After age 21, one person’s score can rise while another’s falls in the same group.')
     },
     alt: ({ L }) =>
       L(
