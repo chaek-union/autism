@@ -2,7 +2,7 @@
 
 우리 유전체 30억 글자를 한 줄씩 훑어 내려가다 보면 뜻밖에도 같은 짧은 글자 묶음이 거듭 되풀이되는 구간을 수없이 마주친다. 가령 CAG라는 세 글자가 10번, 20번, 때로는 100번 이상 연달아 찍혀 있는 식이다. 책 본문 한가운데에 "다시, 다시, 다시, 다시..."라는 낱말이 길게 이어진 모습을 떠올려 보면 비슷하다. 이렇게 짧은 DNA 단위가 연속으로 되풀이되는 구간을 단축 반복(short tandem repeat)이라고 부른다. 평소 반복 횟수가 일정한 범위 안에 머물 때는 아무런 문제 없이 정상적인 유전체의 일부로 작동한다. 하지만 반복 횟수가 일반적인 범위를 훌쩍 넘어 길어지는 확장(expansion)이 일어나면 주변 유전자의 발현이나 단백질의 구조가 흔들리기 시작한다. 신경유전학에서는 이미 오래전부터 유명한 사례들이 알려져 있다. FMR1 유전자의 CGG 반복이 200회 이상으로 늘어나면 Fragile X 증후군이 나타나고 HTT 유전자의 CAG 반복이 36회 이상으로 늘어나면 헌팅턴병으로 이어진다. 반복 서열의 확장이 뇌 기능에 직접적인 흔적을 남긴다는 사실은 일찍부터 분명했지만 자폐스펙트럼장애의 유전체 전체에서 이 반복 구간들이 어떤 역할을 하는지는 아주 최근에야 체계적인 탐구가 시작되었다.
 
-<iframe src="../assets/animations/repeat-slippage.html?v=2" title="DNA를 복사하는 도중에 가닥이 CAG 하나만큼 어긋나 10번이 11번이나 9번이 되는 과정" loading="lazy" style="display:block;width:100%;height:495px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/repeat-slippage.html?v=3" title="DNA를 복사하는 도중에 가닥이 CAG 하나만큼 어긋나 10번이 11번이나 9번이 되는 과정" loading="lazy" style="display:block;width:100%;height:495px;margin:1.5em 0 1em;border:0">
 
 ![DNA를 복사하는 도중에 가닥이 CAG 하나만큼 어긋나 10번이 11번이나 9번이 되는 과정](../assets/animations/repeat-slippage.png)
 
@@ -16,9 +16,9 @@
 
 단축 반복 연구가 다른 변이들보다 한발 늦게 본궤도에 오른 배경에는 기술의 시야 제한이 있었다. 엑솜 시퀀싱은 단백질 코딩 영역 1.5%만 읽으므로 유전체 곳곳에 퍼진 반복 서열의 대다수를 지나쳐 버린다. 설령 전장 유전체 시퀀싱을 하더라도 가장 널리 쓰이는 Illumina 같은 표준 숏리드 시퀀싱(short-read sequencing) 장비는 DNA를 150글자 안팎의 짧은 조각으로 잘라 읽는다. 만약 반복 구간 전체 길이가 150글자를 넘어가면 장비가 읽어 들인 DNA 조각은 반복의 한가운데에 통째로 파묻혀 시작점과 끝점을 알 수 없게 된다. 똑같은 패턴이 끝없이 이어지는 벽지 앞에서 카메라를 너무 바짝 대고 사진을 찍는 상황을 떠올려 보자. 프레임 안에 벽지의 양 끝이 담기지 않으면 그 패턴이 도대체 몇 번이나 이어졌는지 사진만 보고는 셀 수 없는 것과 꼭 같다.
 
-<iframe src="../assets/animations/buried-read.html?v=2" title="읽은 조각에 담긴 CAG를 세는 과정. 20번 이어진 구간은 조각 하나에 다 들어가고 100번 이어진 구간에서는 조각이 반복 안에 묻힌다" loading="lazy" style="display:block;width:100%;height:565px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/buried-read.html?v=3" title="읽은 조각에 담긴 CAG를 세는 과정. 20번 이어진 구간은 조각 하나에 다 들어가고 100번 이어진 구간에서는 조각이 반복 안에 묻힌다" loading="lazy" style="display:block;width:100%;height:565px;margin:1.5em 0 1em;border:0">
 
-![읽은 조각에 담긴 CAG를 세는 과정. 20번 이어진 구간은 조각 하나에 다 들어가고 100번 이어진 구간에서는 조각이 반복 안에 묻힌다](../assets/animations/buried-read.png)
+![읽은 조각에 담긴 CAG를 세는 과정. 20번 이어진 구간은 조각 하나에 다 들어가고 100번 이어진 구간에서는 조각이 반복 안에 묻힙니다](../assets/animations/buried-read.png)
 
 </iframe>
 

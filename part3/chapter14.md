@@ -8,7 +8,7 @@
 
 단백질을 직접 만들지 않는 비코딩 영역에는 유전자가 언제, 어느 세포에서, 얼마나 켜질지를 조절하는 여러 스위치들이 배치되어 있다. 유전자 바로 앞에서 발현의 시작을 알리는 구간을 프로모터(promoter)라 부르며 자동차로 치면 시동 버튼에 해당한다. 유전자에서 멀리 떨어져 있으면서도 발현의 세기를 끌어올리는 원격 조절 구간은 인핸서(enhancer)라고 부르는데 자동차의 가속 페달과 닮아 있다. 시동 버튼이나 가속 페달에 변화가 생기면 엔진에 해당하는 유전자 본문은 온전하더라도 단백질이 만들어지는 시점과 양이 달라진다. 아울러 큰 구조 변이 가운데 일부는 엑솜 시퀀싱의 포착 범위 바깥에 걸쳐 있어 눈에 띄지 않고 같은 짧은 서열이 거듭 이어지는 반복 서열의 확장 역시 엑솜 기술로는 길이를 가늠하기 어렵다. 전장 유전체 시퀀싱(whole-genome sequencing)은 이 모든 구간을 빠짐없이 포함해 30억 글자 전체를 처음부터 끝까지 읽어 내는 기술이다.
 
-<iframe src="../assets/animations/exome-genome-range.html?v=2" title="엑솜 시퀀싱과 전장 유전체 시퀀싱이 읽는 범위" loading="lazy" style="display:block;width:100%;height:607px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/exome-genome-range.html?v=3" title="엑솜 시퀀싱과 전장 유전체 시퀀싱이 읽는 범위" loading="lazy" style="display:block;width:100%;height:607px;margin:1.5em 0 1em;border:0">
 
 ![엑솜 시퀀싱과 전장 유전체 시퀀싱이 읽는 범위](../assets/animations/exome-genome-range.png)
 
@@ -26,7 +26,7 @@
 
 이 지형도에서 가족들이 가장 오래 들여다보게 되는 숫자는 검사를 받은 사람 가운데 의학적으로 원인이 확인되는 비율을 뜻하는 전체 진단 수율(diagnostic yield) 14.1%다([Trost et al. 2022](https://doi.org/10.1016/j.cell.2022.10.009)). 현재 동원할 수 있는 가장 포괄적인 시퀀싱 기술로 30억 글자를 처음부터 끝까지 읽더라도 자폐 진단을 받은 100명 가운데 단일 유전적 원인을 콕 집어 설명할 수 있는 경우는 약 14명이고 나머지 약 86명에서는 하나로 지목할 변이가 나오지 않는다는 뜻이다. 여기서 꼭 짚어 둘 사실이 있다. 약 86%에서 진단적 변이가 나오지 않았다는 말은 유전적 요인이 전혀 없다는 뜻과는 거리가 멀다. 앞 장에서 살핀 양적유전 구조, 곧 수천 개의 일반 변이가 작은 효과를 보태 쌓이는 배경이 그 한 부분을 이룬다. 다만 이 MSSNG 분석에서도 일반 변이 점수가 자폐 진단군과 대조군을 구분하는 힘은 약해서 한 개인의 자폐를 설명하는 진단 도구로 쓰기에는 아직 역부족이었다. 이 밖에도 아직 해석 도구가 미치지 못한 비코딩 영역의 희귀 변이, 짧은 DNA 조각으로는 완전히 풀리지 않는 복잡한 구조 변이, 그리고 열쇠 두 개가 동시에 꽂혀야 열리는 금고처럼 변이 A와 B가 각각은 조용하다가 한 사람 안에서 둘이 만났을 때 비로소 효과를 내는 유전 변이 사이의 상호작용(epistasis)이 나머지 86% 속에 겹쳐 있을 가능성이 크다.
 
-<iframe src="../assets/animations/diagnostic-yield.html?v=2" title="자폐 진단을 받은 100명 가운데 원인으로 지목할 변이가 나온 사람" loading="lazy" style="display:block;width:100%;height:565px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/diagnostic-yield.html?v=3" title="자폐 진단을 받은 100명 가운데 원인으로 지목할 변이가 나온 사람" loading="lazy" style="display:block;width:100%;height:565px;margin:1.5em 0 1em;border:0">
 
 ![자폐 진단을 받은 100명 가운데 원인으로 지목할 변이가 나온 사람](../assets/animations/diagnostic-yield.png)
 

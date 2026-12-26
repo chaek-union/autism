@@ -20,7 +20,7 @@
 
 그렇다면 이 높은 유전율을 실제로 떠받치는 변이는 무엇일까. 10장의 신생 구조 변이, 11장의 신생 코딩 변이, 12장의 유전되는 희귀 변이는 모두 해당 변이를 지닌 개인과 가족에게는 강한 영향을 준다. 하지만 인구 전체를 한눈에 내려다보면 이 희귀 변이들이 설명하는 유전율의 몫은 전체의 일부에 머문다. 유전율의 가장 큰 부분을 채우는 주역은 의외로 개별적으로는 눈에 띄지도 않을 만큼 작은 효과를 내는 수천 개의 일반 변이(common variant)다. 이 구조를 실감하려면 사람의 키를 떠올려 보면 좋다. 어떤 사람의 키가 180센티미터인 이유를 단 하나의 '키 유전자'로 설명할 수는 없다. 사람의 키에는 유전체 곳곳에 흩어진 수천 개의 일반 변이가 관여하며 각각의 변이는 키를 1밀리미터 남짓 높이거나 낮추는 아주 미미한 힘만 보탠다. 키가 유난히 큰 사람은 그 수천 자리 가운데 키를 조금씩 높이는 변이를 우연히 남보다 조금 더 많이 모아 태어난 것이다. 이렇게 하나의 형질이 셀 수 없이 많은 유전 변이의 작은 효과가 더해져 만들어지는 방식을 양적유전(polygenic) 구조라고 부른다. 흔히 '다유전자'라는 번역어를 쓰기도 하지만 이 말은 마치 유전자 몇 개만 관여하는 것처럼 오해를 부른다. 실제로는 유전자 안팎에 퍼진 수많은 유전 변이가 양적으로 쌓여 효과를 내므로 양적유전이라는 표현이 훨씬 정확하다.
 
-<iframe src="../assets/animations/height-from-many-variants.html?v=3" title="키를 1mm씩 높이거나 낮추는 변이 수천 개가 더해져 한 사람의 키가 되고 여러 사람의 키가 종 모양 분포를 이루는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/height-from-many-variants.html?v=4" title="키를 1mm씩 높이거나 낮추는 변이 수천 개가 더해져 한 사람의 키가 되고 여러 사람의 키가 종 모양 분포를 이루는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
 
 ![키를 1mm씩 높이거나 낮추는 변이 수천 개가 더해져 한 사람의 키가 되고 여러 사람의 키가 종 모양 분포를 이루는 과정](../assets/animations/height-from-many-variants.png)
 
@@ -38,7 +38,7 @@
 
 그래서 자폐 GWAS의 초창기는 긴 인내의 시간이었다. 수천 명 규모로 진행한 초기 분석은 개별 일반 변이의 효과가 매우 작아서 유의한 자리를 찾으려면 수만 명 이상이 모여야 한다는 현실만 확인한 채 막을 내렸다([Anney et al. 2012](https://doi.org/10.1093/hmg/dds301)). 조현병 연구에서도 비슷한 기다림이 있었지만 약 3만 7천 명의 참여자를 모은 대규모 국제 분석이 단번에 108개의 위험 좌위를 찾아내면서 흐름이 바뀌었다([Schizophrenia Working Group of the Psychiatric Genomics Consortium 2014](https://doi.org/10.1038/nature13595)). 자폐에서도 마침내 표본의 임계점을 넘는 전환점이 찾아왔다. 여러 나라의 독립된 연구 자료를 한데 모아 다시 계산하는 메타분석으로 자폐 진단군 18,381명과 대조군 27,969명을 통합하자 처음으로 유전체 수준 기준선을 넘는 좌위 3곳이 확인되었고 여기에 자폐 진단군 2,119명과 대조군 142,379명의 자료를 추가로 보태자 모두 5개의 좌위가 확정되었다([Grove et al. 2019](https://doi.org/10.1038/s41588-019-0344-8)). 이 분석에서 일반 변이 전체가 설명하는 유전율은 약 12%로 추정되었다. 앞서 스웨덴 자료에서 나온 49%([Gaugler et al. 2014](https://doi.org/10.1038/ng.3039))와 12% 사이의 큰 차이는 얼핏 모순처럼 들린다. 그러나 두 숫자 모두 조사한 일반 변이 전체의 합을 추정한 값이며 차이가 난 이유는 대상 집단과 계산 가정에 있다. 49%를 얻은 분석은 엄격한 기준의 자폐를 대상으로 유병률을 0.3%로 놓고 계산한 반면 12%를 얻은 분석은 아스퍼거 증후군까지 포함하는 넓은 기준의 자폐스펙트럼장애를 대상으로 유병률을 약 1.2%로 잡았고 통계 추정법도 달랐다. 따라서 두 수치의 차이를 아직 못 찾은 변이의 몫으로 단순 계산해서는 안 된다.
 
-<iframe src="../assets/animations/gwas-sample-size.html?v=2" title="두 집단의 DNA 글자를 자리마다 견주고 사람이 늘어나면서 실제로 차이가 있는 다섯 자리가 기준선을 넘는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/gwas-sample-size.html?v=3" title="두 집단의 DNA 글자를 자리마다 견주고 사람이 늘어나면서 실제로 차이가 있는 다섯 자리가 기준선을 넘는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
 
 ![두 집단의 DNA 글자를 자리마다 견주고 사람이 늘어나면서 실제로 차이가 있는 다섯 자리가 기준선을 넘는 과정](../assets/animations/gwas-sample-size.png)
 
@@ -52,7 +52,7 @@
 
 자폐 유전학이 밝혀낸 가장 중요한 통찰 가운데 하나는 일반 변이와 희귀 변이가 따로 놀지 않고 한 사람 안에서 겹쳐 작동한다는 점이다. 이를 검증하려면 먼저 GWAS에서 측정한 수천 개 일반 변이 각각에 효과가 큰 변이일수록 높은 배점(가중치)을 곱해 한 사람의 점수로 모두 더한 값을 만들어야 한다. 한 개인이 지닌 일반 변이 부담을 하나의 숫자로 요약한 이 지표가 양적유전점수(polygenic score, PS)다. 연구진은 부모의 양적유전점수 평균을 기준으로 삼아 자폐 진단을 받은 자녀에게 부모 평균보다 더 높은 점수가 치우쳐 전달되는지 가려내는 양적유전 전달 불균형 검정을 고안해 6,454개 자폐 가족에 적용했다([Weiner et al. 2017](https://doi.org/10.1038/ng.3863)). 분석해 보니 자폐 진단군에게는 자폐, 조현병, 교육 수준의 양적유전점수가 부모 평균보다 유의하게 더 많이 전달되고 있었다. 나아가 이 과잉 전달은 CHD8 같은 유전자에 강한 효과의 신생변이를 지닌 사람들에게서도 똑같이 관찰되었다. 자폐의 유전적 부담은 한 층으로 끝나지 않고 희귀 변이와 일반 변이가 층층이 포개지는 구조를 이룬다. 효과가 큰 희귀 변이가 있더라도 그 아래 깔린 일반 변이의 양적유전 부담이 함께 더해질 때 자폐 특성이 또렷하게 드러나는 경우가 있고 거꾸로 같은 신생변이를 지녔더라도 양적유전 부담이 낮으면 자폐로 진단되지 않을 수 있다. 똑같은 희귀 변이를 가진 사람들 사이에서도 표현형이 다르게 나타나는 불완전 침투도(incomplete penetrance)의 수수께끼가 이 지점에서 한 꺼풀 벗겨진다.
 
-<iframe src="../assets/animations/transmission-across-families.html?v=2" title="가족마다 부모의 평균에서 자녀의 양적유전점수가 떨어진 정도를 재어 쌓으면 두 분포가 거의 겹치고 평균에서만 작은 차이가 보이는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/transmission-across-families.html?v=3" title="가족마다 부모의 평균에서 자녀의 양적유전점수가 떨어진 정도를 재어 쌓으면 두 분포가 거의 겹치고 평균에서만 작은 차이가 보이는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
 
 ![가족마다 부모의 평균에서 자녀의 양적유전점수가 떨어진 정도를 재어 쌓으면 두 분포가 거의 겹치고 평균에서만 작은 차이가 보이는 과정](../assets/animations/transmission-across-families.png)
 
@@ -62,7 +62,7 @@
 
 양적유전 구조는 흔히 잘못된 직관을 부르기도 한다. 부모의 양적유전점수가 높으면 자녀도 틀림없이 높은 점수를 물려받으리라는 생각이다. 실제로는 그렇지 않다. 양적유전에 관여하는 일반 변이는 유전체 전체에 수백만 개가 흩어져 있으며 부모는 자녀에게 그 가운데 무작위로 뽑힌 절반만 건넨다. 게다가 난자와 정자가 만들어질 때 염색체 한 쌍이 조각을 맞바꾸는 재조합이 일어나 화투패를 섞듯 변이 조합이 매번 새롭게 뒤섞인다. 키가 큰 부모에게서 평균 키의 자녀가 태어나듯 양적유전 위험이 높은 부모에게서도 점수가 낮은 자녀가 얼마든지 나올 수 있다.
 
-<iframe src="../assets/animations/same-parents-different-scores.html?v=3" title="부모의 염색체가 조각을 맞바꾸어 하나씩 자녀에게 전달되고 같은 부모에게서 나온 열두 가지 조합의 점수가 부모 평균의 양쪽으로 퍼지는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/same-parents-different-scores.html?v=4" title="부모의 염색체가 조각을 맞바꾸어 하나씩 자녀에게 전달되고 같은 부모에게서 나온 열두 가지 조합의 점수가 부모 평균의 양쪽으로 퍼지는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
 
 ![부모의 염색체가 조각을 맞바꾸어 하나씩 자녀에게 전달되고 같은 부모에게서 나온 열두 가지 조합의 점수가 부모 평균의 양쪽으로 퍼지는 과정](../assets/animations/same-parents-different-scores.png)
 

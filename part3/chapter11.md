@@ -10,7 +10,7 @@
 
 하지만 어떤 유전자는 조리법이 훨씬 까다롭다. 설탕이 정확히 두 컵 들어가지 않으면 반죽이 부풀지 않고 식감이 완전히 달라지듯 두 유전자 카피가 나란히 작동해 100%의 발현량을 채워야만 뇌 발달에 필요한 단백질 양에 도달한다. 한쪽 유전자 카피가 기능을 멈추어 일반적으로 발현되어야 하는 양의 절반(50%)만 만들어지면 그 50%의 부족분 때문에 남은 절반(반수)만으로는 발달하는 뇌가 요구하는 최소 기준선에 닿지 못한다(불충분). 바로 이처럼 한 카피에서 생기는 절반 발현의 부족분이 세포 기능과 발달 경로의 변화로 이어지는 상태를 반수 불충분(haploinsufficiency)이라 부르고 단백질 용량에 민감한 이런 유전자를 반수 불충분 유전자라고 한다. 똑같은 50% 부족분이 생기더라도 세포가 감당할 수 있는 여유가 유전자마다 다르기 때문에 어떤 유전자는 조용히 지나가고 어떤 유전자는 신경 발달의 궤적을 크게 바꾼다. 자폐스펙트럼장애에서 확인된 핵심 위험 유전자 대부분이 바로 이 반수 불충분 유전자에 속한다. CHD8, SCN2A, ADNP, ARID1B 같은 유전자에서 유전자 카피 하나의 기능을 멈추는 신생변이가 자폐와 강하게 연결되는 것도 남은 한 카피가 만들어 내는 50%의 단백질만으로는 발달하는 뇌가 요구하는 최소 기준선을 채우지 못하기 때문이다.
 
-<iframe src="../assets/animations/haploinsufficiency.html?v=3" title="유전자 카피 하나만 작동할 때 필요한 단백질의 양을 채우는 유전자와 채우지 못하는 유전자" loading="lazy" style="display:block;width:100%;height:526px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/haploinsufficiency.html?v=4" title="유전자 카피 하나만 작동할 때 필요한 단백질의 양을 채우는 유전자와 채우지 못하는 유전자" loading="lazy" style="display:block;width:100%;height:526px;margin:1.5em 0 1em;border:0">
 
 ![유전자 카피 하나만 작동할 때 필요한 단백질의 양을 채우는 유전자와 채우지 못하는 유전자](../assets/animations/haploinsufficiency.png)
 
@@ -28,7 +28,7 @@
 
 그 가운데 238개 SSC 가족의 엑솜을 들여다본 분석은 형제 비교 설계의 힘을 선명하게 보여 주었다([Sanders et al. 2012](https://doi.org/10.1038/nature10945)). 같은 부모에게서 태어난 두 자녀는 유전적 배경을 절반씩 공유하고 같은 가정환경을 나누므로 자폐 진단을 받은 자녀에게만 있고 진단을 받지 않은 형제에게는 없는 신생변이를 추려 내면 자폐와 연결된 변이를 훨씬 또렷하게 가려낼 수 있다. 이 비교에서 서로 아무 혈연관계가 없는 두 참여자에게 각각 독립적으로 SCN2A 유전자의 넌센스 신생변이가 확인되었다. 유전자가 길면 우연히도 변이가 생길 수 있지만 같은 유전자에서 단백질 합성을 끊는 변이가 독립적으로 두 번이나 겹칠 확률은 우연의 기대치를 유의하게 넘어섰다. SCN2A는 신경세포가 전기 신호를 일으키는 데 핵심 구실을 하는 나트륨 이온 채널을 만드는 유전자다. 이 채널이 기준대로 작동하지 않으면 신경세포의 신호 발화 방식이 달라진다. SCN2A는 이날을 기점으로 자폐 유전학에서 가장 깊이 연구되는 유전자 중 하나가 되었으며 파트 7에서 별도의 한 장을 할애해 자세히 다룬다.
 
-<iframe src="../assets/animations/family-exome.html?v=3" title="네 식구의 SCN2A 서열을 견주어 자녀에게만 있는 글자 하나를 찾은 모습" loading="lazy" style="display:block;width:100%;height:600px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/family-exome.html?v=4" title="네 식구의 SCN2A 서열을 견주어 자녀에게만 있는 글자 하나를 찾은 모습" loading="lazy" style="display:block;width:100%;height:600px;margin:1.5em 0 1em;border:0">
 
 ![네 식구의 SCN2A 서열을 견주어 자녀에게만 있는 글자 하나를 찾은 모습](../assets/animations/family-exome.png)
 
@@ -44,7 +44,7 @@
 
 2012년의 발견은 원칙을 세우는 데 성공했지만 개별 유전자 하나하나를 통계적으로 확정하기에는 아직 가족 수가 부족했다. 특정 유전자를 자폐 위험 유전자로 확정하려면 그 유전자에서 관찰된 신생변이 수가 우연으로 기대되는 횟수를 확실하게 넘어야 한다. 유전자는 저마다 길이가 천차만별이어서 수만 글자가 넘는 긴 유전자는 짧은 유전자보다 우연히 복제 오류가 떨어질 표적이 훨씬 넓다. 게다가 염기 서열의 조합에 따라 변이가 잘 생기는 자리도 다르므로 유전자의 길이와 염기별 변이 발생률을 함께 보정해야 한다. 그래서 수백 가족 규모에서는 변이가 두세 번 겹쳐 나와도 진짜 위험 유전자인지 우연의 겹침인지 단정하기 어려웠다.
 
-<iframe src="../assets/animations/recurrent-genes.html?v=2" title="신생변이가 우연으로 쌓일 높이보다 많이 쌓인 유전자 세 개" loading="lazy" style="display:block;width:100%;height:505px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/recurrent-genes.html?v=3" title="신생변이가 우연으로 쌓일 높이보다 많이 쌓인 유전자 세 개" loading="lazy" style="display:block;width:100%;height:505px;margin:1.5em 0 1em;border:0">
 
 ![신생변이가 우연으로 쌓일 높이보다 많이 쌓인 유전자 세 개](../assets/animations/recurrent-genes.png)
 

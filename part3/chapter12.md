@@ -24,7 +24,7 @@
 
 유전된 희귀 변이가 실제로 자폐스펙트럼장애에 기여한다는 증거는 심플렉스 가족의 정밀한 비교에서 먼저 모습을 드러냈다. SSC 코호트의 4인 가족 1,786개를 분석한 연구는 부모가 지닌 희귀 단백질 절단 변이(protein-truncating variant, PTV)가 자녀에게 얼마나 자주 전해지는지 추적했다([Krumm et al. 2015](https://doi.org/10.1038/ng.3303)). PTV는 10장과 11장에서 다룬 기능 상실 변이 가운데 넌센스 변이나 읽기 틀 이동 변이처럼 단백질 합성을 도중에 잘라 버리는 변이를 가리킨다. 연구진은 다른 가족에서는 나타나지 않고 딱 한 가족에서만 관찰된 희귀 PTV 가운데 일반 인구에서 기능을 바꾸는 변이가 유독 드물게 발견되는 유전자에 생긴 것만 추렸다. 그러고 나서 자폐 진단을 받은 자녀와 진단을 받지 않은 형제가 부모에게서 이런 PTV를 물려받은 개수, 곧 부담(burden)을 비교하자 자폐 진단을 받은 자녀가 형제보다 이런 희귀 PTV를 유의하게 더 많이 물려받고 있었다.
 
-<iframe src="../assets/animations/transmission-count.html?v=3" title="부모의 희귀 변이가 자녀에게 전달된 횟수를 세어 절반과 견주는 과정" loading="lazy" style="display:block;width:100%;height:534px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/transmission-count.html?v=4" title="부모의 희귀 변이가 자녀에게 전달된 횟수를 세어 절반과 견주는 과정" loading="lazy" style="display:block;width:100%;height:534px;margin:1.5em 0 1em;border:0">
 
 ![부모의 희귀 변이가 자녀에게 전달된 횟수를 세어 절반과 견주는 과정](../assets/animations/transmission-count.png)
 
@@ -42,7 +42,7 @@
 
 유전되는 변이의 발자취를 더 선명하게 쫓으려면 심플렉스 가족보다 더 알맞은 가족 구조가 있다. 한 집안에서 두 명 이상의 자녀가 자폐 진단을 받은 멀티플렉스 가족이다. 여러 자녀가 같은 진단을 받았다는 사실 자체가 부모에게 있던 유전적 요인이 자녀들에게 전해졌을 가능성을 강하게 가리킨다. 형제자매는 부모의 염색체를 각기 다르게 물려받으므로 자폐 진단을 받은 자녀들에게는 모두 전달되었으면서 진단을 받지 않은 형제에게는 건네지지 않은 변이만 추려 나가면 방대한 배경 변이의 상당 부분이 단숨에 걸러진다. 이렇게 후보를 좁혀 여러 멀티플렉스 가족의 결과를 겹쳐 놓으면 심플렉스 가족 중심의 엑솜 연구에서는 소음에 묻혀 있던 유전된 위험 유전자들이 수면 위로 떠오른다.
 
-<iframe src="../assets/animations/multiplex-filter.html?v=4" title="멀티플렉스 가족의 세 자녀를 견주어 유전된 변이의 후보를 좁히는 과정" loading="lazy" style="display:block;width:100%;height:583px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/multiplex-filter.html?v=5" title="멀티플렉스 가족의 세 자녀를 견주어 유전된 변이의 후보를 좁히는 과정" loading="lazy" style="display:block;width:100%;height:583px;margin:1.5em 0 1em;border:0">
 
 ![멀티플렉스 가족의 세 자녀를 견주어 유전된 변이의 후보를 좁히는 과정](../assets/animations/multiplex-filter.png)
 
