@@ -231,8 +231,8 @@
     const one = 1 - phase(time, SPLIT[0], SPLIT[0] + 0.5)
     const two = phase(time, SPLIT[1] - 0.4, SPLIT[1] + 0.2)
     text(pen, start.x + w / 2, start.y - 16, L('자폐스펙트럼장애 진단을 받은 사람들', 'People diagnosed with autism spectrum disorder'), one * come, { size: 14, weight: 600, align: 'center' })
-    text(pen, left.x + w / 2, left.y - 28 + (narrow ? 9 : 0), L('범주를 좁힌다', 'Narrow the category'), two, { size: 15, weight: 600, align: 'center' })
-    text(pen, right.x + w / 2, right.y - 28 + (narrow ? 9 : 0), L('범주를 두고 나눈다', 'Keep the category and divide it'), two, { size: 15, weight: 600, align: 'center' })
+    text(pen, left.x + w / 2, left.y - 28 + (narrow ? 9 : 0), L('범주 좁히기', 'Narrow the category'), two, { size: 15, weight: 600, align: 'center' })
+    text(pen, right.x + w / 2, right.y - 28 + (narrow ? 9 : 0), L('범주를 두고 나누기', 'Keep the category and divide it'), two, { size: 15, weight: 600, align: 'center' })
 
     /* 왼쪽 */
     if (split > 0) {
@@ -303,15 +303,15 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < SPLIT[0]) return L('같은 진단을 받은 사람들이지만 특징도 유전 변이도 저마다 다르다.', 'These people share one diagnosis, but their traits and genetic variants differ.')
-      if (time < CHECK - 0.3) return L('같은 사람들을 양쪽에 똑같이 놓고 2가지 연구 해법을 견주어 보자. 노란색으로 표시한 한 사람이 어디에 놓이는지 따라가 보자.', 'Let us place the same people on both sides to compare two research approaches. Follow where the person marked in yellow ends up.')
-      if (time < NARROWING[0] - 0.3) return L('한쪽에서는 온전한 운동 발달처럼 전형적인 핵심 특징 4가지를 갖춘 원형적 자폐만 가려낸다. 채운 동그라미가 해당 특징이다.', 'One approach checks four classic features of prototypical autism, such as intact motor development. Filled dots mark features present.')
-      if (time < READ[0] - 0.4) return L('4가지 특징을 모두 갖춘 사람만 남도록 범주를 좁힌다. 서로 닮은 사람들이 모이고 나머지는 이 범주 밖에 있다.', 'The category narrows to people with all four features. Those inside are alike, and the others are outside this category.')
-      if (time < DIVIDE[0] - 0.3) return L('다른 쪽에서는 범주를 그대로 두고 사람마다 어떤 유전 변이가 있는지 읽는다.', 'The other approach keeps the category as it is and reads which genetic variants each person has.')
-      if (time < MEET) return L('비슷한 유전 변이를 가진 사람끼리 하위 집단으로 나눈다. 모두가 범주 안에 있다.', 'People with similar variants form subgroups. Everyone stays inside the category.')
-      return L('같은 사람이 한쪽에서는 좁힌 범주 밖에, 다른 쪽에서는 하위 집단 안에 있다. 달라진 것은 연구자가 묶는 방식이다. 사람 수와 배정은 모의 데이터다.', 'The same person is outside the narrowed category on one side and inside a subgroup on the other. What changed is how researchers group people. Numbers and assignments are simulated data.')
+      if (time < SPLIT[0]) return L('같은 진단을 받은 사람들이지만 특징도 유전 변이도 저마다 다릅니다.', 'These people share one diagnosis, but their traits and genetic variants differ.')
+      if (time < CHECK - 0.3) return L('같은 사람들을 양쪽에 똑같이 놓고 2가지 연구 해법을 견주어 봅시다. 노란색으로 표시한 한 사람이 어디에 놓이는지 따라가 봅시다.', 'Let us place the same people on both sides to compare two research approaches. Follow where the person marked in yellow ends up.')
+      if (time < NARROWING[0] - 0.3) return L('한쪽에서는 온전한 운동 발달처럼 전형적인 핵심 특징 4가지를 갖춘 원형적 자폐만 가려냅니다. 채운 동그라미가 해당 특징입니다.', 'One approach checks four classic features of prototypical autism, such as intact motor development. Filled dots mark features present.')
+      if (time < READ[0] - 0.4) return L('4가지 특징을 모두 갖춘 사람만 남도록 범주를 좁힙니다. 서로 닮은 사람들이 모이고 나머지는 이 범주 밖에 있습니다.', 'The category narrows to people with all four features. Those inside are alike, and the others are outside this category.')
+      if (time < DIVIDE[0] - 0.3) return L('다른 쪽에서는 범주를 그대로 두고 사람마다 어떤 유전 변이가 있는지 읽습니다.', 'The other approach keeps the category as it is and reads which genetic variants each person has.')
+      if (time < MEET) return L('비슷한 유전 변이를 가진 사람끼리 하위 집단으로 나눕니다. 모두가 범주 안에 있습니다.', 'People with similar variants form subgroups. Everyone stays inside the category.')
+      return L('같은 사람이 한쪽에서는 좁힌 범주 밖에, 다른 쪽에서는 하위 집단 안에 있습니다. 달라진 것은 연구자가 묶는 방식입니다. 사람 수와 배정은 모의 데이터입니다.', 'The same person is outside the narrowed category on one side and inside a subgroup on the other. What changed is how researchers group people. Numbers and assignments are simulated data.')
     },
-    alt: ({ L }) => L('같은 사람들을 양쪽에 나란히 놓았다. 한쪽은 4가지 특징을 모두 갖춘 사람만 남도록 범주를 좁히고 다른 쪽은 범주를 그대로 둔 채 유전 변이에 따라 3개 하위 집단으로 나눈다.', 'The same people shown twice. One side narrows the category to those with all four features. The other keeps the category and divides it into three subgroups by genetic variant.'),
+    alt: ({ L }) => L('같은 사람들을 양쪽에 나란히 놓았습니다. 한쪽은 4가지 특징을 모두 갖춘 사람만 남도록 범주를 좁히고 다른 쪽은 범주를 그대로 둔 채 유전 변이에 따라 3개 하위 집단으로 나눕니다.', 'The same people shown twice. One side narrows the category to those with all four features. The other keeps the category and divides it into three subgroups by genetic variant.'),
   })
 })()
 </script>

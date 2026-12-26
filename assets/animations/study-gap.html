@@ -226,7 +226,7 @@
       pen.beginPath()
       pen.roundRect(52, 14, 216, 30, 15)
       pen.fill()
-      text(pen, 160, 34.5, view.L('어디를 먼저 찾아볼까?', 'Where will they look first?'), ask, { size: 15, align: 'center' })
+      text(pen, 160, 34.5, view.L('어디를 먼저 찾아볼까요?', 'Where will they look first?'), ask, { size: 15, align: 'center' })
     }
     pen.restore()
   }
@@ -277,8 +277,8 @@
     pen.globalAlpha = 1
     const say = narrow ? 12 : 13
     const foot = P.c + (narrow ? 19 : 22)
-    text(pen, P.left, foot, L('점수가 낮다', 'Lower score'), on, { size: narrow ? 11.5 : 12.5, weight: 400 })
-    text(pen, P.right, foot, L('점수가 높다', 'Higher score'), on, { size: narrow ? 11.5 : 12.5, weight: 400, align: 'right' })
+    text(pen, P.left, foot, L('낮은 점수', 'Lower score'), on, { size: narrow ? 11.5 : 12.5, weight: 400 })
+    text(pen, P.right, foot, L('높은 점수', 'Higher score'), on, { size: narrow ? 11.5 : 12.5, weight: 400, align: 'right' })
     text(pen, (P.left + P.right) / 2, foot, L('시험 점수 (모의 데이터)', 'Test score (simulated)'), on, { size: say, align: 'center' })
 
     const top = P.a - P.step * 5 - (narrow ? 22 : 18)
@@ -358,17 +358,17 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 5) return L('다른 사람의 생각을 짐작하는 마음 이론 시험을 떠올려 보자. 한 사람이 공을 바구니에 넣고 나간 사이에 다른 사람이 공을 상자로 옮겨 놓는다.', 'Picture a theory-of-mind test that checks how we infer another person’s thoughts. One person puts a ball in a basket and leaves; another moves it to a box.')
-      if (time < 8.6) return L('돌아온 사람은 공이 옮겨진 것을 모른다. 그 사람이 어디를 먼저 찾아볼지 맞히면 점수를 얻는다.', 'The person who returns does not know the ball was moved. A correct guess about where they will look first scores a point.')
-      if (time < GAP) return L('이제 연구 참여자들이 저마다 자기 점수 자리에 선다고 해 보자. 자폐 진단이 있는 집단과 없는 집단의 점수는 넓게 겹친다.', 'Now imagine the study participants standing at their own scores. The two groups overlap widely.')
-      if (time < NEXT[1]) return L('2개 집단의 평균 차이를 점수가 퍼진 폭과 견주어 나타낸 값이 효과 크기다. 2개 집단이 얼마나 뚜렷하게 갈리는지를 보여 준다.', 'The gap between the two group averages, measured against how widely scores spread, is called the effect size.')
-      if (time < NEXT[2]) return L('진단 기준이 넓어지면 예전에는 진단받지 않았을 사람도 다음 연구에 들어온다.', 'When the criteria widen, the next study also includes people who would not have been diagnosed before.')
-      if (time < 27.6) return L('시험은 그대로인데 연구에 모인 사람이 달라진다. 자폐 진단이 있는 집단의 평균이 옆으로 옮겨 가고 차이가 줄어든다.', 'The test stays the same, but the people in the study change. The average of the diagnosed group shifts and the gap shrinks.')
-      return L('줄어든 것은 집단 평균의 차이다. 한 사람 한 사람이 겪는 어려움이 줄었다는 뜻은 아니다.', 'What shrank is the gap between group averages. It does not mean that any one person has fewer difficulties.')
+      if (time < 5) return L('다른 사람의 생각을 짐작하는 마음 이론 시험을 떠올려 봅시다. 한 사람이 공을 바구니에 넣고 나간 사이에 다른 사람이 공을 상자로 옮겨 놓습니다.', 'Picture a theory-of-mind test that checks how we infer another person’s thoughts. One person puts a ball in a basket and leaves; another moves it to a box.')
+      if (time < 8.6) return L('돌아온 사람은 공이 옮겨진 것을 모릅니다. 그 사람이 어디를 먼저 찾아볼지 맞히면 점수를 얻습니다.', 'The person who returns does not know the ball was moved. A correct guess about where they will look first scores a point.')
+      if (time < GAP) return L('이제 연구 참여자들이 저마다 자기 점수 자리에 선다고 해 봅시다. 자폐 진단이 있는 집단과 없는 집단의 점수는 넓게 겹칩니다.', 'Now imagine the study participants standing at their own scores. The two groups overlap widely.')
+      if (time < NEXT[1]) return L('2개 집단의 평균 차이를 점수가 퍼진 폭과 견주어 나타낸 값이 효과 크기입니다. 2개 집단이 얼마나 뚜렷하게 갈리는지를 보여 줍니다.', 'The gap between the two group averages, measured against how widely scores spread, is called the effect size.')
+      if (time < NEXT[2]) return L('진단 기준이 넓어지면 예전에는 진단받지 않았을 사람도 다음 연구에 들어옵니다.', 'When the criteria widen, the next study also includes people who would not have been diagnosed before.')
+      if (time < 27.6) return L('시험은 그대로인데 연구에 모인 사람이 달라집니다. 자폐 진단이 있는 집단의 평균이 옆으로 옮겨 가고 차이가 줄어듭니다.', 'The test stays the same, but the people in the study change. The average of the diagnosed group shifts and the gap shrinks.')
+      return L('줄어든 것은 집단 평균의 차이입니다. 한 사람 한 사람이 겪는 어려움이 줄었다는 뜻은 아닙니다.', 'What shrank is the gap between group averages. It does not mean that any one person has fewer difficulties.')
     },
     alt: ({ L }) =>
       L(
-        '자폐 진단이 있는 사람과 없는 사람이 시험 점수의 자리에 서고 2개 집단의 평균 차이를 잰다. 2000년, 2005년, 2010년, 2015년의 연구로 갈수록 넓어진 기준으로 진단받은 사람이 많아지고 평균의 차이가 줄어든다.',
+        '자폐 진단이 있는 사람과 없는 사람이 시험 점수의 자리에 서고 2개 집단의 평균 차이를 잽니다. 2000년, 2005년, 2010년, 2015년의 연구로 갈수록 넓어진 기준으로 진단받은 사람이 많아지고 평균의 차이가 줄어듭니다.',
         'People with and without an autism diagnosis stand at their test scores and the gap between the two averages is measured. From the study in 2000 to those in 2005, 2010 and 2015, more people diagnosed under wider criteria take part and the gap shrinks.'
       ),
   })

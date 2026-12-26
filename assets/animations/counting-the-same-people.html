@@ -6,7 +6,7 @@
 <title>같은 사람들을 세는데 자폐 진단이 늘어나는 과정</title>
 </head>
 <body>
-<noscript><img src="counting-the-same-people.png" alt="같은 84명을 예전 기준과 지금 기준으로 센 그림 2개. 자폐 진단은 2명에서 14명이 된다" style="width:100%"></noscript>
+<noscript><img src="counting-the-same-people.png" alt="같은 84명을 예전 기준과 지금 기준으로 센 그림 2개. 자폐 진단은 2명에서 14명이 됩니다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -245,20 +245,20 @@
   }
 
   function caption(time, { L }) {
-    if (time < COPY) return L('84명의 사람들이 모여 있다고 해 보자. 오른쪽에 설수록 자폐 특성이 뚜렷한데, 예전의 좁은 기준으로는 이 가운데 2명만 자폐 진단을 받았다. (사람 수는 설명을 위한 값이다.)', 'Imagine a group of 84 people, with more marked autistic traits further right. Under the older, narrower criteria, only two receive an autism diagnosis. (Illustrative counts.)')
-    if (time < STEP[0]) return L('이제 똑같은 84명을 한 명도 바꾸지 않은 채, 지금의 방식으로 다시 세어 보자.', 'Now let us take the exact same 84 people and count them again the way we do today.')
-    if (time < STEP[1]) return L('진단 기준이 넓어지면 전에는 기준 밖에 있던 사람이 안에 들어온다. 사람은 제자리에 있고 기준이 움직인다.', 'When the criteria broaden, people who used to fall outside them are now inside. The people stay put. The criteria move.')
-    if (time < STEP[2]) return L('부모, 교사, 의사가 자폐를 더 잘 알아보고 선별 검사가 늘면, 진료를 받은 적이 없던 사람도 진단을 받는다.', 'As parents, teachers and doctors recognize autism more often and screening spreads, people who were never assessed receive a diagnosis.')
-    if (time < STEP[3]) return L('지적장애 진단을 받았던 사람 가운데 일부는 진단명이 자폐로 바뀐다. 자폐가 늘어난 만큼 지적장애는 줄어든다.', 'Some people once diagnosed with intellectual disability are now diagnosed with autism. One count rises as the other falls.')
-    if (time < SUM) return L('불안이나 우울로 진료를 받다가 어른이 되어서야 자폐를 확인받는 사람도 있다.', 'Some people are treated for anxiety or depression for years, and their autism is recognized only in adulthood.')
-    return L('사람은 똑같은 84명인데 자폐 진단은 2명에서 14명으로 늘었다. 전체 인구에서 진단받은 비율(유병률)이 오른 현상도 상당 부분이 이렇게 설명되지만, 전부 설명되는지는 아직 모른다.', 'The same 84 people, yet diagnoses rose from 2 to 14. Much of the real rise in prevalence (the share of people diagnosed) is explained this way, though whether all of it is remains unknown.')
+    if (time < COPY) return L('84명의 사람들이 모여 있다고 해 봅시다. 오른쪽에 설수록 자폐 특성이 뚜렷한데, 예전의 좁은 기준으로는 이 가운데 2명만 자폐 진단을 받았습니다. (사람 수는 설명을 위한 값입니다.)', 'Imagine a group of 84 people, with more marked autistic traits further right. Under the older, narrower criteria, only two receive an autism diagnosis. (Illustrative counts.)')
+    if (time < STEP[0]) return L('이제 똑같은 84명을 한 명도 바꾸지 않은 채, 지금의 방식으로 다시 세어 봅시다.', 'Now let us take the exact same 84 people and count them again the way we do today.')
+    if (time < STEP[1]) return L('진단 기준이 넓어지면 전에는 기준 밖에 있던 사람이 안에 들어옵니다. 사람은 제자리에 있고 기준이 움직입니다.', 'When the criteria broaden, people who used to fall outside them are now inside. The people stay put. The criteria move.')
+    if (time < STEP[2]) return L('부모, 교사, 의사가 자폐를 더 잘 알아보고 선별 검사가 늘면, 진료를 받은 적이 없던 사람도 진단을 받습니다.', 'As parents, teachers and doctors recognize autism more often and screening spreads, people who were never assessed receive a diagnosis.')
+    if (time < STEP[3]) return L('지적장애 진단을 받았던 사람 가운데 일부는 진단명이 자폐로 바뀝니다. 자폐가 늘어난 만큼 지적장애는 줄어듭니다.', 'Some people once diagnosed with intellectual disability are now diagnosed with autism. One count rises as the other falls.')
+    if (time < SUM) return L('불안이나 우울로 진료를 받다가 어른이 되어서야 자폐를 확인받는 사람도 있습니다.', 'Some people are treated for anxiety or depression for years, and their autism is recognized only in adulthood.')
+    return L('사람은 똑같은 84명인데 자폐 진단은 2명에서 14명으로 늘었습니다. 전체 인구에서 진단받은 비율(유병률)이 오른 현상도 상당 부분이 이렇게 설명되지만, 전부 설명되는지는 아직 모릅니다.', 'The same 84 people, yet diagnoses rose from 2 to 14. Much of the real rise in prevalence (the share of people diagnosed) is explained this way, though whether all of it is remains unknown.')
   }
 
   conceptAnimation({
     seconds: END,
     size: ({ narrow }) => (narrow ? [350, 642] : [722, 369]),
     setup, paint, caption,
-    alt: ({ L }) => L('같은 84명을 예전과 지금의 방식으로 센다. 진단 기준이 넓어지고, 진료가 늘고, 진단명이 바뀌면서 사람은 그대로인데 자폐 진단이 2명에서 14명으로 늘어난다.', 'The same 84 people are counted in the past and today. As criteria broaden, assessment spreads and diagnoses change, autism diagnoses rise from 2 to 14 although no one is added.'),
+    alt: ({ L }) => L('같은 84명을 예전과 지금의 방식으로 셉니다. 진단 기준이 넓어지고, 진료가 늘고, 진단명이 바뀌면서 사람은 그대로인데 자폐 진단이 2명에서 14명으로 늘어납니다.', 'The same 84 people are counted in the past and today. As criteria broaden, assessment spreads and diagnoses change, autism diagnoses rise from 2 to 14 although no one is added.'),
   })
 })()
 </script>

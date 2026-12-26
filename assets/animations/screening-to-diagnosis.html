@@ -300,7 +300,7 @@
     const yes = sheet.w - pad - 46
     const no = sheet.w - pad - 12
     words(pen, L('M-CHAT 설문지', 'M-CHAT questionnaire'), pad, 32, 1, { size: narrow ? 16 : 17, align: 'left' })
-    words(pen, L('16~30개월 아이의 보호자가 답한다', 'For parents of children aged 16–30 months'), pad, 50, 1, { size: 12, weight: 400, align: 'left' })
+    words(pen, L('16~30개월 아이의 보호자가 답합니다', 'For parents of children aged 16–30 months'), pad, 50, 1, { size: 12, weight: 400, align: 'left' })
     words(pen, L('예', 'Yes'), yes, 72, 1, { size: 11.5 })
     words(pen, L('아니요', 'No'), no, 72, 1, { size: 11.5 })
     pen.fillStyle = rgba(INK, 0.5)
@@ -568,14 +568,14 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < ZOOM[0]) return L('M-CHAT은 보호자가 총 20문항에 답하는 선별 설문지다. 답을 모아 더 알아볼 아이를 가려낸다.', 'M-CHAT is a screening questionnaire with 20 questions for parents. The answers show which children need a closer look.')
-      if (time < TO_TALK) return L('아이 40명이 이 설문을 받았다고 가정해 보자. 그중 8명이 더 살펴볼 필요가 있다는 양성(파란 설문지)으로 나왔지만 양성은 아직 진단이 아니다.', 'Suppose 40 children are screened. Eight screen positive (blue sheets), meaning they need a closer look, not that they have a diagnosis.')
-      if (time < TO_EVAL) return L('양성으로 나온 문항을 보호자에게 다시 확인해 보면 5명은 기준 아래인 음성으로 바뀌어 돌아가고 3명은 전문 평가로 이어진다.', 'When parents are asked again about the flagged items, five children turn negative and return home, while three go on to a full evaluation.')
-      if (time < LATER - 0.3) return L('전문가가 아이를 직접 관찰하고 보호자에게 발달 과정을 묻는다. 자폐 진단은 이 전문 평가에서 내려진다.', 'A specialist observes the child directly and asks the parent about development. A diagnosis of autism is made at this full evaluation.')
-      if (time < 32.2) return L('선별에서 음성이었던 아이가 나중에 전문 평가를 받고 자폐 진단을 받기도 한다.', 'Some children who screened negative are evaluated later and receive an autism diagnosis then.')
-      return L('선별은 더 살펴볼 아이를 찾는 첫 그물이고 놓치는 아이도 있다. 진단은 전문 평가에서 내려진다. 아이의 수는 설명을 위한 예다.', 'Screening is a first net for finding children who need a closer look, and it misses some. The diagnosis comes from the full evaluation. The numbers are only an example.')
+      if (time < ZOOM[0]) return L('M-CHAT은 보호자가 총 20문항에 답하는 선별 설문지입니다. 답을 모아 더 알아볼 아이를 가려냅니다.', 'M-CHAT is a screening questionnaire with 20 questions for parents. The answers show which children need a closer look.')
+      if (time < TO_TALK) return L('아이 40명이 이 설문을 받았다고 가정해 봅시다. 그중 8명이 더 살펴볼 필요가 있다는 양성(파란 설문지)으로 나왔지만 양성은 아직 진단이 아닙니다.', 'Suppose 40 children are screened. Eight screen positive (blue sheets), meaning they need a closer look, not that they have a diagnosis.')
+      if (time < TO_EVAL) return L('양성으로 나온 문항을 보호자에게 다시 확인해 보면 5명은 기준 아래인 음성으로 바뀌어 돌아가고 3명은 전문 평가로 이어집니다.', 'When parents are asked again about the flagged items, five children turn negative and return home, while three go on to a full evaluation.')
+      if (time < LATER - 0.3) return L('전문가가 아이를 직접 관찰하고 보호자에게 발달 과정을 묻습니다. 자폐 진단은 이 전문 평가에서 내려집니다.', 'A specialist observes the child directly and asks the parent about development. A diagnosis of autism is made at this full evaluation.')
+      if (time < 32.2) return L('선별에서 음성이었던 아이가 나중에 전문 평가를 받고 자폐 진단을 받기도 합니다.', 'Some children who screened negative are evaluated later and receive an autism diagnosis then.')
+      return L('선별은 더 살펴볼 아이를 찾는 첫 그물이고 놓치는 아이도 있습니다. 진단은 전문 평가에서 내려집니다. 아이의 수는 설명을 위한 예입니다.', 'Screening is a first net for finding children who need a closer look, and it misses some. The diagnosis comes from the full evaluation. The numbers are only an example.')
     },
-    alt: ({ L }) => L('보호자와 아이 40쌍이 선별 설문을 하고 양성인 8쌍이 추가 면접을 거쳐 3쌍이 전문 평가를 받는다. 2명이 자폐 진단을 받는다. 음성이었던 2명도 나중에 전문 평가에서 자폐 진단을 받는다.', 'Forty parent and child pairs complete a screening questionnaire. Eight positive pairs have a follow-up interview, and three go on to a full evaluation, where two children are diagnosed with autism. Two children who screened negative are also diagnosed later at a full evaluation.'),
+    alt: ({ L }) => L('보호자와 아이 40쌍이 선별 설문을 하고 양성인 8쌍이 추가 면접을 거쳐 3쌍이 전문 평가를 받습니다. 2명이 자폐 진단을 받습니다. 음성이었던 2명도 나중에 전문 평가에서 자폐 진단을 받습니다.', 'Forty parent and child pairs complete a screening questionnaire. Eight positive pairs have a follow-up interview, and three go on to a full evaluation, where two children are diagnosed with autism. Two children who screened negative are also diagnosed later at a full evaluation.'),
   })
 })()
 </script>

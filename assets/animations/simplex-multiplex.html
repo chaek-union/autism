@@ -6,7 +6,7 @@
 <title>심플렉스 가족과 멀티플렉스 가족에서 찾기 쉬운 변이</title>
 </head>
 <body>
-<noscript><img src="simplex-multiplex.png" alt="심플렉스 가족에서는 자녀 1명에게만 새로 생긴 변이가 있고 멀티플렉스 가족에서는 부모가 가진 변이를 자녀 2명이 함께 물려받았다" style="width:100%"></noscript>
+<noscript><img src="simplex-multiplex.png" alt="심플렉스 가족에서는 자녀 1명에게만 새로 생긴 변이가 있고 멀티플렉스 가족에서는 부모가 가진 변이를 자녀 2명이 함께 물려받았습니다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -288,7 +288,7 @@
     }
 
     const say = phase(time, COMPARE + 1.6, COMPARE + 2.4)
-    text(pen, px + pw / 2, py + PH - 16, f ? L('유전되는 변이를 찾기에 유리하다', 'Good for finding inherited variants') : L('신생변이를 찾기에 유리하다', 'Good for finding de novo variants'), say, { size: 13.5, weight: 600 })
+    text(pen, px + pw / 2, py + PH - 16, f ? L('유전되는 변이를 찾기에 유리합니다', 'Good for finding inherited variants') : L('신생변이를 찾기에 유리합니다', 'Good for finding de novo variants'), say, { size: 13.5, weight: 600 })
     pen.restore()
   }
 
@@ -302,12 +302,12 @@
   }
 
   function caption(time, { L }) {
-    if (time < DIAG) return L('부모 2명과 자녀 2명으로 이루어진 2가족을 떠올려 보자.', 'Imagine two families, each with two parents and two children.')
-    if (time < PAIR) return L('자폐 진단을 받은 사람이 1명이면 심플렉스 가족, 2명 이상이면 멀티플렉스 가족이라고 부른다.', 'A family with one person diagnosed with autism is called simplex. A family with two or more is called multiplex.')
-    if (time < PASS[0]) return L('사람은 염색체를 2가닥씩 가진다. 자녀는 양쪽 부모에게서 1가닥씩 받는다.', 'Everyone has chromosomes in pairs. A child receives one copy from each parent.')
-    if (time < PASS[1] - 1.6) return L('먼저 심플렉스 가족의 경우를 보자. 자녀 1명이 받은 가닥에서 글자 1개가 C에서 T로 바뀌었는데 부모와 형제자매에게는 없는 신생변이이며 우연히 생긴다.', 'Look first at a simplex family. In the copy one child received, a single letter changed from C to T, a de novo variant absent from parents and sibling that arises by chance.')
-    if (time < COMPARE) return L('이번에는 멀티플렉스 가족을 살펴보자. 부모 1명이 원래 가지고 있던 T가 자녀 2명에게 함께 전달되었고 이 부모 자신은 자폐 진단을 받지 않았다.', 'Now look at a multiplex family. A T that one parent already carried was passed to both children, while this parent has no autism diagnosis.')
-    return L('심플렉스 가족에서는 새로 생긴 변이를, 멀티플렉스 가족에서는 전달된 변이를 찾기가 더 쉽다. 가족마다 실제 원인은 다를 수 있다.', 'Simplex families make new variants easier to find, and multiplex families make inherited ones easier to find. The actual cause can differ from family to family.')
+    if (time < DIAG) return L('부모 2명과 자녀 2명으로 이루어진 2가족을 떠올려 봅시다.', 'Imagine two families, each with two parents and two children.')
+    if (time < PAIR) return L('자폐 진단을 받은 사람이 1명이면 심플렉스 가족, 2명 이상이면 멀티플렉스 가족이라고 부릅니다.', 'A family with one person diagnosed with autism is called simplex. A family with two or more is called multiplex.')
+    if (time < PASS[0]) return L('사람은 염색체를 2가닥씩 가집니다. 자녀는 양쪽 부모에게서 1가닥씩 받습니다.', 'Everyone has chromosomes in pairs. A child receives one copy from each parent.')
+    if (time < PASS[1] - 1.6) return L('먼저 심플렉스 가족의 경우를 봅시다. 자녀 1명이 받은 가닥에서 글자 1개가 C에서 T로 바뀌었는데 부모와 형제자매에게는 없는 신생변이이며 우연히 생깁니다.', 'Look first at a simplex family. In the copy one child received, a single letter changed from C to T, a de novo variant absent from parents and sibling that arises by chance.')
+    if (time < COMPARE) return L('이번에는 멀티플렉스 가족을 살펴봅시다. 부모 1명이 원래 가지고 있던 T가 자녀 2명에게 함께 전달되었고 이 부모 자신은 자폐 진단을 받지 않았습니다.', 'Now look at a multiplex family. A T that one parent already carried was passed to both children, while this parent has no autism diagnosis.')
+    return L('심플렉스 가족에서는 새로 생긴 변이를, 멀티플렉스 가족에서는 전달된 변이를 찾기가 더 쉽습니다. 가족마다 실제 원인은 다를 수 있습니다.', 'Simplex families make new variants easier to find, and multiplex families make inherited ones easier to find. The actual cause can differ from family to family.')
   }
 
   conceptAnimation({
