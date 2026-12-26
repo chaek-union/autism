@@ -260,12 +260,12 @@
       tubes(pen, time, view)
     },
     caption(time, { L }) {
-      if (time < HIDE - 1.2) return L('기증된 뇌 조직에서 한 유전자의 RNA를 재어 보았더니 2개 집단의 양이 달랐다고 해 보자.', 'Suppose we measure one gene’s RNA in donated brain tissue and find that the two groups differ.')
-      if (time < RUN[0] - 0.4) return L('이 값은 기증된 뒤 한 번 잰 것이다. 차이가 언제 생겼는지는 보이지 않는다.', 'It was measured once, after donation. When the difference arose cannot be seen.')
-      if (time < RUN[1] - 0.4) return L('태아기에 뇌가 만들어질 때부터 달랐을 수 있다. 선의 높이는 RNA의 양이다.', 'The groups may have differed since the brain was forming before birth. The height of a line is the amount of RNA.')
-      if (time < RUN[2] - 0.4) return L('약, 수면, 식사 같은 오랜 생활이 발현을 바꾸었을 수도 있다.', 'Years of medication, sleep patterns and diet may have changed the expression.')
-      if (time < SAME - 0.2) return L('조직을 얻기까지 걸린 시간이나 보관한 방법이 달라서 측정값이 달라졌을 수도 있다.', 'Differences in how long collection took, or how the tissue was stored, may have changed the measurement.')
-      return L('3가지 과거가 모두 같은 측정값에 닿고 함께 섞였을 수도 있다. 그래서 이 값만으로는 차이가 원인인지 결과인지 가릴 수 없다.', 'All three pasts end at the same measurement, and they may be mixed. The value alone cannot tell a cause from a consequence.')
+      if (time < HIDE - 1.2) return L('기증받은 뇌에서 한 유전자의 RNA 양이 두 집단에서 달랐다고 합시다.', 'Suppose we measure one gene’s RNA in donated brain tissue and find that the two groups differ.')
+      if (time < RUN[0] - 0.4) return L('기증 뒤 한 번만 측정했습니다. 언제부터 차이가 났을까요?', 'It was measured once, after donation. When the difference arose cannot be seen.')
+      if (time < RUN[1] - 0.4) return L('선의 높이는 RNA의 양입니다. 태아기부터 두 집단의 양이 달랐다고 해 봅시다.', 'The lines show RNA levels. The gap may date from before birth.')
+      if (time < RUN[2] - 0.4) return L('살면서 약을 먹거나 수면과 식사 습관이 바뀌면서 차이가 났다고 해 봅시다.', 'Suppose the gap arose later with changes in medication, sleep or diet.')
+      if (time < SAME - 0.2) return L('조직을 얻기까지 걸린 시간이나 보관 방법에 따라 측정값이 달라졌다고 해 봅시다.', 'Collection time or storage may have affected the measurements.')
+      return L('세 경우의 끝값이 같아 원인과 결과를 가리기 어렵습니다. 선과 수치는 모의 자료입니다.', 'All three simulations end alike. The values alone cannot tell us the cause.')
     },
     alt: ({ L }) => L('기증된 조직에서 잰 RNA의 차이가 태아기부터 있었는지, 살아가는 동안 생겼는지, 기증 뒤에 생겼는지는 측정값만으로 알 수 없다. 3가지 경우의 끝값이 모두 같다', 'A difference measured in donated tissue may date from before birth, from the years of life, or from after donation. All three end at the same measured value'),
   })
