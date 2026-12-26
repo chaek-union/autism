@@ -311,7 +311,7 @@
     const full = phase(time, ADULT - 0.6, ADULT + 0.4)
     if (full <= 0) {
       const cap = phase(time, 0.4, 1)
-      text(pen, 14, H - 12, L('마우스 실험이며 사람에게 그대로 적용할 수 없다', 'Mouse experiments; not directly applicable to people'), cap, { size: narrow ? 11.5 : 12, align: 'left' })
+      text(pen, 14, H - 12, L('생쥐 실험을 사람에게 그대로 적용할 수 없습니다', 'Mouse experiments; not directly applicable to people'), cap, { size: narrow ? 11.5 : 12, align: 'left' })
       const lab = phase(time, BORN + 0.4, BORN + 1)
       if (lab > 0) {
         const cy = y + nest + 32
@@ -373,7 +373,7 @@
     }
     lane(P.s1, SOCIAL, L('다른 마우스와 어울린 시간', 'Time spent with another mouse'), (i) => (DAM[GOES.indexOf(i)] === 0 ? 0.42 : 0.78), PURPLE, L('낳은 어미를 따른다', 'Follows the birth mother'))
     lane(P.s2, GUT, L('세균에 감염되었을 때 장의 염증', narrow ? 'Gut inflammation after bacterial infection' : 'Gut inflammation after a bacterial infection'), (i) => (DAM[i] === 0 ? 0.8 : 0.36), CORAL, L('기른 어미를 따른다', narrow ? 'Follows the rearing mother' : 'Follows the mother that raised them'))
-    text(pen, 14, H - 12, L('마우스 실험이며 사람에게 그대로 적용할 수 없다', 'Mouse experiments; not directly applicable to people'), 1, { size: narrow ? 11.5 : 12, align: 'left' })
+    text(pen, 14, H - 12, L('생쥐 실험을 사람에게 그대로 적용할 수 없습니다', 'Mouse experiments; not directly applicable to people'), 1, { size: narrow ? 11.5 : 12, align: 'left' })
   }
 
   /** 둥지 아래에 적는 낳은 어미와 기른 어미 */
@@ -396,18 +396,18 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < BORN - 0.4) return L('어미 마우스 4마리가 있다고 해 보자. 2마리는 임신 중에 폴리아이씨를, 다른 2마리는 비교를 위해 식염수를 맞는다.', 'Consider four mother mice: two receive poly(I:C) during pregnancy, and two receive saline for comparison.')
-      if (time < SWAP - 0.5) return L('이윽고 새끼들이 태어난다. 새끼의 색깔은 어느 어미에게서 태어났는지를 나타낸다.', 'When the pups are born, each pup’s color marks its birth mother.')
-      if (time < NURSE - 0.4) return L('태어난 날 가운데 어미 2마리의 새끼를 서로 바꾸어 길러 보자. 이제 낳은 어미와 기르는 어미가 달라진다.', 'On the day of birth, let us swap the litters of the two middle mothers so their birth mother and foster mother differ.')
-      if (time < ADULT - 0.4) return L('새끼는 기르는 어미에게서 장내 세균을 받는다. 장의 색은 기른 어미를 나타낸다.', 'Pups receive gut bacteria from the mother raising them. The color of the gut shows the mother that raised them.')
-      if (time < GUT - 0.5) return L('다 자란 뒤 다른 마우스와 어울리는 시간을 잰다. 누가 길렀는지와 관계없이 낳은 어미에 따라 갈린다.', 'Once they are grown, the time spent with another mouse is measured. It depends on the birth mother, whoever raised them.')
-      if (time < 28.4) return L('장에 세균을 감염시켜 염증을 잰다. 이번에는 누가 낳았는지와 관계없이 기른 어미에 따라 갈린다.', 'Gut inflammation is measured after a bacterial infection. This time it depends on the mother that raised them, whoever gave birth.')
-      return L('행동은 태어나기 전에, 면역 반응은 태어난 뒤에 따로 정해졌다. 마우스 실험이며 사람에게 그대로 적용할 수 없다.', 'Behavior was set before birth and the immune response after birth, separately. This is a mouse experiment and cannot be applied directly to people.')
+      if (time < BORN - 0.4) return L('어미 생쥐가 4마리라고 합시다. 임신 중에 2마리는 폴리아이씨를, 2마리는 식염수를 맞습니다.', 'Consider four mother mice: two receive poly(I:C) during pregnancy, and two receive saline for comparison.')
+      if (time < SWAP - 0.5) return L('새끼가 태어납니다. 털색은 낳은 어미를 나타냅니다.', 'When the pups are born, each pup’s color marks its birth mother.')
+      if (time < NURSE - 0.4) return L('태어난 날 가운데 두 둥지의 새끼를 맞바꿉니다. 낳은 어미와 기르는 어미가 달라집니다.', 'On the day of birth, let us swap the litters of the two middle mothers so their birth mother and foster mother differ.')
+      if (time < ADULT - 0.4) return L('새끼는 기르는 어미에게서 장내 세균을 받습니다. 장의 색은 기르는 어미를 나타냅니다.', 'Pups receive gut bacteria from the mother raising them. The color of the gut shows the mother that raised them.')
+      if (time < GUT - 0.5) return L('다 자란 새끼가 다른 생쥐를 살핀 시간의 비율은 낳은 어미에 따라 달랐습니다.', 'The share of exploration time that grown offspring spent investigating another mouse varied with the birth mother.')
+      if (time < 28.4) return L('세균에 감염된 뒤 장에 염증이 얼마나 심하게 생기는지는 기른 어미에 따라 달랐습니다.', 'Gut inflammation is measured after a bacterial infection. This time it depends on the mother that raised them, whoever gave birth.')
+      return L('두 검사에서 새끼들이 서로 다르게 짝을 이룹니다. 새끼 수와 막대 길이는 모의 값입니다.', 'The pups group differently across the two tests. The litter sizes and bar lengths are illustrative.')
     },
     alt: ({ L }) =>
       L(
-        '임신 중 폴리아이씨를 맞은 어미와 식염수를 맞은 어미의 새끼를 태어난 날 바꾸어 기른 마우스 실험. 다른 마우스와 어울린 시간은 낳은 어미에 따라, 세균에 감염되었을 때 장의 염증은 기른 어미에 따라 갈린다.',
-        'A mouse experiment in which pups of mothers given poly(I:C) or saline during pregnancy were exchanged on the day of birth. Time spent with another mouse follows the birth mother, while gut inflammation after a bacterial infection follows the mother that raised them.'
+        '임신 중 폴리아이씨를 맞은 어미와 식염수를 맞은 어미의 새끼를 태어난 날 바꾸어 기른 마우스 실험. 다른 마우스를 살핀 시간의 비율은 낳은 어미에 따라, 세균에 감염되었을 때 장의 염증은 기른 어미에 따라 갈린다.',
+        'A mouse experiment in which pups of mothers given poly(I:C) or saline during pregnancy were exchanged on the day of birth. The share of exploration time spent investigating another mouse follows the birth mother, while gut inflammation after a bacterial infection follows the mother that raised them.'
       ),
   })
 })()

@@ -446,7 +446,7 @@
       arena(pen, n, time, ax, ay, seen, L)
       pen.restore()
     })
-    text(pen, 14, H - 12, L('마우스 실험이며 사람에게 그대로 적용할 수 없다', 'Mouse experiments; not directly applicable to people'), phase(time, 0.3, 0.9), { size: narrow ? 11.5 : 12, align: 'left' })
+    text(pen, 14, H - 12, L('생쥐 실험을 사람에게 그대로 적용할 수 없습니다', 'Mouse experiments; not directly applicable to people'), phase(time, 0.3, 0.9), { size: narrow ? 11.5 : 12, align: 'left' })
   }
 
   conceptAnimation({
@@ -455,16 +455,16 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < MOVE - 0.4) return L('어미 마우스 3마리의 장 단면을 나란히 들여다보자. 장벽에 실 모양의 세균 SFB가 붙어 있으면 그 안쪽에 TH17 면역 세포가 많이 모여 있다.', 'Look side by side at gut cross-sections from three mother mice. Where thread-like SFB bacteria cling to the gut wall, TH17 immune cells gather inside.')
-      if (time < SHOT - 0.7) return L('SFB가 없던 어미에게 SFB를 옮겨 넣으면 장벽 안에 TH17 세포가 늘어난다.', 'When a mother without SFB is given the bacteria, TH17 cells increase inside her gut wall.')
-      if (time < GROWN - 1.4) return L('어미 3마리가 임신 중에 똑같이 폴리아이씨 주사를 받는다. SFB가 있는 어미 2마리에게서만 혈액의 IL-17a가 크게 늘어난다.', 'During pregnancy, all three receive the same poly(I:C) injection. IL-17a in the blood rises sharply only in the two mothers with SFB.')
-      if (time < GROWN + RUN + 0.6) return L('새끼가 자란 뒤 다른 마우스와 물건이 있는 상자에 넣고 어느 쪽 곁에 머무는지 본다.', 'After the offspring grow up, each is placed in a box with another mouse and an object, to see which one it stays near.')
-      return L('같은 자극을 받아도 어미의 장내 세균에 따라 새끼의 행동이 달라졌다. 마우스 실험이며 사람의 임신에 그대로 적용할 수 없다.', 'With the same stimulus, the offspring’s behavior differed depending on the mother’s gut bacteria. This is a mouse experiment and cannot be applied directly to human pregnancy.')
+      if (time < MOVE - 0.4) return L('어미 생쥐 3마리의 장을 봅시다. 실 모양의 세균 SFB가 붙은 장 벽에는 TH17 세포가 많습니다.', 'Look side by side at gut cross-sections from three mother mice. Where thread-like SFB bacteria cling to the gut wall, TH17 immune cells gather inside.')
+      if (time < SHOT - 0.7) return L('SFB가 없던 어미에게 SFB를 옮겨 주면 장 벽에 TH17 세포가 늘어납니다.', 'When a mother without SFB is given the bacteria, TH17 cells increase inside her gut wall.')
+      if (time < GROWN - 1.4) return L('임신 중에 3마리 모두 폴리아이씨를 맞습니다. SFB가 있는 2마리에서만 혈중 IL-17a가 크게 늘어납니다.', 'During pregnancy, all three receive the same poly(I:C) injection. IL-17a in the blood rises sharply only in the two mothers with SFB.')
+      if (time < GROWN + RUN + 0.6) return L('새끼가 자라면 다른 생쥐와 물건을 각각 얼마나 오래 살피는지 잽니다.', 'The researchers time how long each grown offspring investigates another mouse and an object.')
+      return L('어미에게 SFB가 있으면 새끼가 다른 생쥐를 살핀 시간의 비율이 낮습니다. 막대는 모의 값입니다.', 'With SFB in the mother, offspring spend a smaller share of exploration time investigating the mouse. The bars are illustrative.')
     },
     alt: ({ L }) =>
       L(
-        '어미 마우스 3마리의 장 단면과 자란 새끼의 행동. 같은 폴리아이씨 주사를 받았지만 세균 SFB가 있던 어미와 옮겨 받은 어미에게서만 혈액의 IL-17a가 늘고 새끼가 다른 마우스 곁에 머문 시간이 짧다. SFB가 없는 어미의 새끼는 다른 마우스 곁에 더 오래 머문다.',
-        'Gut cross-sections of three mother mice and the behavior of their grown offspring. All received the same poly(I:C) injection, but IL-17a rose in the blood and offspring spent less time by another mouse only when the mother had the bacteria SFB or was given them. Offspring of the mother without SFB stayed longer by the other mouse.'
+        '어미 마우스 3마리의 장 단면과 자란 새끼의 행동. 같은 폴리아이씨 주사를 받았지만 세균 SFB가 있던 어미와 옮겨 받은 어미에게서만 혈액의 IL-17a가 늘고 새끼가 다른 마우스를 살핀 시간의 비율이 낮다.',
+        'Gut cross-sections of three mother mice and the behavior of their grown offspring. All received the same poly(I:C) injection, but IL-17a rose in the blood and offspring spent a smaller share of exploration time investigating another mouse only when the mother had the bacteria SFB or was given them.'
       ),
   })
 })()
