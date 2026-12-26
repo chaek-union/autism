@@ -6,7 +6,7 @@
 <title>마우스의 수와 기증자의 수</title>
 </head>
 <body>
-<noscript><img src="mice-or-donors.png" alt="기증자 8명의 장내 미생물을 받은 마우스들. 마우스를 하나씩 세면 2개 집단이 갈라져 보이지만 기증자를 하나씩 세면 2개 집단의 범위가 겹친다" style="width:100%"></noscript>
+<noscript><img src="mice-or-donors.png" alt="모의 자료에서 마우스의 점수를 기증자별로 평균하면 두 집단의 띠가 겹칩니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -359,17 +359,17 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < BREED - 0.3) return L('기증자 8명의 장내 미생물을 세균이 없는 마우스들에게 옮겨 심는 실험을 떠올려 보자. 우리 하나마다 기증자 1명의 미생물이 들어간다.', 'Picture an experiment transplanting gut microbes from eight human donors into germ-free mice, with each cage receiving microbes from one donor.')
-      if (time < SCORE - 0.4) return L('새끼가 태어나면 한 우리에 사는 마우스들은 모두 똑같은 기증자의 미생물을 나누어 가진다.', 'When pups are born, every mouse in the same cage shares microbes from that one donor.')
-      if (time < BAND1 - 0.2) return L('이제 마우스들의 행동을 검사해 보자. 점 하나가 마우스 한 마리이며, 같은 우리의 마우스는 점수도 서로 비슷하게 모인다.', 'Now let us test the mice’s behavior. Each dot is one mouse, and cage-mates cluster at similar scores.')
-      if (time < DOUBLE - 0.2) return L('마우스를 하나씩 세면 2개 집단의 범위가 갈라진다. 미생물 때문에 행동이 달라졌다는 증거처럼 보인다.', 'When mice are counted one by one, the two ranges separate. It looks like evidence that the microbes changed behavior.')
-      if (time < FOLD - 0.4) return L('마우스를 2배로 늘리면 범위는 더 좁아진다. 그러나 미생물을 준 사람은 여전히 8명이다.', 'With twice as many mice, the ranges get even narrower. But the microbes still come from only eight people.')
-      if (time < BAND2 + 2.6) return L('알고 싶은 것은 사람의 차이이므로 기증자 1명을 하나로 센다. 점은 8개가 되고 2개 집단의 범위가 넓어져 겹친다.', 'The question is about people, so each donor counts as one. Eight dots remain, and the two ranges widen and overlap.')
-      return L('기증자 8명으로는 차이가 있다고도 없다고도 말하기 어렵다. 실제 실험도 기증자 단위로 다시 분석하자 행동 차이의 대부분이 뚜렷하지 않았다.', 'Eight donors are too few to say whether there is a difference or not. When the real experiment was reanalyzed by donor, most behavioral differences were no longer clear.')
+      if (time < BREED - 0.3) return L('기증자 8명의 장내 미생물을 무균 마우스에게 옮겼다고 합시다. 우리마다 다른 한 사람의 미생물을 씁니다.', 'Picture an experiment transplanting gut microbes from eight human donors into germ-free mice, with each cage receiving microbes from one donor.')
+      if (time < SCORE - 0.4) return L('같은 우리에서 태어난 새끼들은 한 기증자에게서 온 미생물을 물려받습니다.', 'When pups are born, every mouse in the same cage shares microbes from that one donor.')
+      if (time < BAND1 - 0.2) return L('새끼가 자란 뒤 행동을 검사합니다. 점 하나가 마우스 1마리이고 같은 우리 안에서는 점수가 비슷합니다.', 'Each dot is a behavioral score for one grown offspring. Mice in the same cage have similar scores in this simulation.')
+      if (time < DOUBLE - 0.2) return L('마우스를 한 마리씩 따로 세면 두 집단의 평균을 나타내는 띠가 서로 떨어져 보입니다.', 'Counting each mouse independently makes the bands around the two group means look separate.')
+      if (time < FOLD - 0.4) return L('마우스 수를 2배로 늘리면 띠가 더 좁아집니다. 미생물을 준 사람은 여전히 8명입니다.', 'With twice as many mice, the ranges get even narrower. But the microbes still come from only eight people.')
+      if (time < BAND2 + 2.6) return L('기증자별로 마우스의 평균 점수를 구하면 점이 8개 남습니다. 두 집단의 띠가 넓어져 겹칩니다.', 'The question is about people, so each donor counts as one. Eight dots remain, and the two ranges widen and overlap.')
+      return L('실제 자료에서 기증자별 차이를 고려하자 세 검사 중 구슬 파묻기에서만 뚜렷한 차이가 남았습니다.', 'A reanalysis of the actual data accounted for differences between donors. Of three tests, only marble burying still showed a clear difference.')
     },
     alt: ({ L }) =>
       L(
-        '대조군 기증자 3명과 자폐 진단이 있는 기증자 5명의 장내 미생물을 받은 마우스 우리 8개와 행동 점수 그림 2개. 마우스 128마리를 하나씩 세면 2개 집단의 평균 범위가 갈라지고 기증자 8명을 하나씩 세면 범위가 넓어져 겹친다. 점수는 모의 데이터다.',
+        '대조군 3명과 자폐 진단을 받은 5명이 기증한 장내 미생물을 우리 8곳에 나누었습니다. 모의 자료에서 마우스 128마리를 따로 세면 두 띠가 떨어지지만 기증자별로 평균을 내면 띠가 겹칩니다.',
         'Eight mouse cages with gut microbes from 3 control donors and 5 donors diagnosed with autism, and two plots of behavior scores. Counting 128 mice one by one, the likely ranges of the two averages separate; counting 8 donors, the ranges widen and overlap. The scores are simulated.'
       ),
   })
