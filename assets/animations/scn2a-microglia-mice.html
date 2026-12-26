@@ -421,7 +421,7 @@
     const chan = (x, y) => channel(pen, x, y, 1)
     const c3 = (x, y) => disc(pen, x, y, 3.6, rgba(CORAL), '#fff', 0.7)
     const glia = (x, y) => disc(pen, x, y, 4.6, rgba(GREEN))
-    const note = L('마우스 실험. 시냅스의 수는 차이를 보이려고 정한 것이다', narrow ? 'Mouse experiment. Synapse numbers are illustrative' : 'Mouse experiment. Synapse numbers are illustrative')
+    const note = L('시냅스 수는 예로 정했습니다.', narrow ? 'Mouse experiment. Synapse numbers are illustrative' : 'Mouse experiment. Synapse numbers are illustrative')
     if (narrow) {
       item(16, chan, L('나트륨 채널', 'Sodium channel'))
       item(L(112, 128), c3, L('C3 표지', 'C3 tag'))
@@ -441,16 +441,16 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < RUN[0]) return L('SCN2A는 신경세포에서 전기 신호를 여는 나트륨 채널을 만드는 유전자다. 이 유전자의 작용이 크게 줄어든 마우스와 대조군 마우스를 비교해 보자.', 'SCN2A encodes a sodium channel that triggers electrical signals in neurons. Let us compare mice with reduced SCN2A activity against control mice.')
-      if (time < 10.6) return L('생후 10일에는 마우스 2개 집단의 시냅스 수에 차이가 없다.', 'At 10 days old, the two groups do not differ in the number of synapses.')
-      if (time < 19.2) return L('생후 30일에는 다르다. SCN2A의 작용이 줄어든 마우스에서 C3 표지가 붙은 시냅스가 더 많고 미세아교세포가 시냅스를 더 많이 삼킨다.', 'By 30 days they differ. With reduced SCN2A, more synapses carry the C3 tag, and microglia swallow more of them.')
-      if (time < AGAIN[1]) return L('SCN2A의 작용이 줄어든 다른 마우스에게는 생후 21일부터 미세아교세포를 줄이는 약을 먹인다. 시냅스가 더 많이 남고 신호 전달도 일부 회복된다.', 'Other mice with reduced SCN2A are given a drug that reduces microglia from day 21. More synapses remain, and signaling partly recovers.')
-      return L('이 마우스의 시냅스가 줄어드는 데에는 미세아교세포가 관여한다. 마우스에서 얻은 결과이며 사람에게 쓰는 치료법이 아니다.', 'Microglia take part in the loss of synapses in these mice. This is a finding in mice, not a treatment for people.')
+      if (time < RUN[0]) return L('SCN2A의 기능이 줄어든 마우스와 대조군의 신경세포를 비교해 봅시다.', 'Compare neurons in mice with reduced SCN2A function and in control mice.')
+      if (time < 10.6) return L('생후 10일에는 두 무리의 신경세포에서 스파인 밀도가 비슷합니다.', 'At day 10, neurons in the two groups have similar spine densities.')
+      if (time < 19.2) return L('생후 30일에는 둘째 줄에서 C3 표지가 더 많습니다. 미세아교세포 안에서도 시냅스 단백질이 더 많이 보입니다.', 'At day 30, the second group has more C3 at synapses and more synaptic protein inside microglia.')
+      if (time < AGAIN[1]) return L('셋째 줄은 생후 21일부터 약으로 미세아교세포를 줄였습니다. 스파인 밀도가 높아지고 흥분성 신호가 더 자주 들어옵니다.', 'In row three, a drug reduces microglia starting on day 21. Spine density rises and excitatory signals arrive more often.')
+      return L('약을 먹여도 억제성 신호는 회복되지 않았습니다. 사람에게서 치료 효과를 시험한 연구는 아닙니다.', 'The drug did not restore inhibitory signaling. This study did not test a treatment in people.')
     },
     alt: ({ L }) =>
       L(
-        '마우스 3개 집단을 생후 45일까지 비교한 그림. SCN2A의 작용이 줄어든 마우스에서는 미세아교세포가 C3 표지가 붙은 시냅스를 더 많이 삼켜 대조군보다 시냅스가 적게 남고 미세아교세포를 줄이는 약을 먹이면 일부 회복된다.',
-        'Three groups of mice compared up to 45 days of age. With reduced SCN2A, microglia swallow more C3-tagged synapses and fewer remain than in control mice. Giving a drug that reduces microglia partly restores them.'
+        '마우스 세 무리를 생후 45일까지 비교했습니다. SCN2A의 작용이 줄어든 마우스에서는 C3 표지가 더 많고 대조군보다 스파인 밀도가 낮습니다. 미세아교세포를 줄이는 약을 먹이면 스파인 밀도가 일부 회복됩니다.',
+        'Three groups of mice compared up to 45 days of age. With reduced SCN2A, synapses show more C3 and spine density is lower than in controls. Giving a drug that reduces microglia partly restores spine density.'
       ),
   })
 })()

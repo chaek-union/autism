@@ -6,7 +6,7 @@
 <title>표지가 붙은 시냅스를 미세아교세포가 제거하는 과정</title>
 </head>
 <body>
-<noscript><img src="tagged-synapse-pruning.png" alt="신호가 드문 시냅스에 C1q와 C3 표지가 붙고, 미세아교세포가 돌기를 뻗어 그 시냅스를 삼킨다" style="width:100%"></noscript>
+<noscript><img src="tagged-synapse-pruning.png" alt="신호가 드문 시냅스에 표지가 붙는다는 가정 아래 미세아교세포가 시냅스의 일부를 삼키는 모습을 그렸습니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -427,16 +427,16 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < FIRE) return L('신경세포와 신경세포가 만나 신호를 주고받는 자리가 시냅스다. 발달하는 뇌는 시냅스를 넉넉하게 만들어 둔다.', 'A synapse is where two neurons meet and pass signals. The developing brain first makes more synapses than it will keep.')
-      if (time < C1Q - 0.4) return L('노란 빛이 신호다. 자주 쓰이는 시냅스가 있고, 신호가 드물게 지나가는 시냅스가 있다.', 'The yellow lights are signals. Some synapses are used often, and others carry a signal only rarely.')
-      if (time < HUNT) return L('드물게 쓰인 시냅스에 면역 보체 단백질인 C1q가 먼저 붙고, 이어서 C3가 표면을 덮는다. 정리할 자리를 알리는 표지다.', 'An immune complement protein called C1q lands on rarely used synapses first, followed by C3, tagging them for removal.')
-      if (time < END - 4.4) return L('미세아교세포가 돌기를 뻗는다. 돌기에 있는 수용체가 C3를 알아보면, 그 시냅스를 감싸 삼킨다.', 'Microglia reach out with their branches. When receptors on a branch recognize C3, the cell wraps around that synapse and swallows it.')
-      return L('자주 쓰인 연결이 남아 신경 회로가 다듬어진다. 시냅스 가지치기는 누구의 뇌에서나 일어나는 발달 과정이다.', 'The connections used often remain, and the circuit is refined. Synaptic pruning is a part of development in everyone’s brain.')
+      if (time < FIRE) return L('두 신경세포가 신호를 주고받는 자리가 시냅스입니다.', 'A synapse is a site where one neuron signals to another.')
+      if (time < C1Q - 0.4) return L('노란빛이 신호입니다. 시냅스마다 신호가 지나는 횟수가 다릅니다.', 'The yellow lights are signals. Some synapses are used often, and others carry a signal only rarely.')
+      if (time < HUNT) return L('신호가 드문 곳에 C1q가 붙고 이어 C3 조각이 붙는다고 가정해 봅시다.', 'In this model, C1q and then fragments of C3 mark less active synapses.')
+      if (time < END - 4.4) return L('미세아교세포가 돌기로 C3 조각을 알아보고 시냅스의 일부를 삼킵니다.', 'A microglial branch recognizes C3 fragments and engulfs part of the synapse.')
+      return L('이 모형에서는 신호가 잦은 연결이 남습니다. 신호 횟수는 예로 정했습니다.', 'The more active connections remain in this model. Signal counts are illustrative.')
     },
     alt: ({ L }) =>
       L(
-        '수상돌기에 늘어선 시냅스 가운데 신호가 드문 시냅스에 C1q와 C3 표지가 붙고, 미세아교세포가 돌기를 뻗어 표지가 붙은 시냅스를 삼키는 그림. 신호가 잦은 시냅스는 남는다.',
-        'Synapses line a dendrite. Those with rare signals are marked by C1q and C3, and a microglial cell extends its branches and swallows the marked synapses. Synapses with frequent signals remain.'
+        '이 모형에서는 신호가 드문 시냅스에 C1q와 C3 조각이 붙습니다. 미세아교세포가 돌기를 뻗어 표지가 붙은 부분을 삼킵니다. 신호가 잦은 시냅스는 남습니다.',
+        'This model shows synapses along a dendrite. Those with rare signals are marked by C1q and C3, and a microglial cell extends its branches and engulfs the marked parts of the synapses. Synapses with frequent signals remain.'
       ),
   })
 })()

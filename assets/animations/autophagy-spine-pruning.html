@@ -6,13 +6,13 @@
 <title>마우스에서 자가포식과 스파인의 정리</title>
 </head>
 <body>
-<noscript><img src="autophagy-spine-pruning.png" alt="마우스 3개 집단에서 생후 21일부터 29일 사이에 없어진 스파인을 비교한 그림" style="width:100%"></noscript>
+<noscript><img src="autophagy-spine-pruning.png" alt="마우스 세 무리의 스파인 밀도 변화를 100개로 환산한 모의 그림" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
  * 34장. 자가포식과 스파인의 정리(Tang et al. 2014, 그림 6).
  *
- * 왼쪽은 신경세포의 가지 안이고 오른쪽은 스파인 100개가 있는 가지다. 생후 21일부터 29일 사이에 없어진 스파인은
+ * 왼쪽은 신경세포의 가지 안이고 오른쪽은 스파인 100개가 있는 가지다. 생후 20일 대비 29일의 평균 스파인 밀도 감소율은
  * 대조군 26%, TSC2 변이 마우스 3%였고, 라파마이신을 주면 대조군 수준이 되었다. 스파인 하나하나의 자리와
  * 없어지는 순서, 낡은 부품의 수는 정한 것이다.
  */
@@ -351,7 +351,7 @@
       pen.restore()
       text(pen, x + 12, y, str, alpha, { size: 11.5, weight: 400, align: 'left' })
     }
-    const note = L('마우스 실험이며 사람에게 그대로 적용할 수 없다', 'Mouse experiments; not directly applicable to people')
+    const note = L('처음 밀도를 100으로 놓고 그렸습니다.', 'Model with starting density set to 100')
     const old = (x, y) => part(pen, x, y, 0.3, 1.2, 1)
     const mt = (x, y) => mtor(pen, x, y, 0.85, 1)
     const ra = (x, y) => hexagon(pen, x, y, 4.6, 1)
@@ -376,17 +376,17 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 5) return L('스파인은 신경세포의 가지에 돋은 작은 돌기이고, 이곳에 시냅스가 있다. 막이 낡은 부품을 감싸 주머니로 옮긴다.', 'A spine is a small bump on a neuron’s branch, and synapses sit on it. A membrane wraps worn parts and carries them to a sac.')
-      if (time < SPLIT + 0.6) return L('부품은 분해되어 새 재료로 쓰인다. 세포가 스스로 하는 이 청소가 자가포식이고, 스파인이 정리되는 데 필요하다.', 'The parts are broken down and reused. This self-cleaning is called autophagy, and spines need it to be cleared away.')
-      if (time < RUN[1][0] - 0.8) return L('대조군 마우스에서는 생후 21일부터 29일 사이에 스파인의 26%가 없어진다.', 'In control mice, 26% of spines disappear between day 21 and day 29.')
-      if (time < RUN[2][0] - 0.8) return L('TSC2에 변이가 있으면 세포 성장을 이끄는 신호 단백질인 mTOR의 작용이 강해져 자가포식이 줄어든다. 같은 기간에 없어지는 스파인은 3%다.', 'With a TSC2 variant, the cell-growth signaling protein mTOR becomes overly active and autophagy slows, so only 3% of spines are cleared.')
-      if (time < 30.6) return L('mTOR를 억제하는 라파마이신을 주면 자가포식이 회복된다. 스파인도 대조군과 비슷한 만큼 없어진다.', 'Rapamycin, which inhibits mTOR, restores autophagy. Spines then disappear about as much as in control mice.')
-      return L('SCN2A 마우스에서는 시냅스가 적게 남았고, TSC2 변이 마우스에서는 많이 남는다. 가지치기의 변화는 유전자에 따라 방향이 다르다.', 'Fewer synapses remained in the SCN2A mice, and more remain in mice with a TSC2 variant. The direction of change in pruning depends on the gene.')
+      if (time < 5) return L('신경세포의 가지에 돋은 작은 돌기가 스파인입니다. 왼쪽에서 막이 세포 안의 낡은 부품을 감쌉니다.', 'A spine is a small bump on a neuron’s branch, and synapses sit on it. A membrane wraps worn parts and carries them to a sac.')
+      if (time < SPLIT + 0.6) return L('세포가 자기 안의 부품을 분해해 다시 쓰는 과정을 자가포식이라고 합니다.', 'The cell breaks down and recycles its own components. This process is called autophagy.')
+      if (time < RUN[1][0] - 0.8) return L('생후 20일과 29일을 비교하면 대조군의 평균 스파인 밀도가 26% 줄었습니다. 그림에서는 100개로 시작합니다.', 'From day 20 to day 29, mean spine density fell by 26% in controls. The illustration starts with 100 spines.')
+      if (time < RUN[2][0] - 0.8) return L('TSC2 변이 마우스에서는 mTOR의 작용이 강해져 자가포식이 줄었습니다. 스파인 밀도는 3% 줄었습니다.', 'In these TSC2 mutant mice, increased mTOR activity suppressed autophagy. Spine density fell by 3%.')
+      if (time < 30.6) return L('생후 21일부터 라파마이신으로 mTOR의 작용을 억제하자 스파인 밀도가 대조군과 비슷한 폭으로 줄었습니다.', 'With rapamycin to inhibit mTOR from day 21, spine density fell by about as much as in controls.')
+      return L('각각의 대조군과 비교하면 SCN2A 실험에서는 스파인이 더 성기고 TSC2 실험에서는 더 촘촘했습니다.', 'Compared with their respective controls, spine density was lower in the SCN2A study and higher in the TSC2 study.')
     },
     alt: ({ L }) =>
       L(
-        '마우스 3개 집단에서 생후 21일부터 29일 사이에 없어진 스파인을 비교한 그림. 대조군에서는 100개 중 26개가 없어지고 TSC2 변이 마우스에서는 낡은 부품이 쌓이며 3개만 없어진다. 라파마이신을 주면 대조군과 비슷하게 없어진다.',
-        'Spines lost between day 21 and day 29 in three groups of mice. In control mice 26 of 100 disappear. With a TSC2 variant, worn parts pile up and only 3 disappear. With rapamycin the loss is similar to control.'
+        '마우스 세 무리의 평균 스파인 밀도 변화를 100개로 환산했습니다. 대조군에서는 26개, TSC2 변이 마우스에서는 3개가 줄어듭니다. 라파마이신을 주면 대조군과 비슷하게 줄어듭니다.',
+        'Illustration of spine density changes in three groups of mice, starting at 100. In control mice 26 of 100 disappear. With a TSC2 variant, worn parts pile up and only 3 disappear. With rapamycin the loss is similar to control.'
       ),
   })
 })()
