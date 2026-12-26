@@ -294,13 +294,13 @@
   }
 
   function caption(time, { L }) {
-    if (time < FIND[0][0] - 0.2) return L('낭포성 섬유증 진단을 받은 12명이 모여 있다고 해 보자. 아래에는 1번부터 22번까지의 염색체가 펼쳐져 있다.', 'Imagine twelve people diagnosed with cystic fibrosis, with chromosomes 1 through 22 laid out below.')
-    if (time < COME[1] - 0.2) return L('한 사람씩 변이가 있는 자리를 찾는다. 12명 모두 7번 염색체의 CFTR 유전자다.', 'The variant is located for each person in turn. For all twelve it lies in one gene, CFTR on chromosome 7.')
-    if (time < FIND[1][0] - 0.2) return L('이번에는 효과가 큰 희귀 변이가 확인된 자폐스펙트럼장애 진단자 12명을 떠올려 보자.', 'Now imagine twelve people with an autism diagnosis, each carrying a known rare variant of large effect.')
-    if (time < FILL[0] - 0.2) return L('진단은 같지만 변이의 자리는 저마다 다르다. 16p11.2는 여러 유전자가 함께 빠진 구간이다.', 'The diagnosis is the same, but the variants lie in different places. 16p11.2 is a region where several genes are missing together.')
-    if (time < PILL[0] - 0.2) return L('지금까지 확인된 자폐 위험 유전자 185개를 모두 표시하면 염색체 곳곳에 퍼져 있다. 전체 수는 약 1,000개로 추정된다.', 'All 185 autism genes identified so far are spread across the chromosomes. The total is estimated at about 1,000.')
-    if (time < PILL[1] - 0.2) return L('CFTR의 기능을 돕는 약은 12명에게 공통된 유전자를 겨냥한다. 변이의 종류에 따라 듣지 않는 사람도 있다.', 'A drug that supports CFTR targets the gene all twelve have in common. It does not work for every type of CFTR variant.')
-    return L('자폐에서는 유전자 하나를 겨냥한 약이 나와도 12명 가운데 1명에게만 해당한다. 사람은 설명을 위한 예시다.', 'In autism, a drug for one gene, if it existed, would apply to only one of these twelve. The twelve people are an illustration.')
+    if (time < FIND[0][0] - 0.2) return L('낭포성 섬유증 진단을 받은 12명의 염색체를 펼쳐 봅시다.', 'Imagine twelve people diagnosed with cystic fibrosis, with chromosomes 1 through 22 laid out below.')
+    if (time < COME[1] - 0.2) return L('변이가 있는 자리까지 선을 그으면 12명 모두 7번 염색체의 CFTR에 닿습니다.', 'The variant is located for each person in turn. For all twelve it lies in one gene, CFTR on chromosome 7.')
+    if (time < FIND[1][0] - 0.2) return L('자폐 진단을 받은 12명에게서 효과가 큰 희귀 변이를 찾았다고 합시다.', 'Now imagine twelve people with an autism diagnosis, each carrying a known rare variant of large effect.')
+    if (time < FILL[0] - 0.2) return L('변이가 있는 자리가 저마다 다릅니다. 16p11.2에서는 유전자 여럿이 함께 빠졌습니다.', 'The diagnosis is the same, but the variants lie in different places. 16p11.2 is a region where several genes are missing together.')
+    if (time < PILL[0] - 0.2) return L('초록색 줄은 2022년 연구에서 찾은 유전자 185개의 위치입니다. 약 1,000개는 전체 추정치입니다.', 'Green marks show 185 genes identified in a 2022 study. An earlier study estimated about 1,000 in all.')
+    if (time < PILL[1] - 0.2) return L('12명 모두 CFTR에 변이가 있습니다. 어떤 변이냐에 따라 같은 약이 듣지 않을 수도 있습니다.', 'All twelve have variants in CFTR. Whether the same drug helps depends on the variant.')
+    return L('SYNGAP1을 겨냥한 약은 가정해 본 것입니다. 이 유전자에 변이가 있는 사람은 1명입니다.', 'The drug for SYNGAP1 is hypothetical. One person in this example has a variant in that gene.')
   }
 
   conceptAnimation({
