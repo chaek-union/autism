@@ -22,9 +22,9 @@
 
 그런데 조절 단백질은 아무 데나 붙지 않습니다. 저마다 알아보는 글자의 배열이 있어서, 이를테면 어떤 단백질은 TGACGTCA라고 적힌 곳을 찾아 붙습니다. 여덟 글자 가운데 하나가 바뀌면 단백질이 전보다 헐겁게 붙거나 아예 붙지 못할 수 있습니다. 이런 변이는 엑손에서 글자가 바뀐 변이와 무엇이 다를까요?
 
-<iframe src="../assets/animations/promoter-schedule.html?v=4" title="엑손의 변이와 프로모터의 변이가 단백질에 미치는 영향을 견주는 애니메이션" loading="lazy" style="display:block;width:100%;height:544px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/promoter-schedule.html?v=4" title="엑손의 변이와 프로모터의 변이가 단백질에 미치는 영향을 비교하는 애니메이션" loading="lazy" style="display:block;width:100%;height:544px;margin:1.5em 0 1em;border:0">
 
-![변이가 없을 때, 엑손에 변이가 있을 때, 프로모터에 변이가 있을 때 만들어진 단백질을 시간에 따라 견준 그림](../assets/animations/promoter-schedule.png)
+![변이가 없을 때, 엑손에 변이가 있을 때, 프로모터에 변이가 있을 때 만들어진 단백질을 시간에 따라 비교한 그림](../assets/animations/promoter-schedule.png)
 
 </iframe>
 

@@ -96,9 +96,9 @@ CHD8 유전자의 한 카피가 멈춘 채 태어난 아이가 있습니다. 부
 
 그렇다면 할 일은 사람을 더 모으는 것이었습니다. 조현병 연구에서는 이미 답이 나와 있었습니다. 8장에서 본 것처럼 2014년에 조현병 진단을 받은 약 3만 7천 명과 그렇지 않은 약 11만 3천 명을 비교하자 108곳이 한꺼번에 나왔습니다([Schizophrenia Working Group of the Psychiatric Genomics Consortium 2014](https://doi.org/10.1038/nature13595)). 자폐에서는 덴마크의 오래된 혈액이 길을 열었습니다. 덴마크는 갓 태어난 아기의 건강을 검사하려고 뽑은 피를 종이에 묻혀 말린 채로 보관해 왔습니다. 연구진은 전국의 등록부에서 자폐 진단을 받은 사람과 받지 않은 사람을 찾고, 그들이 아기였을 때 남긴 말린 피에서 DNA를 꺼냈습니다. 여기에 다른 나라에서 모은 가족을 합치자 자폐 진단을 받은 사람이 18,381명, 비교군이 27,969명이 되었습니다([Grove et al. 2019](https://doi.org/10.1038/s41588-019-0344-8)).
 
-<iframe src="../assets/animations/gwas-sample-size.html?v=4" title="두 집단의 DNA 글자를 자리마다 견주고 사람이 늘어나면서 실제로 차이가 있는 다섯 자리가 기준선을 넘는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/gwas-sample-size.html?v=4" title="두 집단의 DNA 글자를 자리마다 비교하고 사람이 늘어나면서 실제로 차이가 있는 다섯 자리가 기준선을 넘는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
 
-![두 집단의 DNA 글자를 자리마다 견주고 사람이 늘어나면서 실제로 차이가 있는 다섯 자리가 기준선을 넘는 과정](../assets/animations/gwas-sample-size.png)
+![두 집단의 DNA 글자를 자리마다 비교하고 사람이 늘어나면서 실제로 차이가 있는 다섯 자리가 기준선을 넘는 과정](../assets/animations/gwas-sample-size.png)
 
 </iframe>
 

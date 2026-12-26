@@ -6,7 +6,7 @@
 <title>부모와 자녀를 비교해 신생 구조 변이를 찾는 과정</title>
 </head>
 <body>
-<noscript><img src="de-novo-cnv.png" alt="아버지, 어머니, 자녀의 칩 신호를 염색체 위치 순서로 견준 그림" style="width:100%"></noscript>
+<noscript><img src="de-novo-cnv.png" alt="아버지, 어머니, 자녀의 칩 신호를 염색체 위치 순서로 비교한 그림" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -382,8 +382,8 @@
       if (time < SORT[0]) return L('자녀의 DNA가 적게 붙은 점은 파란 쪽으로, 많이 붙은 점은 붉은 쪽으로 기웁니다.', 'Spots that caught less of the child’s DNA turn bluer, and spots that caught more turn redder.')
       if (time < PARENTS[0] - 0.4) return L('점을 염색체의 위치 순서로 늘어놓습니다. 각 구간의 카피는 보통 2개인데 3개인 구간(중복)과 1개인 구간(결실)이 보입니다.', 'The spots are lined up in chromosome order. Each region usually has two copies, yet one region has three (duplication) and another has one (deletion).')
       if (time < CHECK[0][0]) return L('아버지와 어머니의 DNA도 같은 방법으로 읽습니다.', 'The father’s and mother’s DNA are read in the same way.')
-      if (time < CHECK[1][0]) return L('자녀의 중복을 부모와 견줍니다. 아버지의 같은 자리에도 중복이 있으므로 물려받은 변이입니다.', 'The child’s duplication is compared with the parents. The father has it at the same place, so it was inherited.')
-      if (time < CHECK[1][1] + 0.4) return L('자녀의 결실을 부모와 견줍니다. 부모 양쪽 모두 카피가 2개이므로 자녀에게서 새로 생긴 변이입니다.', 'The child’s deletion is compared with the parents. Both parents have two copies there, so it arose new in the child.')
+      if (time < CHECK[1][0]) return L('자녀의 중복을 부모와 비교합니다. 아버지의 같은 자리에도 중복이 있으므로 물려받은 변이입니다.', 'The child’s duplication is compared with the parents. The father has it at the same place, so it was inherited.')
+      if (time < CHECK[1][1] + 0.4) return L('자녀의 결실을 부모와 비교합니다. 부모 양쪽 모두 카피가 2개이므로 자녀에게서 새로 생긴 변이입니다.', 'The child’s deletion is compared with the parents. Both parents have two copies there, so it arose new in the child.')
       return L('부모에게는 없고 자녀에게서 새로 확인된 결실과 중복이 신생 구조 변이입니다. 신생 변이는 누구의 자녀에게나 우연히 생깁니다.', 'A deletion or duplication found in the child but in neither parent is a de novo structural variant. De novo variants arise by chance in anyone’s children.')
     },
     alt: ({ L }) => L('아버지, 어머니, 자녀의 염색체 구간별 카피 수를 위치 순서로 늘어놓은 그림. 자녀의 중복은 아버지에게도 있어 유전된 변이이고, 자녀의 결실은 부모 모두에게 없어 신생 변이입니다.', 'Copy numbers along a chromosome for a father, mother and child. The child’s duplication is also in the father, so it is inherited. The deletion is in neither parent, so it is de novo.'),

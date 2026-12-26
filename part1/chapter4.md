@@ -46,7 +46,7 @@
 
 그래서 이 방법을 쓰려면 되도록 많은 사람에게 되도록 여러 가지를 물어야 합니다. 미국의 SPARK에는 자폐 진단을 받은 사람과 그 가족이 많이 참여하고 있어서 그런 자료가 쌓여 있었습니다. 한 연구진이 이 자료로 묶음을 찾아 나섰습니다([Litman et al. 2025](https://doi.org/10.1038/s41588-025-02224-z)). 자폐 진단을 받은 4~18세 아이 5,392명의 기록에서 특성 239개를 추렸습니다. 기록은 대부분 보호자가 답한 설문입니다. 아이가 사람들과 어떻게 어울리는지, 어떤 행동을 되풀이하는지, 걱정이 많은지, 한 가지 일에 오래 집중하는지를 물었습니다. 처음 걸은 나이와 처음 단어를 말한 나이도 들어 있습니다. 앞의 네 아이가 세 칸짜리 답을 가졌다면 여기서는 한 사람이 239칸짜리 답을 가진 셈입니다.
 
-<iframe src="../assets/animations/answers-to-subtypes.html?v=3" title="설문 응답이 네 아형으로 묶이는 과정" loading="lazy" style="display:block;width:100%;height:550px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/answers-to-subtypes.html?v=4" title="설문 응답이 네 아형으로 묶이는 과정" loading="lazy" style="display:block;width:100%;height:550px;margin:1.5em 0 1em;border:0">
 
 ![특성 응답이 비슷한 사람끼리 네 묶음으로 모인 두 코호트](../assets/animations/answers-to-subtypes.png)
 

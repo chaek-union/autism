@@ -60,9 +60,9 @@
 
 형제자매도 함께 세면 한 번 더 확인할 수 있습니다. 어떤 변이가 절반보다 자주 전해진 것처럼 보일 때, 이유가 자폐가 아니라 유전체를 읽는 과정의 실수일 수도 있습니다. 그렇다면 진단을 받지 않은 형제자매에게서도 똑같이 절반을 넘어야 합니다. 진단을 받은 아이에게서만 절반을 넘고 형제자매에게서는 넘지 않는다면 자폐와 관련이 있다는 근거가 더 단단해집니다. 100집의 두 아이를 나란히 놓고 하나씩 세면 아래와 같습니다.
 
-<iframe src="../assets/animations/transmission-count.html?v=4" title="부모의 희귀변이가 자녀에게 전달된 횟수를 세어 절반과 견주는 과정" loading="lazy" style="display:block;width:100%;height:534px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/transmission-count.html?v=4" title="부모의 희귀변이가 자녀에게 전달된 횟수를 세어 절반과 비교하는 과정" loading="lazy" style="display:block;width:100%;height:534px;margin:1.5em 0 1em;border:0">
 
-![부모의 희귀변이가 자녀에게 전달된 횟수를 세어 절반과 견주는 과정](../assets/animations/transmission-count.png)
+![부모의 희귀변이가 자녀에게 전달된 횟수를 세어 절반과 비교하는 과정](../assets/animations/transmission-count.png)
 
 </iframe>
 
