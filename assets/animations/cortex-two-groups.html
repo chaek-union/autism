@@ -354,16 +354,16 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < READ[0] - 0.2) return L('세상을 떠난 뒤 기증된 뇌의 전두엽 피질을 들여다보자. 처음에는 어느 핵이 어떤 세포의 것인지 알 수 없다.', 'Let us look at donated frontal cortex tissue. At first, we cannot tell which cell type each nucleus belongs to.')
-      if (time < GLIA - 0.3) return L('핵을 하나씩 읽으면 세포 유형이 드러난다. 2개 집단에서 유형마다 세포의 수가 비슷하다.', 'Reading the nuclei one by one reveals the cell types. Each type has a similar number of cells in the two groups.')
-      if (time < NEURON - 0.4) return L('뇌를 돕는 교세포를 모아 보면, 자폐 진단군에서 활성화된 미세아교세포의 비율이 높고 반응성 성상세포도 늘어나는 경향이 있다.', 'Looking at glial support cells, activated microglia make up a larger share in the autism group, and reactive astrocytes also tend to increase.')
-      if (time < GENE[1] + 1.4) return L('뉴런 가운데는 피질 2/3층에서 신호를 내보내는 투사 뉴런의 변화가 가장 컸다. 시냅스 유전자 RNA는 적고 스트레스 반응 유전자 RNA는 많다.', 'Among neurons, projection neurons in layers 2 and 3 that relay signals outward changed most, showing less synapse-gene RNA and more stress-response RNA.')
-      return L('세포의 수는 비슷하고 세포 안의 발현과 상태가 달랐다. 이 차이가 자폐의 원인인지 결과인지는 이 자료만으로 알 수 없다.', 'Cell numbers were similar, while gene activity and cell states differed. These data alone cannot show whether the differences are a cause or a result of autism.')
+      if (time < READ[0] - 0.2) return L('기증받은 전두엽 피질에서 핵을 살펴봅시다.', 'Let us look at donated frontal cortex tissue. At first, we cannot tell which cell type each nucleus belongs to.')
+      if (time < GLIA - 0.3) return L('핵의 RNA를 읽어 세포를 나눕니다. 대부분의 세포 유형은 두 집단에서 차지하는 비율이 비슷합니다.', 'Nuclear RNA helps identify cell types. Most types accounted for similar proportions in both groups.')
+      if (time < NEURON - 0.4) return L('자폐 진단군에서 활성화된 미세아교세포의 비율이 조금 더 높았습니다. 반응성 성상세포에서는 이런 경향만 보였습니다.', 'Activated microglia made up a slightly larger share in the autism group. The authors described a similar trend for reactive astrocytes.')
+      if (time < GENE[1] + 1.4) return L('어느 뉴런에서 두 집단 사이에 발현량이 다른 유전자가 가장 많았을까요? 2/3층 투사 뉴런입니다.', 'Among neurons, layer 2/3 projection neurons had the most genes with differences in expression.')
+      return L('자폐 진단군에서 시냅스 관련 RNA는 적고 스트레스 반응 관련 RNA는 많았습니다. 이 차이가 자폐의 원인인지는 알 수 없습니다.', 'These neurons showed less synapse-related RNA and more stress-response RNA in the autism group. These data cannot establish cause and effect.')
     },
     alt: ({ L }) =>
       L(
-        '대조군과 자폐 진단군의 전두엽 피질 단면. 세포 유형마다 수는 같다. 자폐 진단군에서 활성화된 미세아교세포와 반응성 성상세포가 조금 많고, 2/3층 투사 뉴런에서 시냅스 유전자의 RNA가 적고 스트레스 반응 유전자의 RNA가 많다.',
-        'Sections of frontal cortex from a control group and an autism group with the same number of each cell type. The autism group has slightly more activated microglia and reactive astrocytes, and its layer 2/3 projection neurons have less RNA from synapse genes and more from stress response genes.'
+        '두 집단을 세포 수가 같은 모형으로 비교합니다. 자폐 진단군 쪽에서 활성화된 미세아교세포와 반응성 성상세포가 하나씩 더 보입니다. 2/3층 투사 뉴런에는 시냅스 관련 RNA가 적고 스트레스 반응 관련 RNA가 많습니다.',
+        'In this model, each group has the same cell counts. The autism group has one more activated microglial cell and one more reactive astrocyte. Its layer 2/3 projection neuron shows less synapse-related RNA and more stress-response RNA.'
       ),
   })
 })()

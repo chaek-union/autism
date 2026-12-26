@@ -573,17 +573,17 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < FREE - 0.2) return L('뇌 조직에는 여러 종류의 세포가 섞여 있다. 이번에는 조직을 갈아 섞지 않고 세포핵만 하나씩 떼어 내어 보자.', 'Brain tissue holds many cell types mixed together. Instead of grinding them up, let us isolate each cell nucleus one by one.')
-      if (time < TAG - 1.4) return L('핵 하나와 구슬 하나가 물방울 하나에 들어간다. 구슬마다 4글자의 꼬리표가 다르다.', 'One nucleus and one bead enter each drop. Every bead carries a different four-letter tag.')
-      if (time < POOL - 0.2) return L('물방울 안에서 핵의 RNA가 나와 구슬의 꼬리표를 단다. 같은 핵에서 나온 RNA는 꼬리표가 같다.', 'Inside the drop, RNA leaves the nucleus and picks up the bead’s tag. RNA from the same nucleus has the same tag.')
-      if (time < READ[0] - 0.2) return L('이제 모두 섞어도 된다. 어느 핵에서 왔는지가 꼬리표에 남아 있다.', 'Now everything can be mixed. The tag still shows which nucleus each RNA came from.')
-      if (time < SORT - 0.2) return L('RNA를 하나씩 읽어 꼬리표가 같은 것끼리 한 줄에 놓는다. 한 줄이 핵 하나다.', 'Each RNA is read and placed in the row for its tag. One row is one nucleus.')
-      return L('많이 나온 유전자가 비슷한 핵끼리 모으면 세포 유형이 드러난다. 핵만 보아서는 구별되지 않던 세포를 RNA로 가려냈다.', 'Grouping nuclei with similar genes reveals the cell types. The nuclei looked alike, and their RNA told them apart.')
+      if (time < FREE - 0.2) return L('뇌 조직에서 세포핵을 떼어 내 봅시다.', 'Let us isolate nuclei from the different cells in brain tissue.')
+      if (time < TAG - 1.4) return L('물방울마다 핵 하나와 구슬 하나가 들어갑니다. 구슬마다 꼬리표가 다릅니다.', 'Each drop holds a nucleus and a bead. We show just four letters per tag.')
+      if (time < POOL - 0.2) return L('RNA를 DNA로 베낄 때 같은 핵에서 나온 가닥에는 같은 꼬리표가 붙습니다.', 'As RNA is copied into DNA, copies from the same nucleus get the same tag.')
+      if (time < READ[0] - 0.2) return L('이제 섞어도 어느 핵에서 나왔는지 알 수 있습니다.', 'Even after mixing, the tags tell us which nucleus each copy came from.')
+      if (time < SORT - 0.2) return L('꼬리표가 같은 가닥끼리 한 줄에 놓습니다. 한 줄이 핵 하나의 기록입니다.', 'We group the copies by tag. Each row represents one nucleus.')
+      return L('어떤 유전자의 RNA가 많이 나왔을까요? 그 조합이 비슷한 핵끼리 모으면 세포의 종류를 알 수 있습니다.', 'Nuclei with similar patterns of gene expression group together, revealing cell types.')
     },
     alt: ({ L }) =>
       L(
-        '핵 8개가 저마다 꼬리표가 다른 구슬과 함께 물방울에 들어간다. RNA에 꼬리표를 붙여 모두 섞은 뒤 꼬리표대로 나누어 유전자마다 세면 흥분성 뉴런, 억제성 뉴런, 성상세포, 미세아교세포로 묶인다.',
-        'Eight nuclei each enter a drop with a bead that carries its own tag. After the tagged RNA is mixed, sorting by tag and counting by gene groups the nuclei into excitatory neurons, inhibitory neurons, astrocytes and microglia.'
+        '핵 여덟 개가 저마다 다른 구슬과 함께 물방울에 들어갑니다. RNA를 베낀 DNA에 붙은 꼬리표로 핵을 구별합니다. 유전자별 RNA의 양을 비교해 흥분성 뉴런, 억제성 뉴런, 성상세포, 미세아교세포로 나눕니다.',
+        'Eight nuclei enter separate drops with tagged beads. Tags on DNA copies of RNA identify the nuclei. RNA counts by gene distinguish excitatory neurons, inhibitory neurons, astrocytes and microglia.'
       ),
   })
 })()

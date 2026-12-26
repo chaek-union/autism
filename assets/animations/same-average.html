@@ -380,16 +380,16 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < FALL[0] - 0.2) return L('여러 종류의 세포가 섞인 뇌 조직 2개가 있다고 해 보자. 2개 조직에서 한 유전자의 RNA가 얼마나 나오는지 재어 보려고 한다.', 'Imagine two pieces of brain tissue, each holding a mix of cell types, where we want to measure how much RNA one gene makes.')
-      if (time < COUNT[0] - 0.3) return L('조직을 갈면 세포가 부서지고 그 안의 RNA가 한데 섞인다.', 'Grinding the tissue breaks the cells open, and their RNA mixes together.')
-      if (time < COUNT[1] + 0.4) return L('섞인 RNA를 모두 센다. 2개 조직에서 같은 수가 나온다.', 'All the mixed RNA is counted. The two tissues give the same number.')
-      if (time < BACK - 0.2) return L('평균도 같다. 그런데 이 RNA가 어느 세포에서 나왔는지는 알 수 없다.', 'The mean is the same too. But there is no way to tell which cells the RNA came from.')
-      if (time < READ[1] + 0.3) return L('이번에는 똑같은 조직을 갈지 않고 세포를 하나씩 따로 읽어 보자.', 'Now let us read those exact same tissues one cell at a time, without grinding them together.')
-      return L('평균이 같은 2개 조직이 서로 달랐다. 조직 1은 모든 세포에 3가닥씩, 조직 2는 미세아교세포에 8가닥, 다른 세포에 2가닥씩 있었다.', 'The two tissues had the same mean but were different. Tissue 1 had 3 RNAs in every cell. Tissue 2 had 8 in each microglial cell and 2 in every other cell.')
+      if (time < FALL[0] - 0.2) return L('두 조직에서 한 유전자의 RNA를 세어 봅시다.', 'Imagine two pieces of brain tissue, each holding a mix of cell types, where we want to measure how much RNA one gene makes.')
+      if (time < COUNT[0] - 0.3) return L('조직을 갈면 세포 안에 있던 RNA가 한데 섞입니다.', 'Grinding the tissue breaks the cells open, and their RNA mixes together.')
+      if (time < COUNT[1] + 0.4) return L('두 조직에서 모두 36가닥이 나옵니다.', 'All the mixed RNA is counted. The two tissues give the same number.')
+      if (time < BACK - 0.2) return L('평균은 3가닥입니다. 어느 세포에 3가닥이 있었을까요?', 'The mean is the same too. But there is no way to tell which cells the RNA came from.')
+      if (time < READ[1] + 0.3) return L('조직을 갈기 전으로 돌아가 세포마다 따로 세어 봅시다.', 'Now let us read those exact same tissues one cell at a time, without grinding them together.')
+      return L('조직 1에서는 모든 세포에 3가닥씩 있습니다. 조직 2에서는 미세아교세포에 8가닥씩, 나머지에 2가닥씩 있습니다.', 'The two tissues had the same mean but were different. Tissue 1 had 3 RNAs in every cell. Tissue 2 had 8 in each microglial cell and 2 in every other cell.')
     },
     alt: ({ L }) =>
       L(
-        '세포 12개로 된 조직 2개를 갈면 RNA가 똑같이 36가닥 나와 평균이 3가닥으로 같다. 세포를 하나씩 읽으면 조직 1은 모든 세포에 3가닥씩, 조직 2는 미세아교세포에 8가닥, 다른 세포에 2가닥씩 있다.',
+        '세포 12개가 든 두 조직에서 각각 RNA가 36가닥 나옵니다. 평균은 3가닥입니다. 조직 1에서는 모든 세포에 3가닥씩 있고 조직 2에서는 미세아교세포에 8가닥씩, 나머지에 2가닥씩 있습니다.',
         'Two tissues of 12 cells each give 36 RNAs when ground up, a mean of 3 per cell. Read one cell at a time, tissue 1 has 3 in every cell, while tissue 2 has 8 in each microglial cell and 2 in the others.'
       ),
   })
