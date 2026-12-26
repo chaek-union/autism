@@ -359,12 +359,12 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 3.6) return L('세포 2개의 막을 옆에서 들여다보며 똑같은 성장 신호가 들어온다고 해 보자. 위쪽이 세포 밖, 아래쪽이 세포 안이다.', 'Picture a side view of two cell membranes receiving the exact same growth signals, with the outside above and the inside below.')
-      if (time < ENTER) return L('성장 신호가 수용체에 닿을 때마다 막의 안쪽에 인산이 1개 붙는다. 인산은 세포에 자라라고 알리는 표시다.', 'Each time a signal reaches a receptor, a phosphate is added to the inner side of the membrane. It is a mark that tells the cell to grow.')
-      if (time < RELAY - 0.6) return L('PTEN은 막을 따라다니며 이 인산을 떼어 낸다. 유전자 카피 1개만 일하면 PTEN이 절반(50%)이어서 인산이 더 많이 남는다.', 'PTEN moves along the membrane and removes the phosphates. With one working gene copy there is half (50%) as much PTEN, so more phosphates remain.')
-      if (time < COLONY - 0.6) return L('인산이 붙은 자리에서 신호가 mTOR로 간다. mTOR는 세포가 단백질을 만들고 자라게 하는 단백질이다. PTEN이 적은 쪽에서 신호가 더 자주 닿는다.', 'From each phosphate, a signal goes to mTOR, the protein that makes a cell build protein and grow. It arrives more often in the cell with less PTEN.')
-      if (time < 28.5) return L('mTOR의 신호가 크면 세포가 더 빨리 자라고 더 자주 나뉜다.', 'With a stronger mTOR signal, cells grow faster and divide more often.')
-      return L('같은 시간이 지나면 PTEN이 절반인 쪽에 세포가 더 많다. PTEN은 성장 신호를 낮추는 브레이크이고 그 양이 성장의 빠르기를 정한다.', 'After the same time, there are more cells where PTEN is halved. PTEN is a brake on the growth signal, and its amount sets the pace of growth.')
+      if (time < 3.6) return L('두 세포에 같은 성장 신호가 온다고 합시다. 막 위쪽은 세포 밖이고 아래쪽은 세포 안입니다.', 'Picture a side view of two cell membranes receiving the exact same growth signals, with the outside above and the inside below.')
+      if (time < ENTER) return L('신호를 받으면 세포막 안쪽의 지질에 인산기가 붙습니다. 노란색으로 표시한 자리입니다.', 'In response to the signal, a phosphate group is added to a lipid on the inner side of the membrane, shown in yellow.')
+      if (time < RELAY - 0.6) return L('초록색 PTEN이 인산기를 떼어 냅니다. PTEN의 양이 절반(50%)인 쪽에 인산기가 더 많이 남습니다.', 'Green PTEN removes these phosphate groups. In this model, more remain where there is half as much PTEN (50%).')
+      if (time < COLONY - 0.6) return L('인산기가 남은 자리에서 여러 단계를 거쳐 mTOR에 신호가 전해집니다.', 'Signals from these sites reach mTOR through several intermediate steps.')
+      if (time < 28.5) return L('이 모형에서는 mTOR의 작용이 커지면 세포가 더 자주 나뉩니다.', 'In this model, cells divide more often when mTOR is more active.')
+      return L('같은 시간이 지나도 PTEN이 절반인 쪽에 세포가 더 많습니다. 세포 수는 설명을 위해 정했습니다.', 'After the same time, the side with half as much PTEN has more cells. The cell counts are illustrative.')
     },
     alt: ({ L }) =>
       L(

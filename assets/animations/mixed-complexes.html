@@ -217,13 +217,13 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 4.8) return L('어떤 단백질은 같은 것 4개가 모여 복합체를 이루어야 일한다. 4개가 다 모이면 일을 시작한다.', 'Some proteins work only when four of the same kind join into one complex. Once all four are in place, it starts to work.')
-      if (time < 8) return L('유전자 카피 2개가 모두 정상 단백질을 만들 때 이 세포에서 복합체 16개가 일한다고 해 보자.', 'Suppose this cell has 16 working complexes when both gene copies make the usual protein.')
-      if (time < 13) return L('카피 1개가 멈추면 단백질이 절반(50%)이 되고 일하는 복합체도 절반인 8개가 된다. 반수 불충분이다.', 'If one gene copy stops, protein drops to half (50%) and working complexes drop to 8. This is haploinsufficiency.')
-      if (time < 17.6) return L('이번에는 카피 2가 멈추지 않고 모양이 다른 변이 단백질을 만든다고 가정해 보자. 이 변이 단백질도 복합체에 끼어든다.', 'Now suppose copy 2 does not stop, but makes a differently shaped variant protein that still joins the complexes.')
-      if (time < COUNT[0] - 0.4) return L('복합체는 전처럼 16개가 만들어진다. 그런데 변이 단백질이 하나라도 끼면 그 복합체는 일하지 못한다고 하자.', 'As before, 16 complexes form. Suppose a complex cannot work if even one variant protein is in it.')
-      if (time < COUNT[1] + 0.2) return L('4자리가 모두 변이 없는 단백질인 복합체를 찾아 센다.', 'Count the complexes in which all four places hold protein without the variant.')
-      return L('16개 가운데 1개만 일한다. 변이 단백질이 정상 단백질의 일까지 막아 기능이 더 크게 줄어드는 이런 방식을 우성 음성이라고 한다.', 'Only one of the 16 works. Because the variant protein blocks the normal ones too, more function is lost than when one copy stops, an effect called dominant negative.')
+      if (time < 4.8) return L('초록색 단백질 4개가 모여야 일을 할 수 있다고 합시다. 이 한 묶음이 복합체입니다.', 'Some proteins work only when four of the same kind join into one complex. Once all four are in place, it starts to work.')
+      if (time < 8) return L('두 카피에서 같은 단백질을 만들 때 복합체 16개가 일한다고 합시다.', 'Suppose this cell has 16 working complexes when both gene copies make the usual protein.')
+      if (time < 13) return L('한 카피가 멈추면 단백질은 절반(50%)으로 줄어듭니다. 복합체 8개로는 부족하다고 합시다.', 'If one copy stops, protein falls to half (50%). Suppose the 8 working complexes are insufficient. This is haploinsufficiency.')
+      if (time < 17.6) return L('이번에는 두 번째 카피에서 주황색 단백질을 만든다고 합시다. 이 단백질도 복합체에 들어갑니다.', 'Now suppose copy 2 does not stop, but makes a differently shaped variant protein that still joins the complexes.')
+      if (time < COUNT[0] - 0.4) return L('복합체는 16개입니다. 주황색이 하나라도 섞이면 그 복합체는 일을 못 한다고 합시다.', 'As before, 16 complexes form. Suppose a complex cannot work if even one variant protein is in it.')
+      if (time < COUNT[1] + 0.2) return L('네 자리가 모두 초록색인 복합체가 몇 개인지 세어 봅시다.', 'Count the complexes in which all four places hold protein without the variant.')
+      return L('여기서는 16개 중 1개만 일합니다. 변이 단백질이 다른 단백질의 일까지 막는 우성 음성 효과입니다.', 'In this example, 1 of 16 complexes works. The variant protein also blocks the usual protein. This is a dominant-negative effect.')
     },
     alt: ({ L }) =>
       L(
