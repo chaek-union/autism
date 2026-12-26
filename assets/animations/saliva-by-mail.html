@@ -13,7 +13,7 @@
  * 7장 SPARK의 모집.
  *
  * 왼쪽은 여러 지역의 집과 기관, 오른쪽 둥근 창은 지금 일이 일어나는 곳을 크게 본 모습이다.
- * 앞부분은 SSC다. 가족이 12개 대학 의료 기관으로 찾아가므로 가까운 집만 참여한다. 뒷부분은 SPARK다.
+ * 앞부분은 SSC다. 가족이 13개 대학 의료 기관으로 찾아가므로 가까운 집만 참여한다. 뒷부분은 SPARK다.
  * 집에서 가입하고 우편으로 받은 용기에 침을 담아 보낸다. 창은 용기에서 구강 세포, 핵, DNA로 들어간다.
  * 집과 기관의 자리는 실제 지도가 아니다.
  */
@@ -70,7 +70,7 @@
       }
       return out
     }
-    const hospitals = spread(12, 5)
+    const hospitals = spread(13, 5)
     const near = narrow ? 31 : 41
     const homes = spread(narrow ? 46 : 62, 0).map((p, i) => {
       let h = hospitals[0]
@@ -239,7 +239,7 @@
     pen.scale(0.72, 0.72)
     hospital(pen, [0, 0], mix(1, 0.45, legend))
     pen.restore()
-    text(pen, map.x + (view.lang === 'ko' ? 149 : 205), y, view.L('대학 의료 기관 12곳', '12 university clinics'), mix(0.9, 0.55, legend), { size: 11.5, align: 'left' })
+    text(pen, map.x + (view.lang === 'ko' ? 149 : 205), y, view.L('대학 의료 기관 13곳', '13 university clinics'), mix(0.9, 0.55, legend), { size: 11.5, align: 'left' })
   }
 
   /* ---- 오른쪽: 크게 본 모습. 원점이 창의 가운데, 반지름은 150 ---- */
@@ -549,7 +549,7 @@
       drawLens(pen, time, view)
     },
     caption(time, { L }) {
-      if (time < SWITCH) return L('SSC에서는 가족이 12개 대학 의료 기관을 찾아가 직접 평가를 받았다. 기관에서 먼 곳에 사는 가족은 참여하기 어려웠다.', 'For the SSC, families travelled to one of 12 university clinics to be assessed in person. Families living far away could rarely take part.')
+      if (time < SWITCH) return L('SSC에서는 가족이 13개 대학 의료 기관을 찾아가 직접 평가를 받았다. 기관에서 먼 곳에 사는 가족은 참여하기 어려웠다.', 'For the SSC, families travelled to one of 13 university clinics to be assessed in person. Families living far away could rarely take part.')
       if (time < SPIT - 1.4) return L('SPARK에서는 가족이 기관을 찾아가지 않아도 된다. 집에서 온라인으로 가입하고 설문에 답한다.', 'With SPARK, families do not have to travel. They sign up online and answer a questionnaire at home.')
       if (time < TUBE) return L('침을 담는 용기가 우편으로 오고 가족은 침을 담아 다시 우편으로 보낸다. 사는 곳이 멀어도 참여할 수 있다.', 'A saliva tube arrives by mail, and the family mails it back. Distance no longer keeps a family out.')
       if (time < DNA) return L('침에는 입안에서 떨어져 나온 구강 세포가 섞여 있다. 세포마다 핵 안에 DNA가 들어 있다.', 'Saliva carries cells shed from the inside of the mouth. Each cell holds DNA in its nucleus.')
