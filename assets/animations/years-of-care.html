@@ -6,7 +6,7 @@
 <title>부모와 자녀가 함께 나이 드는 동안 돌봄의 일을 나누어 두는 과정</title>
 </head>
 <body>
-<noscript><img src="years-of-care.png" alt="부모가 혼자 하던 5가지 일이 본인과 여러 지원으로 차례로 옮겨 가, 자녀의 평생에 걸쳐 이어지는 그림" style="width:100%"></noscript>
+<noscript><img src="years-of-care.png" alt="부모가 혼자 하던 5가지 일이 본인과 여러 지원으로 차례로 옮겨 가 자녀의 평생에 걸쳐 이어지는 과정" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -234,14 +234,14 @@
     paint,
     caption(time, { L }) {
       if (time < ASK - 0.6) return L('자녀가 성인이 된 뒤에도 부모가 혼자 5가지 일을 맡는 경우입니다. 갈색은 부모가 맡은 일입니다.', 'In this example, one parent still handles all five tasks after the child grows up.')
-      if (time < BACK) return L('부모가 더는 일을 맡을 수 없게 되자 5줄이 함께 끊깁니다. “내가 없으면 어떻게 되는가”라는 물음이 남습니다.', 'All five bands stop together. The parent wonders, “What happens when I am gone?”')
-      if (time < AGAIN + 0.4) return L('자녀가 20세일 때로 돌아갑니다. 부모가 곁에 있을 때부터 일을 나누는 예입니다.', 'Go back to when the child was 20. Preparation starts while the parents are still there.')
-      if (time < DONE - 3.4) return L('두 색이 겹치는 동안에는 부모와 새로 일을 맡은 사람이 함께합니다.', 'Where two colors overlap, the parent and the person taking over share the task.')
-      return L('자녀 본인과 여러 사람이 일을 나눠 맡습니다. 형제자매는 사진에 있지만 따로 맡은 일은 없습니다.', 'The person and services share the tasks. The sibling is in the photos but has no assigned task in this example.')
+      if (time < BACK) return L('부모가 더는 일을 맡을 수 없게 되자 5줄이 함께 끊깁니다. “내가 없으면 어떻게 되는가”라는 물음이 생깁니다.', 'All five bands stop together. The parent wonders, “What happens when I am gone?”')
+      if (time < AGAIN + 0.4) return L('자녀가 20세일 때로 돌아갑니다. 부모가 곁에 있을 때부터 일을 나누는 예입니다.', 'The timeline returns to age 20. Preparation starts while the parents are still there.')
+      if (time < DONE - 3.4) return L('2가지 색이 겹치는 동안에는 부모와 새로 일을 맡은 사람이 함께합니다.', 'Where two colors overlap, the parent and the person taking over share the task.')
+      return L('자녀 본인과 여러 사람이 일을 나누어 맡습니다. 형제자매는 사진에 있지만 따로 맡은 일은 없습니다.', 'The person and services share the tasks. The sibling is in the photos but has no assigned task in this example.')
     },
     alt: ({ L }) =>
       L(
-        '15년마다 찍은 가족사진 아래에 다섯 가지 일을 누가 맡는지 색 띠로 표시했습니다. 부모가 전담하면 더는 맡지 못할 때 다섯 줄이 함께 끊깁니다. 자녀가 20세이던 때로 돌아가 일을 나누면 본인, 저녁과 주말 서비스, 케이스 매니저, 지명된 옹호자, 교육받은 인력이 한 가지씩 맡습니다. 마지막 사진에는 본인과 형제자매, 지원하는 사람들이 함께 있습니다. 나이와 순서는 예로 정했습니다.',
+        '15년마다 찍은 가족사진 아래에 5가지 일을 누가 맡는지 색 띠로 표시했습니다. 부모가 전담하면 더는 맡지 못할 때 5줄이 함께 끊깁니다. 자녀가 20세이던 때로 돌아가 일을 나누면 본인, 저녁과 주말 서비스, 전담 케이스 매니저, 지명된 옹호자, 교육받은 전문 인력이 1가지씩 맡습니다. 마지막 사진에는 본인과 형제자매, 지원하는 사람들이 함께 있습니다. 나이와 순서는 예로 정했습니다.',
         'Under family photos taken every 15 years, colored bands show who does five tasks. When the parents do everything, the bands are blank once they no longer can. Going back to when the child was 20 and sharing the tasks one by one, the bands continue to the end in the colors of the person, evening services, a case manager, a nominated advocate and trained staff. The last photo shows the person with the sibling and supporters.'
       ),
   })

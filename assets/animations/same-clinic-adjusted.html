@@ -6,7 +6,7 @@
 <title>같은 병원에서 대기 환경이 달라질 때</title>
 </head>
 <body>
-<noscript><img src="same-clinic-adjusted.png" alt="밝고 시끄러운 대기실에서 진료 전에 나온 사람과, 조명과 소리를 줄인 같은 병원에서 진료실까지 온 같은 사람" style="width:100%"></noscript>
+<noscript><img src="same-clinic-adjusted.png" alt="밝고 시끄러운 대기실에서 진료 전에 나온 자폐 성인과 조명과 소리를 줄인 같은 병원에서 진료를 받는 같은 사람" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -464,16 +464,16 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < NOISE[0]) return L('자폐 성인 한 사람이 10시 예약에 맞춰 병원에 왔다고 합시다.', 'Imagine an autistic adult arriving at a clinic for a 10 o’clock appointment.')
+      if (time < NOISE[0]) return L('자폐 성인 1명이 10시 예약에 맞춰 병원에 왔다고 합시다.', 'Imagine an autistic adult arriving at a clinic for a 10 o’clock appointment.')
       if (time < RISE) return L('밝은 대기실에 텔레비전 소리와 전화벨, 말소리가 겹칩니다. 언제 차례가 올지 모른 채 50분을 기다립니다.', 'In the waiting room, bright light, a TV, a ringing phone and voices all arrive at once. Fifty minutes pass with no word on when the turn will come.')
       if (time < LOWER) return L('더 기다리기 어려워 진료를 받기 전에 병원을 나섭니다. 진료실 의자는 비어 있습니다.', 'Staying becomes too hard, and the person leaves before being seen. The chair in the doctor’s room stays empty.')
       if (time < TEXTED - 0.4) return L('이번에는 병원에서 조명을 낮추고 텔레비전과 전화벨 소리를 끕니다. 환자가 미리 써 온 쪽지도 의사에게 전합니다.', 'Now picture that same clinic dimming the lights, switching off the TV and phone ringer, and passing the person’s support note to the doctor ahead of time.')
       if (time < WALK[1]) return L('같은 사람이 바깥에서 기다리다가 차례를 알리는 문자를 받고 들어갑니다.', 'The same person waits outside and goes in when a text says it is their turn.')
-      return L('이번에는 의사와 마주 앉아 이야기합니다. 병원에서 기다리는 곳과 시간이 달라졌습니다. 그림 속 시간은 예로 든 값입니다.', 'This time the person reaches the doctor and they talk. What differs between the two pictures is the clinic’s environment and procedure. The times shown are examples.')
+      return L('이번에는 의사와 마주 앉아 이야기합니다. 병원에서 기다리는 곳과 시간이 달라졌습니다. 여기에 나온 시간은 예로 든 값입니다.', 'This time the person reaches the doctor and they talk. What differs between the two pictures is the clinic’s environment and procedure. The times shown are examples.')
     },
     alt: ({ L }) =>
       L(
-        '병원의 단면이 위아래로 2개 있다. 위에서는 자폐 성인이 밝고 시끄러운 대기실에서 50분을 기다리다가 진료 전에 나온다. 아래에서는 같은 병원이 조명을 낮추고 소리를 끄고 쪽지를 미리 받는다. 같은 사람이 바깥에서 기다리다가 문자를 받고 들어가 진료를 받는다.',
+        '병원의 단면이 위아래로 2개 있습니다. 위에서는 자폐 성인이 밝고 시끄러운 대기실에서 50분을 기다리다가 진료 전에 나옵니다. 아래에서는 같은 병원이 조명을 낮추고 소리를 끄고 쪽지를 미리 받습니다. 같은 사람이 바깥에서 기다리다가 문자를 받고 들어가 진료를 받습니다.',
         'Two cross-sections of one clinic. In the upper one, an autistic adult waits 50 minutes in a bright, noisy room and leaves before being seen. In the lower one, the clinic dims the lights, switches off sounds and receives a note in advance. The same person waits outside, gets a text, goes in and is seen.'
       ),
   })
