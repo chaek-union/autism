@@ -242,14 +242,14 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < at(5.6)) return L('같은 사람의 18개월을 2가지 지원 방식으로 비교해 보자. 위는 4번만 만나기로 횟수가 정해져 있고 아래는 횟수를 정하지 않았다.', 'Let us compare the same 18 months of one person’s life under two service models: four fixed sessions above, and flexible ongoing contact below.')
-      if (time < at(9.8)) return L('필요한 도움이 줄어들면 위에서는 문이 닫힌다. 아래에서는 만나는 횟수만 줄이고 계속 이어진다.', 'When less help is needed, the upper door closes. The lower service only meets less often and stays connected.')
-      if (time < at(14.5)) return L('도움이 다시 많이 필요해졌다. 위에서는 새로 신청하고 기다려야 하지만, 아래에서는 바로 더 자주 만난다.', 'More help is needed again. Above, the person must apply again and wait; below, the meetings become more frequent at once.')
-      return L('위에서는 힘든 때가 지나간 뒤에야 문이 다시 열렸다. 아래에서는 드물게라도 이어져 있어서 필요할 때 바로 늘렸다.', 'Above, the door reopens only after the hard period. Below, light contact had continued, so support could grow right away.')
+      if (time < at(5.6)) return L('한 사람의 18개월을 두 가지로 그린 예입니다. 위에서는 처음에 4번만 만나기로 합니다.', 'Let us compare the same 18 months of one person’s life under two service models: four fixed sessions above, and flexible ongoing contact below.')
+      if (time < at(9.8)) return L('위에서는 약속한 4번의 만남이 끝납니다. 아래에서는 만나는 간격이 길어집니다.', 'Above, the service ends after the fourth meeting. Below, the meetings continue but are spaced further apart.')
+      if (time < at(14.5)) return L('다시 도움이 많이 필요합니다. 위에서는 새로 신청하고 기다리는 동안 아래에서는 자주 만납니다.', 'More help is needed again. Above, the person must apply again and wait; below, the meetings become more frequent at once.')
+      return L('위에서는 고비가 지난 뒤에야 다시 만납니다. 아래에서는 그동안에도 여러 번 만났습니다.', 'Above, the door reopens only after the hard period. Below, light contact had continued, so support could grow right away.')
     },
     alt: ({ L }) =>
       L(
-        '같은 사람에게 필요한 도움이 18개월 동안 2번 높아진다. 횟수가 정해진 서비스는 4번 만나고 끝나서 두 번째로 힘들 때 다시 신청하고 기다린다. 드나드는 서비스는 힘들 때 자주, 잔잔할 때 드물게 만나며 계속 이어진다. 모의 자료다.',
+        '같은 사람에게 18개월 동안 두 차례 큰 도움이 필요한 상황을 가정했습니다. 위에서는 네 번 만나고 지원이 끝나서 다시 신청하고 순서를 기다립니다. 아래에서는 만나는 간격을 늘렸다가 도움이 더 필요해지면 자주 만납니다. 곡선과 횟수, 대기 기간은 모의 자료입니다.',
         'The help one person needs rises twice in 18 months. The service with a fixed number of sessions ends after four, so in the second hard period the person applies again and waits. The in-and-out service meets often in hard periods and rarely in calm ones, and stays connected. Simulated data.'
       ),
   })
