@@ -298,7 +298,7 @@
         pen.lineTo(x - 4, y2)
         pen.stroke()
         pen.globalAlpha = 1
-        words(pen, narrow ? L('누가?', 'Who?') : L('누가 되풀이했을까?', 'Who said it again?'), x + 12, (y1 + y2) / 2 + 5, { size: narrow ? 12.5 : 14, alpha: before })
+        words(pen, narrow ? L('누가?', 'Who?') : L('누가 되풀이했을까요?', 'Who said it again?'), x + 12, (y1 + y2) / 2 + 5, { size: narrow ? 12.5 : 14, alpha: before })
       }
       // 검사자의 물음에서 참여자의 되풀이로
       const after = phase(time, FIND + 0.3 + order * 1.6, FIND + 1 + order * 1.6)
@@ -338,7 +338,7 @@
       words(pen, L('검사자', 'Examiner'), left - 14, rows[0] + 21, { size: 14, color: WHO[0], align: 'right', alpha: named })
       words(pen, L('참여자', 'Participant'), right - 14, rows[1] + 31, { size: 14, color: WHO[1], align: 'right', alpha: named })
     }
-    words(pen, L(`참여자의 대답 ${REPLIES}번 가운데 ${ECHOES}번에 물음을 되풀이한 말이 있다`, `The participant echoed the question in ${ECHOES} of ${REPLIES} replies`), narrow ? 14 : left, P.bottom, { size: narrow ? 12 : 15, alpha: phase(time, FIND + 3.6, FIND + 4.1) })
+    words(pen, L(`참여자는 대답 ${REPLIES}번 중 ${ECHOES}번 물음을 되풀이했습니다`, `The participant echoed the question in ${ECHOES} of ${REPLIES} replies`), narrow ? 14 : left, P.bottom, { size: narrow ? 12 : 15, alpha: phase(time, FIND + 3.6, FIND + 4.1) })
   }
 
   function paint(pen, time, view) {
@@ -357,13 +357,13 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < HEARD) return L('검사자와 참여자의 대화를 녹음했다고 해 보자. 처음에는 2명의 말이 녹음 파일 1개에 이어서 담긴다.', 'Suppose we record a conversation between an examiner and a participant, capturing both voices in one continuous audio track.')
-      if (time < SPLIT) return L('받아 적은 글에는 같은 말이 2번씩 나온다. 한 사람이 거듭 말했는지, 상대가 되풀이했는지 글만으로는 모른다.', 'The transcript shows the same sentence twice. The text alone cannot tell whether one person repeated it or the other person echoed it.')
-      if (time < FIND) return L('목소리에 따라 녹음을 2명의 줄로 나눈다. 이 단계를 화자 분리라고 한다.', 'The recording is separated by voice into one line for each person. This step is called speaker diarization.')
-      if (time < END - 4) return L('이제 참여자가 검사자의 물음을 그대로 되풀이한 곳을 찾을 수 있다. 이런 말을 반향어라고 한다.', 'Now the places where the participant echoed the question can be found. This is called echolalia.')
-      return L('언어 모형은 누가 한 말인지 표시된 대화를 읽고 언어의 특징을 찾는다. 이 특징만으로 자폐를 진단하지 않는다. 대화는 설명을 위한 예다.', 'The language model reads a conversation marked with who said what, and looks for features of language. These features alone do not diagnose autism. The conversation is an example.')
+      if (time < HEARD) return L('검사자와 참여자의 대화를 녹음했다고 해 봅시다. 두 사람의 말이 한 파일에 담깁니다.', 'Suppose we record a conversation between an examiner and a participant, capturing both voices in one continuous audio track.')
+      if (time < SPLIT) return L('같은 문장이 두 번 나옵니다. 한 사람이 거듭 말했는지 상대가 따라 했는지 글만으로는 알 수 없습니다.', 'The transcript shows the same sentence twice. The text alone cannot tell whether one person repeated it or the other person echoed it.')
+      if (time < FIND) return L('목소리에 따라 두 사람의 말을 두 줄로 나눕니다. 이 과정을 화자 분리라고 합니다.', 'The recording is separated by voice into one line for each person. This step is called speaker diarization.')
+      if (time < END - 4) return L('참여자가 검사자의 물음을 그대로 되풀이한 곳이 보입니다. 이렇게 되풀이한 말을 반향어라고 합니다.', 'Now the places where the participant echoed the question can be found. This is called echolalia.')
+      return L('언어 모형은 화자를 표시한 글에서 말의 특징을 찾습니다. 이 특징만으로 자폐를 진단하지는 않습니다. 대화는 지어낸 예입니다.', 'The language model reads a conversation marked with who said what, and looks for features of language. These features alone do not diagnose autism. The conversation is an example.')
     },
-    alt: ({ L }) => L('검사자와 참여자의 대화 녹음이 1줄로 이어졌다가 2명의 줄로 나뉜다. 참여자가 대답 3번 가운데 2번에서 검사자의 물음을 되풀이한 것이 드러난다.', 'A recording of an examiner and a participant is split into one line per speaker, showing that the participant echoed the question in two of three replies.'),
+    alt: ({ L }) => L('녹음 한 줄이 말한 사람에 따라 두 줄로 나뉩니다. 참여자는 대답 3번 중 2번에서 검사자의 물음을 되풀이했습니다.', 'A recording of an examiner and a participant is split into one line per speaker, showing that the participant echoed the question in two of three replies.'),
   })
 })()
 </script>
