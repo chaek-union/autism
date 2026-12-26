@@ -228,9 +228,9 @@
       text(pen, big.x + big.rest - (narrow ? 6 : 20), up, L('앞쪽 돌기', narrow ? 'Leading branch' : 'Leading branch'), out, { size, align: narrow ? 'left' : 'center' })
       lead(pen, big.x + big.rest - (narrow ? -16 : 20), up + 6, big.x + big.rest - (narrow ? -2 : 20), curve(big.x + big.rest - 20) - 5 * big.s, out)
       const go = phase(u, 0.36, 0.42) * (1 - phase(u, 0.62, 0.67))
-      text(pen, big.x + big.J, up, L('소포체가 먼저 나아간다', 'The ER goes first'), go, { size, align: 'center', color: ER })
+      text(pen, big.x + big.J, up, L('소포체가 먼저 나아갑니다', 'The ER goes first'), go, { size, align: 'center', color: ER })
       const then = phase(u, 0.72, 0.8)
-      text(pen, big.x + big.J, up, L('핵이 뒤따른다', 'The nucleus follows'), then, { size, align: 'center', color: [70, 92, 140] })
+      text(pen, big.x + big.J, up, L('핵이 뒤따릅니다', 'The nucleus follows'), then, { size, align: 'center', color: [70, 92, 140] })
       // 핵이 있던 자리
       pen.strokeStyle = rgba(NUCLEUS, 0.8 * phase(u, 0.72, 0.8))
       pen.setLineDash([4, 4])
@@ -248,8 +248,8 @@
       pen.save()
       pen.globalAlpha = second
       const kinds = [
-        { name: L('그대로 둔 뉴런', 'Unchanged neuron'), jump: 1, reach: 1, note: L('소포체가 먼저 나아간다', 'ER goes first') },
-        { name: L('LNPK를 비활성화한 뉴런', 'Neuron with LNPK inactivated'), jump: 0.55, reach: 0.14, note: L('소포체가 핵 곁에 머문다', 'ER stays close') },
+        { name: L('그대로 둔 뉴런', 'Unchanged neuron'), jump: 1, reach: 1, note: L('소포체가 먼저 나아갑니다', 'ER goes first') },
+        { name: L('LNPK를 비활성화한 뉴런', 'Neuron with LNPK inactivated'), jump: 0.55, reach: 0.14, note: L('소포체가 핵 곁에 머뭅니다', 'ER stays close') },
       ]
       kinds.forEach((k, n) => {
         const top = lanes[n]
@@ -299,15 +299,15 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 4.2) return L('자기 자리를 찾아 이동하는 억제성 뉴런을 들여다보자. 먼저 나아갈 쪽으로 길게 돌기를 뻗는다.', 'Look closely at an inhibitory neuron migrating to its destination. First, it sends a long branch ahead.')
-      if (time < TWO - 0.4) return L('세포 안에서 단백질과 지질을 만들고 나르는 구조인 소포체가 돌기를 따라 먼저 나아가 뭉치면, 핵이 그 자리로 건너간다. 뉴런은 이 걸음을 되풀이하며 이동한다.', 'The endoplasmic reticulum (ER), the cell’s protein and lipid workshop, moves ahead along the branch and gathers, and the nucleus follows step by step.')
-      if (time < DONE - 0.2) return L('LNPK를 비활성화하면 소포체가 먼저 나아가는 뉴런이 줄고, 핵이 한 번에 건너는 거리도 짧아진다.', 'With LNPK inactivated, fewer neurons send the ER ahead, and the nucleus crosses a shorter distance each time.')
-      return L('같은 시간 동안 LNPK를 비활성화한 뉴런이 덜 나아갔다. 거리는 차이를 보이기 위해 정한 값이다.', 'In the same time, the neuron with LNPK inactivated has travelled less. The distances are chosen to show the difference.')
+      if (time < 4.2) return L('이동하는 억제성 뉴런이 나아갈 쪽으로 돌기를 길게 뻗습니다.', 'Look closely at an inhibitory neuron migrating to its destination. First, it sends a long branch ahead.')
+      if (time < TWO - 0.4) return L('소포체가 돌기를 따라 앞으로 나아가 뭉칩니다. 잠시 뒤 핵이 그 자리로 옮겨 갑니다.', 'Part of the endoplasmic reticulum (ER) moves along the branch and gathers ahead of the nucleus. The nucleus follows.')
+      if (time < DONE - 0.2) return L('LNPK가 작동하지 않으면 소포체가 먼저 나아가는 세포의 비율이 낮고 한 걸음의 길이도 평균적으로 짧습니다.', 'With LNPK inactivated, a smaller fraction of cells move the ER ahead first. The average step is shorter.')
+      return L('같은 시간에 아래 뉴런이 더 짧은 거리를 갔습니다. 거리와 시간은 모의로 정했습니다.', 'The lower neuron travels less in the same time. Times and distances are illustrative.')
     },
     alt: ({ L }) =>
       L(
-        '이동하는 억제성 뉴런에서 소포체가 앞쪽 돌기를 따라 먼저 나아가고 핵이 그 자리로 건너간다. LNPK를 비활성화한 뉴런에서는 소포체가 핵 곁에 남고 한 번에 건너는 거리가 짧아 같은 시간 동안 덜 나아간다.',
-        'In a migrating inhibitory neuron, the endoplasmic reticulum moves ahead along the leading branch and the nucleus crosses to that spot. In the neuron with LNPK inactivated, the reticulum stays near the nucleus, each crossing is shorter, and the neuron travels less in the same time.'
+        '위 뉴런에서는 소포체가 돌기를 따라 먼저 나아가고 핵이 뒤따릅니다. 아래는 LNPK가 작동하지 않는 뉴런 중 소포체가 핵 곁에 머무는 예입니다. 아래 뉴런의 걸음이 더 짧습니다.',
+        'In the upper neuron the ER moves ahead and the nucleus follows. The lower neuron illustrates one case after LNPK inactivation. The ER stays near the nucleus and the neuron takes shorter steps.'
       ),
   })
 })()

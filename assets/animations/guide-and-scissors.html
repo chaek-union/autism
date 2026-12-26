@@ -292,17 +292,17 @@
     const under = P.y + (narrow ? 142 : 140)
     for (const j of [0, 1]) {
       const done = VISIT[j].pair + VISIT[j].step * (fits[j] + 1)
-      text(pen, W / 2, under, L('짝이 맞지 않는 글자가 있다', 'A letter does not pair'), says(done, VISIT[j].leave), { align: 'center', size: 14.5, color: RED })
+      text(pen, W / 2, under, L('짝이 맞지 않는 글자가 있습니다', 'A letter does not pair'), says(done, VISIT[j].leave), { align: 'center', size: 14.5, color: RED })
     }
-    text(pen, W / 2, under, L('모든 글자가 짝을 이룬다', 'Every letter pairs'), says(VISIT[2].pair + VISIT[2].step * N, SNIP - 0.3), { align: 'center', size: 14.5, color: DEEP })
-    text(pen, W / 2, under, L('양쪽 가닥이 잘린다', 'Both strands are cut'), says(SNIP + 0.1, AWAY[0] + 0.5), { align: 'center', size: 14.5 })
+    text(pen, W / 2, under, L('모든 글자가 짝을 이룹니다', 'Every letter pairs'), says(VISIT[2].pair + VISIT[2].step * N, SNIP - 0.3), { align: 'center', size: 14.5, color: DEEP })
+    text(pen, W / 2, under, L('두 가닥이 잘립니다', 'Both strands are cut'), says(SNIP + 0.1, AWAY[0] + 0.5), { align: 'center', size: 14.5 })
 
     // 수리된 DNA
     if (closed > 0) {
       const x = W / 2 + (STOPS[2] + CUT - 0.5 - cam - down) * c
       const show = phase(time, JOIN[1] - 0.2, JOIN[1] + 0.4)
       bar(pen, x, y - th * 0.95, x, y + P.gap + th * 0.95, rgba(MARK, show), 3.4)
-      text(pen, x, y + P.gap + th + 14, L('2글자가 빠졌다', 'Two letters are missing'), show, { align: 'center', color: RED })
+      text(pen, x, y + P.gap + th + 14, L('2글자가 빠졌습니다', 'Two letters are missing'), show, { align: 'center', color: RED })
       text(pen, narrow ? 10 : 16, y - th - 3, L('수리된 DNA', 'Repaired DNA'), phase(time, PART[0], PART[1]))
     }
   }
@@ -313,17 +313,17 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 3.4) return L('분자 가위인 Cas9 단백질이 안내서 RNA를 품고 DNA에서 맞는 자리를 찾아가는 과정을 보자. 서열은 설명을 위해 지어낸 것이다.', 'Watch how Cas9, a molecular pair of scissors, carries a guide RNA to find its exact match on DNA. The sequence is illustrative.')
-      if (time < 13.4) return L('DNA를 열고 안내서의 글자를 하나씩 맞추어 본다. 짝이 맞지 않으면 자르지 않고 떠난다.', 'It opens the DNA and checks the guide letter by letter. When the letters do not pair, it leaves without cutting.')
-      if (time < SNIP - 0.6) return L('안내서의 글자가 모두 짝을 이루는 자리를 찾았다. 실제 안내서는 약 20글자이고 여기서는 10글자로 줄여 그렸다.', 'It has found the place where every letter of the guide pairs. A real guide has about 20 letters, shortened to 10 here.')
-      if (time < LOST[0] - 0.2) return L('Cas9이 그 자리에서 DNA의 양쪽 가닥을 자르고 떠난다.', 'Cas9 cuts both strands of the DNA there and leaves.')
-      if (time < PART[0]) return L('세포가 잘린 곳을 다시 잇는 동안 글자 몇 개가 빠지기도 한다.', 'While the cell rejoins the cut ends, a few letters can be lost.')
-      return L('안내서와 맞는 자리에서만 글자가 바뀌었다. 이런 작은 변화로 그 유전자가 작동하지 않게 될 수 있다.', 'The letters changed only where the guide matched. A small change like this can stop the gene from working.')
+      if (time < 3.4) return L('Cas9 단백질이 안내서 RNA와 함께 DNA에서 자를 곳을 찾습니다. 그림의 서열은 모의로 정했습니다.', 'Cas9 and its guide RNA search DNA for a site to cut. The sequences are illustrative.')
+      if (time < 13.4) return L('처음 두 곳에서는 짝이 맞지 않는 글자가 나옵니다. 여기서는 Cas9이 자르지 않고 떠납니다.', 'At the first two sites, some letters do not match. Here Cas9 leaves without cutting.')
+      if (time < SNIP - 0.6) return L('세 번째 자리에서는 모두 짝을 이룹니다. DNA와 짝을 짓는 약 20글자를 10글자로 줄여 그렸습니다.', 'At the third site all letters pair. The part of the guide that pairs with DNA is shown as 10 letters instead of about 20.')
+      if (time < LOST[0] - 0.2) return L('Cas9이 이 자리에서 DNA 두 가닥을 자릅니다.', 'Cas9 cuts both strands of the DNA there and leaves.')
+      if (time < PART[0]) return L('세포가 잘린 곳을 다시 이을 때 글자가 빠지기도 합니다.', 'While the cell rejoins the cut ends, a few letters can be lost.')
+      return L('이 예에서는 2글자가 빠졌습니다. 그 결과 단백질이 제 기능을 잃을 수 있습니다.', 'In this example two letters were lost. A change like this can keep the protein from working.')
     },
     alt: ({ L }) =>
       L(
-        'Cas9 단백질이 안내서 RNA를 품고 DNA의 여러 자리를 열어 본다. 글자가 모두 짝을 이루는 자리에서만 양쪽 가닥을 자르고 수리된 DNA에는 2글자가 빠져 있다.',
-        'The Cas9 protein carries a guide RNA and opens several places on the DNA. It cuts both strands only where every letter pairs, and the repaired DNA is missing two letters.'
+        'Cas9이 안내서 RNA와 함께 DNA의 세 자리를 살핍니다. 이 예에서는 세 번째 자리에서 두 가닥이 잘리고 다시 이어지면서 2글자가 빠집니다.',
+        'Cas9 and its guide RNA visit three sites on the DNA. In this example Cas9 cuts both strands at the third site and two letters are lost during repair.'
       ),
   })
 })()
