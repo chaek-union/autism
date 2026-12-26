@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>마우스에서 자가포식과 스파인의 정리</title>
+<title>생쥐에서 자가포식과 스파인 정리 과정</title>
 </head>
 <body>
-<noscript><img src="autophagy-spine-pruning.png" alt="마우스 세 무리의 스파인 밀도 변화를 100개로 환산한 모의 그림" style="width:100%"></noscript>
+<noscript><img src="autophagy-spine-pruning.png" alt="생쥐 3개 무리의 스파인 밀도 변화를 100개로 환산한 모의 모습" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -378,14 +378,14 @@
     caption(time, { L }) {
       if (time < 5) return L('신경세포의 가지에 돋은 작은 돌기가 스파인입니다. 왼쪽에서 막이 세포 안의 낡은 부품을 감쌉니다.', 'A spine is a small bump on a neuron’s branch, and synapses sit on it. A membrane wraps worn parts and carries them to a sac.')
       if (time < SPLIT + 0.6) return L('세포가 자기 안의 부품을 분해해 다시 쓰는 과정을 자가포식이라고 합니다.', 'The cell breaks down and recycles its own components. This process is called autophagy.')
-      if (time < RUN[1][0] - 0.8) return L('생후 20일과 29일을 비교하면 대조군의 평균 스파인 밀도가 26% 줄었습니다. 그림에서는 100개로 시작합니다.', 'From day 20 to day 29, mean spine density fell by 26% in controls. The illustration starts with 100 spines.')
-      if (time < RUN[2][0] - 0.8) return L('TSC2 변이 마우스에서는 mTOR의 작용이 강해져 자가포식이 줄었습니다. 스파인 밀도는 3% 줄었습니다.', 'In these TSC2 mutant mice, increased mTOR activity suppressed autophagy. Spine density fell by 3%.')
+      if (time < RUN[1][0] - 0.8) return L('생후 20일과 29일을 비교하면 대조군의 평균 스파인 밀도가 26% 줄었습니다. 화면에서는 100개로 시작합니다.', 'From day 20 to day 29, mean spine density fell by 26% in controls. The illustration starts with 100 spines.')
+      if (time < RUN[2][0] - 0.8) return L('TSC2 변이 생쥐에서는 mTOR의 작용이 강해져 자가포식이 줄었습니다. 스파인 밀도는 3% 줄었습니다.', 'In these TSC2 mutant mice, increased mTOR activity suppressed autophagy. Spine density fell by 3%.')
       if (time < 30.6) return L('생후 21일부터 라파마이신으로 mTOR의 작용을 억제하자 스파인 밀도가 대조군과 비슷한 폭으로 줄었습니다.', 'With rapamycin to inhibit mTOR from day 21, spine density fell by about as much as in controls.')
       return L('각각의 대조군과 비교하면 SCN2A 실험에서는 스파인이 더 성기고 TSC2 실험에서는 더 촘촘했습니다.', 'Compared with their respective controls, spine density was lower in the SCN2A study and higher in the TSC2 study.')
     },
     alt: ({ L }) =>
       L(
-        '마우스 세 무리의 평균 스파인 밀도 변화를 100개로 환산했습니다. 대조군에서는 26개, TSC2 변이 마우스에서는 3개가 줄어듭니다. 라파마이신을 주면 대조군과 비슷하게 줄어듭니다.',
+        '생쥐 3개 무리의 평균 스파인 밀도 변화를 100개로 환산했습니다. 대조군에서는 26개, TSC2 변이 생쥐에서는 3개가 줄어듭니다. 라파마이신을 주면 대조군과 비슷하게 줄어듭니다.',
         'Illustration of spine density changes in three groups of mice, starting at 100. In control mice 26 of 100 disappear. With a TSC2 variant, worn parts pile up and only 3 disappear. With rapamycin the loss is similar to control.'
       ),
   })

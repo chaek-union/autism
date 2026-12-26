@@ -6,7 +6,7 @@
 <title>안내서 RNA가 맞는 자리를 찾고 Cas9이 DNA를 자르는 과정</title>
 </head>
 <body>
-<noscript><img src="guide-and-scissors.png" alt="안내서 RNA의 10글자가 모두 짝을 이룬 자리에서 DNA가 잘리고 수리된 DNA에는 2글자가 빠져 있다" style="width:100%"></noscript>
+<noscript><img src="guide-and-scissors.png" alt="안내서 RNA의 10글자가 모두 짝을 이룬 자리에서 DNA가 잘리고 수리된 DNA에는 2글자가 빠져 있습니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -313,16 +313,16 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 3.4) return L('Cas9 단백질이 안내서 RNA와 함께 DNA에서 자를 곳을 찾습니다. 그림의 서열은 모의로 정했습니다.', 'Cas9 and its guide RNA search DNA for a site to cut. The sequences are illustrative.')
-      if (time < 13.4) return L('처음 두 곳에서는 짝이 맞지 않는 글자가 나옵니다. 여기서는 Cas9이 자르지 않고 떠납니다.', 'At the first two sites, some letters do not match. Here Cas9 leaves without cutting.')
+      if (time < 3.4) return L('Cas9 단백질이 안내서 RNA와 함께 DNA에서 자를 곳을 찾습니다. 이 장면의 서열은 모의로 정했습니다.', 'Cas9 and its guide RNA search DNA for a site to cut. The sequences are illustrative.')
+      if (time < 13.4) return L('처음 2곳에서는 짝이 맞지 않는 글자가 나옵니다. 여기서는 Cas9이 자르지 않고 떠납니다.', 'At the first two sites, some letters do not match. Here Cas9 leaves without cutting.')
       if (time < SNIP - 0.6) return L('세 번째 자리에서는 모두 짝을 이룹니다. DNA와 짝을 짓는 약 20글자를 10글자로 줄여 그렸습니다.', 'At the third site all letters pair. The part of the guide that pairs with DNA is shown as 10 letters instead of about 20.')
-      if (time < LOST[0] - 0.2) return L('Cas9이 이 자리에서 DNA 두 가닥을 자릅니다.', 'Cas9 cuts both strands of the DNA there and leaves.')
+      if (time < LOST[0] - 0.2) return L('Cas9이 이 자리에서 DNA 2가닥을 자릅니다.', 'Cas9 cuts both strands of the DNA there and leaves.')
       if (time < PART[0]) return L('세포가 잘린 곳을 다시 이을 때 글자가 빠지기도 합니다.', 'While the cell rejoins the cut ends, a few letters can be lost.')
       return L('이 예에서는 2글자가 빠졌습니다. 그 결과 단백질이 제 기능을 잃을 수 있습니다.', 'In this example two letters were lost. A change like this can keep the protein from working.')
     },
     alt: ({ L }) =>
       L(
-        'Cas9이 안내서 RNA와 함께 DNA의 세 자리를 살핍니다. 이 예에서는 세 번째 자리에서 두 가닥이 잘리고 다시 이어지면서 2글자가 빠집니다.',
+        'Cas9이 안내서 RNA와 함께 DNA의 3자리를 살핍니다. 이 예에서는 세 번째 자리에서 2가닥이 잘리고 다시 이어지면서 2글자가 빠집니다.',
         'Cas9 and its guide RNA visit three sites on the DNA. In this example Cas9 cuts both strands at the third site and two letters are lost during repair.'
       ),
   })

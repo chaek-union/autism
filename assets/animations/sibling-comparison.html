@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>같은 어머니의 형제끼리 비교하는 과정</title>
+<title>같은 부모의 형제끼리 비교하는 과정</title>
 </head>
 <body>
-<noscript><img src="sibling-comparison.png" alt="한 아이만 진단받은 100쌍을 약을 쓴 임신의 아이가 진단받은 49쌍과 다른 쪽 51쌍으로 나눈 모의 예입니다." style="width:100%"></noscript>
+<noscript><img src="sibling-comparison.png" alt="아이 1명만 진단받은 100쌍을 약을 쓴 임신의 아이가 진단받은 49쌍과 다른 쪽 51쌍으로 나눈 모의 예입니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -290,13 +290,13 @@
     caption(time, { L }) {
       if (time < MANY - 0.3) return L('첫째 때만 아세트아미노펜을 먹었다고 합시다. 두 아이의 부모는 같아도 임신 때의 사정은 다를 수 있습니다.', 'Suppose a mother took acetaminophen only during her first pregnancy. The children have the same parents, but the pregnancies can differ.')
       if (time < DROP) return L('이런 가족을 모아 봅시다. 실제로는 두 아이 모두 진단받지 않은 가족이 훨씬 많습니다.', 'Such siblings are gathered from many families. In reality, families in which neither child has a diagnosis are far more common.')
-      if (time < SORT - 0.6) return L('이 예에서는 한 아이만 자폐 진단을 받은 쌍을 골라냅니다.', 'For this example, keep pairs in which just one child has an autism diagnosis.')
-      if (time < AXIS - 0.2) return L('보라색 아이가 어느 임신에서 태어났을까요? 모의 예에서는 왼쪽 49쌍, 오른쪽 51쌍입니다.', 'Which pregnancy was the diagnosed child from? These simulated pairs split into 49 on the left and 51 on the right.')
-      return L('아래는 Ahlqvist et al. (2024)의 연구 결과입니다. 형제 비교의 가로 막대는 차이가 없다는 뜻인 1을 지납니다.', 'In the study by Ahlqvist et al. (2024), the sibling interval crosses 1, the value for equal diagnosis rates.')
+      if (time < SORT - 0.6) return L('이 예에서는 아이 1명만 자폐 진단을 받은 쌍을 골라냅니다.', 'For this example, keep pairs in which just one child has an autism diagnosis.')
+      if (time < AXIS - 0.2) return L('모의 예에서 보라색 아이가 태어난 임신 조건으로 나누면 왼쪽 49쌍, 오른쪽 51쌍입니다.', 'Dividing these simulated pairs by which pregnancy the diagnosed child came from yields 49 on the left and 51 on the right.')
+      return L('하단 축은 Ahlqvist et al. (2024)의 연구 결과입니다. 형제 비교의 가로 막대는 차이가 없다는 뜻인 1을 지납니다.', 'In the study by Ahlqvist et al. (2024), the sibling interval crosses 1, the value for equal diagnosis rates.')
     },
     alt: ({ L }) =>
       L(
-        '한 아이만 자폐 진단을 받은 100쌍의 모의 예에서 약을 먹은 임신의 아이가 진단받은 쪽은 49쌍, 다른 쪽은 51쌍입니다. 실제 연구의 전체 위험비는 1.05, 형제 비교의 위험비는 0.98이며 형제 비교의 신뢰구간은 1을 포함합니다.',
+        '아이 1명만 자폐 진단을 받은 100쌍의 모의 예에서 약을 먹은 임신의 아이가 진단받은 쪽은 49쌍, 다른 쪽은 51쌍입니다. 실제 연구의 전체 위험비는 1.05, 형제 비교의 위험비는 0.98이며 형제 비교의 신뢰구간은 1을 포함합니다.',
         'In 100 simulated pairs with one autism diagnosis, the diagnosed child was from the pregnancy with medicine in 49 pairs and without it in 51. Actual hazard ratios were 1.05 overall and 0.98 for siblings. The sibling confidence interval includes 1.'
       ),
   })

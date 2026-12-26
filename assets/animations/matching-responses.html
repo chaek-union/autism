@@ -6,7 +6,7 @@
 <title>유전자를 바꾸었을 때의 반응을 겹쳐 보고 닮은 것끼리 묶는 과정</title>
 </head>
 <body>
-<noscript><img src="matching-responses.png" alt="SHANK3와 SYNGAP1의 반응이 서로 닮았고 CHD8과 ARID1B의 반응이 서로 닮았다. 역할을 모르는 유전자의 반응은 둘째 묶음과 닮았다" style="width:100%"></noscript>
+<noscript><img src="matching-responses.png" alt="SHANK3와 SYNGAP1의 반응이 서로 닮았고 CHD8과 ARID1B의 반응이 서로 닮았습니다. 역할을 모르는 유전자의 반응은 두 번째 묶음과 닮았습니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -214,7 +214,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 4.4) return L('유전자 하나를 바꿀 때마다 카드 한 장에 RNA 양의 변화를 그렸다고 합시다. 막대는 모의 자료입니다.', 'Suppose each card shows changes in RNA levels after editing one gene. The values are simulated.')
+      if (time < 4.4) return L('유전자 1개를 바꿀 때마다 카드 1장에 RNA 양의 변화를 그렸다고 합시다. 막대는 모의 자료입니다.', 'Suppose each card shows changes in RNA levels after editing one gene. The values are simulated.')
       if (time < TRY[1][2] - 0.4) return L('이 예에서 SHANK3의 막대를 CHD8에 겹치면 서로 닮은 막대가 드뭅니다.', 'The SHANK3 response is laid over the CHD8 response. The two are hardly alike.')
       if (time < TRY[2][2] - 0.4) return L('같은 윤곽을 SYNGAP1에 겹치면 대부분의 막대가 닮았습니다.', 'Laid over SYNGAP1, most of the bars are alike.')
       if (time < SWAP[0]) return L('CHD8과 ARID1B의 막대도 서로 닮았습니다.', 'The CHD8 and ARID1B responses are also alike.')

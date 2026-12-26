@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>낳은 어미와 기른 어미를 바꾸어 본 마우스 실험</title>
+<title>낳은 어미와 기른 어미를 바꾸어 본 생쥐 실험</title>
 </head>
 <body>
-<noscript><img src="birth-mother-foster-mother.png" alt="새끼를 바꾸어 기른 마우스 실험. 행동은 낳은 어미를, 장 염증은 기른 어미를 따른다" style="width:100%"></noscript>
+<noscript><img src="birth-mother-foster-mother.png" alt="새끼를 바꾸어 기른 생쥐 실험. 행동은 낳은 어미를, 장 염증은 기른 어미를 따릅니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -398,15 +398,15 @@
     caption(time, { L }) {
       if (time < BORN - 0.4) return L('어미 생쥐가 4마리라고 합시다. 임신 중에 2마리는 폴리아이씨를, 2마리는 식염수를 맞습니다.', 'Consider four mother mice: two receive poly(I:C) during pregnancy, and two receive saline for comparison.')
       if (time < SWAP - 0.5) return L('새끼가 태어납니다. 털색은 낳은 어미를 나타냅니다.', 'When the pups are born, each pup’s color marks its birth mother.')
-      if (time < NURSE - 0.4) return L('태어난 날 가운데 두 둥지의 새끼를 맞바꿉니다. 낳은 어미와 기르는 어미가 달라집니다.', 'On the day of birth, let us swap the litters of the two middle mothers so their birth mother and foster mother differ.')
+      if (time < NURSE - 0.4) return L('태어난 날 가운데 2개 둥지의 새끼를 맞바꿉니다. 낳은 어미와 기르는 어미가 달라집니다.', 'On the day of birth, let us swap the litters of the two middle mothers so their birth mother and foster mother differ.')
       if (time < ADULT - 0.4) return L('새끼는 기르는 어미에게서 장내 세균을 받습니다. 장의 색은 기르는 어미를 나타냅니다.', 'Pups receive gut bacteria from the mother raising them. The color of the gut shows the mother that raised them.')
       if (time < GUT - 0.5) return L('다 자란 새끼가 다른 생쥐를 살핀 시간의 비율은 낳은 어미에 따라 달랐습니다.', 'The share of exploration time that grown offspring spent investigating another mouse varied with the birth mother.')
       if (time < 28.4) return L('세균에 감염된 뒤 장에 염증이 얼마나 심하게 생기는지는 기른 어미에 따라 달랐습니다.', 'Gut inflammation is measured after a bacterial infection. This time it depends on the mother that raised them, whoever gave birth.')
-      return L('두 검사에서 새끼들이 서로 다르게 짝을 이룹니다. 새끼 수와 막대 길이는 모의 값입니다.', 'The pups group differently across the two tests. The litter sizes and bar lengths are illustrative.')
+      return L('2가지 검사에서 새끼들이 서로 다르게 짝을 이룹니다. 새끼 수와 막대 길이는 모의 값입니다.', 'The pups group differently across the two tests. The litter sizes and bar lengths are illustrative.')
     },
     alt: ({ L }) =>
       L(
-        '임신 중 폴리아이씨를 맞은 어미와 식염수를 맞은 어미의 새끼를 태어난 날 바꾸어 기른 마우스 실험. 다른 마우스를 살핀 시간의 비율은 낳은 어미에 따라, 세균에 감염되었을 때 장의 염증은 기른 어미에 따라 갈린다.',
+        '임신 중 폴리아이씨를 맞은 어미와 식염수를 맞은 어미의 새끼를 태어난 날 바꾸어 기른 생쥐 실험. 다른 생쥐를 살핀 시간의 비율은 낳은 어미에 따라, 세균에 감염되었을 때 장의 염증은 기른 어미에 따라 갈립니다.',
         'A mouse experiment in which pups of mothers given poly(I:C) or saline during pregnancy were exchanged on the day of birth. The share of exploration time spent investigating another mouse follows the birth mother, while gut inflammation after a bacterial infection follows the mother that raised them.'
       ),
   })

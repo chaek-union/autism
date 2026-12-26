@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SCN2A의 작용이 줄어든 마우스에서 미세아교세포가 시냅스를 더 많이 삼키는 과정</title>
+<title>SCN2A의 작용이 줄어든 생쥐에서 미세아교세포가 시냅스를 더 많이 삼키는 과정</title>
 </head>
 <body>
-<noscript><img src="scn2a-microglia-mice.png" alt="마우스 3개 집단의 시냅스와 미세아교세포를 생후 45일에 비교한 그림" style="width:100%"></noscript>
+<noscript><img src="scn2a-microglia-mice.png" alt="생쥐 3개 집단의 시냅스와 미세아교세포를 생후 45일에 비교한 모습" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -441,7 +441,7 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < RUN[0]) return L('SCN2A의 기능이 줄어든 마우스와 대조군의 신경세포를 비교해 봅시다.', 'Compare neurons in mice with reduced SCN2A function and in control mice.')
+      if (time < RUN[0]) return L('SCN2A의 기능이 줄어든 생쥐와 대조군의 신경세포를 비교해 봅시다.', 'Compare neurons in mice with reduced SCN2A function and in control mice.')
       if (time < 10.6) return L('생후 10일에는 두 무리의 신경세포에서 스파인 밀도가 비슷합니다.', 'At day 10, neurons in the two groups have similar spine densities.')
       if (time < 19.2) return L('생후 30일에는 둘째 줄에서 C3 표지가 더 많습니다. 미세아교세포 안에서도 시냅스 단백질이 더 많이 보입니다.', 'At day 30, the second group has more C3 at synapses and more synaptic protein inside microglia.')
       if (time < AGAIN[1]) return L('셋째 줄은 생후 21일부터 약으로 미세아교세포를 줄였습니다. 스파인 밀도가 높아지고 흥분성 신호가 더 자주 들어옵니다.', 'In row three, a drug reduces microglia starting on day 21. Spine density rises and excitatory signals arrive more often.')
@@ -449,7 +449,7 @@
     },
     alt: ({ L }) =>
       L(
-        '마우스 세 무리를 생후 45일까지 비교했습니다. SCN2A의 작용이 줄어든 마우스에서는 C3 표지가 더 많고 대조군보다 스파인 밀도가 낮습니다. 미세아교세포를 줄이는 약을 먹이면 스파인 밀도가 일부 회복됩니다.',
+        '생쥐 3개 무리를 생후 45일까지 비교했습니다. SCN2A의 작용이 줄어든 생쥐에서는 C3 표지가 더 많고 대조군보다 스파인 밀도가 낮습니다. 미세아교세포를 줄이는 약을 먹이면 스파인 밀도가 일부 회복됩니다.',
         'Three groups of mice compared up to 45 days of age. With reduced SCN2A, synapses show more C3 and spine density is lower than in controls. Giving a drug that reduces microglia partly restores spine density.'
       ),
   })

@@ -207,8 +207,8 @@
     paint,
     caption(time, { L }) {
       if (time < OPEN) return L('아이 1,000명 가운데 20명이 진단을 받았다고 합시다. 전체의 2%입니다.', 'Suppose 20 out of 1,000 children receive a given diagnosis, which is 2%.')
-      if (time < LINE - 0.2) return L('위험비가 1.05라면 새로 진단받는 속도가 5% 높습니다. 1,000명 중 50명이 더 진단받을까요?', 'A hazard ratio of 1.05 means the rate of new diagnoses is 5% higher. Would that mean 50 extra diagnoses per 1,000 children?')
-      if (time < SIB - 0.2) return L('진단받은 비율도 약 5% 높다고 어림해 봅시다. 20명의 5%는 한 명이니 모두 21명입니다.', 'Suppose the proportion diagnosed is also about 5% higher. Five percent of 20 is one extra child, for a total of 21.')
+      if (time < LINE - 0.2) return L('위험비가 1.05라면 새로 진단받는 속도가 5% 높지만 1,000명 중 50명이 더 진단받는다는 뜻은 아닙니다.', 'A hazard ratio of 1.05 means the rate of new diagnoses is 5% higher. Would that mean 50 extra diagnoses per 1,000 children?')
+      if (time < SIB - 0.2) return L('진단받은 비율도 약 5% 높다고 어림해 봅시다. 20명의 5%는 1명이니 모두 21명입니다.', 'Suppose the proportion diagnosed is also about 5% higher. Five percent of 20 is one extra child, for a total of 21.')
       return L('Ahlqvist et al. (2024)의 형제 비교에서 위험비는 0.98입니다. 이 예에서는 19.6명을 반올림해 20명으로 표시합니다.', 'The sibling hazard ratio was 0.98 in Ahlqvist et al. (2024). In this example, 19.6 rounds to 20.')
     },
     alt: ({ L }) =>

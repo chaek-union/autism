@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>마우스의 수와 기증자의 수</title>
+<title>생쥐의 수와 기증자의 수</title>
 </head>
 <body>
-<noscript><img src="mice-or-donors.png" alt="모의 자료에서 마우스의 점수를 기증자별로 평균하면 두 집단의 띠가 겹칩니다." style="width:100%"></noscript>
+<noscript><img src="mice-or-donors.png" alt="모의 자료에서 생쥐의 점수를 기증자별로 평균하면 두 집단의 띠가 겹칩니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -359,17 +359,17 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < BREED - 0.3) return L('기증자 8명의 장내 미생물을 무균 마우스에게 옮겼다고 합시다. 우리마다 다른 한 사람의 미생물을 씁니다.', 'Picture an experiment transplanting gut microbes from eight human donors into germ-free mice, with each cage receiving microbes from one donor.')
-      if (time < SCORE - 0.4) return L('같은 우리에서 태어난 새끼들은 한 기증자에게서 온 미생물을 물려받습니다.', 'When pups are born, every mouse in the same cage shares microbes from that one donor.')
-      if (time < BAND1 - 0.2) return L('새끼가 자란 뒤 행동을 검사합니다. 점 하나가 마우스 1마리이고 같은 우리 안에서는 점수가 비슷합니다.', 'Each dot is a behavioral score for one grown offspring. Mice in the same cage have similar scores in this simulation.')
-      if (time < DOUBLE - 0.2) return L('마우스를 한 마리씩 따로 세면 두 집단의 평균을 나타내는 띠가 서로 떨어져 보입니다.', 'Counting each mouse independently makes the bands around the two group means look separate.')
-      if (time < FOLD - 0.4) return L('마우스 수를 2배로 늘리면 띠가 더 좁아집니다. 미생물을 준 사람은 여전히 8명입니다.', 'With twice as many mice, the ranges get even narrower. But the microbes still come from only eight people.')
-      if (time < BAND2 + 2.6) return L('기증자별로 마우스의 평균 점수를 구하면 점이 8개 남습니다. 두 집단의 띠가 넓어져 겹칩니다.', 'The question is about people, so each donor counts as one. Eight dots remain, and the two ranges widen and overlap.')
-      return L('실제 자료에서 기증자별 차이를 고려하자 세 검사 중 구슬 파묻기에서만 뚜렷한 차이가 남았습니다.', 'A reanalysis of the actual data accounted for differences between donors. Of three tests, only marble burying still showed a clear difference.')
+      if (time < BREED - 0.3) return L('기증자 8명의 장내 미생물을 무균 생쥐에게 옮겼다고 합시다. 우리마다 다른 1명의 미생물을 씁니다.', 'Picture an experiment transplanting gut microbes from eight human donors into germ-free mice, with each cage receiving microbes from one donor.')
+      if (time < SCORE - 0.4) return L('같은 우리에서 태어난 새끼들은 기증자 1명에게서 온 미생물을 물려받습니다.', 'When pups are born, every mouse in the same cage shares microbes from that one donor.')
+      if (time < BAND1 - 0.2) return L('새끼가 자란 뒤 행동을 검사합니다. 점 1개가 생쥐 1마리이고 같은 우리 안에서는 점수가 비슷합니다.', 'Each dot is a behavioral score for one grown offspring. Mice in the same cage have similar scores in this simulation.')
+      if (time < DOUBLE - 0.2) return L('생쥐를 1마리씩 따로 세면 두 집단의 평균을 나타내는 띠가 서로 떨어져 보입니다.', 'Counting each mouse independently makes the bands around the two group means look separate.')
+      if (time < FOLD - 0.4) return L('생쥐 수를 2배로 늘리면 띠가 더 좁아집니다. 미생물을 준 사람은 여전히 8명입니다.', 'With twice as many mice, the ranges get even narrower. But the microbes still come from only eight people.')
+      if (time < BAND2 + 2.6) return L('기증자별로 생쥐의 평균 점수를 구하면 점이 8개가 됩니다. 두 집단의 띠가 넓어져 겹칩니다.', 'The question is about people, so each donor counts as one. Eight dots remain, and the two ranges widen and overlap.')
+      return L('실제 자료에서 기증자별 차이를 고려하자 검사 3가지 중 구슬 파묻기에서만 뚜렷한 차이가 유지되었습니다.', 'A reanalysis of the actual data accounted for differences between donors. Of three tests, only marble burying still showed a clear difference.')
     },
     alt: ({ L }) =>
       L(
-        '대조군 3명과 자폐 진단을 받은 5명이 기증한 장내 미생물을 우리 8곳에 나누었습니다. 모의 자료에서 마우스 128마리를 따로 세면 두 띠가 떨어지지만 기증자별로 평균을 내면 띠가 겹칩니다.',
+        '대조군 3명과 자폐 진단을 받은 5명이 기증한 장내 미생물을 우리 8곳에 나누었습니다. 모의 자료에서 생쥐 128마리를 따로 세면 두 띠가 떨어지지만 기증자별로 평균을 내면 띠가 겹칩니다.',
         'Eight mouse cages with gut microbes from 3 control donors and 5 donors diagnosed with autism, and two plots of behavior scores. Counting 128 mice one by one, the likely ranges of the two averages separate; counting 8 donors, the ranges widen and overlap. The scores are simulated.'
       ),
   })
