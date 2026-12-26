@@ -369,18 +369,18 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < CUT - 0.2) return L('여러 세포에서 같은 구간의 DNA를 꺼내 왔다고 해 보자. 유전자를 켜고 끄는 전사 조절 인자 TBR1과 다른 단백질들이 DNA 곳곳에 붙어 있다.', 'Suppose we pull out the same stretch of DNA from many cells. The gene-regulating transcription factor TBR1 and other proteins sit along it.')
-      if (time < BIND - 0.2) return L('단백질이 붙은 채로 DNA를 짧게 자른다. 자르는 자리는 가닥마다 다르다.', 'The DNA is cut into short pieces with the proteins still attached. Each strand is cut in different places.')
-      if (time < WASH[0]) return L('이제 TBR1만 골라 알아보는 표적 단백질(항체)을 넣어 보자. 항체는 TBR1에만 달라붙는다.', 'Now add an antibody, a molecular tag that recognizes only TBR1, and it latches onto TBR1.')
-      if (time < READ - 0.4) return L('항체를 낚아채면 TBR1이 붙은 조각만 남는다. 조각들이 섞여서 어디에서 왔는지는 아직 모른다.', 'Pulling out the antibody keeps only the pieces that TBR1 holds. They are mixed, so where each came from is not yet known.')
-      if (time < REST - 0.2) return L('조각의 서열을 읽고, 유전체에서 같은 서열이 있는 자리를 찾아 놓는다.', 'The sequence of a piece is read, and the piece is placed where the genome has the same sequence.')
-      if (time < HILL[0]) return L('조각을 하나씩 제자리에 놓으면 몇 군데에만 쌓인다.', 'As the pieces return to their places, they pile up at only a few spots.')
-      return L('조각이 쌓인 봉우리가 TBR1이 붙어 있던 자리다. 이렇게 유전체 전체의 결합 위치를 알아낸다. 결합 자리와 서열은 모의 데이터다.', 'Each peak of piled pieces marks where TBR1 was bound. This is how binding sites are found across the whole genome. Sites and sequences are simulated data.')
+      if (time < CUT - 0.2) return L('여러 세포에서 같은 구간의 DNA를 꺼냈다고 해 봅시다. 붉은 단백질이 TBR1입니다.', 'Suppose we pull out the same stretch of DNA from many cells. The gene-regulating transcription factor TBR1 and other proteins sit along it.')
+      if (time < BIND - 0.2) return L('단백질이 붙은 채로 DNA를 짧게 자릅니다. 가닥마다 잘린 곳이 다릅니다.', 'The DNA is cut into short pieces with the proteins still attached. Each strand is cut in different places.')
+      if (time < WASH[0]) return L('TBR1을 알아보는 항체를 넣어 봅시다. 갈라진 두 팔 끝이 TBR1에 붙습니다.', 'An antibody recognizes TBR1. The tips of its arms bind to the protein.')
+      if (time < READ - 0.4) return L('항체를 건져 내면 TBR1에 붙은 DNA도 따라옵니다. 각 조각은 어디서 왔을까요?', 'The antibody brings down TBR1 and the DNA attached to it. Where did each piece come from?')
+      if (time < REST - 0.2) return L('한 조각에서 글자를 읽고 유전체에서 같은 순서로 글자가 놓인 자리를 찾습니다.', 'The sequence of a piece is read, and the piece is placed where the genome has the same sequence.')
+      if (time < HILL[0]) return L('나머지 조각도 제자리에 놓으면 잘린 곳은 달라도 서로 겹치는 대목이 있습니다.', 'As the pieces return to their places, they pile up at only a few spots.')
+      return L('조각이 많이 겹친 곳에 TBR1의 결합 봉우리가 솟습니다. 위치와 서열은 모의 자료입니다.', 'Peaks mark regions where DNA fragments recovered with TBR1 overlap. Sites and sequences are simulated.')
     },
     alt: ({ L }) =>
       L(
-        'DNA를 짧게 자르고 항체로 TBR1이 붙은 조각만 건진 뒤, 조각의 서열을 읽어 유전체의 제자리에 놓으면 TBR1이 붙어 있던 자리마다 조각이 쌓여 봉우리가 된다.',
-        'DNA is cut, an antibody keeps only the pieces bound by TBR1, and once the pieces are read and placed back on the genome they pile into peaks where TBR1 was bound.'
+        'TBR1을 알아보는 항체로 DNA 조각을 함께 건져 냅니다. 서열을 읽어 유전체에 맞추면 여러 조각이 겹친 곳에 봉우리가 솟습니다.',
+        'An antibody captures TBR1 with its DNA fragments. Aligning their sequences to the genome reveals peaks where many fragments overlap.'
       ),
   })
 })()

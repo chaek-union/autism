@@ -306,17 +306,17 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 4.6) return L('마우스 뇌세포에서 ARID1B와 TBR1 유전자가 각자 단백질을 만들고 있다고 해 보자. ' + (P.narrow ? '아래쪽' : '오른쪽') + ' 10개는 양쪽 단백질의 지시를 받아 움직이는 하류 유전자들이다.', 'Suppose ARID1B and TBR1 each make their protein in mouse brain cells. The ten downstream genes shown are regulated by both proteins.')
-      if (time < 9) return L('DNA를 자르지 않고 스위치만 눌러 작동을 줄이는 CRISPRi 기법을 써 보자. dCas9 단백질이 ARID1B의 시작 스위치(프로모터)를 막자 RNA와 단백질이 줄어든다.', 'Using CRISPRi, a method that dims a gene without cutting DNA, dCas9 sits on the ARID1B start switch (promoter) so less RNA and protein are made.')
-      if (time < 14.2) return L('ARID1B가 줄자 하류 유전자의 RNA가 바뀐다. 어떤 유전자는 줄고 어떤 유전자는 는다.', 'With less ARID1B, RNA from the downstream genes changes. Some genes make less and some make more.')
-      if (time < 20.2) return L('이번에는 다른 세포에서 TBR1만 억제해 보자. 똑같은 하류 유전자들의 RNA가 다시 달라진다.', 'Now, in a separate set of cells, let us reduce only TBR1. RNA from those exact same downstream genes shifts again.')
-      if (time < BRAIN) return L('억제한 인자는 다르지만 대부분의 유전자가 같은 쪽으로 바뀐다.', 'The reduced factor differs, yet most genes change in the same direction.')
-      return L('자폐 진단군의 사후 뇌에서 보이는 발현 차이와도 방향이 비슷하고, 크기는 사후 뇌에서 더 작다. RNA 양은 모의 데이터다.', 'The direction also resembles the expression differences seen in donated brains of autistic people, where the changes are smaller. RNA amounts are simulated data.')
+      if (time < 4.6) return L('마우스 뇌세포 두 무리에서 같은 유전자 10개를 살펴봅시다. 파란 물결은 RNA를 나타냅니다.', 'Compare the same ten genes in two groups of mouse brain cells. Blue waves represent RNA.')
+      if (time < 9) return L('회색 단백질이 ARID1B의 프로모터에 붙습니다. DNA를 자르지 않고 전사를 줄이는 CRISPRi입니다.', 'The gray protein binds at the ARID1B promoter. CRISPR interference reduces transcription without cutting DNA.')
+      if (time < 14.2) return L('ARID1B를 줄였더니 맨 왼쪽 유전자의 RNA는 줄고 셋째 유전자의 RNA는 늘었습니다.', 'With less ARID1B, RNA from the downstream genes changes. Some genes make less and some make more.')
+      if (time < 20.2) return L('이번에는 다른 무리에서 TBR1을 줄여 봅시다. 같은 유전자들의 RNA가 어떻게 달라질까요?', 'Now reduce TBR1 in the other group. How do RNA levels change for the same ten genes?')
+      if (time < BRAIN) return L('노란 칸에서는 두 실험 모두 RNA가 늘거나 모두 줄었습니다.', 'Yellow marks genes whose RNA changes in the same direction in both simulations.')
+      return L('사람의 사후 뇌와 비교한 연구에서는 유전자 묶음별로 변화 방향이 비슷했습니다. RNA 양은 모의 자료입니다.', 'The study found similar patterns across groups of genes in donated human brains. The RNA levels shown are simulated.')
     },
     alt: ({ L }) =>
       L(
-        '마우스의 뇌세포에서 CRISPRi로 ARID1B를 억제할 때와 TBR1을 억제할 때, 같은 하류 유전자들의 RNA가 비슷한 방향으로 늘거나 줄어든다. 자폐 진단군의 사후 뇌에서도 방향이 비슷하고 변화의 크기는 더 작다.',
-        'In mouse brain cells, reducing ARID1B or TBR1 with CRISPRi shifts RNA from the same downstream genes in similar directions. Donated brains of autistic people show similar directions with smaller changes.'
+        '마우스 뇌세포에서 ARID1B와 TBR1을 따로 줄였을 때와 사람의 사후 뇌에서 나타난 차이를 비교합니다. 세 줄의 RNA 양은 모의 자료입니다.',
+        'The illustration compares two mouse cell experiments with differences in donated human brains. RNA levels in all three rows are simulated.'
       ),
   })
 })()
