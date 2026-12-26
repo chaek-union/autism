@@ -6,7 +6,7 @@
 <title>한 글자가 다른 RNA만 골라 줄이기</title>
 </head>
 <body>
-<noscript><img src="one-letter-silencing.png" alt="변이 글자에 맞춘 ASO는 변이 RNA를 더 많이 줄였고, ASO를 넣은 배양 뉴런의 신경돌기는 대조 뉴런과 비슷한 길이로 자랐다" style="width:100%"></noscript>
+<noscript><img src="one-letter-silencing.png" alt="변이 RNA와 기준 RNA가 모두 줄었고 배양한 뉴런의 신경돌기는 대조 뉴런과 비슷한 길이로 자랐습니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -249,12 +249,12 @@
       dish(pen, time, view)
     },
     caption(time, { L }) {
-      if (time < COME[0] - 0.2) return L('유전자 카피 2개 가운데 한쪽에만 변이가 있다고 해 보자. 그러면 글자 하나(G와 A)만 서로 다른 2가지 RNA가 만들어진다.', 'Suppose only one of a gene’s two copies carries a variant, producing two kinds of RNA that differ by just one letter, G versus A.')
-      if (time < COUNT - 0.6) return L('ASO를 변이 글자에 맞추어 만들면 변이 RNA에 더 단단히 붙는다. 그 자리를 RNase H가 자른다.', 'An ASO matched to the variant letter holds the variant RNA more firmly, and RNase H cuts it there.')
-      if (time < GROW[0] - 1) return L('변이 RNA가 훨씬 많이 줄었다. 한 글자 차이로 가려내므로 기준 RNA도 일부 줄었다.', 'Variant RNA fell far more. Because only one letter tells them apart, some reference RNA was lost too.')
-      return L('이 ASO를 넣은 뉴런의 가지(신경돌기)는 대조 뉴런과 비슷한 길이로 자랐다(Young et al. 2025). 배양한 세포에서 본 결과이며, 사람에게 쓰는 치료는 아니다.', 'Neurons given this ASO grew branches (neurites) about as long as control neurons did (Young et al. 2025), a lab-dish finding rather than a human treatment.')
+      if (time < COME[0] - 0.2) return L('PPP2R5D의 두 카피에서 나온 RNA를 비교해 봅시다. 한쪽에 G가 있는 자리에 다른 쪽에는 A가 있습니다.', 'Suppose only one of a gene’s two copies carries a variant, producing two kinds of RNA that differ by just one letter, G versus A.')
+      if (time < COUNT - 0.6) return L('변이 RNA는 스무 글자가 모두 맞고 기준 RNA는 한 글자가 맞지 않습니다. 그림에서는 변이 RNA만 잘립니다.', 'All 20 letters pair with the variant RNA. One mismatches the reference RNA. Only the variant RNA is shown being cut.')
+      if (time < GROW[0] - 1) return L('실험에서는 비교용 ASO를 넣었을 때보다 변이 RNA가 81%, 기준 RNA도 36% 줄었습니다.', 'Compared with a control ASO, this ASO reduced variant RNA by 81% and reference RNA by 36% in the experiment.')
+      return L('신경돌기가 대조 뉴런과 비슷한 길이로 자랐습니다(Young et al. 2025). 배양한 세포에서 얻은 결과입니다.', 'Neurons given this ASO grew branches (neurites) about as long as control neurons did (Young et al. 2025), a lab-dish finding rather than a human treatment.')
     },
-    alt: ({ L }) => L('변이 글자에 맞춘 ASO는 변이 RNA를 더 많이 줄였고, ASO를 넣은 배양 뉴런의 신경돌기는 대조 뉴런과 비슷한 길이로 자랐다', 'An ASO matched to the variant letter reduced variant RNA more, and cultured neurons given the ASO grew neurites about as long as the controls'),
+    alt: ({ L }) => L('변이 RNA와 기준 RNA가 모두 줄었고 배양한 뉴런의 신경돌기는 대조 뉴런과 비슷한 길이로 자랐습니다.', 'An ASO matched to the variant letter reduced variant RNA more, and cultured neurons given the ASO grew neurites about as long as the controls'),
   })
 })()
 </script>

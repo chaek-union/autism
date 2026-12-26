@@ -6,7 +6,7 @@
 <title>누시너르센이 SMN2의 엑손 7을 남기는 과정</title>
 </head>
 <body>
-<noscript><img src="smn2-exon7.png" alt="누시너르센이 SMN2 RNA의 인트론 7에 붙으면 억제 단백질이 앉지 못하고, 엑손 7이 든 RNA와 SMN 단백질이 늘어난다" style="width:100%"></noscript>
+<noscript><img src="smn2-exon7.png" alt="누시너르센이 SMN2의 RNA에서 인트론 7을 가리면 엑손 7이 남은 RNA와 온전한 SMN 단백질이 늘어납니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -372,12 +372,12 @@
       for (const k of [0, 1]) shelf(pen, time, view, k)
     },
     caption(time, { L }) {
-      if (time < COME - 1) return L('SMN2의 RNA에서는 엑손 7 뒤에 억제 단백질이 앉아, RNA를 이어 붙일 때(스플라이싱) 엑손 7이 고리와 함께 빠지기 쉽다. 이렇게 만들어진 단백질은 곧 분해된다.', 'In SMN2 RNA, a repressor sits just after exon 7 so splicing often loops exon 7 out, yielding an unstable protein that quickly breaks down.')
-      if (time < LOOP[1] - 0.6) return L('누시너르센은 18글자의 ASO다. 억제 단백질이 앉던 자리와 짝을 이루어 그 자리를 먼저 차지한다.', 'Nusinersen is an ASO of eighteen letters. It pairs with the spot where the repressor would sit and takes the place first.')
-      if (time < COUNT - 0.4) return L('엑손 7이 남으면 기능이 온전한 SMN 단백질이 만들어진다.', 'With exon 7 kept, fully working SMN protein is made.')
-      return L('누시너르센은 척수성 근위축증의 치료제로 2016년에 미국 식품의약국(FDA)의 승인을 받았다. 자폐의 치료제는 아니다. RNA의 수는 모의 데이터다.', 'The FDA approved nusinersen in 2016 to treat spinal muscular atrophy. It is not a treatment for autism. The RNA counts are simulated.')
+      if (time < COME - 1) return L('억제 단백질이 SMN2의 RNA에 붙으면 엑손 7이 빠지기 쉽습니다. 이때 만들어진 단백질은 곧 분해됩니다.', 'In SMN2 RNA, a repressor sits just after exon 7 so splicing often loops exon 7 out, yielding an unstable protein that quickly breaks down.')
+      if (time < LOOP[1] - 0.6) return L('누시너르센은 열여덟 글자의 ASO입니다. 억제 단백질이 붙을 자리를 먼저 차지합니다.', 'Nusinersen is an ASO of eighteen letters. It pairs with the spot where the repressor would sit and takes the place first.')
+      if (time < COUNT - 0.4) return L('엑손 7이 남은 RNA에서 온전한 SMN 단백질이 만들어집니다.', 'With exon 7 kept, fully working SMN protein is made.')
+      return L('미국 식품의약국은 2016년 누시너르센을 척수성 근위축증 치료제로 승인했습니다. 자폐 치료제는 아닙니다. RNA 수는 모의 자료입니다.', 'The FDA approved nusinersen in 2016 to treat spinal muscular atrophy. It is not a treatment for autism. The RNA counts are simulated.')
     },
-    alt: ({ L }) => L('누시너르센이 SMN2 RNA의 인트론 7에 붙으면 억제 단백질이 앉지 못하고, 엑손 7이 든 RNA와 SMN 단백질이 늘어난다', 'When nusinersen binds intron 7 of SMN2 RNA, the repressor protein cannot sit there, and more RNAs keep exon 7 and yield SMN protein'),
+    alt: ({ L }) => L('누시너르센이 SMN2의 RNA에서 인트론 7을 가리면 엑손 7이 남은 RNA와 온전한 SMN 단백질이 늘어납니다.', 'When nusinersen binds intron 7 of SMN2 RNA, the repressor protein cannot sit there, and more RNAs keep exon 7 and yield SMN protein'),
   })
 })()
 </script>
