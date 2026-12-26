@@ -309,7 +309,7 @@
     caption(time, { L, narrow }) {
       const a = narrow ? L('위', 'The upper gene') : L('왼쪽', 'The left gene')
       const b = narrow ? L('아래', 'the lower one') : L('오른쪽', 'the right one')
-      if (time < FIRST - 0.2) return L(`${a} 그림에서는 인트론의 한 글자가 바뀌었다고 합시다. ${b} 그림에서는 엑손 2의 일부가 사라졌습니다.`, `Suppose ${a.toLowerCase()} has one changed letter in a noncoding intron between exons, while ${b} is missing part of protein-coding exon 2.`)
+      if (time < FIRST - 0.2) return L(`${a}은 엑손 사이의 인트론에서 글자 하나가 바뀌었다고 합시다. ${b}은 엑손 2의 일부가 사라진 경우입니다.`.replace('위은', '위는').replace('아래은', '아래는'), `Suppose ${a.toLowerCase()} has one changed letter in a noncoding intron between exons, while ${b} is missing part of protein-coding exon 2.`)
       if (time < SECOND - 0.2) return L('인트론에서 빠져야 할 조각이 엑손 사이에 끼어들면 단백질이 짧게 끝날 수 있습니다.', 'A changed letter in an intron can make a stretch that should be removed slip in like an exon. The protein may then end early.')
       if (time < EXOME - 0.2) return L('ASO로 끼어들 조각을 가리면 엑손이 원래대로 이어질 수 있습니다. 사라진 글자는 가려도 채워지지 않습니다.', 'If an ASO covers the extra piece, the exons can be joined as before. Letters missing from an exon are not filled in by an ASO.')
       return L('노란색으로 표시한 엑손 주변만 읽으면 이 예에서 ASO로 가려 볼 만한 인트론의 변이를 놓칩니다.', 'In this example, sequencing only the highlighted regions misses the change in the intron that an ASO might help address.')
