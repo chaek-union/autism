@@ -6,7 +6,7 @@
 <title>PTEN이 절반일 때 커지는 성장 신호</title>
 </head>
 <body>
-<noscript><img src="pten-and-mtor.png" alt="PTEN이 절반인 세포에서는 세포막에 인산이 더 많이 남아 mTOR의 신호가 커지고 세포가 더 많이 늘어난다" style="width:100%"></noscript>
+<noscript><img src="pten-and-mtor.png" alt="PTEN이 절반인 세포에서는 세포막에 인산기가 더 많이 유지되어 mTOR의 신호가 커지고 세포가 더 많이 늘어납니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -359,16 +359,16 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 3.6) return L('두 세포에 같은 성장 신호가 온다고 합시다. 막 위쪽은 세포 밖이고 아래쪽은 세포 안입니다.', 'Picture a side view of two cell membranes receiving the exact same growth signals, with the outside above and the inside below.')
+      if (time < 3.6) return L('두 세포에 같은 성장 신호가 온다고 합시다. 막 위쪽은 세포 밖이고 아래쪽은 세포 안입니다.', 'In a side view of two cell membranes receiving the exact same growth signals, the outside lies above and the inside below.')
       if (time < ENTER) return L('신호를 받으면 세포막 안쪽의 지질에 인산기가 붙습니다. 노란색으로 표시한 자리입니다.', 'In response to the signal, a phosphate group is added to a lipid on the inner side of the membrane, shown in yellow.')
-      if (time < RELAY - 0.6) return L('초록색 PTEN이 인산기를 떼어 냅니다. PTEN의 양이 절반(50%)인 쪽에 인산기가 더 많이 남습니다.', 'Green PTEN removes these phosphate groups. In this model, more remain where there is half as much PTEN (50%).')
-      if (time < COLONY - 0.6) return L('인산기가 남은 자리에서 여러 단계를 거쳐 mTOR에 신호가 전해집니다.', 'Signals from these sites reach mTOR through several intermediate steps.')
+      if (time < RELAY - 0.6) return L('초록색 PTEN이 인산기를 떼어 냅니다. PTEN의 양이 절반(50%)인 쪽에 인산기가 더 많이 유지됩니다.', 'Green PTEN removes these phosphate groups. In this model, more remain where there is half as much PTEN (50%).')
+      if (time < COLONY - 0.6) return L('인산기가 유지된 자리에서 여러 단계를 거쳐 mTOR에 신호가 전해집니다.', 'Signals from these sites reach mTOR through several intermediate steps.')
       if (time < 28.5) return L('이 모형에서는 mTOR의 작용이 커지면 세포가 더 자주 나뉩니다.', 'In this model, cells divide more often when mTOR is more active.')
       return L('같은 시간이 지나도 PTEN이 절반인 쪽에 세포가 더 많습니다. 세포 수는 설명을 위해 정했습니다.', 'After the same time, the side with half as much PTEN has more cells. The cell counts are illustrative.')
     },
     alt: ({ L }) =>
       L(
-        '세포 2개의 막을 비교하는 그림. 성장 신호는 같지만 PTEN이 절반인 세포에서는 인산이 더 많이 남고 mTOR에 닿는 신호가 커져 세포가 더 많이 늘어난다.',
+        '세포 2개의 막을 비교하는 모습. 성장 신호는 같지만 PTEN이 절반인 세포에서는 인산기가 더 많이 유지되고 mTOR에 닿는 신호가 커져 세포가 더 많이 늘어납니다.',
         'Two cells compared at the membrane. Growth signals are the same, but where PTEN is halved more phosphates remain, mTOR receives a stronger signal, and more cells form.'
       ),
   })

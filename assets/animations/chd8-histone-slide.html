@@ -399,14 +399,14 @@
     size: () => (innerWidth < 560 ? [350, 330] : [722, 390]),
     setup, paint,
     caption(time, { L }) {
-      if (time < 3.2) return L('유전자 앞의 DNA가 히스톤에 두 바퀴 가까이 감겼다고 합시다. 전사 조절 인자가 붙을 자리가 가려져 있습니다.', 'Look at DNA just before a gene, wrapped nearly twice around spool-like histone proteins, covering the spot a transcription factor needs.')
+      if (time < 3.2) return L('유전자 앞의 DNA가 히스톤에 2바퀴 가까이 감겼다고 합시다. 전사 조절 인자가 붙을 자리가 가려져 있습니다.', 'DNA just before a gene wraps nearly twice around spool-like histone proteins, covering the spot a transcription factor needs.')
       if (time < 5.2) return L('CHD8이 히스톤 옆에서 DNA를 붙듭니다.', 'Then CHD8, a chromatin remodeler that reshapes how DNA is packed, grips the DNA beside the histones.')
-      if (time < RUN[0]) return L('효모 단백질의 모형을 빌려 ATP 한 개를 쓸 때마다 DNA를 글자 한 쌍씩 당긴다고 합시다.', 'Using a model proposed for a yeast protein, suppose CHD8 pulls DNA by one base pair per ATP molecule.')
+      if (time < RUN[0]) return L('효모 단백질의 모형을 빌려 ATP 1개를 쓸 때마다 DNA를 글자 1쌍씩 당긴다고 합시다.', 'Using a model proposed for a yeast protein, suppose CHD8 pulls DNA by one base pair per ATP molecule.')
       if (time < RUN[1]) return L('한쪽에서는 DNA가 새로 감기고 다른 쪽에서는 풀리면서 히스톤에 감긴 구간이 바뀝니다.', 'DNA winds onto the histones on one side and unwinds on the other. This shifts which stretch of DNA is wrapped.')
       if (time < READ[0]) return L('노란 구간이 드러나자 전사 조절 인자가 그 자리에 붙습니다.', 'The covered spot is now exposed, and the transcription factor binds there.')
       return L('세포가 유전자를 읽어 RNA를 만듭니다. DNA의 글자는 하나도 바뀌지 않았습니다.', 'With the histones moved aside, the gene can be read. Not a single letter of the DNA has changed.')
     },
-    alt: ({ L }) => L('CHD8이 ATP를 써서 히스톤을 DNA를 따라 밀고, 가려져 있던 자리가 드러나 전사 조절 인자가 붙는 애니메이션', 'CHD8 uses ATP to slide histones along DNA, exposing a covered spot where a transcription factor binds'),
+    alt: ({ L }) => L('CHD8이 ATP를 써서 히스톤을 DNA를 따라 밀어 가려져 있던 자리가 드러나 전사 조절 인자가 붙는 과정', 'CHD8 uses ATP to slide histones along DNA, exposing a covered spot where a transcription factor binds'),
   })
 })()
 </script>

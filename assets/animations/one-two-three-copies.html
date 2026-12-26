@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>같은 영역의 카피가 1개, 2개, 3개일 때</title>
+<title>16p11.2 카피 1개, 2개, 3개에 따른 단백질 양과 머리둘레 변화 모습</title>
 </head>
 <body>
-<noscript><img src="one-two-three-copies.png" alt="16p11.2 영역의 카피가 1개인 사람들은 머리 둘레의 평균이 크고 3개인 사람들은 작으며 자폐 진단은 양쪽에 모두 있다" style="width:100%"></noscript>
+<noscript><img src="one-two-three-copies.png" alt="16p11.2 영역의 카피가 1개인 사람들은 머리둘레의 평균이 크고 3개인 사람들은 조금 작으며 자폐 진단은 양쪽에 모두 있습니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -334,17 +334,17 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < CHANGE[0] - 0.1) return L('16번 염색체 한 쌍입니다. 보라색 구간인 16p11.2에는 유전자가 약 30개 있습니다.', 'Look at a pair of chromosome 16. The purple segment is the 16p11.2 region, holding about 30 genes.')
-      if (time < MAKE - 0.2) return L('보라색 구간이 한쪽에서 빠지면 카피가 1개, 한 번 더 들어가면 3개입니다.', 'If one chromosome lacks the region, it is a deletion. If the region appears twice, it is a duplication. The gene copy number becomes one, two, or three.')
+      if (time < CHANGE[0] - 0.1) return L('16번 염색체 한 쌍입니다. 보라색 구간인 16p11.2에는 유전자가 약 30개 있습니다.', 'The purple segment on a pair of chromosome 16 is the 16p11.2 region, holding about 30 genes.')
+      if (time < MAKE - 0.2) return L('보라색 구간이 한쪽에서 빠지면 카피가 1개, 1번 더 들어가면 3개입니다.', 'If one chromosome lacks the region, it is a deletion. If the region appears twice, it is a duplication. The gene copy number becomes one, two, or three.')
       if (time < PEOPLE[0] - 0.8) return L('카피마다 같은 양을 만든다고 합시다. 단백질은 결실에서 50%, 중복에서 1.5배입니다.', 'Suppose each copy makes the same amount of protein. A deletion gives 50% of the usual amount and a duplication 1.5 times as much.')
       if (time < MEAN[0] - 0.1) return L('결실이 있는 127명과 중복이 있는 103명의 머리둘레 분포를 연구 결과로 다시 그렸습니다.', 'These dots model head circumference using data from 127 people with the deletion and 103 with the duplication.')
-      if (time < 22.2) return L('두 평균은 일반 인구 평균의 양쪽에 있습니다. 세 줄의 점들이 많이 겹칩니다.', 'The averages move in opposite directions. But people differ widely, and the three groups overlap a great deal.')
+      if (time < 22.2) return L('두 평균은 일반 인구 평균의 양쪽에 있습니다. 3줄의 점들이 많이 겹칩니다.', 'The averages move in opposite directions. But people differ widely, and the three groups overlap a great deal.')
       if (time < AUTISM[0] - 0.9) return L('키를 고려한 체질량지수도 결실 쪽은 높고 중복 쪽은 낮은 경향이 있습니다.', 'Body mass index, which accounts for height, also tends to be higher with the deletion and lower with the duplication.')
       return L('다른 연구의 자폐 진단 비율을 100명씩으로 바꿔 보았습니다. 두 집단의 차이는 뚜렷하지 않았습니다.', 'The grids show autism diagnoses per 100 children in another study. The difference between the two groups was not significant.')
     },
     alt: ({ L }) =>
       L(
-        '16p11.2 영역의 카피가 1개, 2개, 3개인 3줄의 그림. 단백질의 양은 기준의 절반, 기준, 1.5배이고 머리 둘레의 평균은 결실에서 크고 중복에서 조금 작다. 자폐 진단은 결실에서 100명 중 22명, 중복에서 100명 중 26명이다.',
+        '16p11.2 영역의 카피가 1개, 2개, 3개인 3줄의 비교 모습. 단백질의 양은 기준의 절반, 기준, 1.5배이고 머리둘레의 평균은 결실에서 크고 중복에서 조금 작습니다. 자폐 진단은 결실에서 100명 중 22명, 중복에서 100명 중 26명입니다.',
         'Three rows with one, two and three copies of the 16p11.2 region. Protein is half, usual and 1.5 times. Average head size is larger with the deletion and slightly smaller with the duplication. Autism is diagnosed in 22 of 100 people with the deletion and 26 of 100 with the duplication.'
       ),
   })

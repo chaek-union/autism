@@ -6,7 +6,7 @@
 <title>변이의 성격에 따라 달라지는 치료 방향</title>
 </head>
 <body>
-<noscript><img src="raise-or-silence.png" alt="반수 불충분에서는 발현을 높일 때, 우성 음성에서는 변이 카피만 끌 때 일하는 복합체가 더 많이 늘어난다" style="width:100%"></noscript>
+<noscript><img src="raise-or-silence.png" alt="반수 불충분에서는 발현을 높일 때, 우성 음성에서는 변이 카피만 끌 때 일하는 복합체가 더 많이 늘어납니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -269,16 +269,16 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < START[1] - 0.6) return L('왼쪽은 한 카피가 멈춘 세포입니다. 오른쪽에서는 변이 단백질이 복합체에 섞입니다.', 'In the left cell one copy has stopped making protein. In the right cell variant protein joins the complexes.')
-      if (time < START[1] + 5) return L('두 세포에서 각각 단백질을 2배로 만든다고 합시다.', 'First, double how much the genes make in both cells.')
+      if (time < START[1] - 0.6) return L('왼쪽은 1카피가 멈춘 세포입니다. 오른쪽에서는 변이 단백질이 복합체에 섞입니다.', 'In the left cell one copy has stopped making protein. In the right cell variant protein joins the complexes.')
+      if (time < START[1] + 5) return L('두 세포에서 각각 단백질을 2배로 만든다고 합시다.', 'Doubling gene output raises protein production in both cells.')
       if (time < START[2] - 0.6) return L('왼쪽은 8개에서 16개로 늘어납니다. 오른쪽은 변이 단백질도 2배가 되어 2개만 일합니다.', 'On the left, 8 working complexes become 16. On the right, the variant protein doubles too, so on average only 2 work.')
-      if (time < START[2] + 5) return L('첫 줄에서 다시 시작해 봅시다. 이번에는 변이 카피에서 나온 전령 RNA만 없앱니다.', 'Start again from the top row. This time, remove only the messenger RNA from the variant copy.')
+      if (time < START[2] + 5) return L('첫 줄에서 다시 시작해 봅시다. 이번에는 변이 카피에서 나온 전령 RNA만 없앱니다.', 'Starting from the top row again, removing only the messenger RNA from the variant copy yields a different outcome.')
       if (time < BEST - 0.2) return L('오른쪽은 1개에서 8개로 늘어납니다. 왼쪽에서는 그 카피가 이미 단백질을 만들지 않아 그대로 8개입니다.', 'On the right, 1 working complex becomes 8. On the left, that copy already made no protein, so the count stays at 8.')
       return L('오른쪽에서는 단백질을 덜 만들었는데도 일하는 복합체가 늘었습니다. 모형에서 계산한 값입니다.', 'On the right, making less protein yields more working complexes. These are model calculations, not treatment outcomes.')
     },
     alt: ({ L }) =>
       L(
-        '2가지 방법을 세포 2개에 써 본 표. 반수 불충분에서는 발현을 높이면 일하는 복합체가 8개에서 16개가 되고 변이 카피를 끄면 그대로 8개다. 우성 음성에서는 발현을 높이면 1개에서 2개, 변이 카피만 끄면 8개가 된다.',
+        '2가지 방법을 세포 2개에 적용한 비교 모습. 반수 불충분에서는 발현을 높이면 일하는 복합체가 8개에서 16개가 되고 변이 카피를 끄면 그대로 8개입니다. 우성 음성에서는 발현을 높이면 1개에서 2개, 변이 카피만 끄면 8개가 됩니다.',
         'Two treatments tried in two cells. In haploinsufficiency, raising output takes working complexes from 8 to 16 and silencing leaves 8. In the dominant-negative cell, raising output takes them from 1 to 2, and silencing the variant copy gives 8.'
       ),
   })

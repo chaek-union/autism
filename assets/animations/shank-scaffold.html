@@ -6,7 +6,7 @@
 <title>시냅스에서 수용체를 붙드는 SHANK 뼈대</title>
 </head>
 <body>
-<noscript><img src="shank-scaffold.png" alt="모형에서 SHANK가 충분하면 수용체 여섯 개가 뼈대에 붙들리고 적으면 세 개만 붙들립니다." style="width:100%"></noscript>
+<noscript><img src="shank-scaffold.png" alt="모형에서 SHANK가 충분하면 수용체 6개가 뼈대에 붙들리고 적으면 3개만 붙들립니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -358,10 +358,10 @@
       if (time < BUILD - 0.2) return L('신호를 받는 뉴런의 막에서 빨간 수용체가 옆으로 움직입니다.', 'Red receptors move along the membrane of the receiving neuron.')
       if (time < FIRST - 0.8) return L('막 아래에 SHANK 단백질이 모여 뼈대를 이룹니다. 보라색 단백질이 수용체를 뼈대에 연결합니다.', 'Purple proteins link receptors to a scaffold of SHANK proteins below the membrane.')
       if (time < SLIDE[0]) return L('신경전달물질이 나오면 바로 맞은편에 모인 수용체가 신호를 받습니다.', 'Receptors opposite the release site receive the chemical signal.')
-      if (time < BOTH[0] - 0.8) return L('SHANK가 적을 때와 비교해 봅시다. 뼈대가 작아도 수용체는 여섯 개입니다. 몇 개가 맞은편에 남을까요?', 'With less SHANK, all six receptors remain. How many stay opposite the release site?')
-      return L('이 모형에서는 세 개만 남아 같은 양을 내보내도 반응이 작습니다. 단백질 수와 신호 크기는 모의 값입니다.', 'Only three stay in place here, so the response is smaller. Counts and signals are simulated.')
+      if (time < BOTH[0] - 0.8) return L('SHANK가 적을 때도 뼈대가 작을 뿐 수용체는 6개입니다.', 'With less SHANK, the scaffold is smaller while all six receptors are present.')
+      return L('이 모형에서는 3개만 제자리를 지켜 같은 양을 내보내도 반응이 작습니다. 단백질 수와 신호 크기는 모의 값입니다.', 'Only three stay in place here, so the response is smaller. Counts and signals are simulated.')
     },
-    alt: ({ L }) => L('모형에서 SHANK가 충분하면 수용체 여섯 개가 뼈대에 붙들리고 적으면 세 개만 붙들립니다.', 'In the model six receptors are anchored with enough SHANK and three with less SHANK.'),
+    alt: ({ L }) => L('모형에서 SHANK가 충분하면 수용체 6개가 뼈대에 붙들리고 적으면 3개만 붙들립니다.', 'In the model six receptors are anchored with enough SHANK and three with less SHANK.'),
   })
 })()
 </script>

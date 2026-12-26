@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>같은 자극에 기능 상실과 기능 획득이 반대로 반응하는 모습</title>
+<title>같은 자극에 기능 상실과 기능 획득이 반대로 반응하고 같은 약의 결과가 갈리는 모습</title>
 </head>
 <body>
 <noscript><img src="loss-and-gain.png" alt="모형에서 자극을 10번 주면 변이가 없는 뉴런은 5번, 기능 상실 쪽은 3번, 기능 획득 쪽은 10번 신호를 냅니다. 채널을 일부 막으면 두 변이 모형의 신호가 각각 1번과 7번으로 줄어듭니다." style="width:100%"></noscript>
@@ -348,11 +348,11 @@
     caption(time, { L }) {
       const [usual, loss, gain] = ROWS.map((r) => r.before.spikes.length)
       const [lossAfter, gainAfter] = ROWS.slice(1).map((r) => r.after.spikes.length)
-      if (time < 3.4) return L('뉴런 3개에 같은 자극을 10번씩 준다고 합시다. 변이가 있는 두 뉴런에서는 채널 절반의 성질이 달라집니다.', 'Suppose three neurons receive the same 10 inputs. In each neuron with a variant, we assume half the channels have changed.')
+      if (time < 3.4) return L('뉴런 3개에 같은 자극을 10번씩 준다고 합시다. 변이가 있는 뉴런 2개에서는 채널 절반의 성질이 달라집니다.', 'Suppose three neurons receive the same 10 inputs. In each neuron with a variant, we assume half the channels have changed.')
       if (time < 8.8) return L(`SCN2A 변이가 없는 뉴런은 충분히 센 자극에만 신호를 냅니다. 10번 가운데 ${usual}번입니다.`, `The neuron without an SCN2A variant fires only after a strong enough input: ${usual} times out of 10.`)
       if (time < 14.2) return L(`기능 상실을 가정한 뉴런에서는 나트륨이 적게 들어와 신호가 ${loss}번 생깁니다.`, `In this loss-of-function model less sodium enters, and the neuron fires ${loss} times.`)
       if (time < TAKE - 0.4) return L(`기능 획득을 가정한 뉴런에서는 약한 자극에도 채널이 쉽게 열려 10번 가운데 ${gain}번 신호가 생깁니다.`, `In this gain-of-function model the channels open readily. Even weak inputs trigger a signal, ${gain} out of 10.`)
-      if (time < 21.2) return L('두 뉴런에서 나트륨 채널을 같은 비율로 막아 봅시다.', 'Let us block the same fraction of sodium channels in both neurons with a variant.')
+      if (time < 21.2) return L('두 뉴런에서 나트륨 채널을 같은 비율로 막아 봅시다.', 'Blocking the same fraction of sodium channels affects both variant neurons.')
       if (time < 26.6) return L(`기능 상실 쪽에서는 신호가 ${loss}번에서 ${lossAfter}번으로 더 줄어듭니다.`, `On the loss-of-function side, signals that were already few drop further, from ${loss} to ${lossAfter}.`)
       if (time < 31.8) return L(`기능 획득 쪽에서는 신호가 ${gain}번에서 ${gainAfter}번으로 줄어 변이가 없는 뉴런의 ${usual}번에 가까워집니다.`, `On the gain-of-function side, the excess signals fall from ${gain} to ${gainAfter}, closer to the ${usual} of the neuron without a variant.`)
       return L('두 뉴런 모두 신호가 줄었습니다. 모형으로 계산한 신호 횟수로 아이의 발작 횟수를 예측할 수는 없습니다.', 'Both neurons fire less often. These simulated signal counts do not predict how many seizures a child will have.')

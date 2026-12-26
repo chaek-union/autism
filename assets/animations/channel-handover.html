@@ -354,7 +354,7 @@
     paint,
     caption(time, { L }) {
       const [a, b, c, d] = CELLS.map((v) => v.fired.filter(Boolean).length)
-      if (time < 5) return L('태아기와 출생 초기에는 신호가 시작되는 자리에 NaV1.2가 많습니다.', 'Look at neurons before and soon after birth, when NaV1.2 sodium channels sit right where electrical signals begin.')
+      if (time < 5) return L('태아기와 출생 초기에는 신호가 시작되는 자리에 NaV1.2가 많습니다.', 'Before and soon after birth, NaV1.2 sodium channels sit right where electrical signals begin.')
       if (time < 13.6) return L(`NaV1.2의 절반이 열리지 않는다고 합시다. 같은 자극 4번에 신호가 ${a}번에서 ${b}번으로 줄어듭니다.`, `Suppose half of the NaV1.2 channels cannot open. The same four inputs now produce ${b} signals instead of ${a}.`)
       if (time < SECOND - 0.4) return L('뉴런이 자라면 SCN8A가 만드는 NaV1.6이 신호를 시작합니다. 수상돌기에도 NaV1.2가 있습니다.', 'Later, NaV1.6 from another gene (SCN8A) starts the signals. NaV1.2 is also present in the dendrites.')
       if (time < 30.4) return L(`NaV1.6이 신호를 시작하면 두 뉴런 모두 자극 ${SIZES.length}번에 신호를 ${d}번 냅니다.`, `With NaV1.6 starting the signals, both neurons now fire ${d} times for four inputs.`)

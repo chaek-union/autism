@@ -6,7 +6,7 @@
 <title>한 유전자에서 나오는 여러 모양의 뉴렉신</title>
 </head>
 <body>
-<noscript><img src="neurexin-isoforms.png" alt="네 가지 예에서 서로 다른 RNA 조각의 조합과 뉴렉신의 모양을 비교합니다." style="width:100%"></noscript>
+<noscript><img src="neurexin-isoforms.png" alt="4가지 예에서 서로 다른 RNA 조각의 조합과 뉴렉신의 모양을 비교합니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -399,12 +399,12 @@
     caption(time, { L }) {
       if (time < CLASP - 0.4) return L('두 뉴런 사이에 틈이 있습니다. 보내는 쪽에서 뉴렉신이, 받는 쪽에서 뉴롤리긴이 뻗어 나옵니다.', 'A gap separates the two membranes. Neurexin extends from the sending neuron and neuroligin from the receiving neuron.')
       if (time < TURN[0] + 0.4) return L('뉴렉신과 뉴롤리긴이 맞물려 두 뉴런을 잇습니다.', 'Neurexin and neuroligin clasp each other and hold the synapse between the two neurons together.')
-      if (time < ROW[0] - 0.2) return L('뉴렉신의 모양은 어떻게 달라질까요? 색깔로 표시한 여섯 자리에서 RNA 조각을 넣거나 뺄 수 있습니다.', 'How can neurexin vary? At the six sites shown in color, RNA segments can be included or left out.')
-      if (time < ROW[2] - 0.2) return L('네 줄 모두 설명을 위한 예입니다. 위 두 줄에서 파란 조각은 둘째 줄에만 들어갑니다.', 'All four rows are examples. Compare the top two rows. Only the second includes the blue segment.')
-      if (time < ROW[3] + 2.6) return L('아래 두 줄을 비교해 봅시다. 노란 조각은 셋째 줄에만 들어갑니다.', 'Compare the two lower examples. Only the third row includes the yellow segment.')
-      return L('같은 유전자의 RNA를 달리 이어 만든 여러 형태의 단백질을 이소체라고 합니다. 네 줄은 가상의 조합입니다.', 'Different protein forms made by splicing RNA from the same gene are called isoforms. All four combinations are illustrative.')
+      if (time < ROW[0] - 0.2) return L('색깔로 표시한 6자리에서 RNA 조각을 넣거나 빼면 뉴렉신의 모양이 달라집니다.', 'At the six sites shown in color, including or leaving out RNA segments changes neurexin.')
+      if (time < ROW[2] - 0.2) return L('4줄 모두 설명을 위한 예입니다. 위 2줄에서 파란 조각은 둘째 줄에만 들어갑니다.', 'All four rows are examples. In the top two rows, only the second includes the blue segment.')
+      if (time < ROW[3] + 2.6) return L('아래 2줄에서는 노란 조각이 셋째 줄에만 들어갑니다.', 'In the two lower examples, only the third row includes the yellow segment.')
+      return L('같은 유전자의 RNA를 달리 이어 만든 여러 형태의 단백질을 이소체라고 합니다. 4줄은 가상의 조합입니다.', 'Different protein forms made by splicing RNA from the same gene are called isoforms. All four combinations are illustrative.')
     },
-    alt: ({ L }) => L('네 가지 예에서 서로 다른 RNA 조각의 조합과 뉴렉신의 모양을 비교합니다.', 'Four examples show how different combinations of RNA segments can change neurexin.'),
+    alt: ({ L }) => L('4가지 예에서 서로 다른 RNA 조각의 조합과 뉴렉신의 모양을 비교합니다.', 'Four examples show how different combinations of RNA segments can change neurexin.'),
   })
 })()
 </script>

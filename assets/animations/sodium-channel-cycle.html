@@ -450,11 +450,11 @@
     paint,
     caption(time, { L }) {
       const [, , second, limit, open, peak, shut, low] = PACE.map((p) => p[0])
-      if (time < 3.4) return L('뉴런 안쪽 전압은 바깥보다 약 70밀리볼트 낮습니다. 나트륨 채널은 닫혀 있습니다.', 'Zoom in on a neuron’s membrane. At rest, the inside sits about 70 millivolts lower than the outside, and the sodium channel stays closed.')
+      if (time < 3.4) return L('뉴런 안쪽 전압은 바깥보다 약 70밀리볼트 낮습니다. 나트륨 채널은 닫혀 있습니다.', 'At rest across a neuron’s membrane, the inside sits about 70 millivolts lower than the outside, and the sodium channel stays closed.')
       if (time < second) return L('약한 자극에 전압이 조금 오르지만 문턱값에 못 미쳐 신호가 생기지 않습니다.', 'A weak input raises the voltage a little. It stays below threshold, so no action potential fires.')
       if (time < open) return L('더 센 자극에 전압이 문턱값을 넘습니다. 전압 감지기가 움직이면서 채널이 열립니다.', 'With enough input the voltage passes the threshold. The voltage sensor in the channel moves and the gate opens.')
       if (time < peak) return L('나트륨 이온이 들어오면서 안쪽 전압이 0을 넘어섭니다. 활동 전위가 생깁니다.', 'Sodium ions rush inside, flipping the interior voltage positive and firing an electrical signal (action potential).')
-      if (time < shut) return L('약 1밀리초 안에 나트륨이 지나는 길이 막힙니다. 그림의 마개는 불활성화를 나타냅니다.', 'Within about 1 millisecond, sodium stops flowing. The plug represents inactivation.')
+      if (time < shut) return L('약 1밀리초 안에 나트륨이 지나는 길이 막힙니다. 화면의 마개는 불활성화를 나타냅니다.', 'Within about 1 millisecond, sodium stops flowing. The plug represents inactivation.')
       if (time < low + 0.6) return L('칼륨 이온이 밖으로 나가면서 안쪽 전압이 다시 0 아래로 내려갑니다.', 'Next the potassium channel opens and potassium leaves. The voltage returns to negative.')
       return L('전압이 내려가면 나트륨 채널이 불활성화에서 풀립니다. 이제 다음 자극에 열릴 수 있습니다.', 'As the voltage falls, the sodium channel recovers from inactivation and can open again.')
     },
