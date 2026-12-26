@@ -399,12 +399,12 @@
     size: () => (innerWidth < 560 ? [350, 330] : [722, 390]),
     setup, paint,
     caption(time, { L }) {
-      if (time < 3.2) return L('유전자 앞쪽의 DNA가 실패 모양의 히스톤 단백질에 2바퀴 가까이 감겨 있다고 해 보자. 유전자를 켜는 전사 조절 인자가 붙을 자리도 가려져 있다.', 'Look at DNA just before a gene, wrapped nearly twice around spool-like histone proteins, covering the spot a transcription factor needs.')
-      if (time < 5.2) return L('이때 DNA가 감긴 구조를 바꾸는 크로마틴 리모델러 CHD8이 히스톤 옆에서 DNA를 붙든다.', 'Then CHD8, a chromatin remodeler that reshapes how DNA is packed, grips the DNA beside the histones.')
-      if (time < RUN[0]) return L('CHD8은 ATP라는 연료 1개를 쓸 때마다 DNA를 글자 1쌍만큼 끌어당긴다. 그만큼 히스톤이 옆으로 간다.', 'Each time CHD8 uses one unit of fuel, ATP, it pulls the DNA by about one base pair. The histones shift by the same amount.')
-      if (time < RUN[1]) return L('같은 일을 되풀이하면 한쪽에서는 DNA가 새로 감기고 다른 쪽에서는 풀려난다. DNA는 제자리에 있고 히스톤만 옮겨 간다.', 'As this repeats, DNA winds on at one side and comes off at the other. The DNA stays in place and only the histones move.')
-      if (time < READ[0]) return L('가려져 있던 자리가 드러나고, 전사 조절 인자가 그 자리에 붙는다.', 'The covered spot is now exposed, and the transcription factor binds there.')
-      return L('히스톤이 옆으로 밀려나 유전자를 읽을 수 있게 되었다. DNA의 글자는 하나도 바뀌지 않았다.', 'With the histones moved aside, the gene can be read. Not a single letter of the DNA has changed.')
+      if (time < 3.2) return L('유전자 앞의 DNA가 히스톤에 두 바퀴 가까이 감겼다고 합시다. 전사 조절 인자가 붙을 자리가 가려져 있습니다.', 'Look at DNA just before a gene, wrapped nearly twice around spool-like histone proteins, covering the spot a transcription factor needs.')
+      if (time < 5.2) return L('CHD8이 히스톤 옆에서 DNA를 붙듭니다.', 'Then CHD8, a chromatin remodeler that reshapes how DNA is packed, grips the DNA beside the histones.')
+      if (time < RUN[0]) return L('효모 단백질의 모형을 빌려 ATP 한 개를 쓸 때마다 DNA를 글자 한 쌍씩 당긴다고 합시다.', 'Using a model proposed for a yeast protein, suppose CHD8 pulls DNA by one base pair per ATP molecule.')
+      if (time < RUN[1]) return L('한쪽에서는 DNA가 새로 감기고 다른 쪽에서는 풀리면서 히스톤에 감긴 구간이 바뀝니다.', 'DNA winds onto the histones on one side and unwinds on the other. This shifts which stretch of DNA is wrapped.')
+      if (time < READ[0]) return L('노란 구간이 드러나자 전사 조절 인자가 그 자리에 붙습니다.', 'The covered spot is now exposed, and the transcription factor binds there.')
+      return L('세포가 유전자를 읽어 RNA를 만듭니다. DNA의 글자는 하나도 바뀌지 않았습니다.', 'With the histones moved aside, the gene can be read. Not a single letter of the DNA has changed.')
     },
     alt: ({ L }) => L('CHD8이 ATP를 써서 히스톤을 DNA를 따라 밀고, 가려져 있던 자리가 드러나 전사 조절 인자가 붙는 애니메이션', 'CHD8 uses ATP to slide histones along DNA, exposing a covered spot where a transcription factor binds'),
   })

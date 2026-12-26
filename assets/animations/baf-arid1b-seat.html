@@ -371,12 +371,12 @@
     size: () => (innerWidth < 560 ? [350, 520] : [722, 420]),
     setup, paint,
     caption(time, { L }) {
-      if (time < 3.4) return L('CHD8은 혼자서도 히스톤을 밀지만, BAF는 여러 단백질이 모여야 일하는 복합체다. 바탕을 이루는 단백질이 먼저 모인다.', 'CHD8 can push histones on its own, but BAF is a complex that needs many proteins. The base proteins gather first.')
-      if (time < SEAT[0]) return L('가운데 자리가 비어 있으면 세포의 연료인 ATP로 움직이는 부분이 다가와도 붙지 못한다.', 'While the middle seat stays empty, the motor unit powered by cellular fuel (ATP) cannot attach.')
-      if (time < LIFT[0]) return L('ARID1B가 그 자리에 들어가 바탕을 단단히 잇는다. 그제야 움직이는 부분이 붙어 복합체가 완성된다.', 'ARID1B takes the seat and holds the base together. Only then can the powered part attach and complete the complex.')
-      if (time < ASIDE[0]) return L('완성된 복합체는 히스톤에 감긴 DNA를 붙들고 ATP를 써서 히스톤을 민다.', 'The finished complex holds the wrapped DNA and uses ATP to push the histones.')
-      if (time < STOP[0]) return L('세포에는 이런 복합체가 많다. 같은 자리에 ARID1B 대신 ARID1A가 들어간 것도 있다.', 'A cell has many of these complexes. In some, ARID1A takes the seat instead of ARID1B.')
-      return L('이제 ARID1B 유전자 카피 2개 중 1개가 기능을 잃었다고 해 보자. ARID1B가 들어간 복합체는 줄지만 남은 복합체와 ARID1A가 들어간 복합체는 계속 일한다.', 'When one ARID1B gene copy stops working, there are fewer complexes with ARID1B. The remaining ones and those with ARID1A keep working.')
+      if (time < 3.4) return L('BAF 복합체가 어떻게 조립되는지 살펴봅시다. 바탕을 이루는 단백질이 먼저 모입니다.', 'Watch one type of BAF complex assemble. The base proteins come together first.')
+      if (time < SEAT[0]) return L('가운데 자리가 비어 있으면 ATP를 쓰는 부분이 다가와도 붙지 못합니다.', 'While the middle seat stays empty, the motor unit powered by cellular fuel (ATP) cannot attach.')
+      if (time < LIFT[0]) return L('ARID1B가 가운데에 들어오면 ATP를 쓰는 부분이 붙어 복합체가 완성됩니다.', 'ARID1B takes the seat and holds the base together. Only then can the powered part attach and complete the complex.')
+      if (time < ASIDE[0]) return L('완성된 복합체가 히스톤에 감긴 DNA를 붙들고 ATP를 써서 히스톤을 밉니다.', 'The finished complex holds the wrapped DNA and uses ATP to push the histones.')
+      if (time < STOP[0]) return L('세포 안의 여러 복합체 가운데는 같은 자리에 ARID1B 대신 ARID1A가 들어간 것도 있습니다.', 'A cell has many of these complexes. In some, ARID1A takes the seat instead of ARID1B.')
+      return L('ARID1B 두 카피 중 하나만 작동한다고 합시다. 이 예에서는 붉은색이 든 복합체만 줄어듭니다.', 'Suppose only one copy of ARID1B works. In this example, only the complexes containing ARID1B, shown in red, decrease in number.')
     },
     alt: ({ L }) => L('단백질이 모여 BAF 복합체가 되고, 가운데 자리에 ARID1B가 들어가야 ATP로 움직이는 부분이 붙어 히스톤을 미는 애니메이션', 'Proteins gather into a BAF complex; once ARID1B takes the middle seat, the part powered by ATP attaches and the complex pushes histones'),
   })
