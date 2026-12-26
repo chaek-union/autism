@@ -6,7 +6,7 @@
 <title>피부 세포가 뇌 오가노이드로 자라는 과정</title>
 </head>
 <body>
-<noscript><img src="skin-to-organoid.png" alt="피부 세포, 유도만능줄기세포, 뭉친 세포와 뇌 오가노이드의 단면. 오가노이드는 렌즈콩만 한 조직이다" style="width:100%"></noscript>
+<noscript><img src="skin-to-organoid.png" alt="피부 세포에서 얻은 줄기세포가 렌즈콩만 한 뇌 오가노이드로 자랍니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -495,17 +495,17 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 2) return L('사람에게서 얻은 피부 세포를 배양 접시에서 기르는 과정부터 따라가 보자.', 'Let us follow how skin cells taken from a person can be grown in a lab dish.')
-      if (time < ROUND) return L('세포에 4가지 전사 인자를 넣는다. 전사 인자는 어떤 유전자를 켤지 정하는 단백질이다.', 'Four transcription factors are added to the cells. These proteins set which genes are switched on.')
-      if (time < BALL) return L('일부 세포가 어떤 세포로도 자랄 수 있는 줄기세포로 되돌아간다. 이 세포가 나뉘어 무리를 이룬다.', 'Some cells return to a stem cell state, able to become many cell types. They divide and form a colony.')
-      if (time < GROW) return L('줄기세포를 배양액에 띄워 기르면 서로 뭉쳐 공 모양이 된다.', 'When the stem cells are grown floating in liquid, they gather into a ball.')
-      if (time < GROW + 4) return L('뇌 세포로 자라도록 이끌면 몇 주에 걸쳐 커진다. 단면을 보면 빈 공간 둘레에 뉴런을 만들어 내는 방사 글리아가 늘어선다.', 'Guided toward brain tissue, the ball grows over weeks. Inside, neuron-making radial glia line up around hollow spaces.')
-      if (time < REAL) return L('방사 글리아가 만든 뉴런이 바깥으로 나가 자리를 잡는다. 태아의 뇌에서 피질이 생길 때와 비슷한 순서다.', 'Neurons made by the radial glia move outward and settle, in an order similar to early cortex formation before birth.')
-      return L('줄기세포로 키운 작은 장기 모형인 뇌 오가노이드는 다 자라도 렌즈콩만 한 크기다. 뇌 발달의 초기 일부를 보여 줄 뿐 완성된 뇌가 아니다. 단면 세포는 크게 그렸다.', 'A brain organoid, a tiny stem-cell model of an organ, grows only to the size of a lentil. It captures early development, not a full brain. Cells are drawn enlarged.')
+      if (time < 2) return L('사람의 피부에서 얻은 세포를 접시에 키워 봅시다.', 'Let us follow how skin cells taken from a person can be grown in a lab dish.')
+      if (time < ROUND) return L('세포가 전사 인자 4가지를 만들게 합니다. 이 단백질들이 유전자 발현을 바꿉니다.', 'Cells are made to produce four transcription factors. These proteins change gene expression.')
+      if (time < BALL) return L('일부가 여러 종류의 세포로 자랄 수 있는 줄기세포로 돌아갑니다. 이들이 나뉘어 무리를 이룹니다.', 'Some cells return to a stem cell state, able to become many cell types. They divide and form a colony.')
+      if (time < GROW) return L('줄기세포를 배양액에 띄워 기르면 서로 뭉쳐 공 모양이 됩니다.', 'When the stem cells are grown floating in liquid, they gather into a ball.')
+      if (time < GROW + 4) return L('몇 주 뒤 단면을 살펴봅시다. 빈 공간 둘레로 뉴런을 만드는 방사 글리아가 늘어서 있습니다.', 'Guided toward brain tissue, the ball grows over weeks. Inside, neuron-making radial glia line up around hollow spaces.')
+      if (time < REAL) return L('여기서 생긴 뉴런은 바깥으로 옮겨 갑니다. 태아의 뇌에 피질이 생길 때와 비슷합니다.', 'Neurons made by the radial glia move outward and settle, in an order similar to early cortex formation before birth.')
+      return L('여기 그린 뇌 오가노이드는 렌즈콩만 합니다. 뇌 발달의 초기 모습을 보여 줍니다. 단면의 세포는 크게 그렸습니다.', 'This lentil-sized brain organoid models part of early brain development. Cells in the cross-section are enlarged.')
     },
     alt: ({ L }) =>
       L(
-        '피부 세포가 유도만능줄기세포로 되돌아가고, 뭉친 세포를 거쳐 뇌 오가노이드로 자란다. 단면에는 빈 공간 둘레의 방사 글리아와 바깥으로 나간 뉴런이 보인다. 크기는 3~4 mm로 렌즈콩만 하다.',
+        '피부 세포에서 얻은 유도만능줄기세포가 뭉쳐 뇌 오가노이드로 자랍니다. 빈 공간 둘레에 방사 글리아가 있고 뉴런은 바깥으로 옮겨 갑니다. 지름은 3~4 mm로 렌즈콩만 합니다.',
         'Skin cells return to induced pluripotent stem cells, gather into a ball and grow into a brain organoid. A slice shows radial glia around hollow spaces and neurons that moved outward. It is 3 to 4 mm wide, about the size of a lentil.'
       ),
   })

@@ -6,7 +6,7 @@
 <title>어셈블로이드에서 억제성 뉴런이 건너가는 과정</title>
 </head>
 <body>
-<noscript><img src="interneuron-crossing.png" alt="맞붙은 오가노이드 2개. 배쪽에서 태어난 억제성 뉴런이 등쪽으로 건너가 흥분성 뉴런 사이에 자리를 잡는다" style="width:100%"></noscript>
+<noscript><img src="interneuron-crossing.png" alt="배쪽의 억제성 뉴런이 등쪽으로 건너가 흥분성 뉴런 사이에 자리 잡습니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -341,9 +341,9 @@
       label(6 + 9 + (step + 4) * g.reach, L('뻗는 돌기', 'Leading process'), clamp(g.reach * 3 - 1))
       label(0, L('핵', 'Nucleus'), 1 - clamp(g.reach * 3 - 0.6))
       const pace = [
-        [0, 0.44, L('돌기를 앞으로 뻗는다', 'The process extends')],
-        [0.44, 0.74, L('핵과 몸통이 뒤따라 옮겨 간다', 'The nucleus and cell body follow')],
-        [0.74, 1.01, L('잠시 멈춘다', 'The cell pauses')],
+        [0, 0.44, L('돌기를 뻗습니다', 'The process extends')],
+        [0.44, 0.74, L('핵과 몸통이 따라갑니다', 'The nucleus and cell body follow')],
+        [0.74, 1.01, L('잠시 멈춥니다', 'The cell pauses')],
       ]
       for (const [at0, long] of hero.beats) {
         const u = (time - at0) / long
@@ -395,15 +395,15 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < MEET[0]) return L('태아 앞뇌의 아래쪽(배쪽)과 위쪽(등쪽)을 본뜬 오가노이드를 각각 따로 기른다고 해 보자.', 'Suppose we grow two separate organoids modeled on the lower (ventral) and upper (dorsal) forebrain.')
-      if (time < ZOOM[0]) return L('둘을 나란히 두면 며칠 안에 맞붙는다. 이렇게 붙인 조직을 어셈블로이드라고 한다.', 'Placed side by side, they fuse within days. The joined tissue is called an assembloid.')
-      if (time < BACK[0]) return L('신호를 가라앉히는 억제성 뉴런 하나를 가까이에서 들여다보자. 돌기를 먼저 뻗고, 핵이 뒤따라 옮겨 가고, 잠시 멈추기를 되풀이한다.', 'Zoom in on one inhibitory neuron, the type that calms brain signals. It extends a leading process, pulls its nucleus forward, and pauses in cycles.')
-      if (time < 27.5) return L('배쪽에서 태어난 억제성 뉴런이 이렇게 등쪽으로 건너간다. 실제로는 몇 주가 걸린다.', 'Inhibitory neurons born on the ventral side cross to the dorsal side this way. It takes weeks in reality.')
-      return L('억제성 뉴런이 흥분성 뉴런 사이에 자리를 잡는다. 세포의 크기, 수와 자리는 모의로 그렸다.', 'The inhibitory neurons settle among excitatory neurons. Cells are drawn enlarged, with simulated numbers and positions.')
+      if (time < MEET[0]) return L('태아 앞뇌의 아래쪽인 배쪽과 위쪽인 등쪽을 본떠 두 조직을 따로 길러 봅시다.', 'Suppose we grow two separate organoids modeled on the lower (ventral) and upper (dorsal) forebrain.')
+      if (time < ZOOM[0]) return L('둘을 나란히 두면 며칠 안에 맞붙습니다. 이렇게 이은 조직을 어셈블로이드라고 합니다.', 'Placed side by side, they fuse within days. The joined tissue is called an assembloid.')
+      if (time < BACK[0]) return L('억제성 뉴런 하나를 따라가 봅시다. 돌기를 뻗고 핵을 옮긴 뒤 잠시 멈춥니다.', 'Follow one inhibitory neuron. It extends a leading process, moves its nucleus forward and pauses, then repeats the cycle.')
+      if (time < 27.5) return L('배쪽에서 태어난 억제성 뉴런이 등쪽으로 건너갑니다. 연구진은 여러 주 동안 이동을 관찰했습니다.', 'Inhibitory neurons cross from the ventral to the dorsal side. Researchers tracked migration over several weeks.')
+      return L('억제성 뉴런이 흥분성 뉴런 사이에 자리 잡습니다. 세포는 크게 그렸고 수와 위치는 모의로 정했습니다.', 'The inhibitory neurons settle among excitatory neurons. Cells are drawn enlarged, with simulated numbers and positions.')
     },
     alt: ({ L }) =>
       L(
-        '배쪽 오가노이드와 등쪽 오가노이드가 맞붙어 있다. 배쪽에서 태어난 억제성 뉴런이 돌기를 뻗고 핵을 옮기며 등쪽으로 건너가 흥분성 뉴런 사이에 자리를 잡는다.',
+        '배쪽과 등쪽 오가노이드가 맞붙습니다. 배쪽의 억제성 뉴런이 돌기를 뻗고 핵을 옮기며 등쪽으로 건너가 흥분성 뉴런 사이에 자리 잡습니다.',
         'A ventral and a dorsal organoid are fused. Inhibitory neurons born on the ventral side extend a process, move the nucleus forward, cross to the dorsal side and settle among excitatory neurons.'
       ),
   })

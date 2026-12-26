@@ -6,7 +6,7 @@
 <title>혈관이 없는 오가노이드가 커질 수 있는 한계</title>
 </head>
 <body>
-<noscript><img src="organoid-size-limit.png" alt="오가노이드는 바깥쪽 세포에만 산소가 닿고 실제 뇌 조직은 혈관을 따라 안쪽 세포까지 산소가 닿는다" style="width:100%"></noscript>
+<noscript><img src="organoid-size-limit.png" alt="혈관이 없는 오가노이드가 커지면 안쪽에 산소가 모자랍니다. 뇌에서는 혈관이 안쪽까지 산소를 나릅니다." style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -286,17 +286,17 @@
     setup,
     paint,
     caption(time, { L }) {
-      if (time < 3.6) return L('오가노이드의 단면을 들여다보자. 작은 원 하나가 세포이고 산소는 바깥 배양액에서 겉면을 통해 안으로 스며든다.', 'Look inside a cross-section of an organoid. Each tiny circle is a cell, and oxygen diffuses inward from the surrounding fluid.')
-      if (time < 7.6) return L('오가노이드가 작을 때는 가운데 세포까지 산소가 닿는다.', 'While the organoid is small, oxygen reaches even the cells at the center.')
-      if (time < FULL + 0.6) return L('조직이 커져도 산소가 스며드는 깊이는 그만큼 늘지 않는다. 안쪽 세포부터 산소가 모자란다.', 'As the tissue grows, the depth that oxygen can reach does not grow with it. Cells inside run short of oxygen first.')
-      if (time < BRAIN) return L('산소가 모자란 안쪽 세포는 죽기 시작한다. 그래서 오가노이드는 수 밀리미터보다 크게 자라기 어렵다.', 'Inner cells without enough oxygen begin to die. This is why organoids rarely grow beyond a few millimeters.')
-      if (time < DONE) return L('실제 뇌에서는 혈관이 안쪽까지 갈라져 들어가 산소를 나른다. 두 그림의 축척은 같다.', 'In a real brain, vessels branch deep inside and carry oxygen. Both pictures are at the same scale.')
-      return L('혈관이 없는 오가노이드는 실제 뇌의 크기에 이를 수 없다. 세포는 실제보다 크게, 그 자리는 모의로 그렸다.', 'Without blood vessels, an organoid cannot reach the size of a real brain. Cells are drawn enlarged, at simulated positions.')
+      if (time < 3.6) return L('작은 원 하나가 세포입니다. 배양액의 산소가 오가노이드 겉면을 지나 안으로 스며듭니다.', 'Look inside a cross-section of an organoid. Each tiny circle is a cell, and oxygen diffuses inward from the surrounding fluid.')
+      if (time < 7.6) return L('오가노이드가 작을 때는 가운데 세포까지 산소가 닿습니다.', 'While the organoid is small, oxygen reaches even the cells at the center.')
+      if (time < FULL + 0.6) return L('조직이 커져도 산소가 스며드는 깊이는 그만큼 늘지 않습니다. 안쪽부터 산소가 모자랍니다.', 'As the tissue grows, the depth that oxygen can reach does not grow with it. Cells inside run short of oxygen first.')
+      if (time < BRAIN) return L('안쪽 세포가 죽기 시작합니다. 혈관 없이 공 모양으로 기르면 지름이 수 밀리미터만 돼도 이런 일이 생깁니다.', 'Cells inside begin to die. This can happen in a sphere without blood vessels just a few millimeters across.')
+      if (time < DONE) return L('뇌에서는 혈관이 안쪽까지 갈라져 들어가 산소를 나릅니다. 두 그림의 축척은 같습니다.', 'In a real brain, vessels branch deep inside and carry oxygen. Both pictures are at the same scale.')
+      return L('혈관이 없는 조직은 두꺼워질수록 안쪽에 산소가 부족해집니다. 세포는 크게 그렸고 위치는 모의로 정했습니다.', 'As tissue without blood vessels thickens, its interior runs short of oxygen. Cells are enlarged and their positions simulated.')
     },
     alt: ({ L }) =>
       L(
-        '왼쪽 오가노이드는 자라면서 바깥쪽 얇은 층의 세포에만 산소가 닿고 안쪽은 산소가 모자란다. 오른쪽 실제 뇌 조직에서는 혈관이 갈라져 들어가 안쪽 세포까지 산소가 닿는다.',
-        'On the left, as an organoid grows, oxygen reaches only a thin outer layer of cells and the inside runs short. On the right, in real brain tissue, branching blood vessels carry oxygen to cells deep inside.'
+        '오가노이드가 커지면 안쪽에 산소가 모자랍니다. 뇌에서는 갈라져 들어간 혈관이 안쪽 세포까지 산소를 나릅니다.',
+        'As an organoid grows, oxygen reaches only a thin outer layer of cells and the inside runs short. In real brain tissue, branching blood vessels carry oxygen to cells deep inside.'
       ),
   })
 })()
