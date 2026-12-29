@@ -10,7 +10,7 @@
 
 이번에는 어른과 아이가 같은 물건을 얼마나 오래 보았는지만 따로 계산해 봅시다. 영상을 일정한 시간 간격으로 잘라 장면마다 각자의 눈길이 닿은 곳을 적으면 됩니다. 아이가 비행기를 바라보는 동안 어른이 고개를 돌려 아이의 얼굴을 쳐다보면 서로 다른 곳을 본 장면으로 분류합니다. 마주 보고 웃는 순간도 전체 놀이 시간에는 포함되지만 같은 물건을 본 시간에는 들어가지 않습니다. 블록과 비행기를 오가는 짧은 놀이에서도 이 기준에 따라 세는 장면이 갈립니다.
 
-<iframe src="../assets/animations/gaze-by-frame.html?v=2" title="어른과 아이가 노는 영상을 장면으로 나누어 2명이 같은 물건을 함께 본 비율을 계산하는 과정" loading="lazy" style="display:block;width:100%;height:579px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/gaze-by-frame.html?v=3" title="어른과 아이가 노는 영상을 장면으로 나누어 2명이 같은 물건을 함께 본 비율을 계산하는 과정" loading="lazy" style="display:block;width:100%;height:572px;margin:1.5em 0 1em;border:0">
 
 ![어른과 아이가 노는 영상을 장면으로 나누어 2명이 같은 물건을 함께 본 비율을 계산하는 과정](../assets/animations/gaze-by-frame.png)
 
@@ -32,7 +32,7 @@
 
 규칙을 만드는 학습은 새 아이가 진료실에 오기 전에 이미 끝납니다. 새로 온 아이는 아직 진단을 받지 않았으니 예측이 맞았는지 틀렸는지 알 길이 없습니다. 기기는 정해진 규칙의 값을 차례로 더합니다. 이 덧셈 과정을 아이 3명(‘가’, ‘나’, ‘다’)의 가상 자료로 흉내 내 봅시다. 규칙 9개가 저마다 답 1개를 읽고 아이마다 붙여 둔 표시를 양성 쪽이나 자폐 가능성이 낮다는 뜻의 음성 쪽으로 옮깁니다. 손동작을 되풀이하는지, 표정이 다양한지 같은 항목과 표시를 옮기는 거리, 판정 기준선은 설명을 위해 정한 모의 설정입니다. 이름을 부르면 돌아보는지 묻는 첫 항목에 ‘나’와 ‘다’의 보호자는 똑같이 ‘예’라고 답합니다. 그래도 최종 판정은 달라질 수 있습니다.
 
-<iframe src="../assets/animations/small-rules-add-up.html?v=2" title="규칙 9개가 차례로 더해져 아이 3명의 결과가 양성, 음성, 판정 보류로 갈리는 과정" loading="lazy" style="display:block;width:100%;height:576px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/small-rules-add-up.html?v=3" title="규칙 9개가 차례로 더해져 아이 3명의 결과가 양성, 음성, 판정 보류로 갈리는 과정" loading="lazy" style="display:block;width:100%;height:601px;margin:1.5em 0 1em;border:0">
 
 ![규칙 9개가 차례로 더해져 아이 3명의 결과가 양성, 음성, 판정 보류로 갈리는 과정](../assets/animations/small-rules-add-up.png)
 
@@ -46,7 +46,7 @@
 
 임상 검증 기간에는 ‘다’처럼 판정이 보류된 아이도 모두 전문가의 평가를 받았습니다. 양성이나 음성 판정을 받은 아이도 마찬가지였습니다. 발달이 늦는 듯해 보호자나 의료인이 염려한 생후 18~72개월 아이 가운데 2가지 평가를 모두 마친 아이가 425명이었습니다. 전문가들은 기기의 판정을 모르는 상태에서 아이를 평가했고 적어도 2명이 합의한 진단을 기기의 결과와 대조했습니다. 전문가에게 자폐 진단을 받은 122명을 청록색으로 표시해 봅시다. 이 아이들을 양성, 음성, 판정 보류 3개 영역에 나누어 놓으면 98.4%의 분모가 드러납니다.
 
-<iframe src="../assets/animations/who-got-an-answer.html?v=3" title="아이 425명을 양성, 음성, 판정 보류로 나누어 세고 민감도 98.4%가 누구에게서 나온 값인지 보여 주는 과정" loading="lazy" style="display:block;width:100%;height:576px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/who-got-an-answer.html?v=4" title="아이 425명을 양성, 음성, 판정 보류로 나누어 세고 민감도 98.4%가 누구에게서 나온 값인지 보여 주는 과정" loading="lazy" style="display:block;width:100%;height:580px;margin:1.5em 0 1em;border:0">
 
 ![아이 425명을 양성, 음성, 판정 보류로 나누어 세고 민감도 98.4%가 누구에게서 나온 값인지 보여 주는 과정](../assets/animations/who-got-an-answer.png)
 
@@ -66,7 +66,7 @@
 
 병원에서 나눈 대화를 글로 옮길 때도 누가 한 말인지에 따라 기록의 뜻이 달라집니다. 검사자가 면담에 온 청소년에게 친구 이야기를 꺼냈다고 해 봅시다. 녹음을 풀어 쓴 문서에 “친구가 있나요?”가 2번 연달아 적혀 있습니다. 뒤에는 “네, 2명 있어요.”가 이어집니다. 검사자가 대답을 기다리다가 같은 질문을 1번 더 했을 수도 있고 청소년이 물음을 그대로 되풀이한 뒤 대답했을 수도 있습니다. 글자만 읽어서는 이 2가지 경우를 가려낼 수 없습니다.
 
-<iframe src="../assets/animations/whose-words.html?v=4" title="녹음 1개에 섞인 2명의 말을 갈라 누가 되풀이했는지 확인하는 과정" loading="lazy" style="display:block;width:100%;height:615px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/whose-words.html?v=5" title="녹음 1개에 섞인 2명의 말을 갈라 누가 되풀이했는지 확인하는 과정" loading="lazy" style="display:block;width:100%;height:611px;margin:1.5em 0 1em;border:0">
 
 ![녹음 1개에 섞인 2명의 말을 갈라 누가 되풀이했는지 확인하는 과정](../assets/animations/whose-words.png)
 

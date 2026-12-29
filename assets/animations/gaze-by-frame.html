@@ -12,18 +12,39 @@
 /*
  * 43장 'AI 영상 분석이 포착하는 것'.
  *
- * 어른과 아이가 거실에서 노는 짧은 영상을 스물네 장면으로 나누어 읽는다. 장면마다 두 사람의 눈이 향한 곳을
- * 적고, 같은 물건을 함께 본 장면(공동 주의)을 센다. 비율은 두 줄의 기록에서 계산한다.
+ * 어른과 아이가 거실에서 노는 짧은 영상을 24장면으로 나누어 읽는다. 장면마다 두 사람의 눈이 향한 곳을
+ * 적고 같은 물건을 함께 본 장면(공동 주의)을 센다. 비율은 두 줄의 기록에서 계산한다.
  * 아이의 진단은 말하지 않는다. 장면의 수와 시선은 설명을 위한 예다. 노란색은 지금 읽는 장면이다.
  */
 (() => {
-  const { mix, phase } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const MARK = [255, 205, 72]
-  const ADULT = [92, 126, 178]
-  const CHILD = [214, 106, 84]
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const { clamp, mix, phase } = motion
+  const TAU = 2 * Math.PI
+
+  // 저채도 파스텔 + 조화로운 진한 균일 윤곽선 팔레트
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [34, 96, 86]
+  const BLUE = [118, 156, 212]
+  const BLUE_DEEP = [76, 114, 174]
+  const BLUE_EDGE = [50, 78, 126]
+  const CORAL = [224, 124, 102]
+  const CORAL_DEEP = [196, 94, 74]
+  const CORAL_EDGE = [148, 66, 48]
+  const GOLD = [242, 186, 56]
+  const GOLD_EDGE = [148, 98, 14]
+  const MARK = [255, 206, 76]
+  const SAND = [228, 206, 162]
+  const SAND_EDGE = [122, 95, 48]
+  const SKIN = [242, 218, 194]
+  const SKIN_EDGE = [142, 112, 88]
+  const HAIR = [96, 80, 72]
+  const HAIR_EDGE = [58, 46, 42]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   // 장면마다 보는 곳: f 상대의 얼굴, p 비행기, b 블록
   const SEEN = {
@@ -42,25 +63,45 @@
 
   let P
 
-  function setup({ narrow }) {
-    P = narrow
-      ? { W: 350, H: 424, narrow, film: { x: 8, y: 8, w: 334, h: 196 }, k: 0.72, x0: 8, cw: 334 / N, ch: 22, rows: [236, 282, 334], sum: 404 }
-      : { W: 722, H: 480, narrow, film: { x: 134, y: 12, w: 576, h: 278 }, k: 1.06, x0: 134, cw: 576 / N, ch: 30, rows: [304, 342, 392], sum: 458 }
+  function setup(view) {
+    const { narrow, font } = view
+    if (narrow) {
+      P = {
+        W: 350, H: 450, narrow, font,
+        topCard: [6, 6, 338, 212],
+        botCard: [6, 224, 338, 220],
+        film: { x: 14, y: 14, w: 322, h: 196 },
+        k: 0.72,
+        x0: 14, cw: 322 / N, ch: 22,
+        rows: [252, 298, 348],
+        sumY: 416,
+      }
+    } else {
+      P = {
+        W: 722, H: 496, narrow, font,
+        topCard: [10, 10, 702, 294],
+        botCard: [10, 314, 702, 172],
+        film: { x: 144, y: 20, w: 556, h: 274 },
+        k: 1.04,
+        x0: 144, cw: 554 / N, ch: 28,
+        rows: [330, 366, 404],
+        sumY: 458,
+      }
+    }
     const { film, k } = P
-    P.floor = film.y + film.h * 0.9
+    P.floor = film.y + film.h * 0.89
     P.heads = {
-      adult: { x: film.x + film.w * 0.19, y: P.floor - 122 * k },
-      child: { x: film.x + film.w * 0.8, y: P.floor - 84 * k },
+      adult: { x: film.x + film.w * 0.19, y: P.floor - 118 * k },
+      child: { x: film.x + film.w * 0.8, y: P.floor - 82 * k },
     }
     P.toy = {
-      p: { x: film.x + film.w * 0.53, y: film.y + film.h * 0.21 },
-      b: { x: film.x + film.w * 0.5, y: P.floor - 14 * k },
+      p: { x: film.x + film.w * 0.53, y: film.y + film.h * 0.22 },
+      b: { x: film.x + film.w * 0.5, y: P.floor - 15 * k },
     }
   }
 
   const spot = (who, what) => (what === 'f' ? P.heads[who === 'adult' ? 'child' : 'adult'] : P.toy[what])
 
-  /** 그 시각에 눈이 향한 점. 장면이 바뀔 때 고개가 돌아간다. */
   function looking(who, time) {
     const seen = SEEN[who]
     const at = (time - START) / STEP
@@ -68,269 +109,790 @@
     const to = spot(who, seen[i])
     const from = spot(who, seen[Math.max(0, i - 1)])
     const t = at < 0 ? 1 : phase(at - i, 0, 0.42)
-    return { x: mix(from.x, to.x, t), y: mix(from.y, to.y, t), what: t > 0.5 ? seen[i] : seen[Math.max(0, i - 1)], turn: seen[i] !== seen[Math.max(0, i - 1)] ? t : 1, from: seen[Math.max(0, i - 1)] }
-  }
-
-  function words(pen, text, x, y, { size = 13, color = INK, weight = 600, align = 'left', alpha = 1 } = {}) {
-    if (alpha <= 0) return
-    pen.globalAlpha = alpha
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color)
-    text.split('\n').forEach((t, i) => pen.fillText(t, x, y + i * size * 1.3))
-    pen.globalAlpha = 1
-  }
-
-  function plane(pen, x, y, s, color) {
-    pen.save()
-    pen.translate(x, y)
-    pen.scale(s, s)
-    pen.rotate(-0.12)
-    pen.fillStyle = rgba(color)
-    pen.beginPath()
-    pen.moveTo(-20, -9)
-    pen.lineTo(-14, -9)
-    pen.lineTo(-9, -3)
-    pen.lineTo(12, -3)
-    pen.quadraticCurveTo(21, -1, 21, 1.5)
-    pen.quadraticCurveTo(20, 4, 12, 4)
-    pen.lineTo(-14, 4)
-    pen.quadraticCurveTo(-18, 3, -20, -9)
-    pen.fill()
-    pen.beginPath()
-    pen.moveTo(6, 0)
-    pen.lineTo(-7, 12)
-    pen.lineTo(-12, 12)
-    pen.lineTo(-5, 0)
-    pen.fill()
-    pen.beginPath()
-    pen.moveTo(5, -3)
-    pen.lineTo(-3, -10)
-    pen.lineTo(-7, -10)
-    pen.lineTo(-4, -3)
-    pen.fill()
-    pen.restore()
-  }
-  function blocks(pen, x, y, s, color) {
-    pen.fillStyle = rgba(color)
-    for (const [dx, dy] of [[-13, 1], [1, 1], [-6, -13]]) {
-      pen.beginPath()
-      pen.roundRect(x + dx * s, y + dy * s, 12 * s, 12 * s, 1.5 * s)
-      pen.fill()
+    return {
+      x: mix(from.x, to.x, t),
+      y: mix(from.y, to.y, t),
+      what: t > 0.5 ? seen[i] : seen[Math.max(0, i - 1)],
+      turn: seen[i] !== seen[Math.max(0, i - 1)] ? t : 1,
+      from: seen[Math.max(0, i - 1)],
     }
   }
-  function face(pen, x, y, s, color) {
-    pen.fillStyle = rgba(color)
-    pen.beginPath()
-    pen.arc(x, y - 5 * s, 7 * s, 0, Math.PI * 2)
-    pen.fill()
-    pen.beginPath()
-    pen.roundRect(x - 10 * s, y + 4 * s, 20 * s, 9 * s, [7 * s, 7 * s, 0, 0])
-    pen.fill()
-  }
-  const icon = (pen, what, x, y, s, color) => (what === 'p' ? plane(pen, x, y, s * 0.66, color) : what === 'b' ? blocks(pen, x, y, s * 0.9, color) : face(pen, x, y, s, color))
 
-  /** 바닥에 앉은 사람. 고개와 눈이 look을 향하고, point가 있으면 팔로 가리킨다. */
-  function sitter(pen, who, look, point) {
+  /* ---- 공통 입체 도구 ---- */
+
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
+  }
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.88))
+    g.addColorStop(0.55, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc', lineHeight = 1.28 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4
+    c.strokeStyle = haloColor
+    const lines = String(str).split('\n')
+    const dy = size * lineHeight
+    lines.forEach((line, i) => {
+      const ly = y + i * dy + 0.5
+      c.strokeText(line, x, ly)
+      c.fillStyle = rgb(color)
+      c.fillText(line, x, ly)
+    })
+    c.restore()
+  }
+
+  function card(c, x, y, w, h, fn, { dark = false, r = 12 } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = dark ? '#182b32' : '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    if (dark) {
+      bg.addColorStop(0, '#1d333b')
+      bg.addColorStop(1, '#101d23')
+    } else {
+      bg.addColorStop(0, '#ffffff')
+      bg.addColorStop(1, '#f1f5f7')
+    }
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn(c)
+    c.restore()
+
+    c.save()
+    c.strokeStyle = dark ? '#2f4c56' : '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.35) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.4 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+    g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.12)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  /* ---- 입체 장난감과 미니 아이콘 ---- */
+
+  const PLANE_BODY = blob([
+    [-19, -9.5], [-13.5, -9], [-9, -3.5], [11.5, -3.2], [20.5, 0],
+    [19.5, 3.6], [10.5, 4.2], [-14.5, 4.2], [-18.5, 1.5],
+  ])
+
+  function toyPlane(c, x, y, s, hue = TEAL, edge = TEAL_EDGE, detailed = true) {
+    c.save()
+    c.translate(x, y)
+    c.scale(s, s)
+    c.rotate(-0.11)
+    const lw = detailed ? 1.25 / Math.max(s, 0.6) : 0.7 / Math.max(s, 0.4)
+
+    // 뒤쪽 날개
+    c.beginPath()
+    c.moveTo(4.5, -2.5)
+    c.lineTo(-3.5, -10.5)
+    c.lineTo(-8.5, -10)
+    c.lineTo(-4.5, -2.5)
+    c.closePath()
+    c.fillStyle = rgb(tint(hue, INK, 0.14))
+    c.fill()
+    if (detailed) {
+      c.strokeStyle = rgb(edge)
+      c.lineWidth = lw
+      c.lineJoin = 'round'
+      c.stroke()
+    }
+
+    // 본체
+    if (detailed) {
+      fillLobe(c, PLANE_BODY, hue, edge, 2, -2, 22, lw)
+      // 동체 창문과 광택
+      c.fillStyle = 'rgba(255,255,255,0.62)'
+      c.beginPath()
+      c.ellipse(11, -0.8, 4.2, 1.35, -0.05, 0, TAU)
+      c.fill()
+    } else {
+      c.fillStyle = rgb(hue)
+      c.fill(PLANE_BODY)
+    }
+
+    // 앞쪽 날개
+    const wing = new Path2D()
+    wing.moveTo(6.5, 0.5)
+    wing.lineTo(-6.5, 12.2)
+    wing.lineTo(-12.2, 11.8)
+    wing.lineTo(-4.2, 0.5)
+    wing.closePath()
+    if (detailed) {
+      fillLobe(c, wing, tint(hue, WHITE, 0.15), edge, -2, 5, 14, lw)
+    } else {
+      c.fillStyle = rgb(tint(hue, WHITE, 0.16))
+      c.fill(wing)
+    }
+    c.restore()
+  }
+
+  function toyBlocks(c, x, y, s, hue = GOLD, edge = GOLD_EDGE, detailed = true) {
+    const cubes = [[-13, 1], [1, 1], [-6, -13]]
+    const lw = detailed ? 1.2 : 0.65
+    for (const [dx, dy] of cubes) {
+      const bx = x + dx * s
+      const by = y + dy * s
+      const sz = 12 * s
+      const r = 2.2 * s
+      c.save()
+      const cube = new Path2D()
+      cube.roundRect(bx, by, sz, sz, r)
+      if (detailed) {
+        const g = c.createLinearGradient(bx, by, bx + sz, by + sz)
+        g.addColorStop(0, rgb(tint(hue, WHITE, 0.48)))
+        g.addColorStop(0.55, rgb(hue))
+        g.addColorStop(1, rgb(tint(hue, INK, 0.18)))
+        c.fillStyle = g
+        c.fill(cube)
+        // 윗면 부드러운 광택 하이라이트
+        c.fillStyle = 'rgba(255,255,255,0.42)'
+        c.beginPath()
+        c.roundRect(bx + 1.5 * s, by + 1.3 * s, sz - 3 * s, 3 * s, r * 0.5)
+        c.fill()
+        c.strokeStyle = rgb(edge)
+        c.lineWidth = lw
+        c.stroke(cube)
+      } else {
+        c.fillStyle = rgb(hue)
+        c.fill(cube)
+      }
+      c.restore()
+    }
+  }
+
+  function miniFace(c, x, y, s, hue) {
+    c.save()
+    c.fillStyle = rgb(hue)
+    c.beginPath()
+    c.arc(x, y - 4.8 * s, 6.2 * s, 0, TAU)
+    c.fill()
+    c.beginPath()
+    c.roundRect(x - 9.4 * s, y + 3.2 * s, 18.8 * s, 8.6 * s, [6.5 * s, 6.5 * s, 1.5 * s, 1.5 * s])
+    c.fill()
+    c.restore()
+  }
+
+  function stripIcon(c, what, x, y, s, hue, detailed = false) {
+    if (what === 'p') toyPlane(c, x - 0.35 * s, y, s * 0.48, hue, shade(hue, 0.65), detailed)
+    else if (what === 'b') toyBlocks(c, x, y, s * 0.76, hue, shade(hue, 0.65), detailed)
+    else miniFace(c, x, y, s * 0.88, hue)
+  }
+
+  /* ---- 입체 인물 (표정 없이 단정하게 시선 방향만 표현) ---- */
+
+  function sitter(c, who, look, point) {
     const { floor, k } = P
     const head = P.heads[who]
-    const color = who === 'adult' ? ADULT : CHILD
-    const s = (who === 'adult' ? 1.3 : 0.92) * k
+    const hue = who === 'adult' ? BLUE : CORAL
+    const edge = who === 'adult' ? BLUE_EDGE : CORAL_EDGE
+    const s = (who === 'adult' ? 1.28 : 0.91) * k
     const side = who === 'adult' ? 1 : -1
-    const dark = rgba(color.map((v) => v * 0.8))
-    pen.fillStyle = 'rgba(28,52,56,0.12)'
-    pen.beginPath()
-    pen.ellipse(head.x + side * 8 * s, floor + 1, 44 * s, 6 * s, 0, 0, Math.PI * 2)
-    pen.fill()
-    // 접은 다리
-    pen.fillStyle = dark
-    pen.beginPath()
-    pen.roundRect(head.x - 26 * s + side * 9 * s, floor - 17 * s, 52 * s, 17 * s, 8 * s)
-    pen.fill()
-    // 몸통
-    pen.fillStyle = rgba(color)
-    pen.beginPath()
-    pen.roundRect(head.x - 18 * s, head.y + 19 * s, 36 * s, floor - 9 * s - head.y - 19 * s, [14 * s, 14 * s, 6 * s, 6 * s])
-    pen.fill()
-    // 팔
+    const lw = 1.3
+
+    // 바닥 부드러운 접촉 그림자
+    c.save()
+    const sh = c.createRadialGradient(head.x + side * 8 * s, floor + 1, 6 * s, head.x + side * 8 * s, floor + 1, 46 * s)
+    sh.addColorStop(0, 'rgba(36, 54, 56, 0.17)')
+    sh.addColorStop(1, 'rgba(36, 54, 56, 0)')
+    c.fillStyle = sh
+    c.beginPath()
+    c.ellipse(head.x + side * 8 * s, floor + 1, 46 * s, 7 * s, 0, 0, TAU)
+    c.fill()
+    c.restore()
+
+    // 접은 다리(2톤 입체 + 균일 윤곽선)
+    const legX = head.x - 26 * s + side * 9 * s
+    const legY = floor - 17 * s
+    const leg = new Path2D()
+    leg.roundRect(legX, legY, 52 * s, 17 * s, 8.5 * s)
+    const lg = c.createLinearGradient(legX, legY, legX, legY + 17 * s)
+    lg.addColorStop(0, rgb(tint(hue, INK, 0.08)))
+    lg.addColorStop(1, rgb(tint(hue, INK, 0.3)))
+    c.fillStyle = lg
+    c.fill(leg)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.stroke(leg)
+
+    // 몸통(좌상단 광원 그라데이션 + 윤곽선)
+    const tx = head.x - 18 * s
+    const ty = head.y + 19 * s
+    const tw = 36 * s
+    const th = floor - 9 * s - ty
+    const torso = new Path2D()
+    torso.roundRect(tx, ty, tw, th, [14 * s, 14 * s, 7 * s, 7 * s])
+    fillLobe(c, torso, hue, edge, head.x, ty + th * 0.45, Math.max(tw, th) * 0.72, lw)
+
+    // 팔과 손(가리킬 때 자연스럽게 들어 올림)
     const shoulder = { x: head.x + side * 7 * s, y: head.y + 32 * s }
-    const rest = { x: head.x + side * 25 * s, y: floor - 20 * s }
+    const rest = { x: head.x + side * 24 * s, y: floor - 20 * s }
     const a = point ? Math.atan2(point.y - shoulder.y, point.x - shoulder.x) : 0
-    const hand = point ? { x: mix(rest.x, shoulder.x + Math.cos(a) * 38 * s, point.t), y: mix(rest.y, shoulder.y + Math.sin(a) * 38 * s, point.t) } : rest
-    pen.strokeStyle = dark
-    pen.lineWidth = 9 * s
-    pen.lineCap = 'round'
-    pen.beginPath()
-    pen.moveTo(shoulder.x, shoulder.y)
-    pen.lineTo(hand.x, hand.y)
-    pen.stroke()
-    pen.fillStyle = '#f0d9c2'
-    pen.beginPath()
-    pen.arc(hand.x, hand.y, 5 * s, 0, Math.PI * 2)
-    pen.fill()
-    // 머리: 보는 쪽으로 코와 눈이 돌아간다
+    const hand = point
+      ? { x: mix(rest.x, shoulder.x + Math.cos(a) * 38 * s, point.t), y: mix(rest.y, shoulder.y + Math.sin(a) * 38 * s, point.t) }
+      : rest
+
+    c.save()
+    c.lineCap = 'round'
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = 10.6 * s
+    c.beginPath()
+    c.moveTo(shoulder.x, shoulder.y)
+    c.lineTo(hand.x, hand.y)
+    c.stroke()
+    c.strokeStyle = rgb(tint(hue, INK, 0.14))
+    c.lineWidth = 8.2 * s
+    c.stroke()
+    c.strokeStyle = rgb(tint(hue, WHITE, 0.32), 0.55)
+    c.lineWidth = 2.4 * s
+    c.beginPath()
+    c.moveTo(shoulder.x, shoulder.y - 1.5 * s)
+    c.lineTo(hand.x, hand.y - 1.5 * s)
+    c.stroke()
+    c.restore()
+
+    const handP = new Path2D()
+    handP.arc(hand.x, hand.y, 4.9 * s, 0, TAU)
+    fillLobe(c, handP, SKIN, SKIN_EDGE, hand.x, hand.y, 6 * s, 1.1)
+
+    // 머리: 보는 방향에 따라 고개와 시선이 회전
     const dir = Math.atan2(look.y - head.y, look.x - head.x)
-    pen.save()
-    pen.translate(head.x, head.y)
-    pen.scale(side, 1)
+    c.save()
+    c.translate(head.x, head.y)
+    c.scale(side, 1)
     const local = side > 0 ? dir : Math.PI - dir
-    pen.rotate(Math.max(-0.75, Math.min(0.75, Math.atan2(Math.sin(local), Math.cos(local)))) * 0.85)
-    pen.fillStyle = '#f0d9c2'
-    pen.beginPath()
-    pen.arc(0, 0, 17 * s, 0, Math.PI * 2)
-    pen.fill()
-    pen.beginPath()
-    pen.ellipse(17 * s, 2.5 * s, 3.6 * s, 3 * s, 0, 0, Math.PI * 2)
-    pen.fill()
-    pen.fillStyle = '#5a4a42'
-    pen.beginPath()
-    pen.arc(0, 0, 17.6 * s, Math.PI * 0.62, Math.PI * 1.72)
-    pen.quadraticCurveTo(0, -8 * s, -6 * s, 15 * s)
-    pen.fill()
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.ellipse(9.4 * s, -1.5 * s, 4.2 * s, 3.3 * s, 0, 0, Math.PI * 2)
-    pen.fill()
-    pen.fillStyle = rgba(INK)
-    pen.beginPath()
-    pen.arc(11.3 * s, -1.5 * s, 2.2 * s, 0, Math.PI * 2)
-    pen.fill()
-    pen.restore()
-    pen.lineCap = 'butt'
+    c.rotate(Math.max(-0.74, Math.min(0.74, Math.atan2(Math.sin(local), Math.cos(local)))) * 0.84)
+
+    // 코 + 얼굴 구
+    const faceP = new Path2D()
+    faceP.arc(0, 0, 16.8 * s, 0, TAU)
+    const fg = c.createRadialGradient(-5 * s, -6 * s, 1.5 * s, 0, 0, 18 * s)
+    fg.addColorStop(0, rgb(tint(SKIN, WHITE, 0.42)))
+    fg.addColorStop(0.65, rgb(SKIN))
+    fg.addColorStop(1, rgb(tint(SKIN, SKIN_EDGE, 0.25)))
+    c.fillStyle = fg
+    c.fill(faceP)
+    c.beginPath()
+    c.ellipse(16.6 * s, 2.2 * s, 3.4 * s, 2.7 * s, 0, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(SKIN_EDGE, 0.85)
+    c.lineWidth = 1.2
+    c.stroke(faceP)
+
+    // 머리카락(단정한 2톤 음영)
+    const hairP = new Path2D()
+    hairP.arc(0, 0, 17.5 * s, Math.PI * 0.62, Math.PI * 1.72)
+    hairP.quadraticCurveTo(0, -8 * s, -6 * s, 15 * s)
+    hairP.closePath()
+    const hg = c.createRadialGradient(-7 * s, -8 * s, 1 * s, -4 * s, -2 * s, 20 * s)
+    hg.addColorStop(0, rgb(tint(HAIR, WHITE, 0.26)))
+    hg.addColorStop(0.6, rgb(HAIR))
+    hg.addColorStop(1, rgb(HAIR_EDGE))
+    c.fillStyle = hg
+    c.fill(hairP)
+    c.strokeStyle = rgb(HAIR_EDGE)
+    c.lineWidth = 1.1
+    c.stroke(hairP)
+
+    // 시선 방향을 보여 주는 단정한 눈(표정 요소 없음)
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.ellipse(9.2 * s, -1.5 * s, 4.1 * s, 3.2 * s, 0, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(SKIN_EDGE, 0.45)
+    c.lineWidth = 0.8
+    c.stroke()
+    c.fillStyle = rgb(INK)
+    c.beginPath()
+    c.arc(11.1 * s, -1.5 * s, 2.15 * s, 0, TAU)
+    c.fill()
+    c.fillStyle = 'rgba(255,255,255,0.8)'
+    c.beginPath()
+    c.arc(10.5 * s, -2.2 * s, 0.7 * s, 0, TAU)
+    c.fill()
+
+    c.restore()
   }
 
-  function film(pen, time, L) {
+  /* ---- 상단 카드: 태블릿 영상 프레임 + 좌측 설명 ---- */
+
+  function drawTopCard(c, time, L) {
+    const [cx, cy, cw, ch] = P.topCard
     const { film: f, floor, k, toy, heads, narrow } = P
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,0.25)'
-    pen.shadowBlur = 12
-    pen.shadowOffsetY = 3
-    pen.fillStyle = '#2b3536'
-    pen.beginPath()
-    pen.roundRect(f.x, f.y, f.w, f.h, 8)
-    pen.fill()
-    pen.restore()
-    pen.save()
-    pen.beginPath()
-    pen.roundRect(f.x + 4, f.y + 4, f.w - 8, f.h - 8, 5)
-    pen.clip()
-    pen.fillStyle = '#fdf7ea'
-    pen.fillRect(f.x, f.y, f.w, f.h)
-    const rug = f.y + f.h * 0.72
-    pen.fillStyle = '#eadcc4'
-    pen.fillRect(f.x, rug, f.w, f.h)
-    pen.fillStyle = '#d5e3dd'
-    pen.beginPath()
-    pen.ellipse(f.x + f.w / 2, floor, f.w * 0.42, 17 * k, 0, 0, Math.PI * 2)
-    pen.fill()
-    // 선반과 비행기
-    pen.fillStyle = '#c4a57e'
-    pen.fillRect(toy.p.x - 52 * k, toy.p.y + 15 * k, 104 * k, 6 * k)
-    pen.fillRect(toy.p.x - 40 * k, toy.p.y + 21 * k, 4 * k, 10 * k)
-    pen.fillRect(toy.p.x + 36 * k, toy.p.y + 21 * k, 4 * k, 10 * k)
-    plane(pen, toy.p.x, toy.p.y + 2 * k, 1.35 * k, [58, 142, 128])
-    // 블록
-    blocks(pen, toy.b.x, toy.b.y, 1.15 * k, [214, 150, 20])
-
-    const eyes = { adult: looking('adult', time), child: looking('child', time) }
-    const g = eyes.adult
-    const lift = g.what === 'f' ? (g.from === 'f' ? 0 : 1 - g.turn) : g.from === 'f' ? g.turn : 1
-    const aim = g.what === 'f' && g.from !== 'f' ? spot('adult', g.from) : g
-    sitter(pen, 'adult', g, lift > 0 ? { x: aim.x, y: aim.y, t: lift } : null)
-    sitter(pen, 'child', eyes.child, null)
-
-    // 읽는 동안 두 사람의 시선을 선으로 잇는다
-    const on = phase(time, START - 1.1, START - 0.4)
-    for (const who of ['adult', 'child']) {
-      const color = who === 'adult' ? ADULT : CHILD
-      const h = heads[who]
-      const e = eyes[who]
-      const d = Math.hypot(e.x - h.x, e.y - h.y)
-      const r = (who === 'adult' ? 27 : 20) * k
-      const slope = Math.atan2(e.y - h.y, e.x - h.x)
-      const shy = e.what === 'f' ? 30 * k : 1 / Math.hypot(Math.cos(slope) / (32 * k), Math.sin(slope) / (13 * k))
-      const off = who === 'adult' ? -4 * k : 4 * k // 마주 볼 때 두 선이 겹치지 않게
-      pen.strokeStyle = rgba(color, 0.95 * on)
-      pen.lineWidth = narrow ? 1.8 : 2.4
-      pen.setLineDash([6, 4])
-      pen.beginPath()
-      pen.moveTo(h.x + ((e.x - h.x) / d) * r, h.y + ((e.y - h.y) / d) * r + off)
-      pen.lineTo(e.x - ((e.x - h.x) / d) * shy, e.y - ((e.y - h.y) / d) * shy + off)
-      pen.stroke()
-      pen.setLineDash([])
-      // 프로그램이 찾은 얼굴의 자리
-      const b = (who === 'adult' ? 31 : 23) * k
-      pen.strokeStyle = rgba(TEAL, on)
-      pen.lineWidth = 1.6
-      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        pen.beginPath()
-        pen.moveTo(h.x + sx * b, h.y + sy * (b - 7 * k))
-        pen.lineTo(h.x + sx * b, h.y + sy * b)
-        pen.lineTo(h.x + sx * (b - 7 * k), h.y + sy * b)
-        pen.stroke()
-      }
-    }
-    // 같은 물건을 함께 보는 순간
     const i = Math.floor((time - START) / STEP)
-    if (i >= 0 && i < N && SAME[i]) {
-      const t = phase((time - START) / STEP - i, 0.4, 0.6)
-      const o = toy[SEEN.adult[i]]
-      pen.strokeStyle = rgba(MARK, t)
-      pen.lineWidth = 4 * k + 1
-      pen.beginPath()
-      pen.ellipse(o.x, o.y, 34 * k, 24 * k, 0, 0, Math.PI * 2)
-      pen.stroke()
-    }
-    pen.restore()
+    const on = phase(time, START - 1.1, START - 0.4)
     const n = Math.max(1, Math.min(N, i + 1))
-    if (!narrow) {
-      words(pen, L('집에서 찍은\n짧은 영상', 'A short\nhome video'), 14, 34, { size: 14 })
-      words(pen, L(`${n}번째 장면`, `Frame ${n}`), 14, 84, { size: 13, weight: 400, alpha: on })
-    } else {
-      pen.fillStyle = `rgba(255,255,255,${0.85 * on})`
-      pen.beginPath()
-      pen.roundRect(f.x + 10, f.y + 10, L(66, 58), 19, 3)
-      pen.fill()
-      words(pen, L(`${n}번째 장면`, `Frame ${n}`), f.x + 15, f.y + 24, { size: 11.5, alpha: on })
-    }
-  }
 
-  function strips(pen, time, L) {
-    const { x0, cw, ch, rows, narrow } = P
-    const names = [L('어른이 본 곳', narrow ? 'Where the adult looked' : 'The adult\nlooked at'), L('아이가 본 곳', narrow ? 'Where the child looked' : 'The child\nlooked at'), L(narrow ? '같은 물건을 함께 본 장면' : '같은 물건을\n함께 본 장면', narrow ? 'Both looked at the same toy' : 'Both looked at\nthe same toy')]
-    rows.forEach((y, r) => {
-      const color = [ADULT, CHILD, TEAL][r]
-      const lines = names[r].split('\n').length
-      if (narrow) words(pen, names[r], x0, y - 5, { size: 12, color })
-      else words(pen, names[r], 14, y + ch / 2 + 5 - (lines - 1) * 8, { size: 12.5, color })
-      for (let i = 0; i < N; i++) {
-        const x = x0 + i * cw
-        const done = START + (i + 0.55) * STEP + (r === 2 ? 0.12 : 0)
-        const t = phase(time, done, done + 0.15)
-        const now = time >= START + i * STEP && time < START + (i + 1) * STEP
-        pen.fillStyle = now ? rgba(MARK) : r === 2 && SAME[i] && t > 0 ? rgba(TEAL, 0.9 * t) : '#fff'
-        pen.fillRect(x + 0.7, y, cw - 1.4, ch)
-        if (r === 2) {
-          if (SAME[i] && t > 0) icon(pen, SEEN.adult[i], x + cw / 2, y + ch / 2, (narrow ? 0.44 : 0.72) * t, now ? TEAL : [255, 255, 255])
-        } else if (t > 0) icon(pen, SEEN[r ? 'child' : 'adult'][i], x + cw / 2, y + ch / 2, (narrow ? 0.44 : 0.72) * mix(1.5, 1, t), color)
+    card(c, cx, cy, cw, ch, () => {
+      // 태블릿/스마트폰 외곽 베젤
+      c.save()
+      c.shadowColor = 'rgba(32, 48, 52, 0.22)'
+      c.shadowBlur = 10
+      c.shadowOffsetY = 3
+      const bezG = c.createLinearGradient(f.x, f.y, f.x, f.y + f.h)
+      bezG.addColorStop(0, '#3a494d')
+      bezG.addColorStop(1, '#202b2e')
+      c.fillStyle = bezG
+      c.beginPath()
+      c.roundRect(f.x, f.y, f.w, f.h, narrow ? 10 : 12)
+      c.fill()
+      c.restore()
+
+      // 베젤 상단 미세 하이라이트 테두리
+      c.strokeStyle = '#53676d'
+      c.lineWidth = 1
+      c.beginPath()
+      c.roundRect(f.x + 0.5, f.y + 0.5, f.w - 1, f.h - 1, narrow ? 10 : 12)
+      c.stroke()
+
+      // 화면 영역 클리핑
+      const pad = narrow ? 4 : 5
+      c.save()
+      c.beginPath()
+      c.roundRect(f.x + pad, f.y + pad, f.w - pad * 2, f.h - pad * 2, narrow ? 6 : 8)
+      c.clip()
+
+      // 거실 벽(따뜻한 수직 그라데이션)
+      const wallG = c.createLinearGradient(0, f.y, 0, f.y + f.h * 0.72)
+      wallG.addColorStop(0, '#fffbf2')
+      wallG.addColorStop(1, '#f7edd9')
+      c.fillStyle = wallG
+      c.fillRect(f.x, f.y, f.w, f.h)
+
+      // 거실 바닥과 걸레받이
+      const rugY = f.y + f.h * 0.72
+      const floorG = c.createLinearGradient(0, rugY, 0, f.y + f.h)
+      floorG.addColorStop(0, '#ebdcc4')
+      floorG.addColorStop(1, '#dec9a6')
+      c.fillStyle = floorG
+      c.fillRect(f.x, rugY, f.w, f.h)
+      c.strokeStyle = 'rgba(164, 136, 98, 0.35)'
+      c.lineWidth = 1.2
+      c.beginPath()
+      c.moveTo(f.x, rugY)
+      c.lineTo(f.x + f.w, rugY)
+      c.stroke()
+
+      // 둥근 놀이 매트(2톤 그라데이션 + 테두리)
+      const matG = c.createRadialGradient(f.x + f.w / 2, floor - 4 * k, 8 * k, f.x + f.w / 2, floor, f.w * 0.44)
+      matG.addColorStop(0, '#e2efe9')
+      matG.addColorStop(1, '#c7dcd4')
+      c.fillStyle = matG
+      c.beginPath()
+      c.ellipse(f.x + f.w / 2, floor, f.w * 0.42, 17 * k, 0, 0, TAU)
+      c.fill()
+      c.strokeStyle = 'rgba(116, 152, 142, 0.45)'
+      c.lineWidth = 1.2
+      c.stroke()
+
+      // 입체 나무 선반 + 그림자 + 받침
+      const shX = toy.p.x - 52 * k
+      const shY = toy.p.y + 15 * k
+      const shW = 104 * k
+      c.fillStyle = 'rgba(130, 102, 68, 0.14)'
+      c.beginPath()
+      c.roundRect(shX + 2 * k, shY + 5 * k, shW, 8 * k, 2)
+      c.fill()
+      for (const bx of [toy.p.x - 40 * k, toy.p.x + 35 * k]) {
+        c.fillStyle = '#b49268'
+        c.strokeStyle = '#7e6241'
+        c.lineWidth = 1
+        c.beginPath()
+        c.roundRect(bx, shY + 5 * k, 5 * k, 11 * k, 1.5)
+        c.fill()
+        c.stroke()
       }
-    })
-    const size = narrow ? 14 : 17
-    words(pen, L(`${N}장면 가운데 ${TOTAL}장면, ${Math.round((100 * TOTAL) / N)}%`, `${TOTAL} of ${N} frames, ${Math.round((100 * TOTAL) / N)}%`), x0, P.sum, { size, color: TEAL, alpha: phase(time, COUNT, COUNT + 0.5) })
+      const shelfG = c.createLinearGradient(0, shY, 0, shY + 7 * k)
+      shelfG.addColorStop(0, '#dbc098')
+      shelfG.addColorStop(1, '#b9966a')
+      c.fillStyle = shelfG
+      c.strokeStyle = '#806342'
+      c.lineWidth = 1.1
+      c.beginPath()
+      c.roundRect(shX, shY, shW, 7 * k, 2.5)
+      c.fill()
+      c.stroke()
+
+      // 공동 주의 순간의 황금 광채(장난감 뒤)
+      let samePulse = 0
+      if (i >= 0 && i < N && SAME[i]) {
+        samePulse = phase((time - START) / STEP - i, 0.35, 0.6)
+        const o = toy[SEEN.adult[i]]
+        halo(c, o.x, o.y, 44 * k, MARK, 0.72 * samePulse)
+      }
+
+      // 비행기 그림자 + 입체 비행기
+      c.fillStyle = 'rgba(42, 68, 64, 0.14)'
+      c.beginPath()
+      c.ellipse(toy.p.x, shY + 1 * k, 18 * k, 2.5 * k, 0, 0, TAU)
+      c.fill()
+      toyPlane(c, toy.p.x, toy.p.y + 1.5 * k, 1.32 * k, TEAL, TEAL_EDGE, true)
+
+      // 블록 그림자 + 입체 나무 블록
+      c.fillStyle = 'rgba(56, 48, 30, 0.16)'
+      c.beginPath()
+      c.ellipse(toy.b.x, floor + 1, 22 * k, 4.5 * k, 0, 0, TAU)
+      c.fill()
+      toyBlocks(c, toy.b.x, toy.b.y, 1.14 * k, GOLD, GOLD_EDGE, true)
+
+      // 앉아 있는 어른과 아이
+      const eyes = { adult: looking('adult', time), child: looking('child', time) }
+      const g = eyes.adult
+      const lift = g.what === 'f' ? (g.from === 'f' ? 0 : 1 - g.turn) : g.from === 'f' ? g.turn : 1
+      const aim = g.what === 'f' && g.from !== 'f' ? spot('adult', g.from) : g
+      sitter(c, 'adult', g, lift > 0 ? { x: aim.x, y: aim.y, t: lift } : null)
+      sitter(c, 'child', eyes.child, null)
+
+      // 두 사람의 시선 선과 얼굴 인식 프레임
+      for (const who of ['adult', 'child']) {
+        const col = who === 'adult' ? BLUE_DEEP : CORAL_DEEP
+        const h = heads[who]
+        const e = eyes[who]
+        const d = Math.hypot(e.x - h.x, e.y - h.y)
+        const r = (who === 'adult' ? 27 : 20) * k
+        const slope = Math.atan2(e.y - h.y, e.x - h.x)
+        const shy = e.what === 'f' ? 30 * k : 1 / Math.hypot(Math.cos(slope) / (32 * k), Math.sin(slope) / (13 * k))
+        const off = who === 'adult' ? -4 * k : 4 * k
+        const x1 = h.x + ((e.x - h.x) / d) * r
+        const y1 = h.y + ((e.y - h.y) / d) * r + off
+        const x2 = e.x - ((e.x - h.x) / d) * shy
+        const y2 = e.y - ((e.y - h.y) / d) * shy + off
+
+        if (on > 0.01) {
+          c.save()
+          c.lineCap = 'round'
+          c.setLineDash([6, 4.5])
+          // 흰 외곽 뒤로 시선 점선을 깔아 배경과 또렷이 구분
+          c.strokeStyle = `rgba(255,255,255,${0.7 * on})`
+          c.lineWidth = (narrow ? 3.4 : 4.2)
+          c.beginPath()
+          c.moveTo(x1, y1)
+          c.lineTo(x2, y2)
+          c.stroke()
+
+          c.strokeStyle = rgb(col, 0.96 * on)
+          c.lineWidth = narrow ? 1.9 : 2.5
+          c.beginPath()
+          c.moveTo(x1, y1)
+          c.lineTo(x2, y2)
+          c.stroke()
+          c.setLineDash([])
+
+          // 시선 끝 지점 표시 점
+          c.fillStyle = rgb(col, on)
+          c.strokeStyle = `rgba(255,255,255,${0.9 * on})`
+          c.lineWidth = 1.4
+          c.beginPath()
+          c.arc(x2, y2, narrow ? 2.6 : 3.4, 0, TAU)
+          c.fill()
+          c.stroke()
+
+          // 얼굴 검출 모서리 괄호
+          const b = (who === 'adult' ? 31 : 23) * k
+          c.strokeStyle = rgb(TEAL, 0.92 * on)
+          c.lineWidth = 1.8
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+            c.beginPath()
+            c.moveTo(h.x + sx * b, h.y + sy * (b - 7.5 * k))
+            c.lineTo(h.x + sx * b, h.y + sy * b)
+            c.lineTo(h.x + sx * (b - 7.5 * k), h.y + sy * b)
+            c.stroke()
+          }
+          c.restore()
+        }
+      }
+
+      // 같은 물건을 함께 보는 순간의 테두리 링
+      if (samePulse > 0.01) {
+        const o = toy[SEEN.adult[i]]
+        c.save()
+        c.strokeStyle = rgb(MARK, samePulse)
+        c.lineWidth = 3.8 * k + 0.8
+        c.beginPath()
+        c.ellipse(o.x, o.y, 35 * k, 24 * k, 0, 0, TAU)
+        c.stroke()
+        c.strokeStyle = rgb(GOLD_EDGE, 0.55 * samePulse)
+        c.lineWidth = 1
+        c.stroke()
+        c.restore()
+      }
+
+      // 좁은 배치: 화면 좌측 상단에 깔끔한 반투명 배지
+      if (narrow && on > 0.01) {
+        const txt = L(`${n}번째 장면`, `Frame ${n}`)
+        c.save()
+        c.globalAlpha *= on
+        c.font = `700 11.5px ${P.font}`
+        const tw = c.measureText(txt).width
+        const bw = tw + 16
+        c.fillStyle = 'rgba(255, 255, 255, 0.9)'
+        c.strokeStyle = 'rgba(204, 218, 222, 0.95)'
+        c.lineWidth = 1
+        c.beginPath()
+        c.roundRect(f.x + 10, f.y + 10, bw, 22, 6)
+        c.fill()
+        c.stroke()
+        c.fillStyle = rgb(INK)
+        c.textAlign = 'left'
+        c.textBaseline = 'middle'
+        c.fillText(txt, f.x + 18, f.y + 21.5)
+        c.restore()
+      }
+
+      c.restore() // 화면 클립 종료
+
+      // 넓은 배치: 좌측 정보 열(제목 + 현재 장면 배지 + 3가지 기호 범례)
+      if (!narrow) {
+        note(c, 26, 42, L('집에서 찍은\n짧은 영상', 'A short\nhome video'), 1, {
+          size: 14, weight: 700, align: 'left', color: INK,
+        })
+
+        // 현재 장면 배지
+        if (on > 0.01) {
+          c.save()
+          c.globalAlpha *= on
+          const playing = time >= START && time < READ
+          const badgeY = 86
+          c.fillStyle = playing ? '#fff6d8' : '#eef4f5'
+          c.strokeStyle = playing ? '#e3bd55' : '#cddadf'
+          c.lineWidth = 1.1
+          c.beginPath()
+          c.roundRect(24, badgeY, 102, 26, 7)
+          c.fill()
+          c.stroke()
+          if (playing) {
+            halo(c, 35, badgeY + 13, 8, [224, 92, 74], 0.55)
+            c.fillStyle = '#d95344'
+            c.beginPath()
+            c.arc(35, badgeY + 13, 3.2, 0, TAU)
+            c.fill()
+          }
+          c.font = `700 12.5px ${P.font}`
+          c.fillStyle = rgb(INK)
+          c.textAlign = 'left'
+          c.textBaseline = 'middle'
+          c.fillText(L(`${n}번째 장면`, `Frame ${n}`), playing ? 44 : 34, badgeY + 13.5)
+          c.restore()
+        }
+
+        // 좌측 하단 깔끔한 기호 범례(비행기, 블록, 상대 얼굴)
+        const legY = 186
+        c.save()
+        c.fillStyle = '#f5f9fa'
+        c.strokeStyle = '#dce6e9'
+        c.lineWidth = 1
+        c.beginPath()
+        c.roundRect(22, legY, 108, 102, 8)
+        c.fill()
+        c.stroke()
+        c.restore()
+
+        const items = [
+          ['p', L('비행기', 'Plane'), TEAL],
+          ['b', L('블록', 'Blocks'), GOLD],
+          ['f', L('상대 얼굴', 'Other face'), MUTED],
+        ]
+        items.forEach(([key, label, col], idx) => {
+          const iy = legY + 21 + idx * 30
+          stripIcon(c, key, 40, iy, 0.72, col, key !== 'f')
+          note(c, 58, iy + 0.5, label, 1, {
+            size: 11.5, weight: 600, align: 'left', color: MUTED, haloColor: '#f5f9fa',
+          })
+        })
+      }
+    }, { r: narrow ? 10 : 12 })
   }
 
-  function paint(pen, time, view) {
+  /* ---- 하단 카드: 24장면 시선 기록표와 합계 ---- */
+
+  function drawBottomCard(c, time, L) {
+    const [cx, cy, cw, ch] = P.botCard
+    const { x0, cw: cellW, ch: cellH, rows, sumY, narrow } = P
+    const names = [
+      L('어른이 본 곳', narrow ? 'Where the adult looked' : 'The adult\nlooked at'),
+      L('아이가 본 곳', narrow ? 'Where the child looked' : 'The child\nlooked at'),
+      L(narrow ? '같은 물건을 함께 본 장면' : '같은 물건을\n함께 본 장면', narrow ? 'Both looked at the same toy' : 'Both looked at\nthe same toy'),
+    ]
+    const rowCols = [BLUE_DEEP, CORAL_DEEP, TEAL]
+
+    card(c, cx, cy, cw, ch, () => {
+      rows.forEach((y, r) => {
+        const col = rowCols[r]
+        const lines = names[r].split('\n').length
+        if (narrow) {
+          note(c, x0, y - 10, names[r], 1, { size: 11.5, weight: 700, align: 'left', color: col })
+        } else {
+          const midY = y + cellH / 2 - (lines > 1 ? 8 : 0)
+          note(c, 24, midY, names[r], 1, { size: 12.5, weight: 700, align: 'left', color: col, lineHeight: 1.26 })
+        }
+
+        // 줄 배경 홈
+        c.fillStyle = '#edf3f5'
+        c.beginPath()
+        c.roundRect(x0 - 2, y - 2, cellW * N + 4, cellH + 4, 5)
+        c.fill()
+
+        for (let i = 0; i < N; i++) {
+          const x = x0 + i * cellW
+          const done = START + (i + 0.55) * STEP + (r === 2 ? 0.12 : 0)
+          const t = phase(time, done, done + 0.15)
+          const now = time >= START + i * STEP && time < START + (i + 1) * STEP
+          const tileX = x + (narrow ? 0.8 : 1)
+          const tileW = cellW - (narrow ? 1.6 : 2)
+          const rad = narrow ? 2.5 : 4
+
+          if (now) {
+            halo(c, tileX + tileW / 2, y + cellH / 2, cellH * 0.85, MARK, 0.45)
+          }
+
+          c.save()
+          c.beginPath()
+          c.roundRect(tileX, y, tileW, cellH, rad)
+          if (now) {
+            const mg = c.createLinearGradient(0, y, 0, y + cellH)
+            mg.addColorStop(0, '#ffea94')
+            mg.addColorStop(1, '#f4c644')
+            c.fillStyle = mg
+            c.fill()
+            c.strokeStyle = rgb(GOLD_EDGE, 0.85)
+            c.lineWidth = 1.15
+            c.stroke()
+          } else if (r === 2 && SAME[i] && t > 0) {
+            const tg = c.createLinearGradient(0, y, 0, y + cellH)
+            tg.addColorStop(0, rgb(tint(TEAL, WHITE, 0.18), 0.96 * t))
+            tg.addColorStop(1, rgb(tint(TEAL, INK, 0.16), 0.96 * t))
+            c.fillStyle = tg
+            c.fill()
+            c.strokeStyle = rgb(TEAL_EDGE, 0.85 * t)
+            c.lineWidth = 1
+            c.stroke()
+          } else {
+            const wg = c.createLinearGradient(0, y, 0, y + cellH)
+            wg.addColorStop(0, '#ffffff')
+            wg.addColorStop(1, '#f6fafb')
+            c.fillStyle = wg
+            c.fill()
+            c.strokeStyle = '#d7e2e5'
+            c.lineWidth = 0.85
+            c.stroke()
+          }
+          c.restore()
+
+          const cxTile = tileX + tileW / 2
+          const cyTile = y + cellH / 2
+          const iconScale = narrow ? 0.38 : 0.7
+          if (r === 2) {
+            if (SAME[i] && t > 0) {
+              stripIcon(c, SEEN.adult[i], cxTile, cyTile, iconScale * mix(0.6, 1, t), now ? TEAL_EDGE : WHITE, false)
+            }
+          } else if (t > 0) {
+            stripIcon(c, SEEN[r ? 'child' : 'adult'][i], cxTile, cyTile, iconScale * mix(0.65, 1, t), now ? INK : col, false)
+          }
+        }
+      })
+
+      // 하단 합계 배지
+      const sumAlpha = phase(time, COUNT, COUNT + 0.5)
+      if (sumAlpha > 0.01) {
+        const text = L(`${N}장면 가운데 ${TOTAL}장면, ${Math.round((100 * TOTAL) / N)}%`, `${TOTAL} of ${N} frames, ${Math.round((100 * TOTAL) / N)}%`)
+        const fSize = narrow ? 13.5 : 15.5
+        c.save()
+        c.globalAlpha *= sumAlpha
+        c.font = `700 ${fSize}px ${P.font}`
+        const tw = c.measureText(text).width
+        const bw = tw + 26
+        const bh = narrow ? 30 : 34
+        const bx = x0
+        const by = sumY - bh / 2
+        halo(c, bx + bw / 2, sumY, narrow ? 46 : 64, TEAL, 0.16 * sumAlpha)
+        const pg = c.createLinearGradient(0, by, 0, by + bh)
+        pg.addColorStop(0, '#edf8f5')
+        pg.addColorStop(1, '#dcf0ea')
+        c.fillStyle = pg
+        c.strokeStyle = '#a5d2c7'
+        c.lineWidth = 1.2
+        c.beginPath()
+        c.roundRect(bx, by, bw, bh, 9)
+        c.fill()
+        c.stroke()
+        c.restore()
+        note(c, bx + 13, sumY, text, sumAlpha, {
+          size: fSize, weight: 700, align: 'left', color: TEAL_EDGE, haloColor: '#eaf6f3',
+        })
+      }
+    }, { r: narrow ? 10 : 12 })
+  }
+
+  function paint(c, time, view) {
     P.font = view.font
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
-    film(pen, time, view.L)
-    strips(pen, time, view.L)
+    c.globalAlpha = 1
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+    drawTopCard(c, time, view.L)
+    drawBottomCard(c, time, view.L)
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 424] : [722, 480]),
+    size: ({ narrow }) => (narrow ? [350, 450] : [722, 496]),
     setup,
     paint,
     caption(time, { L }) {

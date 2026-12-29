@@ -12,18 +12,30 @@
 /*
  * 43장 'Megerian et al. (2022)의 민감도 98.4%'.
  *
- * 연구를 마친 아이 425명을 모두 한 명씩 그린다. 기기의 결과에 따라 양성, 음성, 판정 보류의 세 자리로 나뉘고,
+ * 연구를 마친 아이 425명을 모두 한 명씩 그린다. 기기의 결과에 따라 양성, 음성, 판정 보류의 세 자리로 나뉘고
  * 전문가가 따로 평가한 자폐 진단을 색으로 겹친다. 민감도와 음성 예측도는 판정이 나온 왼쪽 두 자리에서만 센다.
  * 인원은 논문의 표 3이다: 양성 63+15, 음성 1+42+14, 보류 58+206+26. 본문의 32%, 68%, 98.4%, 98.3%, 91%와 맞는다.
  * 보류된 아이는 놓친 아이가 아니므로 색이나 크기를 달리하지 않고 추가 평가로 이어지는 아이로 적는다.
  */
 (() => {
-  const { mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const GREY = [160, 172, 171]
-  const MARK = [255, 205, 72]
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const { clamp, mix, phase, seeded } = motion
+  const TAU = 2 * Math.PI
+
+  // 본문 색상 약속: 전문가 자폐 진단 = 청록색(TEAL), 비진단 = 차분한 회청색(GREY), 강조 = 웜 골드(MARK)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [28, 86, 76]
+  const GREY = [166, 178, 182]
+  const GREY_EDGE = [104, 118, 124]
+  const GOLD = [242, 186, 56]
+  const GOLD_EDGE = [148, 98, 14]
+  const MARK = [255, 206, 76]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   const GROUPS = [
     { n: 78, asd: 63 }, // 양성
@@ -62,126 +74,266 @@
 
   let P
 
-  function setup({ narrow }) {
-    P = narrow
-      ? {
-          W: 350, H: 640, narrow, h: 15, first: { x: 16, y: 54, cols: 20, cw: 16.75, ch: 27 },
-          rooms: [
-            { x: 6, y: 6, w: 338, h: 116, cols: 20, cw: 16.4, ch: 20, top: 46 },
-            { x: 6, y: 128, w: 338, h: 96, cols: 20, cw: 16.4, ch: 20, top: 46 },
-            { x: 6, y: 282, w: 338, h: 352, cols: 20, cw: 16.4, ch: 19, top: 70 },
-          ],
-          sums: [{ x: 14, y: 246 }, { x: 14, y: 267 }],
-        }
-      : {
-          W: 722, H: 500, narrow, h: 19, first: { x: 26, y: 72, cols: 25, cw: 27.9, ch: 25.8 },
-          rooms: [
-            { x: 10, y: 10, w: 280, h: 200, cols: 13, cw: 20.4, ch: 24.5, top: 56 },
-            { x: 10, y: 220, w: 280, h: 180, cols: 13, cw: 20.4, ch: 24.5, top: 56 },
-            { x: 302, y: 10, w: 410, h: 480, cols: 19, cw: 20.6, ch: 24.8, top: 82 },
-          ],
-          sums: [{ x: 20, y: 434 }, { x: 20, y: 470 }],
-        }
+  function setup(view) {
+    const { narrow, font } = view
+    if (narrow) {
+      P = {
+        W: 350, H: 668, narrow, font,
+        h: 15,
+        stage: [6, 6, 338, 656],
+        first: { x: 20, y: 66, cols: 20, cw: 16.3, ch: 26.8 },
+        rooms: [
+          { x: 6, y: 6, w: 338, h: 122, cols: 20, cw: 16.1, ch: 19.2, top: 53 },
+          { x: 6, y: 134, w: 338, h: 102, cols: 20, cw: 16.1, ch: 19.2, top: 53 },
+          { x: 6, y: 314, w: 338, h: 348, cols: 20, cw: 16.1, ch: 18.0, top: 79 },
+        ],
+        sumCard: [6, 242, 338, 66],
+        sums: [{ x: 18, y: 262 }, { x: 18, y: 288 }],
+      }
+    } else {
+      P = {
+        W: 722, H: 504, narrow, font,
+        h: 18.5,
+        stage: [10, 10, 702, 484],
+        first: { x: 32, y: 78, cols: 25, cw: 27.4, ch: 24.4 },
+        rooms: [
+          { x: 10, y: 10, w: 292, h: 196, cols: 13, cw: 20.6, ch: 22.8, top: 64 },
+          { x: 10, y: 216, w: 292, h: 174, cols: 13, cw: 20.6, ch: 22.8, top: 64 },
+          { x: 312, y: 10, w: 400, h: 484, cols: 19, cw: 19.8, ch: 23.9, top: 90 },
+        ],
+        sumCard: [10, 400, 292, 94],
+        sums: [{ x: 22, y: 428 }, { x: 22, y: 465 }],
+      }
+    }
     for (const kid of KIDS) {
       const { first } = P
       const r = P.rooms[kid.group]
-      kid.a = { x: first.x + (kid.seat % first.cols) * first.cw, y: first.y + Math.floor(kid.seat / first.cols) * first.ch }
+      kid.a = {
+        x: first.x + (kid.seat % first.cols) * first.cw,
+        y: first.y + Math.floor(kid.seat / first.cols) * first.ch,
+      }
       const pad = (r.w - (r.cols - 1) * r.cw) / 2
-      kid.b = { x: r.x + pad + (kid.i % r.cols) * r.cw, y: r.y + r.top + Math.floor(kid.i / r.cols) * r.ch }
+      kid.b = {
+        x: r.x + pad + (kid.i % r.cols) * r.cw,
+        y: r.y + r.top + Math.floor(kid.i / r.cols) * r.ch,
+      }
     }
   }
 
-  function words(pen, text, x, y, { size = 13, color = INK, weight = 600, align = 'left', alpha = 1 } = {}) {
-    if (alpha <= 0) return 0
-    pen.globalAlpha = alpha
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color)
-    pen.fillText(text, x, y)
-    pen.globalAlpha = 1
-    return pen.measureText(text).width
+  /* ---- 공통 입체 도구 ---- */
+
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
   }
 
-  function person(pen, x, y, h, color, alpha = 1) {
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.85))
+    g.addColorStop(0.56, rgb(hue, 0.32))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return 0
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 3.8
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    const w = c.measureText(str).width
+    c.restore()
+    return w
+  }
+
+  function card(c, x, y, w, h, fn, { alpha = 1, r = 12, lit = 0 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.save()
+    c.shadowColor = lit > 0 ? 'rgba(218, 162, 34, 0.28)' : 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = lit > 0 ? 14 : 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    if (fn) fn(c)
+    c.restore()
+
+    c.strokeStyle = lit > 0 ? rgb(tint(GOLD, GOLD_EDGE, 0.2), lit) : '#d4dfe1'
+    c.lineWidth = lit > 0 ? 2.6 : 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.1) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.48)))
+    g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.1)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  /** 425명 모두 동일한 크기와 비례의 단정한 입체 사람 실루엣 */
+  function person(c, x, y, h, hue, edge) {
     const s = h / 20
-    pen.fillStyle = rgba(color, alpha)
-    pen.beginPath()
-    pen.arc(x, y - 15.6 * s, 4.2 * s, 0, Math.PI * 2)
-    pen.fill()
-    pen.beginPath()
-    pen.roundRect(x - 6 * s, y - 10.2 * s, 12 * s, 10.2 * s, [5 * s, 5 * s, 1 * s, 1 * s])
-    pen.fill()
+    const lw = Math.max(0.72, 0.9 * s)
+    const topY = y - 19.6 * s
+
+    const g = c.createLinearGradient(x - 5 * s, topY, x + 5 * s, y)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.36)))
+    g.addColorStop(0.52, rgb(hue))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+
+    c.fillStyle = g
+    c.strokeStyle = rgb(edge, 0.88)
+    c.lineWidth = lw
+
+    // 어깨와 몸통
+    c.beginPath()
+    c.roundRect(x - 5.8 * s, y - 10.2 * s, 11.6 * s, 10.2 * s, [4.8 * s, 4.8 * s, 1.4 * s, 1.4 * s])
+    c.fill()
+    c.stroke()
+
+    // 머리
+    c.beginPath()
+    c.arc(x, y - 15.6 * s, 4.15 * s, 0, TAU)
+    c.fill()
+    c.stroke()
   }
 
-  function paint(pen, time, view) {
+  function paint(c, time, view) {
     const { L } = view
-    const { W, H, h, rooms, sums, narrow } = P
+    const { W, H, h, rooms, sums, sumCard, stage, narrow } = P
     P.font = view.font
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
+    c.globalAlpha = 1
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
 
     const exam = phase(time, EXAM, EXAM + 1)
     const sens = phase(time, SENS, SENS + 0.6) * (1 - phase(time, NPV - 0.5, NPV))
     const npv = phase(time, NPV, NPV + 0.6) * (1 - phase(time, HELD - 0.5, HELD))
     const held = phase(time, HELD, HELD + 0.6) * (1 - phase(time, END - 1.6, END - 0.8))
 
-    // 세 자리
-    const open = GROUPS.map(() => phase(time, MOVE - 0.2, MOVE + 0.8))
+    const open = phase(time, MOVE - 0.2, MOVE + 0.8)
+    const wait = 1 - phase(time, MOVE - 0.5, MOVE + 0.2)
     const named = NAMED.map((t) => phase(time, t, t + 0.4))
+    const rad = narrow ? 10 : 12
+
+    // 1) 분류 전 425명 전체 카드
+    if (wait > 0.004) {
+      card(c, stage[0], stage[1], stage[2], stage[3], () => {
+        note(c, narrow ? 18 : 26, narrow ? 28 : 34, L(`발달이 걱정되어 평가를 받은 아이 ${ALL}명`, `${ALL} children evaluated for developmental concerns`), wait, {
+          size: narrow ? (view.lang === 'en' ? 12 : 13.5) : 15.5, weight: 700, color: INK,
+        })
+      }, { alpha: wait, r: rad })
+    }
+
+    // 2) 분류 후 3개 결과 카드(양성, 음성, 판정 보류)
     rooms.forEach((r, g) => {
-      if (open[g] <= 0) return
-      pen.save()
-      pen.globalAlpha = open[g]
-      pen.shadowColor = 'rgba(28,52,56,0.15)'
-      pen.shadowBlur = 9
-      pen.shadowOffsetY = 2
-      pen.fillStyle = '#fff'
-      pen.beginPath()
-      pen.roundRect(r.x, r.y, r.w, r.h, 5)
-      pen.fill()
-      pen.restore()
+      card(c, r.x, r.y, r.w, r.h, () => {
+        // 상단 헤더 미세 구분선
+        c.strokeStyle = '#e4ecef'
+        c.lineWidth = 1
+        c.beginPath()
+        c.moveTo(r.x + 10, r.y + (narrow ? 29 : 35))
+        c.lineTo(r.x + r.w - 10, r.y + (narrow ? 29 : 35))
+        c.stroke()
+      }, { alpha: open, r: rad, lit: g === 2 ? held : 0 })
     })
 
-    const wait = 1 - phase(time, MOVE - 0.7, MOVE - 0.1)
-    words(pen, L(`발달이 걱정되어 평가를 받은 아이 ${ALL}명`, `${ALL} children evaluated for developmental concerns`), narrow ? 10 : 20, narrow ? 24 : 32, { size: narrow ? (view.lang === 'en' ? 13 : 14) : 16, alpha: wait })
+    // 3) 하단 좌측 계산 결과 카드(민감도, 음성 예측도)
+    const sumCardAlpha = phase(time, SENS + 0.6, SENS + 1.2)
+    if (sumCardAlpha > 0.004) {
+      card(c, sumCard[0], sumCard[1], sumCard[2], sumCard[3], null, { alpha: sumCardAlpha, r: rad })
+    }
 
-    // 지금 세는 아이들 뒤에 노란 바탕을 깐다
+    // 4) 지금 세는 집단 뒤의 웜 골드 하이라이트
     for (const kid of KIDS) {
       const inSens = kid.group < 2 && kid.asd
       const inNpv = kid.group === 1
       const on = Math.max(inSens ? sens : 0, inNpv ? npv : 0)
-      if (on > 0) {
-        pen.fillStyle = rgba(MARK, on)
-        const { cw, ch } = rooms[kid.group]
-        pen.fillRect(kid.b.x - cw / 2, kid.b.y - h - 2.5, cw + 0.4, ch + 0.4)
+      if (on > 0.004) {
+        const { cw } = rooms[kid.group]
+        const padTop = narrow ? 1.2 : 1.5
+        const padBot = narrow ? 1.4 : 2.1
+        c.save()
+        c.globalAlpha *= on
+        c.fillStyle = '#ffe58d'
+        c.beginPath()
+        c.roundRect(kid.b.x - cw / 2 + 0.5, kid.b.y - h - padTop, cw - 1, h + padTop + padBot, 4)
+        c.fill()
+        c.restore()
       }
     }
-    if (held > 0) {
-      const r = rooms[2]
-      pen.strokeStyle = rgba(MARK, held)
-      pen.lineWidth = 4
-      pen.beginPath()
-      pen.roundRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4, 4)
-      pen.stroke()
-    }
 
-    const show = (i) => phase(time, 0.1 + i * 0.05, 0.6 + i * 0.05)
+    // 5) 아이 425명 실루엣
+    const showRow = (i) => phase(time, 0.1 + i * 0.05, 0.6 + i * 0.05)
     for (const kid of KIDS) {
       const go = MOVE + kid.late * 0.9
       const t = phase(time, go, go + 1.4)
       const x = mix(kid.a.x, kid.b.x, t)
       const y = mix(kid.a.y, kid.b.y, t) - Math.sin(Math.PI * t) * 8
       const tone = kid.asd ? phase(time, EXAM + 0.3 + kid.late * 1.2, EXAM + 0.8 + kid.late * 1.2) : 0
-      const color = tone > 0 ? GREY.map((v, c) => mix(v, TEAL[c], tone)) : GREY
+      const hue = tone > 0 ? GREY.map((v, j) => mix(v, TEAL[j], tone)) : GREY
+      const edge = tone > 0 ? GREY_EDGE.map((v, j) => mix(v, TEAL_EDGE[j], tone)) : GREY_EDGE
       // 셈에 들지 않는 아이는 세는 동안만 옅어진다. 보류된 아이도 셈 밖의 다른 아이와 같게 다룬다.
       const dim = Math.max(kid.group < 2 && kid.asd ? 0 : sens, kid.group === 1 ? 0 : npv)
-      pen.globalAlpha = show(Math.floor(kid.seat / P.first.cols)) * (1 - 0.6 * dim)
-      person(pen, x, y, h, color)
+      c.save()
+      c.globalAlpha = showRow(Math.floor(kid.seat / P.first.cols)) * (1 - 0.62 * dim)
+      person(c, x, y, h, hue, edge)
+      c.restore()
     }
-    pen.globalAlpha = 1
 
-    // 이름표
+    // 6) 카드 헤더 이름표와 자폐 진단 인원 표시
     const names = [L('양성', 'Positive'), L('음성', 'Negative'), L('판정 보류', 'No result')]
     const notes = [
       L(`${GROUPS[0].asd}명 자폐 진단`, `${GROUPS[0].asd} diagnosed autistic`),
@@ -190,37 +342,99 @@
     ]
     rooms.forEach((r, g) => {
       const at = named[g]
-      const size = narrow ? 14 : 16
-      const x = r.x + 10
-      const y = r.y + (narrow ? 20 : 25)
-      pen.font = `600 ${size}px ${P.font}`
-      const w = pen.measureText(names[g]).width
-      words(pen, names[g], x, y, { size, alpha: at })
-      words(pen, L(`${GROUPS[g].n}명`, `${GROUPS[g].n}`) + (g === 2 ? L(` (${Math.round((100 * GROUPS[2].n) / ALL)}%)`, ` (${Math.round((100 * GROUPS[2].n) / ALL)}%)`) : ''), x + w + 8, y, { size: size - 1, weight: 400, alpha: at })
-      words(pen, notes[g], r.x + r.w - 10, y, { size: narrow ? 12 : 13.5, color: TEAL, align: 'right', alpha: exam })
-    })
-    const r = rooms[2]
-    words(pen, L('추가 전문 평가가 필요하다는 신호', 'A signal that specialist evaluation is needed'), r.x + 10, r.y + (narrow ? 40 : 48), { size: narrow ? 12.5 : 14, weight: 400, alpha: phase(time, HELD, HELD + 0.5) })
+      const size = narrow ? 13.5 : 15.5
+      const x = r.x + 12
+      const y = r.y + (narrow ? 16 : 20)
+      const w = note(c, x, y, names[g], at, { size, weight: 700, color: INK })
+      const countStr = L(`${GROUPS[g].n}명`, `${GROUPS[g].n}`) + (g === 2 ? ` (${Math.round((100 * GROUPS[2].n) / ALL)}%)` : '')
+      note(c, x + w + 7, y + 0.5, countStr, at, { size: size - 1.5, weight: 500, color: MUTED })
 
-    // 두 비율: 왼쪽 두 자리에서만 센 값
-    const size = narrow ? 13.5 : view.lang === 'en' ? 14 : 16
-    const line = (s, label, a, b, share, at, lit) => {
-      const t = phase(time, at, at + 0.5)
-      if (t <= 0) return
-      if (lit > 0) {
-        pen.fillStyle = rgba(MARK, 0.85 * lit)
-        pen.fillRect(s.x - 6, s.y - size - 1, narrow ? 330 : 274, size + 9)
+      if (exam > 0.01) {
+        const rightX = r.x + r.w - 12
+        const nw = note(c, rightX, y + 0.5, notes[g], exam, {
+          size: narrow ? 11.5 : 13, weight: 700, align: 'right', color: TEAL_EDGE,
+        })
+        // 청록색 작은 표시 점으로 색 약속을 한눈에 연결
+        c.save()
+        c.globalAlpha *= exam
+        const dx = rightX - nw - 8
+        const dg = c.createRadialGradient(dx - 1, y - 1, 0.5, dx, y, 4.2)
+        dg.addColorStop(0, rgb(tint(TEAL, WHITE, 0.4)))
+        dg.addColorStop(1, rgb(TEAL))
+        c.fillStyle = dg
+        c.strokeStyle = rgb(TEAL_EDGE)
+        c.lineWidth = 0.9
+        c.beginPath()
+        c.arc(dx, y + 0.5, 3.8, 0, TAU)
+        c.fill()
+        c.stroke()
+        c.restore()
       }
-      const w = words(pen, label, s.x, s.y, { size, alpha: t })
-      words(pen, L(`${b}명 중 ${a}명, ${share}`, `${a} of ${b}, ${share}`), s.x + w + 8, s.y, { size, color: TEAL, alpha: t })
+    })
+
+    // 판정 보류 카드 안내 배지
+    const heldShow = phase(time, HELD, HELD + 0.5)
+    if (heldShow > 0.01) {
+      const r = rooms[2]
+      const msg = L('추가 전문 평가가 필요하다는 신호', 'A signal that specialist evaluation is needed')
+      const mSize = narrow ? 11.5 : 13
+      const py = r.y + (narrow ? 44 : 52)
+      c.save()
+      c.globalAlpha *= heldShow
+      c.font = `600 ${mSize}px ${P.font}`
+      const tw = c.measureText(msg).width
+      const pw = Math.min(r.w - 22, tw + 20)
+      const ph = narrow ? 20 : 24
+      c.fillStyle = held > 0.05 ? '#fff6d8' : '#eef5f6'
+      c.strokeStyle = held > 0.05 ? '#e4be56' : '#cfe0e3'
+      c.lineWidth = 1
+      c.beginPath()
+      c.roundRect(r.x + 11, py - ph / 2, pw, ph, 6)
+      c.fill()
+      c.stroke()
+      c.restore()
+      note(c, r.x + 21, py, msg, heldShow, {
+        size: mSize, weight: 600, color: INK, haloColor: held > 0.05 ? '#fff6d8' : '#eef5f6',
+      })
     }
-    line(sums[0], L('민감도', 'Sensitivity'), FOUND, ASD, `${((100 * FOUND) / ASD).toFixed(1)}%`, SENS + 1.2, sens)
-    line(sums[1], L('음성 예측도', narrow ? 'Negative predictive value' : 'Neg. predictive value'), CLEAR, GROUPS[1].n, L('약 98%', 'about 98%'), NPV + 0.8, npv)
+
+    // 7) 두 비율: 민감도와 음성 예측도(왼쪽 두 자리에서만 센 값)
+    const fSize = narrow ? (view.lang === 'en' ? 11.5 : 13) : (view.lang === 'en' ? 12.2 : 14.5)
+    const drawMetric = (s, label, a, b, share, at, lit) => {
+      const t = phase(time, at, at + 0.5)
+      if (t <= 0.004) return
+      const pillX = sumCard[0] + 8
+      const pillW = sumCard[2] - 16
+      const pillH = narrow ? 23 : 30
+      if (lit > 0.01) {
+        c.save()
+        c.globalAlpha *= lit
+        const mg = c.createLinearGradient(0, s.y - pillH / 2, 0, s.y + pillH / 2)
+        mg.addColorStop(0, '#fff2be')
+        mg.addColorStop(1, '#ffe078')
+        c.fillStyle = mg
+        c.strokeStyle = rgb(GOLD_EDGE, 0.75)
+        c.lineWidth = 1.15
+        c.beginPath()
+        c.roundRect(pillX, s.y - pillH / 2, pillW, pillH, 7)
+        c.fill()
+        c.stroke()
+        c.restore()
+      }
+      const hc = lit > 0.2 ? '#ffe99a' : '#f5f8f9'
+      const w = note(c, s.x, s.y, label, t, { size: fSize, weight: 700, color: INK, haloColor: hc })
+      note(c, s.x + w + (narrow ? 6 : 8), s.y, L(`${b}명 중 ${a}명, ${share}`, `${a} of ${b}, ${share}`), t, {
+        size: fSize, weight: 700, color: TEAL_EDGE, haloColor: hc,
+      })
+    }
+
+    drawMetric(sums[0], L('민감도', 'Sensitivity'), FOUND, ASD, `${((100 * FOUND) / ASD).toFixed(1)}%`, SENS + 1.2, sens)
+    drawMetric(sums[1], L('음성 예측도', narrow ? 'Negative predictive value' : 'Neg. predictive value'), CLEAR, GROUPS[1].n, L('약 98%', 'about 98%'), NPV + 0.8, npv)
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 640] : [722, 500]),
+    size: ({ narrow }) => (narrow ? [350, 668] : [722, 504]),
     setup,
     paint,
     caption(time, { L }) {

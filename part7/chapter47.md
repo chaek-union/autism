@@ -14,7 +14,7 @@
 
 이번에는 17세에 부모와 함께 지원을 신청한 사람이 이듬해 같은 상담실을 다시 찾았다고 해 봅시다. 17세에는 부모가 어떤 지원을 받을지 골라 신청서까지 대신 썼습니다. 올해는 본인이 직접 고르고 싶습니다. 다만 서류를 챙기고 예약을 잡을 때는 지난번처럼 부모가 곁에 있어 주기를 바랍니다. 상담실에서 "성인이므로 본인과만 상담합니다"라고 안내하는 경우와 누구와 함께 들어갈지 묻는 경우를 나란히 비교해 봅시다. 신청서의 칸 수와 예약 횟수는 2가지 경우의 차이를 보기 위해 정한 모의 설정입니다.
 
-<iframe src="../assets/animations/support-at-the-table.html?v=4" title="17세에 부모가 함께한 상담, 18세에 본인과만 하는 상담, 18세에 본인이 지명한 사람과 함께하는 상담의 신청서와 예약" loading="lazy" style="display:block;width:100%;height:507px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/support-at-the-table.html?v=5" title="17세에 부모가 함께한 상담, 18세에 본인과만 하는 상담, 18세에 본인이 지명한 사람과 함께하는 상담의 신청서와 예약" loading="lazy" style="display:block;width:100%;height:503px;margin:1.5em 0 1em;border:0">
 
 ![17세에 부모가 함께한 상담, 18세에 본인과만 하는 상담, 18세에 본인이 지명한 사람과 함께하는 상담의 신청서와 예약](../assets/animations/support-at-the-table.png)
 
@@ -48,7 +48,7 @@
 
 가족들이 애써 신청을 마쳐도 어떤 서비스는 만날 수 있는 횟수와 이용 기한이 처음부터 정해져 있습니다. 기한이 지나 다시 도움이 필요해지면 처음부터 새로 신청서를 내야 합니다. 그런데 가장 도움이 절실한 날에야 다시 신청하면 실제로 담당자를 만나는 날은 한참 뒤로 밀립니다. 같은 사람에게 18개월 동안 2차례 큰 도움이 필요해지는 상황을 가정해 2가지 지원 방식을 비교해 봅시다. 곡선이 높이 올라갈수록 도움이 많이 필요한 시기이며 처음 4번은 2가지 경우 모두 같은 날에 담당자를 만납니다. 비교를 위해 그린 곡선과 만남 횟수, 기다린 기간은 모두 모의 자료로 구성했습니다.
 
-<iframe src="../assets/animations/in-and-out-support.html?v=4" title="횟수가 정해진 서비스와 필요할 때 드나드는 서비스에서 같은 사람이 18개월 동안 지원을 받은 때" loading="lazy" style="display:block;width:100%;height:483px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/in-and-out-support.html?v=5" title="횟수가 정해진 서비스와 필요할 때 드나드는 서비스에서 같은 사람이 18개월 동안 지원을 받은 때" loading="lazy" style="display:block;width:100%;height:478px;margin:1.5em 0 1em;border:0">
 
 ![횟수가 정해진 서비스와 필요할 때 드나드는 서비스에서 같은 사람이 18개월 동안 지원을 받은 때](../assets/animations/in-and-out-support.png)
 
@@ -70,7 +70,7 @@
 
 면담에 참여한 부모들은 다른 자녀들이 자폐가 있는 형제자매의 안부를 살피며 지내기를 바랐습니다. 하지만 돌봄을 전담하는 일까지 형제자매에게 물려주고 싶어 하지는 않았습니다. 어느 가정에서 부모가 일상의 5가지 일을 혼자 맡고 있다고 가정해 봅시다. 가족사진을 찍는 나이와 일을 나누는 순서는 예로 정했으며 집집마다 필요한 일과 준비 시기는 모두 다릅니다. 부모가 더는 일을 맡지 못하는 날의 결과는 미리 나누어 두었는지에 따라 달라집니다.
 
-<iframe src="../assets/animations/years-of-care.html?v=2" title="부모와 자녀가 함께 나이 드는 동안 부모가 하던 5가지 일을 본인과 여러 지원이 차례로 이어받는 과정" loading="lazy" style="display:block;width:100%;height:468px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/years-of-care.html?v=3" title="부모와 자녀가 함께 나이 드는 동안 부모가 하던 5가지 일을 본인과 여러 지원이 차례로 이어받는 과정" loading="lazy" style="display:block;width:100%;height:499px;margin:1.5em 0 1em;border:0">
 
 ![부모와 자녀가 함께 나이 드는 동안 부모가 하던 5가지 일을 본인과 여러 지원이 차례로 이어받는 과정](../assets/animations/years-of-care.png)
 

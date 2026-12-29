@@ -16,7 +16,7 @@
 
 밀라센이 인트론 안쪽의 새 이음매를 가려 엑손 6과 7이 제대로 이어지면 그 인트론은 그대로 빠져나갑니다. 덕분에 두 엑손의 정보를 빠짐없이 읽을 수 있는 전령 RNA(messenger RNA, mRNA)가 더 많이 만들어집니다. 반면 단백질이 이미 지나치게 많은 세포는 다릅니다. 완성된 mRNA 1가닥을 읽을 때마다 단백질이 1개씩 더 생기니 이때는 같은 가닥을 거듭 읽는 일을 막아야 합니다. 핵 밖으로 나온 mRNA에 리보솜(ribosome)이 잇따라 붙어 단백질을 만든다고 합시다. ASO의 결합 위치와 화학 구조에 따라 mRNA가 잘리거나 리보솜 진입이 막힙니다.
 
-<iframe src="../assets/animations/aso-cut-or-block.html?v=3" title="ASO가 짝이 맞는 mRNA 자리에 붙어 절단하거나 번역을 막는 과정" loading="lazy" style="display:block;width:100%;height:573px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/aso-cut-or-block.html?v=4" title="ASO가 짝이 맞는 mRNA 자리에 붙어 절단하거나 번역을 막는 과정" loading="lazy" style="display:block;width:100%;height:588px;margin:1.5em 0 1em;border:0">
 
 ![ASO가 짝이 맞는 mRNA 자리에 붙어 RNase H 절단이나 번역 차단을 일으켜 단백질 생성이 줄어드는 모습](../assets/animations/aso-cut-or-block.png)
 
@@ -32,7 +32,7 @@
 
 밀라센 설계의 본보기가 된 약은 바텐병과 다른 병을 앓는 아기들에게 쓰던 ASO였습니다. 이 아기들은 척수와 뇌간에서 근육에 신호를 보내는 운동 뉴런(motor neuron)이 점차 사라져 팔다리에 힘을 주기 어렵고 고개도 가누기 힘듭니다. 이렇게 근육에 힘이 빠지고 가늘어지는 병이 척수성 근위축증(spinal muscular atrophy)입니다. 이 병이 있는 아기들은 SMN1 유전자 2카피가 모두 일하지 못해 운동 뉴런의 생존에 필요한 SMN 단백질이 부족합니다. 그래도 아기의 세포에 SMN 단백질이 조금은 있습니다. 사람의 유전체에 SMN1을 아주 닮은 SMN2 유전자가 따로 있기 때문입니다. 사람마다 카피 수가 다른 SMN2의 RNA에서도 마침 엑손 6 뒤에 무엇이 붙느냐에 따라 결과가 갈립니다. 엑손 7이 이어지면 SMN1과 같은 기능을 하는 단백질이 만들어집니다. 하지만 대부분의 RNA에서는 엑손 6에서 곧장 엑손 8로 건너뛰며 그 RNA로 만든 단백질은 금세 분해됩니다. 엑손 7을 지키려면 건너뛰기를 유도하는 자리를 ASO로 미리 가려야 합니다.
 
-<iframe src="../assets/animations/smn2-exon7.html?v=3" title="누시너르센이 SMN2의 엑손 7을 남기는 과정" loading="lazy" style="display:block;width:100%;height:607px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/smn2-exon7.html?v=4" title="누시너르센이 SMN2의 엑손 7을 남기는 과정" loading="lazy" style="display:block;width:100%;height:636px;margin:1.5em 0 1em;border:0">
 
 ![누시너르센이 SMN2 인트론 7을 가려 엑손 7이 포함된 RNA가 10가닥 중 1가닥에서 8가닥으로 늘어나는 모습](../assets/animations/smn2-exon7.png)
 
@@ -62,7 +62,7 @@
 
 기능 변형이 원인이라면 변이 카피에서 나온 RNA는 줄이되 다른 카피의 RNA는 되도록 지켜야 합니다. 이렇게 한쪽 카피의 작용을 골라 낮추는 방법이 변이 특이적 침묵(allele-specific silencing)입니다. 2가닥을 구별할 단서는 아미노산을 바꾼 1글자뿐입니다. A가 들어 있는 변이 RNA에 맞추어 20글자 ASO를 설계하면 G가 있는 기준 RNA도 나머지 19글자는 모두 짝이 맞습니다. 단 1곳의 불일치로 기준 RNA를 얼마나 지킬 수 있는지가 관건입니다.
 
-<iframe src="../assets/animations/one-letter-silencing.html?v=4" title="1글자 차이를 겨냥한 ASO가 PPP2R5D 변이 RNA와 기준 RNA를 줄이는 과정" loading="lazy" style="display:block;width:100%;height:607px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/one-letter-silencing.html?v=5" title="1글자 차이를 겨냥한 ASO가 PPP2R5D 변이 RNA와 기준 RNA를 줄이는 과정" loading="lazy" style="display:block;width:100%;height:619px;margin:1.5em 0 1em;border:0">
 
 ![1글자 차이를 겨냥한 ASO가 PPP2R5D 변이 RNA를 81%, 기준 RNA를 36% 줄이고 배양 뉴런의 신경돌기 길이가 대조 뉴런에 가까워지는 모습](../assets/animations/one-letter-silencing.png)
 
@@ -78,7 +78,7 @@
 
 밀라센이 아이의 세포에서 엑손 6과 7을 다시 이었지만 실제 진료에서는 변이 2개를 모두 찾기까지 여러 차례 검사가 필요했습니다. 유전체를 처음부터 끝까지 다 읽어도 모든 변이에 같은 방법을 쓸 수는 없습니다. 같은 유전자에 생긴 2가지 변이를 나란히 놓고 비교해 봅시다. 한쪽은 완성된 RNA에 불필요한 글자가 끼어들고 다른 쪽은 원래 있어야 할 글자 일부가 빠진 경우입니다. 두 변이에 ASO를 붙이면 결과는 갈립니다.
 
-<iframe src="../assets/animations/covering-a-splice-error.html?v=4" title="인트론 1글자 변이를 ASO로 가리는 과정과 엑손 결실이 복구되지 않는 모습" loading="lazy" style="display:block;width:100%;height:550px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/covering-a-splice-error.html?v=5" title="인트론 1글자 변이를 ASO로 가리는 과정과 엑손 결실이 복구되지 않는 모습" loading="lazy" style="display:block;width:100%;height:548px;margin:1.5em 0 1em;border:0">
 
 ![인트론 1글자 변이로 끼어든 조각은 ASO로 가려 원래대로 이어지지만 엑손 2 일부가 사라진 변이는 채워지지 않고 엑솜 시퀀싱이 인트론 변이를 놓치는 모습](../assets/animations/covering-a-splice-error.png)
 

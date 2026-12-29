@@ -10,7 +10,7 @@
 <script src="player.js"></script>
 <script>
 /*
- * 47장 '이후의 문제' 문단과 '내가 없으면 어떻게 되는가'라는 질문.
+ * 47장 '부모와 자녀가 함께 나이 드는 동안' 문단과 '내가 없으면 어떻게 되는가'라는 질문.
  *
  * 위는 15년마다 찍은 가족사진, 아래는 자녀의 나이를 따라 다섯 가지 일을 누가 하는지 적은 띠다. 띠의 색은 맡은
  * 사람의 색이다. 처음에는 부모가 모두 맡아서 부모가 할 수 없는 때부터 띠가 비어 있다. 자녀가 20세인 때로 돌아가
@@ -19,30 +19,49 @@
  */
 (() => {
   const { clamp, mix, phase } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const TEAL = [45, 106, 106]
-  const SELF = [214, 106, 84]
-  const PARENT = [168, 124, 84]
-  const SIBLING = [196, 164, 92]
-  const MANAGER = [92, 126, 178]
-  const ADVOCATE = [58, 142, 128]
-  const CLUB = [150, 112, 168]
-  const TRAINED = [104, 124, 132]
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const TAU = 2 * Math.PI
+
+  // 본문 색상 약속: 부모 갈색, 본인 붉은색, 형제자매 노란색, 저녁과 주말 보라색, 케이스 매니저 파란색, 옹호자 청록색, 전문 인력 슬레이트
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [148, 98, 14]
+  const TEAL_EDGE = [28, 88, 76]
+
+  const SELF = [222, 114, 92]
+  const SELF_EDGE = [142, 56, 40]
+  const PARENT = [178, 134, 92]
+  const PARENT_EDGE = [104, 72, 44]
+  const SIBLING = [226, 186, 86]
+  const SIBLING_EDGE = [138, 102, 26]
+  const MANAGER = [106, 144, 200]
+  const MANAGER_EDGE = [48, 76, 122]
+  const ADVOCATE = [58, 148, 130]
+  const ADVOCATE_EDGE = [30, 90, 78]
+  const CLUB = [166, 128, 196]
+  const CLUB_EDGE = [90, 60, 118]
+  const TRAINED = [116, 138, 152]
+  const TRAINED_EDGE = [58, 76, 88]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+  const bound = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 
   const SHOTS = [5, 20, 35, 50, 65] // 사진을 찍은 자녀의 나이
   const GAP = 30 // 부모와 자녀의 나이 차이
   const STOP = 57.5 // 부모가 혼자 맡을 수 있는 마지막 나이(예)
   const LAST = 72.5
   const TAKE = 12 // 넘겨받는 데 걸리는 햇수
+
   // 일의 이름, 넘기기 시작하는 자녀의 나이, 맡는 사람
   const JOBS = [
-    { ko: '하루 일정과 집안일', en: 'Daily routine and chores', at: 21, color: SELF, by: ['본인과 일상 지원', 'Self, with daily help'] },
-    { ko: '저녁과 주말 활동', en: 'Evenings and weekends', at: 24, color: CLUB, by: ['저녁과 주말 서비스', 'Evening services'] },
-    { ko: '병원과 복지 신청', en: 'Clinics and benefits', at: 28, color: MANAGER, by: ['전담 케이스 매니저', 'Case manager'] },
-    { ko: '본인의 뜻 전하기', en: 'Speaking up for the person', at: 32, color: ADVOCATE, by: ['지명된 옹호자', 'Nominated advocate'] },
-    { ko: '힘든 순간의 도움', en: 'Help in hard moments', at: 36, color: TRAINED, by: ['교육받은 전문 인력', 'Trained staff'] },
+    { ko: '하루 일정과 집안일', en: 'Daily routine and chores', at: 21, color: SELF, edge: SELF_EDGE, by: ['본인과 일상 지원', 'Self, with daily help'] },
+    { ko: '저녁과 주말 활동', en: 'Evenings and weekends', at: 24, color: CLUB, edge: CLUB_EDGE, by: ['저녁과 주말 서비스', 'Evening services'] },
+    { ko: '병원과 복지 신청', en: 'Clinics and benefits', at: 28, color: MANAGER, edge: MANAGER_EDGE, by: ['전담 케이스 매니저', 'Case manager'] },
+    { ko: '본인의 뜻 전하기', en: 'Speaking up for the person', at: 32, color: ADVOCATE, edge: ADVOCATE_EDGE, by: ['지명된 옹호자', 'Nominated advocate'] },
+    { ko: '힘든 순간의 도움', en: 'Help in hard moments', at: 36, color: TRAINED, edge: TRAINED_EDGE, by: ['교육받은 전문 인력', 'Trained staff'] },
   ]
 
   // 시각(초)
@@ -55,117 +74,407 @@
 
   let P
   function setup(view) {
-    const { narrow } = view
+    const { narrow, font } = view
     P = narrow
-      ? { W: 350, H: 400, x: 10, w: 330, py: 26, ph: 66, ty: 146, step: 43, bar: 17, label: 'top', person: 34 }
-      : { W: 722, H: 394, x: 176, w: 530, py: 30, ph: 104, ty: 182, step: 36, bar: 24, label: 'left', person: 53 }
-    P.font = view.font
+      ? {
+          W: 350,
+          H: 480,
+          card: [6, 6, 338, 468],
+          x: 16,
+          w: 318,
+          py: 38,
+          ph: 68,
+          divY: 146,
+          ty: 164,
+          top: 194,
+          step: 47,
+          bar: 22,
+          person: 35,
+          legendY: 426,
+        }
+      : {
+          W: 722,
+          H: 424,
+          card: [10, 10, 702, 404],
+          x: 192,
+          w: 504,
+          py: 26,
+          ph: 102,
+          divY: 170,
+          ty: 190,
+          top: 204,
+          step: 36,
+          bar: 25,
+          person: 52,
+          legendY: 0,
+        }
+    P.font = font
     P.narrow = narrow
   }
   const X = (age) => P.x + ((age + 2.5) / 75) * P.w
 
-  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = typeof color === 'string' ? color : rgba(color, alpha)
-    pen.fillText(str, x, y)
+  /* ---- 공통 입체 작도 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.26, rgb(tint(hue, WHITE, 0.34), 0.86))
+    g.addColorStop(0.58, rgb(hue, 0.32))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
-  function shape(pen, fill, stroke, width, path) {
-    pen.beginPath()
-    path()
-    if (fill) (pen.fillStyle = fill), pen.fill()
-    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+
+  function note(c, x, y, str, alpha = 1, { size = 12, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    if (haloColor) {
+      c.lineJoin = 'round'
+      c.lineWidth = 3.8
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = typeof color === 'string' ? color : rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
   }
-  function person(pen, x, y, h, color) {
-    shape(pen, rgba(color), null, 0, () => pen.arc(x, y - 0.83 * h, 0.17 * h, 0, 7))
-    shape(pen, rgba(color), null, 0, () => pen.roundRect(x - 0.26 * h, y - 0.62 * h, 0.52 * h, 0.62 * h, [0.2 * h, 0.2 * h, 0.05 * h, 0.05 * h]))
+
+  function card(c, x, y, w, h, fn, { r = P.narrow ? 10 : 12 } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.2) {
+    const g = c.createRadialGradient(gx - 0.3 * r, gy - 0.4 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+    g.addColorStop(0.56, rgb(tint(hue, WHITE, 0.12)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function person(c, x, y, h, hue, edge, alpha = 1, shadow = true) {
+    if (alpha <= 0.004) return
+    const lw = bound(h * 0.024, 0.9, 1.25)
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    if (shadow && h >= 22) {
+      const sh = c.createRadialGradient(x, y + 0.6, h * 0.04, x, y + 0.6, h * 0.34)
+      sh.addColorStop(0, 'rgba(34, 50, 54, 0.16)')
+      sh.addColorStop(1, 'rgba(34, 50, 54, 0)')
+      c.fillStyle = sh
+      c.beginPath()
+      c.ellipse(x, y + 0.6, h * 0.32, h * 0.065, 0, 0, TAU)
+      c.fill()
+    }
+
+    const w = 0.255 * h
+    const topY = y - 0.61 * h
+    const shY = y - 0.43 * h
+    const rBot = 0.055 * h
+    const body = new Path2D()
+    body.moveTo(x - w + rBot, y)
+    body.quadraticCurveTo(x - w, y, x - w, y - rBot)
+    body.lineTo(x - w, shY)
+    body.bezierCurveTo(x - w, topY + 0.02 * h, x - 0.14 * h, topY, x, topY)
+    body.bezierCurveTo(x + 0.14 * h, topY, x + w, topY + 0.02 * h, x + w, shY)
+    body.lineTo(x + w, y - rBot)
+    body.quadraticCurveTo(x + w, y, x + w - rBot, y)
+    body.closePath()
+    fillLobe(c, body, hue, edge, x, y - 0.31 * h, 0.42 * h, lw)
+
+    const hr = 0.165 * h
+    const hy = y - 0.82 * h
+    const head = new Path2D()
+    head.arc(x, hy, hr, 0, TAU)
+    fillLobe(c, head, hue, edge, x, hy, hr * 1.35, lw)
+    c.restore()
+  }
+
+  function textWidth(c, str, size, weight = 600) {
+    c.font = `${weight} ${size}px ${P.font}`
+    return c.measureText(str).width
   }
 
   /** 가족사진 한 장. show는 사진이 나타난 정도, plan은 지원하는 사람들이 함께 있는 정도 */
-  function photo(pen, i, show, plan, asking) {
+  function photo(c, i, show, plan, asking) {
     const cx = X(SHOTS[i])
-    const w = P.w / 5 - (P.narrow ? 6 : 10)
+    const w = P.w / 5 - (P.narrow ? 5.5 : 10)
     const h = P.ph
     const x = cx - w / 2
     const y = P.py
-    pen.save()
-    pen.setLineDash([4, 4])
-    shape(pen, asking > 0 ? rgba(MARK, 0.34 * asking) : null, rgba(INK, 0.35), 1, () => pen.roundRect(x, y, w, h, 3))
-    pen.restore()
-    if (show <= 0) return
-    pen.save()
-    pen.globalAlpha = show
-    pen.shadowColor = 'rgba(28,52,56,.18)'
-    pen.shadowBlur = 8
-    pen.shadowOffsetY = 2
-    shape(pen, '#fff', null, 0, () => pen.roundRect(x, y, w, h, 3))
-    pen.shadowColor = 'transparent'
-    const m = P.narrow ? 3 : 5
-    pen.beginPath()
-    pen.rect(x + m, y + m, w - 2 * m, h - 2 * m)
-    pen.clip()
-    pen.fillStyle = '#f6f1e6'
-    pen.fillRect(x, y, w, h)
-    const floor = y + h - m - (P.narrow ? 9 : 14)
-    pen.fillStyle = 'rgb(226,214,194)'
-    pen.fillRect(x, floor - 3, w, h)
-    const foot = y + h - m - 4
+
+    // 점선 빈 사진 틀(물음 시기에는 따뜻한 황금 강조)
+    if (asking > 0.01) {
+      halo(c, cx, y + h / 2, w * 0.65, MARK, 0.52 * asking)
+    }
+    c.save()
+    c.setLineDash([4, 3.5])
+    if (asking > 0.01) {
+      c.fillStyle = rgb(MARK, 0.32 * asking)
+      c.beginPath()
+      c.roundRect(x, y, w, h, 6)
+      c.fill()
+    } else {
+      c.fillStyle = 'rgba(235, 241, 243, 0.5)'
+      c.beginPath()
+      c.roundRect(x, y, w, h, 6)
+      c.fill()
+    }
+    c.strokeStyle = asking > 0.01 ? rgb(GOLD_EDGE, 0.72 * asking) : rgb(INK, 0.28)
+    c.lineWidth = 1.15
+    c.beginPath()
+    c.roundRect(x, y, w, h, 6)
+    c.stroke()
+    c.restore()
+
+    if (show <= 0.004) return
+
+    c.save()
+    c.globalAlpha *= clamp(show)
+
+    // 폴라로이드 느낌의 흰 사진 액자
+    c.save()
+    c.shadowColor = 'rgba(34, 50, 54, 0.17)'
+    c.shadowBlur = 7
+    c.shadowOffsetY = 2.5
+    const fg = c.createLinearGradient(0, y, 0, y + h)
+    fg.addColorStop(0, '#ffffff')
+    fg.addColorStop(1, '#f4f7f8')
+    c.fillStyle = fg
+    c.beginPath()
+    c.roundRect(x, y, w, h, 6)
+    c.fill()
+    c.restore()
+
+    c.strokeStyle = '#cad7da'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, 6)
+    c.stroke()
+
+    // 사진 내부 스튜디오 배경
+    const m = P.narrow ? 3.5 : 5
+    const mBot = P.narrow ? 4.5 : 6.5
+    const ix = x + m, iy = y + m, iw = w - 2 * m, ih = h - m - mBot
+
+    c.save()
+    c.beginPath()
+    c.roundRect(ix, iy, iw, ih, 3.5)
+    c.clip()
+
+    const bg = c.createLinearGradient(0, iy, 0, iy + ih)
+    bg.addColorStop(0, '#fcf8ef')
+    bg.addColorStop(1, '#efe5d3')
+    c.fillStyle = bg
+    c.fillRect(ix, iy, iw, ih)
+
+    const floor = iy + ih - (P.narrow ? 9 : 14)
+    const flG = c.createLinearGradient(0, floor - 2, 0, iy + ih)
+    flG.addColorStop(0, '#e3d5be')
+    flG.addColorStop(1, '#d6c5aa')
+    c.fillStyle = flG
+    c.fillRect(ix, floor - 2, iw, ih)
+
+    const foot = iy + ih - (P.narrow ? 3 : 4)
     const H = P.person
     const grow = [0.56, 1, 1, 1, 1][i]
     const u = w / 100
     const last = i === 4
+
     // 뒷줄: 지원하는 사람들
     const back = plan * [0, 0, 1, 1, 1][i]
-    if (back > 0) {
-      pen.save()
-      pen.globalAlpha = show * back
-      const row = [[18, CLUB], [50, ADVOCATE], [82, MANAGER]]
-      for (const [px, c] of row) person(pen, x + px * u, foot - 0.42 * H, H * 0.88, c)
-      pen.restore()
+    if (back > 0.01) {
+      const row = [
+        [18, CLUB, CLUB_EDGE],
+        [50, ADVOCATE, ADVOCATE_EDGE],
+        [82, MANAGER, MANAGER_EDGE],
+      ]
+      for (const [px, hue, edge] of row) {
+        person(c, x + px * u, foot - 0.4 * H, H * 0.86, hue, edge, back, false)
+      }
     }
+
     // 앞줄: 가족
-    if (!last) person(pen, x + 27 * u, foot, H * (i === 3 ? 0.95 : 1), PARENT)
-    person(pen, x + (last ? 36 : 53) * u, foot, H * grow * 0.98, SELF)
-    person(pen, x + (last ? 66 : 78) * u, foot, H * [0.7, 1, 1, 1, 1][i] * 0.98, SIBLING)
-    pen.restore()
+    if (!last) person(c, x + 27 * u, foot, H * (i === 3 ? 0.95 : 1), PARENT, PARENT_EDGE)
+    person(c, x + (last ? 36 : 53) * u, foot, H * grow * 0.96, SELF, SELF_EDGE)
+    person(c, x + (last ? 66 : 78) * u, foot, H * [0.7, 1, 1, 1, 1][i] * 0.96, SIBLING, SIBLING_EDGE)
+
+    // 은은한 사진 광택
+    const sheen = c.createLinearGradient(ix, iy, ix + iw * 0.7, iy + ih * 0.5)
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.24)')
+    sheen.addColorStop(1, 'rgba(255, 255, 255, 0)')
+    c.fillStyle = sheen
+    c.fillRect(ix, iy, iw, ih)
+    c.restore()
+
+    c.strokeStyle = 'rgba(130, 118, 98, 0.25)'
+    c.lineWidth = 0.8
+    c.beginPath()
+    c.roundRect(ix, iy, iw, ih, 3.5)
+    c.stroke()
+
+    c.restore()
   }
 
-  /** 일 하나의 띠. until까지 그린다. shared이면 나누어 맡은 띠다. */
-  function band(pen, j, y, until, shared, view, named) {
+  /** 일 하나의 입체 리본 띠 */
+  function band(c, j, y, until, shared, view, named) {
     const job = JOBS[j]
     const h = P.bar
-    shape(pen, 'rgba(255,255,255,.75)', null, 0, () => pen.roundRect(X(-2.5), y, P.w, h, 3))
+    const x0 = X(-2.5)
+    const r = 6
+
+    // 빈 트랙 홈
+    const trG = c.createLinearGradient(0, y, 0, y + h)
+    trG.addColorStop(0, '#eaf0f2')
+    trG.addColorStop(1, '#f5f8f9')
+    c.fillStyle = trG
+    c.strokeStyle = '#d4dfe2'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x0, y, P.w, h, r)
+    c.fill()
+    c.stroke()
+
     if (until <= -2.5) return
-    pen.save()
-    pen.beginPath()
-    pen.roundRect(X(-2.5), y, P.w, h, 3)
-    pen.clip()
-    if (!shared) {
-      pen.fillStyle = rgba(PARENT)
-      pen.fillRect(X(-2.5), y, X(until) - X(-2.5), h)
-    } else {
-      // 위쪽은 부모, 아래쪽은 이어받는 사람. 겹치는 동안 함께 한다.
-      const cut = (age) => y + h * (1 - phase(age, job.at, job.at + TAKE))
-      pen.fillStyle = rgba(job.color)
-      pen.fillRect(X(-2.5), y, X(until) - X(-2.5), h)
-      shape(pen, rgba(PARENT), null, 0, () => {
-        pen.moveTo(X(-2.5), y)
-        pen.lineTo(X(Math.min(until, job.at + TAKE)), y)
-        for (let a = Math.min(until, job.at + TAKE); a > job.at; a -= 0.5) pen.lineTo(X(a), cut(a))
-        pen.lineTo(X(Math.min(until, job.at)), y + h)
-        pen.lineTo(X(-2.5), y + h)
-      })
-      text(pen, X(LAST) - 7, y + h / 2 + 4.2, view.L(...job.by), named, { size: 12, weight: 600, align: 'right', color: `rgba(255,255,255,${named})` })
+    const endX = X(until)
+    const fillW = endX - x0
+    if (fillW < 0.5) return
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x0, y, P.w, h, r)
+    c.clip()
+
+    const ribbonGrad = (hue) => {
+      const g = c.createLinearGradient(0, y, 0, y + h)
+      g.addColorStop(0, rgb(tint(hue, WHITE, 0.26)))
+      g.addColorStop(0.45, rgb(hue))
+      g.addColorStop(1, rgb(tint(hue, INK, 0.14)))
+      return g
     }
-    pen.restore()
+
+    if (!shared) {
+      c.fillStyle = ribbonGrad(PARENT)
+      c.fillRect(x0, y, fillW, h)
+    } else {
+      // 아래쪽은 이어받는 사람, 위쪽은 부모. 겹치는 곡선 구간에서 함께 한다
+      const cut = (age) => y + h * (1 - phase(age, job.at, job.at + TAKE))
+      c.fillStyle = ribbonGrad(job.color)
+      c.fillRect(x0, y, fillW, h)
+
+      const pEnd = Math.min(until, job.at + TAKE)
+      c.beginPath()
+      c.moveTo(x0, y)
+      c.lineTo(X(pEnd), y)
+      for (let a = pEnd; a > job.at; a -= 0.4) c.lineTo(X(a), cut(a))
+      c.lineTo(X(Math.min(until, job.at)), y + h)
+      c.lineTo(x0, y + h)
+      c.closePath()
+      c.fillStyle = ribbonGrad(PARENT)
+      c.fill()
+
+      // 두 색이 겹쳐 옮겨 가는 S곡선 경계 하이라이트
+      if (until > job.at + 0.3) {
+        c.strokeStyle = 'rgba(255, 255, 255, 0.52)'
+        c.lineWidth = 1.4
+        c.beginPath()
+        let started = false
+        for (let a = job.at; a <= pEnd; a += 0.35) {
+          const px = X(a), py = cut(a)
+          if (!started) { c.moveTo(px, py); started = true } else c.lineTo(px, py)
+        }
+        c.stroke()
+      }
+
+      // 맡는 사람 라벨(짙은 테두리 + 선명한 흰 글씨)
+      if (named > 0.01) {
+        note(c, X(LAST) - 8, y + h / 2, view.L(...job.by), named, {
+          size: P.narrow ? 11.2 : 12,
+          weight: 700,
+          align: 'right',
+          color: WHITE,
+          haloColor: rgb(shade(job.edge, 0.72), 0.72 * named),
+        })
+      }
+    }
+
+    // 띠 상단 미세 광택선
+    c.strokeStyle = 'rgba(255, 255, 255, 0.32)'
+    c.lineWidth = 1.1
+    c.beginPath()
+    c.moveTo(x0 + 2, y + 1.5)
+    c.lineTo(endX - 1, y + 1.5)
+    c.stroke()
+    c.restore()
+
+    // 채워진 구간의 조화로운 테두리(부모 색에서 이어받는 색으로 자연스럽게 전환)
+    c.save()
+    c.beginPath()
+    c.roundRect(x0, y, fillW, h, fillW < P.w - 2 ? [r, 2, 2, r] : r)
+    if (shared && until > job.at) {
+      const eg = c.createLinearGradient(x0, 0, x0 + P.w, 0)
+      eg.addColorStop(0, rgb(PARENT_EDGE, 0.7))
+      eg.addColorStop(clamp((job.at + 2.5) / 75), rgb(PARENT_EDGE, 0.7))
+      eg.addColorStop(clamp((job.at + TAKE + 2.5) / 75), rgb(job.edge, 0.72))
+      eg.addColorStop(1, rgb(job.edge, 0.72))
+      c.strokeStyle = eg
+    } else {
+      c.strokeStyle = rgb(PARENT_EDGE, 0.7)
+    }
+    c.lineWidth = 1.15
+    c.stroke()
+    c.restore()
   }
 
-  function paint(pen, time, view) {
-    const { L, lang } = view
+  function paint(c, time, view) {
+    const { L } = view
     const { narrow } = P
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+
     const shared = time >= BACK + 1
     const first = mix(-2.5, STOP, clamp((time - RUN) / (ASK - 0.8 - RUN)))
     const back = mix(STOP, 20, phase(time, BACK, BACK + 1.8))
@@ -173,63 +482,228 @@
     const now = time < BACK ? first : time < AGAIN ? back : again
     const asking = phase(time, ASK, ASK + 0.6) * (1 - phase(time, BACK - 0.3, BACK + 0.3))
 
-    // 사진과 나이
-    const label = { size: narrow ? 11 : 12, align: 'center' }
-    SHOTS.forEach((age, i) => {
-      const show = phase(now, age - 1.2, age + 0.4)
-      photo(pen, i, show, shared ? 1 : 0, i === 4 ? asking : 0)
-      const y = P.py + P.ph + (narrow ? 15 : 17)
-      const unit = narrow ? '' : L('자녀 ', 'Child ')
-      text(pen, X(age), y, L(`${unit}${age}세`, `${unit}${age}`), 1, { ...label, weight: 600, color: SELF.map((v) => v * 0.82) })
-      if (i < 4) text(pen, X(age), y + 14, L(`${narrow ? '' : '부모 '}${age + GAP}세`, `${narrow ? '' : 'Parent '}${age + GAP}`), 1, { ...label, color: PARENT.map((v) => v * 0.78) })
-    })
-    if (narrow) text(pen, P.x, 17, L('가족사진', 'Family photos'), 1, { size: 12.5, weight: 600, color: TEAL })
-    else {
-      text(pen, 16, P.py + 18, L('가족사진', 'Family photos'), 1, { size: 13.5, weight: 600, color: TEAL })
-      const people = [[SELF, L('자폐가 있는 자녀', 'Autistic child')], [PARENT, L('부모', 'Parent')], [SIBLING, L('형제자매', 'Sibling')]]
-      people.forEach(([c, name], i) => {
-        person(pen, 23, P.py + 46 + 22 * i, 17, c)
-        text(pen, 35, P.py + 43 + 22 * i, name, 1, { size: 12 })
-      })
-    }
+    const [cx0, cy0, cw, ch] = P.card
+    card(c, cx0, cy0, cw, ch, () => {
+      // 상단 좌측 제목 및 범례
+      if (narrow) {
+        note(c, P.x, 22, L('가족사진', 'Family photos'), 1, { size: 12.8, weight: 700, color: TEAL_EDGE, haloColor: null })
+        note(c, P.x + P.w, 22, L('나이와 순서는 예로 든 것', 'Ages and order are an example'), 0.85, {
+          size: 11,
+          weight: 500,
+          align: 'right',
+          color: MUTED,
+          haloColor: null,
+        })
+      } else {
+        note(c, 24, 38, L('가족사진', 'Family photos'), 1, { size: 13.5, weight: 700, color: TEAL_EDGE, haloColor: null })
+        // 가족 범례 박스
+        c.fillStyle = '#f4f8f9'
+        c.strokeStyle = '#dce5e7'
+        c.lineWidth = 1
+        c.beginPath()
+        c.roundRect(22, 54, 152, 82, 8)
+        c.fill()
+        c.stroke()
 
-    // 다섯 가지 일
-    if (!narrow) text(pen, 16, P.ty - 4, L('누가 하는가', 'Who does it'), 1, { size: 13.5, weight: 600, color: TEAL })
-    const top = P.ty + (narrow ? 16 : 8)
-    JOBS.forEach((job, j) => {
-      const y = top + j * P.step + (narrow ? 5 : 0)
-      if (narrow) text(pen, P.x, y - 5, L(job.ko, job.en), 1, { size: 12, weight: 600 })
-      else text(pen, 16, y + P.bar / 2 + 4.4, L(job.ko, job.en), 1, { size: 12.5 })
-      band(pen, j, y, now, shared, view, phase(now, 61, 68))
-      if (asking > 0) {
-        pen.save()
-        pen.setLineDash([4, 4])
-        shape(pen, rgba(MARK, 0.34 * asking), rgba(INK, 0.4 * asking), 1, () => pen.roundRect(X(STOP), y, X(LAST) - X(STOP), P.bar, 3))
-        pen.restore()
+        const people = [
+          [SELF, SELF_EDGE, L('자폐가 있는 자녀', 'Autistic child')],
+          [PARENT, PARENT_EDGE, L('부모', 'Parent')],
+          [SIBLING, SIBLING_EDGE, L('형제자매', 'Sibling')],
+        ]
+        people.forEach(([hue, edge, name], i) => {
+          const ly = 71 + 24 * i
+          person(c, 35, ly + 8, 17, hue, edge, 1, false)
+          note(c, 47, ly, name, 0.96, { size: 12, weight: 600, color: INK, haloColor: null })
+        })
+      }
+
+      // 5장 가족사진과 나이 표기
+      SHOTS.forEach((age, i) => {
+        const show = phase(now, age - 1.2, age + 0.4)
+        photo(c, i, show, shared ? 1 : 0, i === 4 ? asking : 0)
+        const ay = P.py + P.ph + (narrow ? 14 : 15)
+        const unit = L('자녀 ', 'Child ')
+        const pUnit = L('부모 ', 'Parent ')
+        note(c, X(age), ay, L(`${unit}${age}세`, `${unit}${age}`), 1, {
+          size: narrow ? 11 : 11.8,
+          weight: 700,
+          align: 'center',
+          color: SELF_EDGE,
+          haloColor: null,
+        })
+        if (i < 4) {
+          note(c, X(age), ay + (narrow ? 13.5 : 15), L(`${pUnit}${age + GAP}세`, `${pUnit}${age + GAP}`), 0.94, {
+            size: narrow ? 11 : 11.2,
+            weight: 600,
+            align: 'center',
+            color: PARENT_EDGE,
+            haloColor: null,
+          })
+        }
+      })
+
+      // 영역 구분선
+      c.strokeStyle = '#dde6e8'
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(narrow ? P.x : 22, P.divY)
+      c.lineTo(P.x + P.w, P.divY)
+      c.stroke()
+
+      // 하단 5가지 일 제목
+      note(c, narrow ? P.x : 24, P.ty, L('누가 하는가', 'Who does it'), 1, {
+        size: narrow ? 12.8 : 13.5,
+        weight: 700,
+        color: TEAL_EDGE,
+        haloColor: null,
+      })
+
+      const bottom = P.top + 4 * P.step + P.bar
+
+      // 사진 중심과 맞춘 은은한 수직 나이 보조선(좁은 배치에서는 띠 높이 안에서만 그려 위 라벨과 겹치지 않게 한다)
+      if (!narrow) {
+        c.save()
+        c.strokeStyle = '#e2eaec'
+        c.lineWidth = 1
+        c.setLineDash([3, 3])
+        for (const age of SHOTS) {
+          c.beginPath()
+          c.moveTo(X(age), P.top - 5)
+          c.lineTo(X(age), bottom + 4)
+          c.stroke()
+        }
+        c.restore()
+      }
+
+      // 5줄 책임 띠
+      JOBS.forEach((job, j) => {
+        const y = P.top + j * P.step
+        if (narrow) {
+          note(c, P.x, y - 11, L(job.ko, job.en), 0.98, { size: 11.5, weight: 600, color: INK, haloColor: null })
+        } else {
+          note(c, 24, y + P.bar / 2, L(job.ko, job.en), 0.98, { size: L(12.5, 11.4), weight: 600, color: INK, haloColor: null })
+        }
+        band(c, j, y, now, shared, view, phase(now, 61, 68))
+
+        if (asking > 0.01) {
+          c.save()
+          c.setLineDash([4, 3.5])
+          c.fillStyle = rgb(MARK, 0.32 * asking)
+          c.strokeStyle = rgb(GOLD_EDGE, 0.65 * asking)
+          c.lineWidth = 1.1
+          c.beginPath()
+          c.roundRect(X(STOP), y, X(LAST) - X(STOP), P.bar, 6)
+          c.fill()
+          c.stroke()
+          c.restore()
+        }
+      })
+
+      // 현재 진행 시점 커서(좁은 배치에서는 각 띠 안쪽에만 표시하고 구분선 위 포인터로 나타내어 라벨을 절대 가로지르지 않는다)
+      const seen = 1 - phase(time, DONE - 0.2, DONE + 0.4)
+      if (seen > 0.01 && asking < 0.95) {
+        const curAlpha = seen * (1 - asking)
+        const nx = X(now)
+        c.save()
+        c.globalAlpha *= curAlpha
+        if (narrow) {
+          // 사진과 띠 사이 구분선 위 진행 위치 포인터
+          c.fillStyle = rgb(INK, 0.85)
+          c.beginPath()
+          c.moveTo(nx, P.divY + 3.5)
+          c.lineTo(nx - 4, P.divY - 3)
+          c.lineTo(nx + 4, P.divY - 3)
+          c.closePath()
+          c.fill()
+
+          // 각 띠 내부에만 세로 진행선 표시(띠 위 라벨 여백을 침범하지 않음)
+          JOBS.forEach((_, j) => {
+            const y = P.top + j * P.step
+            c.strokeStyle = 'rgba(255, 255, 255, 0.72)'
+            c.lineWidth = 3.4
+            c.beginPath()
+            c.moveTo(nx, y + 1)
+            c.lineTo(nx, y + P.bar - 1)
+            c.stroke()
+
+            c.strokeStyle = rgb(INK, 0.82)
+            c.lineWidth = 1.8
+            c.beginPath()
+            c.moveTo(nx, y + 0.5)
+            c.lineTo(nx, y + P.bar - 0.5)
+            c.stroke()
+          })
+        } else {
+          c.strokeStyle = rgb(INK, 0.72)
+          c.lineWidth = 1.8
+          c.beginPath()
+          c.moveTo(nx, P.top - 7)
+          c.lineTo(nx, bottom + 6)
+          c.stroke()
+          c.fillStyle = rgb(INK)
+          c.beginPath()
+          c.moveTo(nx, P.top - 4)
+          c.lineTo(nx - 4, P.top - 10)
+          c.lineTo(nx + 4, P.top - 10)
+          c.closePath()
+          c.fill()
+        }
+        c.restore()
+      }
+
+      // 5번째 사진 빈자리의 물음표
+      if (asking > 0.01) {
+        note(c, X(SHOTS[4]), P.py + P.ph / 2, '?', asking, {
+          size: narrow ? 22 : 28,
+          weight: 700,
+          align: 'center',
+          color: GOLD_EDGE,
+          haloColor: 'rgba(255, 250, 232, 0.9)',
+        })
+      }
+
+      // 하단 범례(좁은 배치) 또는 안내 문구(넓은 배치)
+      if (narrow) {
+        c.fillStyle = '#f4f8f9'
+        c.strokeStyle = '#dce5e7'
+        c.lineWidth = 1
+        c.beginPath()
+        c.roundRect(P.x, P.legendY, P.w, 30, 8)
+        c.fill()
+        c.stroke()
+
+        const items = [
+          [SELF, SELF_EDGE, L('자폐가 있는 자녀', 'Autistic child')],
+          [PARENT, PARENT_EDGE, L('부모', 'Parent')],
+          [SIBLING, SIBLING_EDGE, L('형제자매', 'Sibling')],
+        ]
+        const fSize = 11.5
+        const gap = 14
+        const widths = items.map(([, , name]) => textWidth(c, name, fSize, 600))
+        let total = 0
+        widths.forEach((w, idx) => { total += 16 + w + (idx < items.length - 1 ? gap : 0) })
+        let lx = P.x + (P.w - total) / 2
+        const cy = P.legendY + 15
+        items.forEach(([hue, edge, name], idx) => {
+          person(c, lx + 5.5, cy + 7.5, 16, hue, edge, 1, false)
+          note(c, lx + 15, cy, name, 0.96, { size: fSize, weight: 600, color: INK, haloColor: null })
+          lx += 16 + widths[idx] + gap
+        })
+      } else {
+        note(c, X(LAST), bottom + 22, L('나이와 순서는 예로 든 것', 'Ages and order are an example'), 0.85, {
+          size: 11.5,
+          weight: 500,
+          align: 'right',
+          color: MUTED,
+          haloColor: null,
+        })
       }
     })
-    const bottom = top + 4 * P.step + P.bar + (narrow ? 5 : 0)
-    // 지금
-    const seen = 1 - phase(time, DONE - 0.2, DONE + 0.4)
-    if (seen > 0) {
-      pen.fillStyle = rgba(INK, 0.65 * seen * (1 - asking))
-      pen.fillRect(X(now) - 0.8, top - 5, 1.6, bottom - top + 10)
-    }
-    if (asking > 0) text(pen, (X(STOP) + X(LAST)) / 2, narrow ? P.py + P.ph / 2 + 4 : P.py + P.ph / 2 + 5, '?', asking, { size: narrow ? 20 : 26, weight: 600, align: 'center' })
-    // 범례
-    if (narrow) {
-      let x = P.x + 2
-      for (const [c, name] of [[SELF, L('자폐가 있는 자녀', 'Autistic child')], [PARENT, L('부모', 'Parent')], [SIBLING, L('형제자매', 'Sibling')]]) {
-        person(pen, x + 5, P.H - 9, 16, c)
-        text(pen, x + 14, P.H - 11, name, 1, { size: 12 })
-        x += 14 + pen.measureText(name).width + 16
-      }
-    } else text(pen, X(LAST), bottom + 22, L('나이와 순서는 예로 든 것', 'Ages and order are an example'), 0.75, { size: 11.5, align: 'right' })
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 400] : [722, 394]),
+    size: ({ narrow }) => (narrow ? [350, 480] : [722, 424]),
     setup,
     paint,
     caption(time, { L }) {

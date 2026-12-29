@@ -84,7 +84,7 @@
 
 아침 10시 예약에 맞춰 병원에 온 자폐 성인 1명이 창구에 이름을 대고 빈 의자에 앉았다고 합시다. 바로 머리 위에는 형광등이 켜져 있고 눈앞에서는 텔레비전이 돌아갑니다. 소리가 힘들어 잠시 밖에 나가 있고 싶어도 이름을 부르는 소리를 놓칠까 봐 자리를 뜰 수 없습니다. 이제 같은 사람이 같은 병원에서 50분을 보내는 2가지 경우를 나란히 살펴봅시다. 아래쪽은 기다릴 공간과 대기 시간을 함께 조정한 모습입니다. 여기에 나오는 대기 시간과 진료 시간은 설명을 위해 정한 값입니다.
 
-<iframe src="../assets/animations/same-clinic-adjusted.html?v=3" title="밝고 시끄러운 대기실에서 진료 전에 나온 자폐 성인과 조명과 소리를 줄인 같은 병원에서 진료를 받는 같은 사람" loading="lazy" style="display:block;width:100%;height:583px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/same-clinic-adjusted.html?v=4" title="밝고 시끄러운 대기실에서 진료 전에 나온 자폐 성인과 조명과 소리를 줄인 같은 병원에서 진료를 받는 같은 사람" loading="lazy" style="display:block;width:100%;height:568px;margin:1.5em 0 1em;border:0">
 
 ![밝고 시끄러운 대기실에서 진료 전에 나온 자폐 성인과 조명과 소리를 줄인 같은 병원에서 진료를 받는 같은 사람](../assets/animations/same-clinic-adjusted.png)
 
@@ -104,7 +104,7 @@
 
 배가 아파 병원을 찾은 사람에게 의사가 "1점부터 10점 가운데 몇 점인가요?" 하고 묻는다고 합시다. 통증 눈금에는 통증이 전혀 없는 0점도 있습니다. 이 사람은 걸을 수는 있으니 3점쯤이라고 생각합니다. 하지만 배가 아프기 시작하면 하던 일을 그만두고 누워야 할 정도이니 8점이라고 해야 할 것 같습니다. 이 2가지 기준을 모두 생각하고 5점이라고 답했다고 합시다. 지금까지의 통증과 점수는 모두 지어낸 예입니다. 그런데 의사가 5점 뒤에 아플 때 하는 행동을 1번 더 물으면 기록이 달라집니다.
 
-<iframe src="../assets/animations/pain-questions.html?v=3" title="같은 통증을 숫자로 물었을 때 적히는 기록과 아픈 곳과 때와 하는 일을 물었을 때 적히는 기록" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/pain-questions.html?v=4" title="같은 통증을 숫자로 물었을 때 적히는 기록과 아픈 곳과 때와 하는 일을 물었을 때 적히는 기록" loading="lazy" style="display:block;width:100%;height:552px;margin:1.5em 0 1em;border:0">
 
 ![같은 통증을 숫자로 물었을 때 적히는 기록과 아픈 곳과 때와 하는 일을 물었을 때 적히는 기록](../assets/animations/pain-questions.png)
 

@@ -22,7 +22,7 @@
 
 한 직장인이 내일 동료들과 나눌 대화를 오늘 저녁에 미리 연습한다고 합시다. 드라마를 보다가 인사를 주고받는 대목에서 조금 전으로 되돌려 봅니다. 안부를 물었을 때 상대가 뭐라고 대답하는지 듣고 공책에 적습니다. 드라마 속 인물 2명이 함께 웃는 대목도 있고 한쪽이 말을 마치자 다른 쪽이 고개를 끄덕이는 대목도 있습니다. 이 여성은 그때 주고받는 몸짓까지 공책에 적어 두고 이튿날 점심시간과 회의, 퇴근길에서 하나씩 떠올려 씁니다. 겉으로는 동료들과 똑같이 대화하지만 보이지 않는 수고와 피로가 차례로 쌓입니다.
 
-<iframe src="../assets/animations/effort-behind-conversation.html?v=3" title="드라마에서 배운 대화를 점심시간, 회의, 퇴근길에서 하나씩 떠올려 쓰는 동안 여성에게 피로가 쌓이는 과정" loading="lazy" style="display:block;width:100%;height:583px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/effort-behind-conversation.html?v=4" title="드라마에서 배운 대화를 점심시간, 회의, 퇴근길에서 하나씩 떠올려 쓰는 동안 여성에게 피로가 쌓이는 과정" loading="lazy" style="display:block;width:100%;height:572px;margin:1.5em 0 1em;border:0">
 
 ![드라마에서 배운 대화를 점심시간, 회의, 퇴근길에서 하나씩 떠올려 쓰는 동안 여성에게 피로가 쌓이는 과정](../assets/animations/effort-behind-conversation.png)
 
@@ -58,7 +58,7 @@ U자 모양만 보고 일본에서는 중간쯤으로 남에게 맞추는 편이
 
 한 사람이 16세와 23세에 진료실을 찾았다가 32세에 다시 의사를 만난다고 합시다. 나이도 겪은 일도 설명을 위해 정한 가상의 사례입니다. 16세의 첫 진료에서는 자꾸 걱정이 밀려와 잠을 이루지 못했고 23세 진료에서는 기운이 없었습니다. 의사는 2번 모두 요즘 무엇이 힘든지 물었습니다. 사람을 만나고 오면 지친다는 말도 16세 진료에서 이미 했습니다. 하지만 32세 진료에서 의사가 어린 시절을 묻자 16세 때 이미 들었던 말의 의미가 달라집니다.
 
-<iframe src="../assets/animations/asking-about-childhood.html?v=3" title="16세와 23세의 진료에서 불안장애와 우울증 때문이라고 적힌 특성 3가지가 32세에 어린 시절을 물은 뒤 자폐스펙트럼장애로 옮겨 적히는 과정" loading="lazy" style="display:block;width:100%;height:554px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/asking-about-childhood.html?v=4" title="16세와 23세의 진료에서 불안장애와 우울증 때문이라고 적힌 특성 3가지가 32세에 어린 시절을 물은 뒤 자폐스펙트럼장애로 옮겨 적히는 과정" loading="lazy" style="display:block;width:100%;height:582px;margin:1.5em 0 1em;border:0">
 
 ![16세와 23세의 진료에서 불안장애와 우울증 때문이라고 적힌 특성 3가지가 32세에 어린 시절을 물은 뒤 자폐스펙트럼장애로 옮겨 적히는 과정](../assets/animations/asking-about-childhood.png)
 

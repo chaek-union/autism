@@ -14,7 +14,7 @@
  *
  * 아래에는 한 사람이 4세부터 32세까지 겪은 일이 언제 시작되었는지 막대로 이어진다. 16세와 23세의
  * 진료에서는 요즘 힘든 것만 묻는다. 어릴 때부터 있던 모습 셋도 그때의 진단(불안장애, 우울증) 때문으로
- * 적힌다. 32세의 진료에서 어린 시절을 묻자 노란 범위가 4세까지 넓어지고, 셋이 불안과 우울보다 먼저
+ * 적힌다. 32세의 진료에서 어린 시절을 묻자 노란 범위가 4세까지 넓어지고 셋이 불안과 우울보다 먼저
  * 시작된 것이 드러난다. 셋은 자폐스펙트럼장애 아래로 옮겨지고 먼저 받은 두 진단은 그대로 남는다.
  *
  * 나이와 겪은 일은 설명을 위해 지어낸 한 사람의 예다. 32세는 Diemer et al. 2025에서 성인기에 진단받은
@@ -22,12 +22,37 @@
  */
 (() => {
   const { clamp, mix, phase } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const MARK = [255, 205, 72]
-  const HER = [214, 106, 84]
-  const DOCTOR = [120, 140, 142]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const TAU = 2 * Math.PI
+
+  // 저채도 파스텔 + 조화로운 진한 윤곽선 팔레트 (본문 노란 기간 약속 유지)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [34, 96, 86]
+  const BLUE = [118, 156, 212]
+  const BLUE_EDGE = [50, 78, 126]
+  const PURPLE = [174, 142, 206]
+  const PURPLE_EDGE = [90, 62, 120]
+  const MARK = [255, 206, 76]
+  const GOLD = [242, 186, 56]
+  const GOLD_EDGE = [148, 98, 14]
+  const HER = [224, 124, 102]
+  const HER_EDGE = [148, 66, 48]
+  const DOCTOR = [132, 154, 174]
+  const DOCTOR_EDGE = [54, 72, 92]
+  const CLASSMATES = [
+    { fill: [118, 156, 212], edge: [50, 78, 126] },
+    { fill: [116, 174, 158], edge: [44, 94, 82] },
+    { fill: HER, edge: HER_EDGE },
+    { fill: [174, 142, 206], edge: [90, 62, 120] },
+    { fill: [212, 192, 150], edge: [122, 95, 48] },
+  ]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+
   const FLOOR = 176
 
   /* ---- 시각(초)과 나이 ---- */
@@ -49,9 +74,9 @@
 
   /* ---- 겪은 일. start는 시작한 나이, say는 진료실에서 말하는 시각, first와 final은 기록의 줄 ---- */
   const DX = [
-    { hue: [92, 126, 178], ko: '불안장애', en: 'Anxiety disorder', at: 9.4, first: 0, final: 0 },
-    { hue: [150, 112, 168], ko: '우울증', en: 'Depression', at: 17.2, first: 4, final: 3 },
-    { hue: TEAL, ko: '자폐스펙트럼장애', en: 'Autism spectrum disorder', at: SORT + 1.5, first: 5, final: 5 },
+    { hue: BLUE, edge: BLUE_EDGE, ko: '불안장애', en: 'Anxiety disorder', at: 9.4, first: 0, final: 0 },
+    { hue: PURPLE, edge: PURPLE_EDGE, ko: '우울증', en: 'Depression', at: 17.2, first: 4, final: 3 },
+    { hue: TEAL, edge: TEAL_EDGE, ko: '자폐스펙트럼장애', en: 'Autism spectrum disorder', at: SORT + 1.8, first: 5, final: 5 },
   ]
   const LIFE = [
     { start: 4, dx: 2, was: 0, ko: '사람을 만나면 지친다', en: 'Tired after socializing', say: 10.6, first: 3, final: 6 },
@@ -66,255 +91,758 @@
   let P
   function setup(view) {
     const { narrow } = view
-    P = narrow
-      ? { W: 350, H: 660, room: [10, 28, 330 / 320, 176], note: [10, 236, 330, 196], line: 19.6, chart: { x: 10, w: 330, y: 496, row: 22, bar: 19 }, size: 12 }
-      : { W: 722, H: 478, room: [14, 32, 1.03, 200], note: [358, 32, 350, 206], line: 21, chart: { x: 14, w: 694, y: 304, row: 23.5, bar: 20 }, size: 13 }
+    if (narrow) {
+      P = {
+        W: 350,
+        H: 702,
+        roomCard: [6, 6, 338, 218],
+        room: [15, 36, 1.0, 176],
+        noteCard: [6, 232, 338, 234],
+        noteTop: 276,
+        line: 20.8,
+        chartCard: [6, 474, 338, 222],
+        chart: { x: 18, w: 314, y: 538, row: 21, bar: 18 },
+        size: 12,
+      }
+    } else {
+      P = {
+        W: 722,
+        H: 506,
+        roomCard: [10, 10, 344, 248],
+        room: [20, 44, 324 / 320, 200],
+        noteCard: [366, 10, 346, 248],
+        noteTop: 59,
+        line: 22,
+        chartCard: [10, 270, 702, 226],
+        chart: { x: 26, w: 670, y: 338, row: 22, bar: 19 },
+        size: 13,
+      }
+    }
     P.narrow = narrow
     P.font = view.font
   }
   const xOf = (age) => P.chart.x + ((age - 4) / 30) * P.chart.w
 
-  function text(pen, x, y, str, alpha, { size = 13, weight = 600, color = INK, align = 'left' } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
+  /* ---- 공통 입체 작도 헬퍼 ---- */
+
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
   }
-  function rect(pen, x, y, w, h, r, color) {
-    pen.fillStyle = color
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, r)
-    pen.fill()
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.86))
+    g.addColorStop(0.55, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
-  function person(pen, x, y, h, color, alpha = 1) {
-    pen.fillStyle = rgba(color, alpha)
-    pen.beginPath()
-    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
-    pen.roundRect(x - h * 0.22, y - h * 0.62, h * 0.44, h * 0.62, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
-    pen.fill()
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc', haloWidth = 3.8 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    if (haloWidth > 0) {
+      c.lineWidth = haloWidth
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
   }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.35) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+    g.addColorStop(0.54, rgb(tint(hue, WHITE, 0.12)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.14)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function card(c, x, y, w, h, fn, { r = 12, topColor = '#ffffff', botColor = '#f1f5f7', border = '#d4dfe1' } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = topColor
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const g = c.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, topColor)
+    g.addColorStop(1, botColor)
+    c.fillStyle = g
+    c.fillRect(x, y, w, h)
+    if (fn) fn(c)
+    c.restore()
+
+    c.save()
+    c.strokeStyle = border
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function shadedRect(c, x, y, w, h, r, topCol, botCol, edgeCol, lw = 1.2) {
+    const g = c.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, topCol)
+    g.addColorStop(1, botCol)
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    if (edgeCol && lw > 0) {
+      c.strokeStyle = edgeCol
+      c.lineWidth = lw
+      c.stroke()
+    }
+  }
+
   const during = (time, a, b) => Math.min(clamp((time - a) / 0.2), clamp((b - time) / 0.2))
 
-  function bubble(pen, x, y, on, words) {
-    if (on <= 0) return
-    pen.save()
-    pen.globalAlpha *= on
-    pen.font = `600 13px ${P.font}`
-    const w = pen.measureText(words).width + 20
-    const left = Math.max(6, Math.min(314 - w, x - w / 2))
-    pen.beginPath()
-    pen.roundRect(left, y - 34, w, 26, 9)
-    pen.moveTo(x - 6, y - 8.5)
-    pen.lineTo(x, y)
-    pen.lineTo(x + 6, y - 8.5)
-    pen.strokeStyle = rgba(INK, 0.45)
-    pen.lineWidth = 1.5
-    pen.stroke()
-    pen.fillStyle = '#fff'
-    pen.fill()
-    pen.textAlign = 'left'
-    pen.fillStyle = rgba(INK, 1)
-    pen.fillText(words, left + 10, y - 16.5)
-    pen.restore()
-  }
+  /* ---- 단정한 입체 사람 실루엣 (표정이나 특이 몸짓 없음) ---- */
 
-  /** 진료실. 320 x 200 단위 */
-  function room(pen, time, { L }) {
-    const [x, y, z, tall] = P.room
-    pen.save()
-    pen.translate(x, y)
-    pen.scale(z, z)
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,0.22)'
-    pen.shadowBlur = 12
-    pen.shadowOffsetY = 3
-    rect(pen, 0, 0, 320, tall, 6, '#fff')
-    pen.restore()
-    pen.beginPath()
-    pen.roundRect(0, 0, 320, tall, 6)
-    pen.clip()
-    pen.translate(0, tall - 200)
-    pen.fillStyle = 'rgb(248,250,249)'
-    pen.fillRect(0, 0, 320, 200)
-    pen.fillStyle = 'rgb(222,230,229)'
-    pen.fillRect(0, FLOOR - 14, 320, 40)
-    // 창문
-    rect(pen, 24, 50, 54, 46, 3, 'rgb(196,220,232)')
-    pen.strokeStyle = 'rgb(214,222,222)'
-    pen.lineWidth = 3
-    pen.strokeRect(24, 50, 54, 46)
-    pen.beginPath()
-    pen.moveTo(51, 50)
-    pen.lineTo(51, 96)
-    pen.stroke()
-    // 어린 시절에는 아직 진료실에 오지 않았다.
-    const here = Math.max(...VISITS.map((v) => Math.min(phase(time, v.from - 0.2, v.from + 0.4), 1 - phase(time, v.until - 0.1, v.until + 0.4))))
-    person(pen, 236, FLOOR, 106, DOCTOR)
-    if (here > 0) person(pen, 96, FLOOR, ageAt(time) < 20 ? 98 : 106, HER, here)
-    // 책상, 화면과 자판
-    rect(pen, 148, 122, 160, 8, 2, 'rgb(188,158,114)')
-    rect(pen, 156, 130, 7, 50, 1, 'rgb(160,130,90)')
-    rect(pen, 294, 130, 7, 50, 1, 'rgb(160,130,90)')
-    rect(pen, 166, 88, 40, 27, 2, 'rgb(84,98,104)')
-    rect(pen, 183, 115, 6, 7, 0, 'rgb(84,98,104)')
-    rect(pen, 214, 118, 34, 4, 1, 'rgb(150,164,168)')
-    text(pen, 96, 194, L('이 사람', 'This person'), here, { size: 12, color: [176, 74, 54], align: 'center' })
-    text(pen, 236, 194, L('의사', 'Doctor'), 1, { size: 12, align: 'center' })
-    // 어린 시절의 교실. 모두 같은 모양으로 앉아 있다.
-    const school = 1 - phase(time, 4.8, 5.4)
-    if (school > 0) {
-      pen.save()
-      pen.globalAlpha *= school
-      pen.fillStyle = 'rgb(238,243,250)'
-      pen.fillRect(0, 0, 320, 200)
-      pen.fillStyle = 'rgb(214,222,232)'
-      pen.fillRect(0, FLOOR - 14, 320, 40)
-      rect(pen, 84, 34, 152, 44, 3, 'rgb(74,112,98)')
-      pen.fillStyle = 'rgba(255,255,255,0.7)'
-      for (const [lx, ly, lw] of [[96, 45, 66], [96, 55, 92], [96, 65, 50]]) pen.fillRect(lx, ly, lw, 2.6)
-      const tall = mix(66, 88, clamp((ageAt(time) - 4) / 12))
-      const mates = [[122, 146, 176], [150, 168, 160], HER, [172, 156, 176], [168, 162, 144]]
-      mates.forEach((color, i) => {
-        const cx = 36 + i * 62
-        person(pen, cx, FLOOR, tall, color)
-        rect(pen, cx - 25, FLOOR - 40, 50, 6, 2, 'rgb(188,158,114)')
-        rect(pen, cx - 21, FLOOR - 34, 4, 40, 1, 'rgb(160,130,90)')
-        rect(pen, cx + 17, FLOOR - 34, 4, 40, 1, 'rgb(160,130,90)')
-      })
-      text(pen, 160, 195, L('이 사람', 'This person'), 1, { size: 12, color: [176, 74, 54], align: 'center' })
-      pen.restore()
+  function person(c, x, y, h, hue, edge, alpha = 1) {
+    if (alpha <= 0.004) return
+    const headR = h * 0.165
+    const headY = y - h * 0.83
+    const torsoTop = y - h * 0.625
+    const torsoW = h * 0.44
+    const torsoH = h * 0.625
+    const lw = Math.max(0.95, Math.min(1.4, h * 0.0135))
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    if (h >= 34) {
+      const sh = c.createRadialGradient(x, y + 1, torsoW * 0.08, x, y + 1, torsoW * 0.65)
+      sh.addColorStop(0, 'rgba(34, 50, 54, 0.14)')
+      sh.addColorStop(1, 'rgba(34, 50, 54, 0)')
+      c.fillStyle = sh
+      c.beginPath()
+      c.ellipse(x, y + 1, torsoW * 0.62, Math.max(2.5, h * 0.036), 0, 0, TAU)
+      c.fill()
     }
-    const now = L('요즘 무엇이 힘든가요?', 'What is hard these days?')
-    bubble(pen, 236, 68, during(time, 6, 10.4), now)
-    bubble(pen, 236, 68, during(time, 15.3, 18.3), now)
-    bubble(pen, 236, 68, during(time, 23.5, END + 9), L('어릴 때는 어땠나요?', 'What was it like in childhood?'))
-    pen.restore()
+
+    const body = new Path2D()
+    body.roundRect(x - torsoW / 2, torsoTop, torsoW, torsoH, [h * 0.195, h * 0.195, h * 0.05, h * 0.05])
+    fillLobe(c, body, hue, edge, x, torsoTop + torsoH * 0.42, torsoH * 0.82, lw)
+
+    c.save()
+    c.clip(body)
+    const nk = c.createRadialGradient(x, torsoTop + h * 0.01, 0.8, x, torsoTop + h * 0.03, headR * 1.15)
+    nk.addColorStop(0, rgb(edge, 0.22))
+    nk.addColorStop(1, rgb(edge, 0))
+    c.fillStyle = nk
+    c.fillRect(x - torsoW / 2, torsoTop, torsoW, headR * 1.2)
+    c.restore()
+
+    const head = new Path2D()
+    head.arc(x, headY, headR, 0, TAU)
+    fillLobe(c, head, hue, edge, x, headY, headR * 1.18, lw)
+    c.restore()
   }
 
-  const lineY = (n) => P.note[1] + (P.narrow ? 18 : 22) + n * P.line
+  /** 이음새 없는 입체 말풍선 */
+  function bubble(c, x, y, on, words) {
+    if (on <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(on)
+    c.font = `600 12.5px ${P.font}`
+    const w = c.measureText(words).width + 20
+    const h = 27
+    const left = Math.max(7, Math.min(313 - w, x - w / 2))
+    const top = y - 7 - h
+    const bot = y - 7
+    const r = 9
+    const tx = Math.max(left + r + 6, Math.min(left + w - r - 6, x))
+
+    const p = new Path2D()
+    p.moveTo(left + r, top)
+    p.lineTo(left + w - r, top)
+    p.quadraticCurveTo(left + w, top, left + w, top + r)
+    p.lineTo(left + w, bot - r)
+    p.quadraticCurveTo(left + w, bot, left + w - r, bot)
+    p.lineTo(tx + 5, bot)
+    p.lineTo(x, y)
+    p.lineTo(tx - 5, bot)
+    p.lineTo(left + r, bot)
+    p.quadraticCurveTo(left, bot, left, bot - r)
+    p.lineTo(left, top + r)
+    p.quadraticCurveTo(left, top, left + r, top)
+    p.closePath()
+
+    c.save()
+    c.shadowColor = 'rgba(34, 50, 54, 0.14)'
+    c.shadowBlur = 6
+    c.shadowOffsetY = 2
+    const g = c.createLinearGradient(0, top, 0, bot)
+    g.addColorStop(0, '#ffffff')
+    g.addColorStop(1, '#f3f7f8')
+    c.fillStyle = g
+    c.fill(p)
+    c.restore()
+
+    c.strokeStyle = rgb(INK, 0.44)
+    c.lineWidth = 1.3
+    c.lineJoin = 'round'
+    c.stroke(p)
+
+    c.textAlign = 'left'
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(INK, 1)
+    c.fillText(words, left + 10, top + h / 2 + 0.5)
+    c.restore()
+  }
+
+  /* ---- 진료실과 교실 (상단 왼쪽 카드) ---- */
+
+  function roomCard(c, time, { L }) {
+    const [cx0, cy0, cw, ch] = P.roomCard
+    const [rx, ry, rz, tall] = P.room
+    const { narrow } = P
+    const visit = VISITS.find((v) => time >= v.from - 0.2 && time < v.until)
+    const heading = visit
+      ? L(`${visit.age}세의 진료`, `Visit at age ${visit.age}`)
+      : time < 5.4
+      ? L('교실', 'Classroom')
+      : L('진료실', 'Clinic')
+
+    card(c, cx0, cy0, cw, ch, () => {
+      note(c, rx, cy0 + (narrow ? 16 : 18), heading, 1, {
+        size: narrow ? 13 : 14.5,
+        weight: 700,
+        color: INK,
+        haloWidth: 0,
+      })
+
+      // 진료실/교실 내부 뷰포트
+      c.save()
+      c.translate(rx, ry)
+      c.scale(rz, rz)
+
+      c.save()
+      c.beginPath()
+      c.roundRect(0, 0, 320, tall, 8 / rz)
+      c.clip()
+      c.translate(0, tall - 200)
+
+      // 진료실 벽과 바닥
+      const wg = c.createLinearGradient(0, 0, 0, FLOOR - 14)
+      wg.addColorStop(0, '#f7fbfa')
+      wg.addColorStop(1, '#eaf2f1')
+      c.fillStyle = wg
+      c.fillRect(0, 0, 320, FLOOR - 12)
+      c.fillStyle = '#ffffff'
+      c.fillRect(0, FLOOR - 17, 320, 3.5)
+      c.fillStyle = 'rgba(34, 50, 54, 0.08)'
+      c.fillRect(0, FLOOR - 14, 320, 1)
+
+      const fg = c.createLinearGradient(0, FLOOR - 13, 0, 200)
+      fg.addColorStop(0, '#dde7e6')
+      fg.addColorStop(1, '#cbd8d7')
+      c.fillStyle = fg
+      c.fillRect(0, FLOOR - 13, 320, 42)
+
+      // 진료실 창문
+      c.save()
+      c.beginPath()
+      c.roundRect(24, 50, 56, 46, 3)
+      c.clip()
+      const sky = c.createLinearGradient(0, 50, 0, 96)
+      sky.addColorStop(0, '#bedff0')
+      sky.addColorStop(1, '#e1f2f9')
+      c.fillStyle = sky
+      c.fillRect(24, 50, 56, 46)
+      c.fillStyle = 'rgba(255,255,255,0.28)'
+      c.beginPath()
+      c.moveTo(31, 50)
+      c.lineTo(44, 50)
+      c.lineTo(32, 96)
+      c.lineTo(22, 96)
+      c.closePath()
+      c.fill()
+      c.restore()
+
+      c.strokeStyle = '#ffffff'
+      c.lineWidth = 3.6
+      c.beginPath()
+      c.roundRect(24, 50, 56, 46, 3)
+      c.stroke()
+      c.beginPath()
+      c.moveTo(52, 50)
+      c.lineTo(52, 96)
+      c.stroke()
+      c.strokeStyle = 'rgba(72, 94, 98, 0.34)'
+      c.lineWidth = 1.1
+      c.beginPath()
+      c.roundRect(22, 48, 60, 50, 4)
+      c.stroke()
+      shadedRect(c, 20, 97, 64, 4, 1.5, '#ffffff', '#dce5e7', 'rgba(72,94,98,0.34)', 0.9)
+
+      // 어린 시절에는 아직 진료실에 오지 않았다.
+      const here = Math.max(
+        ...VISITS.map((v) =>
+          Math.min(phase(time, v.from - 0.2, v.from + 0.4), 1 - phase(time, v.until - 0.1, v.until + 0.4))
+        )
+      )
+      person(c, 236, FLOOR, 106, DOCTOR, DOCTOR_EDGE)
+      if (here > 0) person(c, 96, FLOOR, ageAt(time) < 20 ? 98 : 106, HER, HER_EDGE, here)
+
+      // 진료실 책상, 모니터, 자판
+      shadedRect(c, 156, 130, 7, 48, 1.5, '#b69062', '#8f6c42', '#684c2b', 1.1)
+      shadedRect(c, 294, 130, 7, 48, 1.5, '#b69062', '#8f6c42', '#684c2b', 1.1)
+      c.fillStyle = 'rgba(54, 42, 26, 0.14)'
+      c.fillRect(150, 130, 156, 3.5)
+      shadedRect(c, 148, 121, 160, 9.5, 3, '#d6b482', '#b9925e', '#765833', 1.2)
+
+      // 모니터와 받침대
+      shadedRect(c, 183, 113, 7, 8, 1, '#586974', '#3b4850', '#273136', 1)
+      shadedRect(c, 174, 119, 25, 2.8, 1.2, '#7d909c', '#53646f', '#2e3940', 0.8)
+      shadedRect(c, 165, 86, 42, 28, 3, '#6e818c', '#495a64', '#2c3840', 1.2)
+      c.fillStyle = 'rgba(255, 255, 255, 0.18)'
+      c.beginPath()
+      c.roundRect(169, 90, 34, 20, 1.5)
+      c.fill()
+      // 자판
+      shadedRect(c, 214, 117, 36, 4.2, 1.5, '#d5e0e4', '#a8b8c0', '#60727c', 0.9)
+
+      note(c, 96, 190, L('이 사람', 'This person'), here, { size: 12, weight: 700, color: HER_EDGE, align: 'center', haloWidth: 3.4 })
+      note(c, 236, 190, L('의사', 'Doctor'), 1, { size: 12, weight: 700, color: DOCTOR_EDGE, align: 'center', haloWidth: 3.4 })
+
+      // 어린 시절의 교실. 모두 같은 모양으로 앉아 있다.
+      const school = 1 - phase(time, 4.8, 5.4)
+      if (school > 0.004) {
+        c.save()
+        c.globalAlpha *= school
+        const cwg = c.createLinearGradient(0, 0, 0, FLOOR - 14)
+        cwg.addColorStop(0, '#f3f7fc')
+        cwg.addColorStop(1, '#e1eaf4')
+        c.fillStyle = cwg
+        c.fillRect(0, 0, 320, FLOOR - 12)
+        const cfg = c.createLinearGradient(0, FLOOR - 14, 0, 200)
+        cfg.addColorStop(0, '#d2dce8')
+        cfg.addColorStop(1, '#c0cddb')
+        c.fillStyle = cfg
+        c.fillRect(0, FLOOR - 14, 320, 42)
+
+        // 입체 칠판과 나무 테두리
+        shadedRect(c, 81, 31, 158, 50, 4, '#c9a370', '#a47d4e', '#6f512e', 1.2)
+        shadedRect(c, 85, 35, 150, 42, 2, '#4f7f6d', '#3a6656', '#284a3e', 1)
+        shadedRect(c, 126, 79, 68, 4, 1.5, '#b68e5c', '#8c693e', '#634828', 0.8)
+        c.fillStyle = 'rgba(255, 255, 255, 0.72)'
+        for (const [lx, ly, lw] of [[97, 45, 66], [97, 55, 92], [97, 65, 50]]) {
+          c.beginPath()
+          c.roundRect(lx, ly, lw, 2.8, 1.4)
+          c.fill()
+        }
+
+        const childTall = mix(66, 88, clamp((ageAt(time) - 4) / 12))
+        CLASSMATES.forEach((pal, i) => {
+          const cx = 36 + i * 62
+          person(c, cx, FLOOR, childTall, pal.fill, pal.edge)
+          shadedRect(c, cx - 21, FLOOR - 34, 4.2, 40, 1, '#a98558', '#85643c', '#5e4426', 0.9)
+          shadedRect(c, cx + 16.8, FLOOR - 34, 4.2, 40, 1, '#a98558', '#85643c', '#5e4426', 0.9)
+          shadedRect(c, cx - 25, FLOOR - 41, 50, 7, 2.5, '#d6b482', '#b9925e', '#765833', 1.1)
+        })
+        note(c, 160, 190, L('이 사람', 'This person'), 1, { size: 12, weight: 700, color: HER_EDGE, align: 'center', haloWidth: 3.4 })
+        c.restore()
+      }
+
+      const now = L('요즘 무엇이 힘든가요?', 'What is hard these days?')
+      bubble(c, 236, 68, during(time, 6, 10.4), now)
+      bubble(c, 236, 68, during(time, 15.3, 18.3), now)
+      bubble(c, 236, 68, during(time, 23.5, END + 9), L('어릴 때는 어땠나요?', 'What was it like in childhood?'))
+
+      c.restore()
+
+      // 뷰포트 미세 외곽 테두리
+      c.strokeStyle = '#c8d6d9'
+      c.lineWidth = 1.1 / rz
+      c.beginPath()
+      c.roundRect(0, 0, 320, tall, 8 / rz)
+      c.stroke()
+      c.restore()
+    }, { r: narrow ? 10 : 12 })
+  }
+
+  const lineY = (n) => P.noteTop + n * P.line
   /** 기록의 줄 위치. 다시 나뉘면 first에서 final로 옮겨 간다. */
   const slot = (it, time) => mix(lineY(it.first), lineY(it.final), phase(time, SORT + 0.5, SORT + 1.6))
 
-  /** 진료 기록지 */
-  function record(pen, time, { L, lang }) {
-    const [x, y, w, h] = P.note
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,0.2)'
-    pen.shadowBlur = 12
-    pen.shadowOffsetY = 3
-    rect(pen, x, y, w, h, 3, '#fff')
-    pen.restore()
-    const { size } = P
-    for (const d of DX) {
-      const on = phase(time, d.at, d.at + 0.5)
-      const at = d === DX[2] ? lineY(d.final) : slot(d, time)
-      if (on <= 0) continue
-      const name = d[lang]
-      const hot = during(time, d.at, d.at + 1.6)
-      pen.font = `700 ${size + 1}px ${P.font}`
-      const wide = pen.measureText(name).width
-      if (hot > 0) rect(pen, x + 9, at - size - 1, (wide + 12) * on, size + 7, 3, rgba(MARK, 0.9 * hot))
-      text(pen, x + 14, at, name, on, { size: size + 1, weight: 700, color: d.hue.map((v) => v * 0.8) })
-    }
+  /** 진료 기록 카드 (배경과 진단명) */
+  function recordFrame(c, time, { L, lang }) {
+    const [x, y, w, h] = P.noteCard
+    const { narrow, size } = P
+
+    card(c, x, y, w, h, () => {
+      // 상단 진료 기록 문서 헤더 바
+      const headY = y + (narrow ? 16 : 18)
+      const divY = y + (narrow ? 28 : 32)
+      c.fillStyle = 'rgba(229, 238, 241, 0.45)'
+      c.fillRect(x, y, w, divY - y)
+      c.fillStyle = '#d6e1e4'
+      c.fillRect(x, divY, w, 1)
+
+      note(c, x + (narrow ? 13 : 16), headY, L('진료 기록', 'Medical record'), 1, {
+        size: narrow ? 13 : 14.5,
+        weight: 700,
+        color: INK,
+        haloWidth: 0,
+      })
+      note(c, x + w - (narrow ? 13 : 16), headY, L('한 사람의 예', 'An example person'), 1, {
+        size: narrow ? 11.5 : 12.5,
+        weight: 500,
+        color: MUTED,
+        align: 'right',
+        haloWidth: 0,
+      })
+
+      // 은은한 진료 차트 가로 안내선
+      c.strokeStyle = 'rgba(212, 223, 226, 0.45)'
+      c.lineWidth = 0.8
+      for (let row = 0; row < 8; row++) {
+        const gy = lineY(row) + P.line * 0.48
+        if (gy < y + h - 8) {
+          c.beginPath()
+          c.moveTo(x + 12, gy)
+          c.lineTo(x + w - 12, gy)
+          c.stroke()
+        }
+      }
+
+      // 진단명 3개 (불안장애, 우울증, 자폐스펙트럼장애)
+      for (const d of DX) {
+        const on = phase(time, d.at, d.at + 0.5)
+        const at = d === DX[2] ? lineY(d.final) : slot(d, time)
+        if (on <= 0.004) continue
+        const name = d[lang]
+        const hot = during(time, d.at, d.at + 1.6)
+        c.font = `700 ${size + 1}px ${P.font}`
+        const wide = c.measureText(name).width
+
+        // 왼쪽 진단 색상 강조 막대
+        c.save()
+        c.globalAlpha *= on
+        shadedRect(
+          c,
+          x + (narrow ? 12 : 15),
+          at - size * 0.54,
+          4,
+          size + 2,
+          2,
+          rgb(tint(d.hue, WHITE, 0.2)),
+          rgb(d.hue),
+          rgb(d.edge, 0.8),
+          0.7
+        )
+        c.restore()
+
+        if (hot > 0.01) {
+          halo(c, x + 22 + wide * 0.5, at, 26, MARK, 0.25 * hot)
+          c.save()
+          c.globalAlpha *= 0.88 * hot
+          shadedRect(c, x + (narrow ? 18 : 21), at - size * 0.62, (wide + 12) * on, size + 6.5, 5, '#fff4bf', '#ffd968', rgb(GOLD_EDGE, 0.45), 1)
+          c.restore()
+        }
+
+        note(c, x + (narrow ? 22 : 25), at, name, on, {
+          size: size + 1,
+          weight: 700,
+          color: d.edge,
+          haloWidth: 0,
+        })
+      }
+    }, { r: narrow ? 10 : 12, topColor: '#ffffff', botColor: '#f4f8fa' })
+  }
+
+  /** 진료 기록 항목들 (시간축 막대에서 카드 위로 날아오르므로 최상단 레이어에서 그린다) */
+  function recordItems(c, time, { lang }) {
+    const [x] = P.noteCard
+    const { narrow, size } = P
+    const asideDist = narrow ? 86 : 118
+
     for (const it of LIFE) {
       if (time < it.say) continue
       const go = phase(time, it.say, it.say + FLY)
-      // 노란 범위에 걸린 막대에서 떼어 와 기록에 적는다. 옆으로 먼저, 그다음 위로 간다.
       const asked = it.was === 0 ? 16 : 23
-      const row = P.chart.y + LIFE.indexOf(it) * P.chart.row + P.chart.bar / 2 + size * 0.36
+      const row = P.chart.y + LIFE.indexOf(it) * P.chart.row + P.chart.bar / 2
       const aside = it.dx === 2 ? Math.min(phase(time, SORT, SORT + 0.5), 1 - phase(time, SORT + 1.7, SORT + 2.2)) : 0
-      const px = mix(xOf(asked) - 10, x + 34, phase(time, it.say, it.say + FLY * 0.6)) + 128 * aside
+      const targetX = x + (narrow ? 34 : 38)
+      const px = mix(xOf(asked) - 10, targetX, phase(time, it.say, it.say + FLY * 0.6)) + asideDist * aside
       const at = mix(row, slot(it, time), phase(time, it.say + FLY * 0.2, it.say + FLY))
       const moved = phase(time, SORT + 0.2, SORT + 1.6)
       const hue = it.dx === it.was ? DX[it.was].hue : DX[it.was].hue.map((v, k) => mix(v, DX[2].hue[k], moved))
+      const edge = it.dx === it.was ? DX[it.was].edge : DX[it.was].edge.map((v, k) => mix(v, DX[2].edge[k], moved))
       const words = it[lang]
-      pen.font = `600 ${size}px ${P.font}`
-      const wide = pen.measureText(words).width
+
+      c.font = `600 ${size}px ${P.font}`
+      const wide = c.measureText(words).width
       const lift = Math.max(1 - go, it.dx === 2 ? during(time, SORT - 0.4, SORT + 2.4) : 0)
-      if (lift > 0) rect(pen, px - 6, at - size - 1, wide + 12, size + 7, 3, rgba(MARK, 0.9 * lift))
-      rect(pen, x + 20 + 128 * aside, at - size * 0.72, 6, 6, 1.5, rgba(hue, phase(time, it.say + FLY * 0.8, it.say + FLY + 0.2)))
-      text(pen, px, at, words, clamp((time - it.say) / 0.15), { size })
+
+      if (lift > 0.01) {
+        halo(c, px + wide * 0.5, at, 22, MARK, 0.26 * lift)
+        c.save()
+        c.globalAlpha *= 0.92 * lift
+        shadedRect(c, px - 6, at - size * 0.6, wide + 12, size + 6, 5, '#fff5c2', '#ffda6b', rgb(GOLD_EDGE, 0.5), 1)
+        c.restore()
+      }
+
+      // 입체 색상 글머리표
+      const dotAlpha = phase(time, it.say + FLY * 0.78, it.say + FLY + 0.18)
+      if (dotAlpha > 0.004) {
+        const bx = x + (narrow ? 22 : 25) + asideDist * aside
+        c.save()
+        c.globalAlpha *= dotAlpha
+        shadedRect(
+          c,
+          bx,
+          at - 3.3,
+          6.6,
+          6.6,
+          2,
+          rgb(tint(hue, WHITE, 0.28)),
+          rgb(hue),
+          rgb(edge, 0.9),
+          0.95
+        )
+        c.restore()
+      }
+
+      note(c, px, at, words, clamp((time - it.say) / 0.15), {
+        size,
+        weight: 600,
+        color: INK,
+        haloWidth: lift > 0.05 ? 0 : 2.8,
+      })
     }
   }
 
-  /** 겪은 일이 언제 시작되어 얼마나 이어졌는지 나이 위에 놓는다. */
-  function life(pen, time, { L, lang }) {
+  /** 겪은 일이 언제 시작되어 얼마나 이어졌는지 나이 위에 놓는다 (하단 카드) */
+  function lifeCard(c, time, { L, lang }) {
+    const [cx0, cy0, cw, ch] = P.chartCard
     const { x, w, y, row, bar } = P.chart
     const { narrow, size } = P
     const age = ageAt(time)
-    const bottom = y + row * LIFE.length + 4
-    // 지금 묻는 범위
-    const visit = VISITS.find((v) => time >= v.from && time < v.until)
-    if (visit) {
-      const on = Math.min(phase(time, visit.from + 0.5, visit.from + 1), 1 - phase(time, visit.until - 0.5, visit.until))
-      const past = visit.age === 32 ? phase(time, ...BACK) : 0
-      const left = mix(xOf(visit.age) - (narrow ? 14 : 26), x, past)
-      const alpha = visit.age === 32 ? on * phase(time, 23.8, 24.3) * (1 - 0.5 * phase(time, SORT + 2, SORT + 3)) : on
-      rect(pen, left, y - 5, xOf(visit.age) - left, bottom - y + 5, 3, rgba(MARK, 0.55 * alpha))
-    }
-    for (const a of [4, 10, 16, 23, 32]) {
-      const px = xOf(a)
-      text(pen, a === 4 ? px : px, bottom + 17, L(`${a}세`, a === 4 ? 'Age 4' : `${a}`), 1, { size: narrow ? 11.5 : 13, weight: a === 10 ? 400 : 600, align: a === 4 ? 'left' : 'center' })
-    }
-    pen.fillStyle = rgba(INK, 0.45)
-    pen.fillRect(x, bottom, w, 1.4)
-    LIFE.forEach((it, i) => {
-      const grown = age - it.start
-      if (grown <= 0 && it.start > 4) return
-      const left = xOf(it.start)
-      const wide = Math.max(3, xOf(age) - left)
-      const top = y + i * row
-      const early = it.start === 4
-      const hue = early ? TEAL : DX[it.dx].hue
-      rect(pen, left, top, wide, bar, 3, '#fff')
-      rect(pen, left, top, wide, bar, 3, rgba(hue, early ? 0.3 : 0.34))
-      // 시작한 때를 짚는다.
-      const found = visit?.age === 32 ? phase(time, 26 - (left - x) / w, 26.6 - (left - x) / w) : 0
-      rect(pen, left, top, 5, bar, [3, 0, 0, 3], rgba(hue, 0.55 + 0.45 * found))
-      pen.save()
-      pen.beginPath()
-      // 막대가 짧을 때도 이름이 다 보이게 오른쪽으로 넘치는 것을 허용한다.
-      pen.rect(left, top, Math.max(wide, early ? wide : xOf(34) - left), bar)
-      pen.clip()
-      text(pen, left + 11, top + bar / 2 + size * 0.36, it[lang], early ? 1 : clamp(grown / 0.6), { size: narrow ? 11.5 : 13 })
-      pen.restore()
-    })
-    // 지금의 나이
-    const px = xOf(age)
-    pen.fillStyle = rgba(HER, 1)
-    pen.fillRect(px - 1, y - 5, 2, bottom - y + 5)
-    person(pen, px, y - 6, mix(17, narrow ? 26 : 28, clamp((age - 4) / 13)), HER)
+    const bottom = y + row * LIFE.length + 3
+
+    card(c, cx0, cy0, cw, ch, () => {
+      // 카드 상단 제목과 노란 범례
+      const headY = cy0 + (narrow ? 19 : 20)
+      note(c, x, headY, L('겪은 일이 시작된 나이', 'When each began'), 1, {
+        size: narrow ? 13 : 14.5,
+        weight: 700,
+        color: INK,
+        haloWidth: 0,
+      })
+
+      const key = L('의사가 묻는 때', 'What the doctor asks about')
+      const keySize = narrow ? 11.5 : 12.5
+      c.font = `500 ${keySize}px ${P.font}`
+      const right = x + w
+      const keyX = right - c.measureText(key).width
+      note(c, right, headY, key, 1, { size: keySize, weight: 500, color: MUTED, align: 'right', haloWidth: 0 })
+      shadedRect(c, keyX - 18, headY - 6, 12, 12, 3, '#fff0b2', '#ffcf54', rgb(GOLD_EDGE, 0.72), 1.1)
+
+      // 세로 나이 안내선
+      for (const a of [4, 10, 16, 23, 32]) {
+        const px = xOf(a)
+        c.strokeStyle = '#e1e9ec'
+        c.lineWidth = 1
+        c.setLineDash(a === 10 ? [3, 3] : [])
+        c.beginPath()
+        c.moveTo(px, y - 4)
+        c.lineTo(px, bottom)
+        c.stroke()
+      }
+      c.setLineDash([])
+
+      // 지금 묻는 노란 범위
+      const visit = VISITS.find((v) => time >= v.from && time < v.until)
+      if (visit) {
+        const on = Math.min(phase(time, visit.from + 0.5, visit.from + 1), 1 - phase(time, visit.until - 0.5, visit.until))
+        const past = visit.age === 32 ? phase(time, ...BACK) : 0
+        const left = mix(xOf(visit.age) - (narrow ? 16 : 28), x - 3, past)
+        const alpha = visit.age === 32 ? on * phase(time, 23.8, 24.3) * (1 - 0.42 * phase(time, SORT + 2, SORT + 3)) : on
+        const bandW = Math.max(4, xOf(visit.age) + 1 - left)
+        if (alpha > 0.004) {
+          c.save()
+          c.globalAlpha *= alpha
+          const bg = c.createLinearGradient(0, y - 6, 0, bottom)
+          bg.addColorStop(0, rgb(MARK, 0.56))
+          bg.addColorStop(1, rgb(MARK, 0.34))
+          c.fillStyle = bg
+          c.beginPath()
+          c.roundRect(left, y - 6, bandW, bottom - y + 6, 6)
+          c.fill()
+
+          c.strokeStyle = rgb(GOLD_EDGE, 0.42)
+          c.lineWidth = 1.15
+          c.stroke()
+
+          // 32세 진료에서 왼쪽으로 넓어지는 동안 앞선 경계 광채
+          if (visit.age === 32 && past > 0.02 && past < 0.98) {
+            halo(c, left, y + (bottom - y) * 0.5, 28, GOLD, 0.55)
+          }
+          c.restore()
+        }
+      }
+
+      // 6개 입체 기간 막대 본체
+      LIFE.forEach((it, i) => {
+        const grown = age - it.start
+        if (grown <= 0 && it.start > 4) return
+        const left = xOf(it.start)
+        const wide = Math.max(5, xOf(age) - left)
+        const top = y + i * row
+        const early = it.start === 4
+        const hue = early ? TEAL : DX[it.dx].hue
+        const edge = early ? TEAL_EDGE : DX[it.dx].edge
+        const found = visit?.age === 32 ? phase(time, 26 - (left - x) / w, 26.6 - (left - x) / w) : 0
+
+        // 입체 파스텔 라운드 막대
+        shadedRect(
+          c,
+          left,
+          top,
+          wide,
+          bar,
+          4.5,
+          rgb(tint(hue, WHITE, early ? 0.68 : 0.64)),
+          rgb(tint(hue, WHITE, early ? 0.5 : 0.46)),
+          rgb(edge, 0.68),
+          1.15
+        )
+
+        // 시작한 지점 강조 캡 + 4세 발견 시 은은한 광채
+        if (found > 0.05 && early) {
+          halo(c, left + 3, top + bar / 2, 14, TEAL, 0.45 * found)
+        }
+        shadedRect(
+          c,
+          left,
+          top,
+          Math.min(wide, 6),
+          bar,
+          [4.5, 0, 0, 4.5],
+          rgb(tint(hue, WHITE, 0.14 * (1 - found))),
+          rgb(shade(hue, 0.88)),
+          rgb(edge, 0.85),
+          0.9
+        )
+      })
+
+      // 가로 나이 축과 눈금
+      c.fillStyle = rgb(MUTED, 0.65)
+      c.fillRect(x, bottom, w, 1.5)
+      for (const a of [4, 10, 16, 23, 32]) {
+        const px = xOf(a)
+        c.fillStyle = rgb(MUTED, 0.65)
+        c.fillRect(px - 0.6, bottom, 1.2, 4.5)
+        note(c, px, bottom + 15, L(`${a}세`, a === 4 ? 'Age 4' : `${a}`), 1, {
+          size: narrow ? 11.5 : 12.5,
+          weight: a === 10 ? 500 : 700,
+          color: a === 10 ? MUTED : INK,
+          align: a === 4 ? 'left' : 'center',
+          haloWidth: 0,
+        })
+      }
+
+      // 지금의 나이 세로선과 자라나는 사람 실루엣 (라벨 뒤에 그려 글자를 가리지 않는다)
+      const px = xOf(age)
+      c.fillStyle = rgb(HER, 0.95)
+      c.fillRect(px - 1.1, y - 6, 2.2, bottom - y + 6)
+      c.fillStyle = '#ffffff'
+      c.beginPath()
+      c.arc(px, bottom, 3.2, 0, TAU)
+      c.fill()
+      c.strokeStyle = rgb(HER_EDGE)
+      c.lineWidth = 1.4
+      c.stroke()
+
+      person(c, px, y - 8, mix(17, narrow ? 24 : 26, clamp((age - 4) / 13)), HER, HER_EDGE)
+
+      // 6개 막대 라벨 (막대가 짧을 때도 글자가 잘리지 않게 오른쪽 여백까지 허용)
+      LIFE.forEach((it, i) => {
+        const grown = age - it.start
+        if (grown <= 0 && it.start > 4) return
+        const left = xOf(it.start)
+        const top = y + i * row
+        const early = it.start === 4
+        c.save()
+        c.beginPath()
+        c.rect(left, top - 2, x + w - left + 4, bar + 4)
+        c.clip()
+        note(c, left + 11, top + bar / 2, it[lang], early ? 1 : clamp(grown / 0.6), {
+          size: narrow ? 11.5 : 12.5,
+          weight: 600,
+          color: INK,
+          haloColor: '#ffffffdc',
+          haloWidth: 3.4,
+        })
+        c.restore()
+      })
+    }, { r: narrow ? 10 : 12 })
   }
 
-  function paint(pen, time, view) {
-    const { L } = view
-    const { W, H, narrow } = P
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    const size = narrow ? 13 : 15
-    const up = narrow ? 8 : 10
-    const visit = VISITS.find((v) => time >= v.from - 0.2 && time < v.until)
-    text(pen, P.room[0], P.room[1] - up, visit ? L(`${visit.age}세의 진료`, `Visit at age ${visit.age}`) : time < 5.4 ? L('교실', 'Classroom') : L('진료실', 'Clinic'), 1, { size, weight: 700 })
-    text(pen, P.note[0], P.note[1] - up, L('진료 기록', 'Medical record'), 1, { size, weight: 700 })
-    const note = L('한 사람의 예', 'An example person')
-    text(pen, P.note[0] + P.note[2], P.note[1] - up, note, 1, { size: narrow ? 11.5 : 12.5, weight: 400, align: 'right' })
-    life(pen, time, view)
-    pen.font = `400 ${narrow ? 11.5 : 12.5}px ${P.font}`
-    const key = L('의사가 묻는 때', 'What the doctor asks about')
-    const right = P.chart.x + P.chart.w
-    const keyX = right - pen.measureText(key).width
-    text(pen, right, P.chart.y - 40, key, 1, { size: narrow ? 11.5 : 12.5, weight: 400, align: 'right' })
-    rect(pen, keyX - 17, P.chart.y - 50, 12, 12, 2, rgba(MARK, 0.75))
-    text(pen, P.chart.x, P.chart.y - 40, L('겪은 일이 시작된 나이', 'When each began'), 1, { size, weight: 700 })
-    room(pen, time, view)
-    record(pen, time, view)
+  function paint(c, time, view) {
+    const { W, H } = P
+    c.globalAlpha = 1
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
+    // 1) 세 카드 배경과 내용
+    lifeCard(c, time, view)
+    roomCard(c, time, view)
+    recordFrame(c, time, view)
+
+    // 2) 시간축에서 진료 기록으로 날아오르고 재분류되는 항목 (카드 경계 위 최상단)
+    recordItems(c, time, view)
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 660] : [722, 478]),
+    size: ({ narrow }) => (narrow ? [350, 702] : [722, 506]),
     setup,
     paint,
     caption(time, { L }) {

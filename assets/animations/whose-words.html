@@ -17,12 +17,38 @@
  * 같은 말인지는 두 사람의 글을 비교해 코드에서 찾는다. 대화와 소리의 모양은 설명을 위한 예다.
  */
 (() => {
-  const { mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const GREY = [130, 146, 146]
-  const MARK = [255, 205, 72]
-  const WHO = [[92, 126, 178], [214, 106, 84]] // 검사자, 참여자
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const { clamp, mix, phase, seeded } = motion
+  const TAU = 2 * Math.PI
+
+  // 저채도 파스텔 + 조화로운 진한 균일 윤곽선 팔레트
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const GREY = [142, 158, 164]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [148, 98, 14]
+  const BLUE = [118, 156, 212]
+  const BLUE_DEEP = [76, 114, 174]
+  const BLUE_EDGE = [50, 78, 126]
+  const CORAL = [224, 124, 102]
+  const CORAL_DEEP = [196, 94, 74]
+  const CORAL_EDGE = [148, 66, 48]
+  const SKIN = [242, 218, 194]
+  const SKIN_EDGE = [142, 112, 88]
+  const HAIR = [96, 80, 72]
+  const HAIR_EDGE = [58, 46, 42]
+
+  // 검사자(블루), 참여자(코랄)
+  const WHO = [BLUE, CORAL]
+  const WHO_TEXT = [BLUE_DEEP, CORAL_DEEP]
+  const WHO_EDGE = [BLUE_EDGE, CORAL_EDGE]
+  // 다크 계기 패널 위의 밝은 파형 색
+  const WAVE_GREY = [172, 194, 202]
+  const WAVE_WHO = [[142, 188, 244], [244, 148, 126]]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   // [말한 사람, 한국어, 영어, 걸린 시간]
   const TALK = [
@@ -33,7 +59,6 @@
     [0, ['주말은 어땠어요?'], ['How was your weekend?'], 1.2],
     [1, ['집에서 쉬었어요.'], ['I rested at home.'], 1.2],
   ]
-  // 참여자의 말이 바로 앞 검사자의 말로 시작하면 되풀이한 것이다
   const ECHO = TALK.map((t, i) => i > 0 && t[0] === 1 && t[1][0] === TALK[i - 1][1][0])
   const ECHOES = ECHO.filter(Boolean).length
   const REPLIES = TALK.filter((t) => t[0] === 1).length
@@ -56,11 +81,10 @@
   const END = 31
 
   const LENGTH = HEARD - REC
-  /** 소리의 높낮이. 낱말마다 부풀었다 가라앉는다. */
   const SOUND = []
   {
     const rand = seeded(12)
-    const n = 150
+    const n = 148
     for (let i = 0; i < n; i++) {
       const t = REC + (LENGTH * (i + 0.5)) / n
       const k = TALK.findIndex((u, j) => t >= T0[j] && t < T0[j] + u[3])
@@ -76,10 +100,31 @@
 
   let P
 
-  function setup({ narrow }) {
-    P = narrow
-      ? { W: 350, H: 520, narrow, scene: { x: 8, y: 8, w: 334, h: 112 }, wave: { x: 18, w: 314, y: 162, half: 24, gap: 20 }, text: 216, row: [30, 46, 30, 46, 30, 30], lead: 9, size: 13, left: 14, right: 134, mid: 74, k: 0.86, bottom: 508 }
-      : { W: 722, H: 516, narrow, scene: { x: 12, y: 12, w: 246, h: 152 }, wave: { x: 284, w: 416, y: 88, half: 40, gap: 34 }, text: 188, row: [32, 52, 32, 52, 32, 32], lead: 10, size: 15, left: 112, right: 396, mid: 250, k: 1.12, bottom: 499 }
+  function setup(view) {
+    const { narrow, font } = view
+    if (narrow) {
+      P = {
+        W: 350, H: 590, narrow, font,
+        scene: { x: 6, y: 6, w: 338, h: 108 },
+        waveCard: { x: 6, y: 120, w: 338, h: 98 },
+        wave: { x: 20, w: 310, y: 178, half: 19, gap: 17 },
+        botCard: { x: 6, y: 224, w: 338, h: 360 },
+        text: 238, row: [30, 46, 30, 46, 30, 30], lead: 16,
+        size: 12, left: 16, rightKo: 112, rightEn: 106, mid: 68,
+        k: 0.84, bottom: 558,
+      }
+    } else {
+      P = {
+        W: 722, H: 534, narrow, font,
+        scene: { x: 10, y: 10, w: 248, h: 156 },
+        waveCard: { x: 268, y: 10, w: 444, h: 156 },
+        wave: { x: 288, w: 404, y: 96, half: 33, gap: 28 },
+        botCard: { x: 10, y: 176, w: 702, h: 348 },
+        text: 190, row: [32, 50, 32, 50, 32, 32], lead: 9,
+        size: 14.5, left: 112, rightKo: 386, rightEn: 386, mid: 246,
+        k: 1.08, bottom: 498,
+      }
+    }
     let y = P.text
     P.rows = P.row.map((h) => {
       const at = y
@@ -88,272 +133,681 @@
     })
   }
 
-  function words(pen, text, x, y, { size = 13, color = INK, weight = 600, align = 'left', alpha = 1 } = {}) {
-    if (alpha <= 0) return
-    pen.globalAlpha = alpha
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color)
-    pen.fillText(text, x, y)
-    pen.globalAlpha = 1
+  /* ---- 공통 입체 도구 ---- */
+
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
   }
 
-  /** 탁자에 마주 앉은 사람. 말하는 동안 입 앞에 소리의 결이 퍼진다. */
-  function sitter(pen, x, y, side, color, talking, time) {
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.85))
+    g.addColorStop(0.56, rgb(hue, 0.32))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return 0
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 3.8
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    const w = c.measureText(str).width
+    c.restore()
+    return w
+  }
+
+  function card(c, x, y, w, h, fn, { dark = false, r = 12 } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = dark ? '#182b32' : '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    if (dark) {
+      bg.addColorStop(0, '#1d333b')
+      bg.addColorStop(1, '#101d23')
+    } else {
+      bg.addColorStop(0, '#ffffff')
+      bg.addColorStop(1, '#f1f5f7')
+    }
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn(c)
+    c.restore()
+
+    c.save()
+    c.strokeStyle = dark ? '#31505a' : '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.25) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.4 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.52)))
+    g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.12)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  /* ---- 면담실 카드: 마주 앉은 검사자와 참여자 + 녹음기 ---- */
+
+  function sitter(c, x, y, side, whoIdx, talking, time) {
     const s = P.k
-    pen.save()
-    pen.translate(x, y)
-    pen.scale(side * s, s)
-    pen.strokeStyle = '#a58a6d'
-    pen.lineWidth = 3
-    pen.beginPath()
-    pen.moveTo(-17, -46)
-    pen.lineTo(-17, 0)
-    pen.moveTo(-17, -20)
-    pen.lineTo(10, -20)
-    pen.lineTo(10, 0)
-    pen.stroke()
-    pen.strokeStyle = rgba(color.map((v) => v * 0.78))
-    pen.lineWidth = 8
-    pen.lineCap = 'round'
-    pen.lineJoin = 'round'
-    pen.beginPath()
-    pen.moveTo(-4, -25)
-    pen.lineTo(17, -25)
-    pen.lineTo(17, -4)
-    pen.stroke()
-    pen.fillStyle = rgba(color)
-    pen.beginPath()
-    pen.roundRect(-14, -62, 25, 41, [11, 11, 4, 4])
-    pen.fill()
-    pen.fillStyle = '#f0d9c2'
-    pen.beginPath()
-    pen.arc(0, -76, 12.5, 0, Math.PI * 2)
-    pen.fill()
-    pen.beginPath()
-    pen.ellipse(12.4, -74.5, 2.6, 2.2, 0, 0, Math.PI * 2)
-    pen.fill()
-    pen.fillStyle = '#5a4a42'
-    pen.beginPath()
-    pen.arc(0, -76, 13, Math.PI * 0.68, Math.PI * 1.72)
-    pen.quadraticCurveTo(-1, -82, -4, -65)
-    pen.fill()
-    pen.lineCap = 'butt'
+    const hue = WHO[whoIdx]
+    const edge = WHO_EDGE[whoIdx]
+
+    c.save()
+    c.translate(x, y)
+    c.scale(side * s, s)
+
+    // 바닥 그림자
+    c.fillStyle = 'rgba(42, 58, 60, 0.13)'
+    c.beginPath()
+    c.ellipse(0, 1, 24, 3.6, 0, 0, TAU)
+    c.fill()
+
+    // 나무 의자(외곽선 + 2톤 나무)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.strokeStyle = '#7c6246'
+    c.lineWidth = 5
+    c.beginPath()
+    c.moveTo(-17, -47)
+    c.lineTo(-17, 0)
+    c.moveTo(-17, -20)
+    c.lineTo(10, -20)
+    c.lineTo(10, 0)
+    c.stroke()
+    c.strokeStyle = '#ba9a76'
+    c.lineWidth = 2.8
+    c.stroke()
+
+    // 다리(외곽선 + 짙은 톤)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = 10
+    c.beginPath()
+    c.moveTo(-4, -25)
+    c.lineTo(17, -25)
+    c.lineTo(17, -4)
+    c.stroke()
+    c.strokeStyle = rgb(tint(hue, INK, 0.18))
+    c.lineWidth = 7.4
+    c.stroke()
+
+    // 몸통(입체 그라데이션 + 균일 윤곽선)
+    const torso = new Path2D()
+    torso.roundRect(-14, -62, 25, 40, [11, 11, 4, 4])
+    fillLobe(c, torso, hue, edge, -1.5, -42, 26, 1.3)
+
+    // 머리(단정한 옆모습, 표정 없음)
+    const headP = new Path2D()
+    headP.arc(0, -76, 12.2, 0, TAU)
+    const fg = c.createRadialGradient(-3.5, -80, 1, 0, -76, 13.5)
+    fg.addColorStop(0, rgb(tint(SKIN, WHITE, 0.42)))
+    fg.addColorStop(0.65, rgb(SKIN))
+    fg.addColorStop(1, rgb(tint(SKIN, SKIN_EDGE, 0.24)))
+    c.fillStyle = fg
+    c.fill(headP)
+    c.beginPath()
+    c.ellipse(12.2, -74.5, 2.5, 2.1, 0, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(SKIN_EDGE, 0.85)
+    c.lineWidth = 1.15
+    c.stroke(headP)
+
+    // 머리카락
+    const hairP = new Path2D()
+    hairP.arc(0, -76, 12.8, Math.PI * 0.68, Math.PI * 1.72)
+    hairP.quadraticCurveTo(-1, -82, -4, -65)
+    hairP.closePath()
+    const hg = c.createRadialGradient(-5, -82, 1, -3, -77, 15)
+    hg.addColorStop(0, rgb(tint(HAIR, WHITE, 0.24)))
+    hg.addColorStop(0.65, rgb(HAIR))
+    hg.addColorStop(1, rgb(HAIR_EDGE))
+    c.fillStyle = hg
+    c.fill(hairP)
+    c.strokeStyle = rgb(HAIR_EDGE)
+    c.lineWidth = 1.05
+    c.stroke(hairP)
+
+    // 말하는 동안 퍼지는 소리 결
     if (talking) {
-      pen.strokeStyle = rgba(color, 0.9)
-      pen.lineWidth = 2
+      halo(c, 16, -70, 14, hue, 0.25)
+      c.strokeStyle = rgb(WHO_TEXT[whoIdx], 0.92)
+      c.lineWidth = 2.1
       for (let i = 0; i < 3; i++) {
         const r = 7 + ((time * 14 + i * 6) % 18)
-        pen.globalAlpha = 1 - r / 26
-        pen.beginPath()
-        pen.arc(13, -70, r, -0.6, 0.6)
-        pen.stroke()
+        c.globalAlpha = clamp(1 - r / 26)
+        c.beginPath()
+        c.arc(13, -70, r, -0.58, 0.58)
+        c.stroke()
       }
-      pen.globalAlpha = 1
+      c.globalAlpha = 1
     }
-    pen.restore()
+    c.restore()
   }
 
-  function room(pen, time, L) {
+  function drawRoom(c, time, L) {
     const { scene: r, k, narrow } = P
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,0.15)'
-    pen.shadowBlur = 9
-    pen.shadowOffsetY = 2
-    pen.fillStyle = '#fbfcfb'
-    pen.beginPath()
-    pen.roundRect(r.x, r.y, r.w, r.h, 5)
-    pen.fill()
-    pen.restore()
-    const floor = r.y + r.h - (narrow ? 10 : 30)
-    const cx = r.x + r.w / 2
-    const gap = (narrow ? 74 : 64) * k
-    const now = TALK.findIndex((t, i) => time >= T0[i] && time < T0[i] + t[3])
-    sitter(pen, cx - gap, floor, 1, WHO[0], now >= 0 && TALK[now][0] === 0, time)
-    sitter(pen, cx + gap, floor, -1, WHO[1], now >= 0 && TALK[now][0] === 1, time)
-    pen.fillStyle = '#c9ad87'
-    pen.beginPath()
-    pen.roundRect(cx - 34 * k, floor - 36 * k, 68 * k, 5 * k, 2)
-    pen.fill()
-    pen.fillRect(cx - 28 * k, floor - 32 * k, 4 * k, 32 * k)
-    pen.fillRect(cx + 24 * k, floor - 32 * k, 4 * k, 32 * k)
-    // 녹음기
-    pen.fillStyle = '#2b3536'
-    pen.beginPath()
-    pen.roundRect(cx - 11 * k, floor - 46 * k, 22 * k, 10 * k, 2.5 * k)
-    pen.fill()
-    pen.fillStyle = time > REC - 0.3 && time < HEARD ? 'rgba(224,70,58,1)' : 'rgba(150,160,160,1)'
-    pen.beginPath()
-    pen.arc(cx + 6 * k, floor - 41 * k, 2.3 * k, 0, Math.PI * 2)
-    pen.fill()
-    const names = [L('검사자', 'Examiner'), L('참여자', 'Participant')]
-    if (narrow) {
-      words(pen, names[0], r.x + 12, r.y + 20, { size: 12.5, color: WHO[0] })
-      words(pen, names[1], r.x + r.w - 12, r.y + 20, { size: 12.5, color: WHO[1], align: 'right' })
-    } else {
-      words(pen, names[0], cx - gap + 4, floor + 20, { size: 13.5, color: WHO[0], align: 'center' })
-      words(pen, names[1], cx + gap - 4, floor + 20, { size: 13.5, color: WHO[1], align: 'center' })
-    }
+    card(c, r.x, r.y, r.w, r.h, () => {
+      // 따뜻한 면담실 벽과 바닥 그라데이션
+      const wallG = c.createLinearGradient(0, r.y, 0, r.y + r.h)
+      wallG.addColorStop(0, '#fffdf9')
+      wallG.addColorStop(1, '#f3f2ed')
+      c.fillStyle = wallG
+      c.fillRect(r.x, r.y, r.w, r.h)
+
+      const floor = r.y + r.h - (narrow ? 12 : 30)
+      c.fillStyle = '#ebe8e0'
+      c.fillRect(r.x, floor, r.w, r.h)
+      c.strokeStyle = '#dcd7cc'
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(r.x, floor)
+      c.lineTo(r.x + r.w, floor)
+      c.stroke()
+
+      const cx = r.x + r.w / 2
+      const gap = (narrow ? 74 : 64) * k
+      const now = TALK.findIndex((t, i) => time >= T0[i] && time < T0[i] + t[3])
+
+      sitter(c, cx - gap, floor, 1, 0, now >= 0 && TALK[now][0] === 0, time)
+      sitter(c, cx + gap, floor, -1, 1, now >= 0 && TALK[now][0] === 1, time)
+
+      // 나무 탁자(그림자 + 다리 + 입체 상판)
+      c.fillStyle = 'rgba(46, 52, 48, 0.12)'
+      c.beginPath()
+      c.ellipse(cx, floor + 1, 34 * k, 3.6 * k, 0, 0, TAU)
+      c.fill()
+
+      for (const lx of [cx - 28 * k, cx + 23 * k]) {
+        c.fillStyle = '#bc9c74'
+        c.strokeStyle = '#826542'
+        c.lineWidth = 1
+        c.beginPath()
+        c.roundRect(lx, floor - 32 * k, 4.5 * k, 32 * k, 1.5)
+        c.fill()
+        c.stroke()
+      }
+      const tabG = c.createLinearGradient(0, floor - 37 * k, 0, floor - 31 * k)
+      tabG.addColorStop(0, '#dfc39c')
+      tabG.addColorStop(1, '#bd9d73')
+      c.fillStyle = tabG
+      c.strokeStyle = '#826542'
+      c.lineWidth = 1.15
+      c.beginPath()
+      c.roundRect(cx - 35 * k, floor - 37 * k, 70 * k, 6 * k, 2.5)
+      c.fill()
+      c.stroke()
+
+      // 입체 디지털 녹음기
+      const rx = cx - 12 * k
+      const ry = floor - 47.5 * k
+      const rw = 24 * k
+      const rh = 10.5 * k
+      const recG = c.createLinearGradient(0, ry, 0, ry + rh)
+      recG.addColorStop(0, '#46575c')
+      recG.addColorStop(1, '#222d30')
+      c.fillStyle = recG
+      c.strokeStyle = '#182124'
+      c.lineWidth = 1.1
+      c.beginPath()
+      c.roundRect(rx, ry, rw, rh, 3 * k)
+      c.fill()
+      c.stroke()
+      // 마이크 슬릿
+      c.strokeStyle = 'rgba(210, 224, 228, 0.45)'
+      c.lineWidth = 1
+      for (let m = 0; m < 3; m++) {
+        c.beginPath()
+        c.moveTo(rx + (4 + m * 3.2) * k, ry + 3 * k)
+        c.lineTo(rx + (4 + m * 3.2) * k, ry + rh - 3 * k)
+        c.stroke()
+      }
+      // 녹음 LED
+      const live = time > REC - 0.3 && time < HEARD
+      const ledX = cx + 6.5 * k
+      const ledY = ry + rh / 2
+      if (live) halo(c, ledX, ledY, 8 * k, [238, 86, 68], 0.8)
+      c.fillStyle = live ? '#ee5240' : '#8ea0a4'
+      c.beginPath()
+      c.arc(ledX, ledY, 2.2 * k, 0, TAU)
+      c.fill()
+
+      const names = [L('검사자', 'Examiner'), L('참여자', 'Participant')]
+      if (narrow) {
+        note(c, r.x + 12, r.y + 18, names[0], 1, { size: 12, weight: 700, color: WHO_TEXT[0] })
+        note(c, r.x + r.w - 12, r.y + 18, names[1], 1, { size: 12, weight: 700, align: 'right', color: WHO_TEXT[1] })
+      } else {
+        note(c, cx - gap + 4, floor + 15, names[0], 1, { size: 13, weight: 700, align: 'center', color: WHO_TEXT[0], haloColor: '#ebe8e0' })
+        note(c, cx + gap - 4, floor + 15, names[1], 1, { size: 13, weight: 700, align: 'center', color: WHO_TEXT[1], haloColor: '#ebe8e0' })
+      }
+    }, { r: narrow ? 10 : 12 })
   }
+
+  /* ---- 다크 계기 패널: 소리 파형과 화자 분리 트랙 ---- */
 
   const splitAt = (k) => SPLIT + k * EACH
   const apart = (time, k) => phase(time, splitAt(k), splitAt(k) + 0.8)
 
-  /** 녹음의 소리. 처음에는 회색 한 줄이고, 나뉘면 검사자는 위, 참여자는 아래 줄로 간다. */
-  function wave(pen, time, L) {
-    const { wave: w, narrow } = P
+  function drawWaveCard(c, time, L) {
+    const { waveCard: wc, wave: w, narrow } = P
     const step = w.w / SOUND.length
     const out = phase(time, SPLIT, SPLIT + 1)
-    pen.fillStyle = rgba(INK, 0.25)
-    if (out < 1) {
-      pen.globalAlpha = 1 - out
-      pen.fillRect(w.x, w.y - 0.5, w.w, 1)
-    }
-    pen.globalAlpha = out
-    pen.fillRect(w.x, w.y - w.gap - 0.5, w.w, 1)
-    pen.fillRect(w.x, w.y + w.gap - 0.5, w.w, 1)
-    pen.globalAlpha = 1
-    SOUND.forEach((s, i) => {
-      if (time < s.t || s.k < 0) return
-      const t = apart(time, s.k)
-      const who = TALK[s.k][0]
-      const y = w.y + (who ? 1 : -1) * w.gap * t
-      const h = w.half * s.v * mix(1, 0.72, t)
-      pen.fillStyle = rgba(GREY.map((v, c) => mix(v, WHO[who][c], t)))
-      pen.fillRect(w.x + i * step + 0.4, y - h, step - 0.9, 2 * h)
-    })
-    if (time > REC && time < HEARD) {
-      pen.fillStyle = rgba(MARK)
-      pen.fillRect(w.x + (w.w * (time - REC)) / LENGTH, w.y - w.half - 5, 2.4, 2 * w.half + 10)
-    }
-    if (!narrow) words(pen, L('녹음 하나', 'One recording'), w.x, 28, { size: 13.5, alpha: 1 - out })
-    else words(pen, L('녹음 하나', 'One recording'), w.x - 4, 134, { size: 12, alpha: 1 - out })
-  }
 
-  function transcript(pen, time, L) {
-    const { rows, row, left, right, mid, size, narrow } = P
-    const slips = TALK.map((t, i) => {
-      const lines = L(t[1], t[2])
-      pen.font = `600 ${size}px ${P.font}`
-      const w = Math.max(...lines.map((s) => pen.measureText(s).width)) + (narrow ? 20 : 28)
-      const k = apart(time, i)
-      return { lines, w, k, x: mix(mid, t[0] ? right : left, k), y: rows[i], h: row[i], who: t[0] }
-    })
-    slips.forEach((s, i) => {
-      const show = phase(time, T0[i] + 0.2, T0[i] + 0.6)
-      if (show <= 0) return
-      const color = GREY.map((v, c) => mix(v, WHO[s.who][c], s.k))
-      pen.save()
-      pen.globalAlpha = show
-      pen.shadowColor = 'rgba(28,52,56,0.14)'
-      pen.shadowBlur = 6
-      pen.shadowOffsetY = 2
-      pen.fillStyle = '#fff'
-      pen.beginPath()
-      pen.roundRect(s.x, s.y, s.w, s.h, 4)
-      pen.fill()
-      pen.restore()
-      pen.globalAlpha = show
-      pen.fillStyle = rgba(color)
-      pen.beginPath()
-      pen.roundRect(s.x, s.y, 4, s.h, [4, 0, 0, 4])
-      pen.fill()
-      // 같은 말: 나누기 전에는 물음표뿐이고, 나눈 뒤에는 누가 되풀이했는지 보인다
-      const pair = ECHO[i] ? i : ECHO[i + 1] ? i + 1 : -1
-      if (pair > 0) {
-        const order = pair < 2 ? 0 : 1
-        const before = phase(time, ASK + order * 0.9, ASK + 0.4 + order * 0.9) * (1 - phase(time, SPLIT - 0.4, SPLIT))
-        const after = phase(time, FIND + order * 1.6, FIND + 0.4 + order * 1.6)
-        pen.fillStyle = rgba(MARK, 0.75 * Math.max(before, after))
-        pen.font = `600 ${size}px ${P.font}`
-        const tw = pen.measureText(s.lines[0]).width
-        const ty = s.y + (s.lines.length > 1 ? s.h / 2 - size * 0.62 : s.h / 2)
-        pen.fillRect(s.x + (narrow ? 9 : 13), ty - size * 0.68, tw + 6, size * 1.36)
+    card(c, wc.x, wc.y, wc.w, wc.h, () => {
+      // 미세 계기 격자선
+      c.strokeStyle = 'rgba(205, 228, 234, 0.07)'
+      c.lineWidth = 1
+      for (let gx = w.x; gx <= w.x + w.w; gx += narrow ? 31 : 40) {
+        c.beginPath()
+        c.moveTo(gx, wc.y + 8)
+        c.lineTo(gx, wc.y + wc.h - 8)
+        c.stroke()
       }
-      pen.globalAlpha = 1
-      s.lines.forEach((line, j) => {
-        const y = s.y + s.h / 2 + (s.lines.length > 1 ? (j ? 1 : -1) * size * 0.62 : 0) + size * 0.36
-        words(pen, line, s.x + (narrow ? 12 : 16), y, { size, alpha: show })
+
+      // 기준 축선(분리 전 1줄 -> 분리 후 2줄)
+      if (out < 0.996) {
+        c.strokeStyle = `rgba(210, 230, 236, ${0.28 * (1 - out)})`
+        c.lineWidth = 1
+        c.beginPath()
+        c.moveTo(w.x, w.y)
+        c.lineTo(w.x + w.w, w.y)
+        c.stroke()
+      }
+      if (out > 0.004) {
+        c.strokeStyle = `rgba(142, 188, 244, ${0.28 * out})`
+        c.lineWidth = 1
+        c.beginPath()
+        c.moveTo(w.x, w.y - w.gap)
+        c.lineTo(w.x + w.w, w.y - w.gap)
+        c.stroke()
+        c.strokeStyle = `rgba(244, 148, 126, ${0.28 * out})`
+        c.beginPath()
+        c.moveTo(w.x, w.y + w.gap)
+        c.lineTo(w.x + w.w, w.y + w.gap)
+        c.stroke()
+      }
+
+      // 소리 막대(라운드 캡슐 + 미세 밝은 중심)
+      SOUND.forEach((s, i) => {
+        if (time < s.t || s.k < 0) return
+        const t = apart(time, s.k)
+        const who = TALK[s.k][0]
+        const y = w.y + (who ? 1 : -1) * w.gap * t
+        const h = Math.max(1.8, w.half * s.v * mix(1, 0.72, t))
+        const col = WAVE_GREY.map((v, j) => mix(v, WAVE_WHO[who][j], t))
+        const bx = w.x + i * step + 0.45
+        const bw = Math.max(1.2, step - 0.95)
+
+        c.fillStyle = rgb(col, 0.94)
+        c.beginPath()
+        c.roundRect(bx, y - h, bw, 2 * h, bw / 2)
+        c.fill()
       })
-    })
 
-    // 누가 했는지 모르는 두 줄
-    ECHO.forEach((e, i) => {
-      if (!e) return
-      const order = i < 2 ? 0 : 1
-      const a = slips[i - 1]
-      const b = slips[i]
-      const before = phase(time, ASK + 0.3 + order * 0.9, ASK + 0.7 + order * 0.9) * (1 - phase(time, SPLIT - 0.4, SPLIT))
-      const y1 = a.y + a.h / 2
-      const y2 = b.y + b.h / 2 - size * 0.62
-      if (before > 0) {
-        const x = Math.max(a.x + a.w, b.x + b.w) + 10
-        pen.globalAlpha = before
-        pen.strokeStyle = rgba(INK, 0.7)
-        pen.lineWidth = 1.6
-        pen.beginPath()
-        pen.moveTo(x - 4, y1)
-        pen.lineTo(x + 4, y1)
-        pen.lineTo(x + 4, y2)
-        pen.lineTo(x - 4, y2)
-        pen.stroke()
-        pen.globalAlpha = 1
-        words(pen, narrow ? L('누가?', 'Who?') : L('누가 되풀이했을까요?', 'Who said it again?'), x + 12, (y1 + y2) / 2 + 5, { size: narrow ? 12.5 : 14, alpha: before })
+      // 녹음 중 재생 커서 + 황금 광채
+      if (time > REC && time < HEARD) {
+        const px = w.x + (w.w * (time - REC)) / LENGTH
+        halo(c, px, w.y, narrow ? 16 : 22, MARK, 0.45)
+        c.fillStyle = rgb(MARK)
+        c.beginPath()
+        c.roundRect(px - 1.2, w.y - w.half - 6, 2.4, 2 * w.half + 12, 1.2)
+        c.fill()
       }
-      // 검사자의 물음에서 참여자의 되풀이로
-      const after = phase(time, FIND + 0.3 + order * 1.6, FIND + 1 + order * 1.6)
-      if (after > 0) {
-        const p = { x: a.x + a.w + 4, y: y1 }
-        const q = { x: b.x + (narrow ? 22 : 30), y: b.y - 3 }
-        pen.strokeStyle = pen.fillStyle = rgba(WHO[1])
-        pen.lineWidth = 1.8
-        pen.beginPath()
-        if (p.x < q.x) {
-          pen.moveTo(p.x, p.y)
-          pen.lineTo(mix(p.x, q.x, Math.min(1, after * 1.4)), p.y)
-          if (after > 0.7) pen.lineTo(q.x, mix(p.y, q.y - 4, (after - 0.7) / 0.3))
-          pen.stroke()
-          if (after >= 1) {
-            pen.beginPath()
-            pen.moveTo(q.x, q.y)
-            pen.lineTo(q.x - 4.5, q.y - 7)
-            pen.lineTo(q.x + 4.5, q.y - 7)
-            pen.fill()
-          }
-        } else {
-          pen.globalAlpha = after
-          pen.moveTo(q.x + 14, a.y + a.h + 1)
-          pen.lineTo(q.x + 9.5, a.y + a.h + 1)
-          pen.lineTo(q.x + 14, q.y + 1)
-          pen.lineTo(q.x + 18.5, a.y + a.h + 1)
-          pen.fill()
-          pen.globalAlpha = 1
+
+      // 다크 패널 상단 라벨(분리 전: 녹음 하나 / 분리 후: 트랙 표시 점)
+      if (1 - out > 0.01) {
+        note(c, wc.x + (narrow ? 14 : 18), wc.y + (narrow ? 15 : 22), L('녹음 하나', 'One recording'), 1 - out, {
+          size: narrow ? 11.5 : 13, weight: 600, color: [223, 234, 236], haloColor: '#172a31',
+        })
+      }
+      if (out > 0.01) {
+        const lyTop = wc.y + (narrow ? 14 : 20)
+        const lx = wc.x + (narrow ? 14 : 18)
+        const drawTag = (tx, ty, col, txt) => {
+          c.save()
+          c.globalAlpha *= out
+          c.fillStyle = rgb(col)
+          c.beginPath()
+          c.arc(tx + 4, ty, 3.5, 0, TAU)
+          c.fill()
+          c.restore()
+          return note(c, tx + 12, ty, txt, out, {
+            size: narrow ? 11 : 12, weight: 600, color: [223, 234, 236], haloColor: '#172a31',
+          })
         }
-        const label = L('되풀이한 말', 'Echo')
-        words(pen, label, b.x + b.w + (narrow ? 7 : 12), y2 + 5, { size: narrow ? 12 : 14, color: WHO[1], alpha: after })
+        const w1 = drawTag(lx, lyTop, WAVE_WHO[0], L('검사자', 'Examiner'))
+        drawTag(lx + w1 + 24, lyTop, WAVE_WHO[1], L('참여자', 'Participant'))
       }
-    })
-    const named = phase(time, APART - 0.8, APART - 0.2)
-    if (!narrow) {
-      words(pen, L('검사자', 'Examiner'), left - 14, rows[0] + 21, { size: 14, color: WHO[0], align: 'right', alpha: named })
-      words(pen, L('참여자', 'Participant'), right - 14, rows[1] + 31, { size: 14, color: WHO[1], align: 'right', alpha: named })
-    }
-    words(pen, L(`참여자는 대답 ${REPLIES}번 중 ${ECHOES}번 물음을 되풀이했습니다`, `The participant echoed the question in ${ECHOES} of ${REPLIES} replies`), narrow ? 14 : left, P.bottom, { size: narrow ? 12 : 15, alpha: phase(time, FIND + 3.6, FIND + 4.1) })
+    }, { dark: true, r: narrow ? 10 : 12 })
   }
 
-  function paint(pen, time, view) {
+  /* ---- 하단 카드: 받아 적은 대본과 화자 분리 및 반향어 표시 ---- */
+
+  function drawTranscriptCard(c, time, view) {
+    const { L } = view
+    const { botCard: bc, rows, row, left, mid, size, narrow } = P
+    const right = narrow ? (view.lang === 'en' ? P.rightEn : P.rightKo) : P.rightKo
+
+    card(c, bc.x, bc.y, bc.w, bc.h, () => {
+      const slips = TALK.map((t, i) => {
+        const lines = L(t[1], t[2])
+        c.font = `600 ${size}px ${P.font}`
+        const w = Math.max(...lines.map((s) => c.measureText(s).width)) + (narrow ? 18 : 28)
+        const k = apart(time, i)
+        return { lines, w, k, x: mix(mid, t[0] ? right : left, k), y: rows[i], h: row[i], who: t[0] }
+      })
+
+      // 분리 완료 시 좌우 열 안내선(미세 점선)
+      const named = phase(time, APART - 0.8, APART - 0.2)
+      if (!narrow && named > 0.01) {
+        c.save()
+        c.globalAlpha *= 0.35 * named
+        c.strokeStyle = rgb(BLUE_DEEP)
+        c.lineWidth = 1
+        c.setLineDash([3, 4])
+        c.beginPath()
+        c.moveTo(left + 2, rows[0] - 8)
+        c.lineTo(left + 2, rows[5] + row[5] + 6)
+        c.stroke()
+        c.strokeStyle = rgb(CORAL_DEEP)
+        c.beginPath()
+        c.moveTo(right + 2, rows[0] - 8)
+        c.lineTo(right + 2, rows[5] + row[5] + 6)
+        c.stroke()
+        c.setLineDash([])
+        c.restore()
+      }
+
+      // 각 발화 카드
+      slips.forEach((s, i) => {
+        const show = phase(time, T0[i] + 0.2, T0[i] + 0.6)
+        if (show <= 0.004) return
+        const col = GREY.map((v, j) => mix(v, WHO[s.who][j], s.k))
+        const edge = GREY.map((v, j) => mix(v, WHO_EDGE[s.who][j], s.k))
+
+        c.save()
+        c.globalAlpha *= show
+        c.shadowColor = 'rgba(34, 52, 56, 0.12)'
+        c.shadowBlur = 7
+        c.shadowOffsetY = 2
+        const sg = c.createLinearGradient(0, s.y, 0, s.y + s.h)
+        sg.addColorStop(0, '#ffffff')
+        sg.addColorStop(1, '#f7fafb')
+        c.fillStyle = sg
+        c.beginPath()
+        c.roundRect(s.x, s.y, s.w, s.h, 7)
+        c.fill()
+        c.restore()
+
+        c.save()
+        c.globalAlpha *= show
+        c.strokeStyle = rgb(tint(edge, WHITE, 0.56))
+        c.lineWidth = 1
+        c.beginPath()
+        c.roundRect(s.x, s.y, s.w, s.h, 7)
+        c.stroke()
+
+        // 왼쪽 화자 색 막대
+        c.fillStyle = rgb(col)
+        c.beginPath()
+        c.roundRect(s.x, s.y, 5, s.h, [7, 0, 0, 7])
+        c.fill()
+
+        // 되풀이한 문장 황금 하이라이트
+        const pair = ECHO[i] ? i : ECHO[i + 1] ? i + 1 : -1
+        if (pair > 0) {
+          const order = pair < 2 ? 0 : 1
+          const before = phase(time, ASK + order * 0.9, ASK + 0.4 + order * 0.9) * (1 - phase(time, SPLIT - 0.4, SPLIT))
+          const after = phase(time, FIND + order * 1.6, FIND + 0.4 + order * 1.6)
+          const hi = Math.max(before, after)
+          if (hi > 0.01) {
+            c.font = `600 ${size}px ${P.font}`
+            const tw = c.measureText(s.lines[0]).width
+            const ty = s.y + (s.lines.length > 1 ? s.h / 2 - size * 0.6 : s.h / 2)
+            c.fillStyle = rgb(MARK, 0.72 * hi)
+            c.beginPath()
+            c.roundRect(s.x + (narrow ? 9 : 13), ty - size * 0.68, tw + 7, size * 1.36, 4)
+            c.fill()
+          }
+        }
+        c.restore()
+
+        // 대사 텍스트
+        s.lines.forEach((line, j) => {
+          const ly = s.y + s.h / 2 + (s.lines.length > 1 ? (j ? 1 : -1) * size * 0.6 : 0)
+          note(c, s.x + (narrow ? 12 : 16), ly, line, show, {
+            size, weight: 600, color: INK, haloColor: '#ffffff00',
+          })
+        })
+      })
+
+      // 되풀이 연결선과 배지(분리 전 물음 / 분리 후 반향어 화살표)
+      ECHO.forEach((e, i) => {
+        if (!e) return
+        const order = i < 2 ? 0 : 1
+        const a = slips[i - 1]
+        const b = slips[i]
+        const before = phase(time, ASK + 0.3 + order * 0.9, ASK + 0.7 + order * 0.9) * (1 - phase(time, SPLIT - 0.4, SPLIT))
+        const y1 = a.y + a.h / 2
+        const y2 = b.y + b.h / 2 - size * 0.6
+
+        if (before > 0.01) {
+          const bx = Math.max(a.x + a.w, b.x + b.w) + 10
+          c.save()
+          c.globalAlpha *= before
+          c.strokeStyle = rgb(GOLD_EDGE, 0.78)
+          c.lineWidth = 1.7
+          c.beginPath()
+          c.moveTo(bx - 4, y1)
+          c.lineTo(bx + 5, y1)
+          c.lineTo(bx + 5, y2)
+          c.lineTo(bx - 4, y2)
+          c.stroke()
+          const qText = narrow ? L('누가?', 'Who?') : L('누가 되풀이했을까요?', 'Who said it again?')
+          const qSize = narrow ? 11.5 : 13.5
+          c.font = `700 ${qSize}px ${P.font}`
+          const qw = c.measureText(qText).width + 14
+          const qx = Math.min(bc.x + bc.w - qw - 8, bx + 11)
+          const qy = (y1 + y2) / 2
+          c.fillStyle = '#fff5d6'
+          c.strokeStyle = '#e0b748'
+          c.lineWidth = 1
+          c.beginPath()
+          c.roundRect(qx, qy - 12, qw, 24, 6)
+          c.fill()
+          c.stroke()
+          c.restore()
+          note(c, qx + 7, qy, qText, before, {
+            size: qSize, weight: 700, color: GOLD_EDGE, haloColor: '#fff5d6',
+          })
+        }
+
+        const after = phase(time, FIND + 0.3 + order * 1.6, FIND + 1 + order * 1.6)
+        if (after > 0.01) {
+          const p = { x: a.x + a.w + 5, y: y1 }
+          const q = { x: b.x + (narrow ? 22 : 30), y: b.y - 3 }
+
+          c.save()
+          c.strokeStyle = rgb(CORAL_DEEP)
+          c.fillStyle = rgb(CORAL_DEEP)
+          c.lineWidth = narrow ? 1.8 : 2
+          if (p.x < q.x - 4) {
+            c.beginPath()
+            c.moveTo(p.x, p.y)
+            const xMid = mix(p.x, q.x, Math.min(1, after * 1.4))
+            c.lineTo(xMid, p.y)
+            if (after > 0.7) {
+              c.lineTo(q.x, mix(p.y, q.y - 5.5, (after - 0.7) / 0.3))
+            }
+            c.stroke()
+            if (after >= 0.98) {
+              c.beginPath()
+              c.moveTo(q.x, q.y)
+              c.lineTo(q.x - 4.4, q.y - 6.8)
+              c.lineTo(q.x + 4.4, q.y - 6.8)
+              c.closePath()
+              c.fill()
+            }
+          } else {
+            // 좁은 배치에서 두 말풍선이 가로로 겹칠 때 테두리 여백을 둔 짧은 수직 화살표
+            c.globalAlpha *= after
+            const ovL = Math.max(a.x + 12, b.x + 12)
+            const ovR = Math.min(a.x + a.w - 12, b.x + b.w - 12)
+            const ax = ovR > ovL ? Math.max(ovL, Math.min(ovR, b.x + 26)) : b.x + 24
+            const yTop = a.y + a.h + 3.5
+            const yTip = b.y - 3
+            const yHead = yTip - 5.2
+            c.beginPath()
+            c.moveTo(ax, yTop)
+            c.lineTo(ax, yHead)
+            c.stroke()
+            c.beginPath()
+            c.moveTo(ax, yTip)
+            c.lineTo(ax - 3.6, yHead)
+            c.lineTo(ax + 3.6, yHead)
+            c.closePath()
+            c.fill()
+          }
+          c.restore()
+
+          // 되풀이한 말 배지
+          const label = L('되풀이한 말', 'Echo')
+          const lSize = narrow ? 11 : 13
+          c.save()
+          c.globalAlpha *= after
+          c.font = `700 ${lSize}px ${P.font}`
+          const lw = c.measureText(label).width + (narrow ? 12 : 16)
+          const lh = narrow ? 20 : 24
+          const lx = Math.min(bc.x + bc.w - lw - 8, b.x + b.w + (narrow ? 6 : 12))
+          const ly = y2
+          c.fillStyle = '#fdf0ec'
+          c.strokeStyle = '#e7b1a4'
+          c.lineWidth = 1.05
+          c.beginPath()
+          c.roundRect(lx, ly - lh / 2, lw, lh, 6)
+          c.fill()
+          c.stroke()
+          c.restore()
+          note(c, lx + (narrow ? 6 : 8), ly, label, after, {
+            size: lSize, weight: 700, color: CORAL_EDGE, haloColor: '#fdf0ec',
+          })
+        }
+      })
+
+      // 넓은 배치: 화자 이름 배지(검사자 / 참여자)
+      if (!narrow && named > 0.01) {
+        const badge = (text, rx, ry, col, bg, brd) => {
+          c.save()
+          c.globalAlpha *= named
+          c.font = `700 13px ${P.font}`
+          const tw = c.measureText(text).width + 16
+          c.fillStyle = bg
+          c.strokeStyle = brd
+          c.lineWidth = 1
+          c.beginPath()
+          c.roundRect(rx - tw, ry - 12, tw, 24, 6)
+          c.fill()
+          c.stroke()
+          c.restore()
+          note(c, rx - 8, ry, text, named, { size: 13, weight: 700, align: 'right', color: col, haloColor: bg })
+        }
+        badge(L('검사자', 'Examiner'), left - 12, rows[0] + row[0] / 2, BLUE_EDGE, '#eef4fb', '#bfd2ea')
+        badge(L('참여자', 'Participant'), right - 12, rows[1] + row[1] / 2, CORAL_EDGE, '#fdf0ec', '#ebb9ac')
+      }
+
+      // 하단 결론 문구 배지
+      const sumAlpha = phase(time, FIND + 3.6, FIND + 4.1)
+      if (sumAlpha > 0.01) {
+        const msg = L(
+          `참여자는 대답 ${REPLIES}번 중 ${ECHOES}번 물음을 되풀이했습니다`,
+          `The participant echoed the question in ${ECHOES} of ${REPLIES} replies`
+        )
+        const sSize = narrow ? (view.lang === 'en' ? 11.2 : 12) : 14
+        c.save()
+        c.globalAlpha *= sumAlpha
+        c.font = `700 ${sSize}px ${P.font}`
+        const tw = c.measureText(msg).width + (narrow ? 16 : 24)
+        const sx = narrow ? bc.x + 10 : left
+        const sh = narrow ? 28 : 32
+        c.fillStyle = '#eef5f6'
+        c.strokeStyle = '#c8dbdf'
+        c.lineWidth = 1.1
+        c.beginPath()
+        c.roundRect(sx, P.bottom - sh / 2, Math.min(bc.w - 20, tw), sh, 8)
+        c.fill()
+        c.stroke()
+        c.restore()
+        note(c, (narrow ? bc.x + 18 : left + 12), P.bottom, msg, sumAlpha, {
+          size: sSize, weight: 700, color: INK, haloColor: '#eef5f6',
+        })
+      }
+    }, { r: narrow ? 10 : 12 })
+  }
+
+  function paint(c, time, view) {
     P.font = view.font
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
-    room(pen, time, view.L)
-    wave(pen, time, view.L)
-    transcript(pen, time, view.L)
+    c.globalAlpha = 1
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+    drawRoom(c, time, view.L)
+    drawWaveCard(c, time, view.L)
+    drawTranscriptCard(c, time, view)
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 520] : [722, 516]),
+    size: ({ narrow }) => (narrow ? [350, 590] : [722, 534]),
     setup,
     paint,
     caption(time, { L }) {

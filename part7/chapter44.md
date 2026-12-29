@@ -18,7 +18,7 @@
 
 조사 일정에 맞추어 한 사람의 점수를 나이순으로 이으면 24년에 걸친 변화가 선으로 나타납니다. 2세, 3세, 5세, 9세 점수를 찍고 14세 전화 면담과 18세, 21세 기록을 이어 붙입니다. 26세까지 빠짐없이 참여해야 점이 8개 모입니다. 실제로는 9세에 합류하거나 일부 시점에 빠진 경우가 있어 보호자 면담 횟수는 평균 4.8회였습니다. 2세부터 26세까지의 기록을 비슷한 변화 양상끼리 묶으면 2개 집단의 평균 선이 나타납니다.
 
-<iframe src="../assets/animations/score-to-twenty-six.html?v=2" title="2세부터 26세까지 사회적 적응 점수의 2개 집단 평균이 변하고 개인별 점수가 다르게 움직이는 모습" loading="lazy" style="display:block;width:100%;height:591px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/score-to-twenty-six.html?v=3" title="2세부터 26세까지 사회적 적응 점수의 2개 집단 평균이 변하고 개인별 점수가 다르게 움직이는 모습" loading="lazy" style="display:block;width:100%;height:582px;margin:1.5em 0 1em;border:0">
 
 ![2세부터 26세까지 사회적 적응 점수의 2개 집단 평균이 변하고 개인별 점수가 다르게 움직이는 모습](../assets/animations/score-to-twenty-six.png)
 
@@ -46,7 +46,7 @@
 
 당사자와 가족이 같은 삶의 질 설문에 따로 답했을 때 점수가 얼마나 달라지는지 살핀 미국 조사가 있습니다([Hong et al. 2016b](https://doi.org/10.1007/s10803-015-2678-0)). 25세부터 55세까지 자폐 성인 60명과 그 어머니를 각각 만나 설문을 진행했습니다. 당사자에게는 자기 생활의 만족도를 직접 물었습니다. 반면 어머니에게는 어머니 자신이 보기에 자녀의 생활이 어떤지, 또 자녀라면 어떻게 답할 것 같은지 2가지 관점으로 물었습니다. 가령 자녀가 친구 1명을 명절에나 만난다고 가정해 봅시다. 어머니는 자녀에게 평소에 만날 친구가 더 있기를 바랄 수 있습니다. 그러면서도 자녀는 지금처럼 가끔 만나는 편이 좋다고 답하리라는 점을 잘 압니다.
 
-<iframe src="../assets/animations/two-answers-one-life.html?v=3" title="같은 삶의 질 설문지에 자폐 성인과 어머니가 따로 답하고 4개 영역의 평균 점수를 비교하는 모습" loading="lazy" style="display:block;width:100%;height:599px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/two-answers-one-life.html?v=4" title="같은 삶의 질 설문지에 자폐 성인과 어머니가 따로 답하고 4개 영역의 평균 점수를 비교하는 모습" loading="lazy" style="display:block;width:100%;height:615px;margin:1.5em 0 1em;border:0">
 
 ![같은 삶의 질 설문지에 자폐 성인과 어머니가 따로 답하고 4개 영역의 평균 점수를 비교하는 모습](../assets/animations/two-answers-one-life.png)
 
@@ -94,7 +94,7 @@
 
 직장 근처에 살 집을 구하는 자폐 성인이 후보 2곳을 놓고 계약서를 읽는 상황을 가정해 봅시다. 계약서를 읽다 보면 2곳의 조건이 자꾸 뒤섞입니다. 한 곳은 월세가 싸고 출근하는 데 10분밖에 걸리지 않지만 바로 앞에 큰길이 있습니다. 다른 곳은 월세가 더 비싸고 일터까지 20분이 걸리지만 주변이 조용합니다. 집 이름과 이동 시간, 달력 날짜는 모두 설명을 위해 정한 모의 예입니다.
 
-<iframe src="../assets/animations/supported-decision.html?v=4" title="살 집을 정할 때 대리 계약, 단독 결정, 지원받는 의사결정의 3가지 방식이 다른 결과로 이어지는 과정" loading="lazy" style="display:block;width:100%;height:611px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/supported-decision.html?v=5" title="살 집을 정할 때 대리 계약, 단독 결정, 지원받는 의사결정의 3가지 방식이 다른 결과로 이어지는 과정" loading="lazy" style="display:block;width:100%;height:637px;margin:1.5em 0 1em;border:0">
 
 ![살 집을 정할 때 대리 계약, 단독 결정, 지원받는 의사결정의 3가지 방식이 다른 결과로 이어지는 과정](../assets/animations/supported-decision.png)
 

@@ -10,7 +10,7 @@
 <script src="player.js"></script>
 <script>
 /*
- * 47장 '가족이 원하는 것은 무엇인가?' 문단의 '필요할 때 들어가고 나올 수 있는 유연한 서비스 모델'.
+ * 47장 '4번째 만남 이후' 문단의 '필요할 때 들어가고 나올 수 있는 유연한 서비스 모델'.
  *
  * 위아래 두 줄은 같은 사람의 같은 18개월이다. 곡선은 필요한 도움의 정도이고, 칠한 부분은 지원과 이어져 있던 때다.
  * 위는 네 번으로 끝나는 서비스여서 다시 신청하고 기다린다. 아래는 문이 늘 열려 있어 필요에 따라 만나는 횟수가
@@ -18,13 +18,29 @@
  */
 (() => {
   const { clamp, mix, phase } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const TEAL = [45, 106, 106]
-  const SELF = [214, 106, 84]
-  const STAFF = [92, 126, 178]
-  const HOME = [196, 160, 116]
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const TAU = 2 * Math.PI
+
+  // 본문 색상 약속: 청록색 만남 점, 노란색 대기 기간, 부드러운 청록 지원 구간, 붉은색 본인, 파란색 담당자
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [148, 98, 14]
+  const TEAL = [46, 138, 120]
+  const TEAL_LIGHT = [104, 186, 164]
+  const TEAL_EDGE = [28, 88, 76]
+  const SELF = [222, 114, 92]
+  const SELF_EDGE = [142, 56, 40]
+  const STAFF = [108, 146, 202]
+  const STAFF_EDGE = [48, 76, 122]
+  const HOME = [212, 178, 136]
+  const ROOF = [166, 122, 86]
+  const HOME_EDGE = [106, 76, 48]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+  const bound = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 
   const MONTHS = 18
   const START = 0.6
@@ -43,130 +59,504 @@
 
   let P
   function setup(view) {
-    const { narrow } = view
+    const { narrow, font } = view
     P = narrow
-      ? { W: 350, H: 494, lane: 246, y: 8, scene: [10, 24, 330, 92], chart: [10, 122, 330, 104], s: 0.78 }
-      : { W: 722, H: 386, lane: 188, y: 10, scene: [14, 26, 232, 150], chart: [256, 26, 452, 150], s: 1.12 }
+      ? {
+          W: 350,
+          H: 544,
+          legendCard: [6, 6, 338, 28],
+          cards: [
+            [6, 42, 338, 244],
+            [6, 294, 338, 244],
+          ],
+          scene: [8, 30, 322, 92],
+          chart: [8, 130, 322, 106],
+          s: 0.8,
+        }
+      : {
+          W: 722,
+          H: 404,
+          legendCard: null,
+          cards: [
+            [10, 10, 702, 186],
+            [10, 208, 702, 186],
+          ],
+          scene: [12, 34, 228, 142],
+          chart: [250, 34, 440, 142],
+          s: 1.06,
+        }
     P.narrow = narrow
-    P.font = view.font
+    P.font = font
   }
 
-  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
+  /* ---- 공통 입체 작도 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.26, rgb(tint(hue, WHITE, 0.34), 0.86))
+    g.addColorStop(0.58, rgb(hue, 0.32))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
-  function shape(pen, fill, stroke, width, path) {
-    pen.beginPath()
-    path()
-    if (fill) (pen.fillStyle = fill), pen.fill()
-    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+
+  function note(c, x, y, str, alpha = 1, { size = 12, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    if (haloColor) {
+      c.lineJoin = 'round'
+      c.lineWidth = 4
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
   }
-  function person(pen, x, y, h, color, alpha = 1) {
-    shape(pen, rgba(color, alpha), null, 0, () => pen.arc(x, y - 0.83 * h, 0.17 * h, 0, 7))
-    shape(pen, rgba(color, alpha), null, 0, () => pen.roundRect(x - 0.26 * h, y - 0.62 * h, 0.52 * h, 0.62 * h, [0.2 * h, 0.2 * h, 0.05 * h, 0.05 * h]))
+
+  function card(c, x, y, w, h, fn, { r = P.narrow ? 10 : 12 } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.25) {
+    const g = c.createRadialGradient(gx - 0.3 * r, gy - 0.4 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+    g.addColorStop(0.56, rgb(tint(hue, WHITE, 0.12)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function person(c, x, y, h, hue, edge, alpha = 1) {
+    if (alpha <= 0.004) return
+    const lw = bound(h * 0.025, 0.95, 1.25)
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    // 접촉 그림자
+    const sh = c.createRadialGradient(x, y + 0.8, h * 0.04, x, y + 0.8, h * 0.34)
+    sh.addColorStop(0, 'rgba(34, 50, 54, 0.18)')
+    sh.addColorStop(1, 'rgba(34, 50, 54, 0)')
+    c.fillStyle = sh
+    c.beginPath()
+    c.ellipse(x, y + 0.8, h * 0.32, h * 0.07, 0, 0, TAU)
+    c.fill()
+
+    const w = 0.255 * h
+    const topY = y - 0.61 * h
+    const shY = y - 0.43 * h
+    const rBot = 0.055 * h
+    const body = new Path2D()
+    body.moveTo(x - w + rBot, y)
+    body.quadraticCurveTo(x - w, y, x - w, y - rBot)
+    body.lineTo(x - w, shY)
+    body.bezierCurveTo(x - w, topY + 0.02 * h, x - 0.14 * h, topY, x, topY)
+    body.bezierCurveTo(x + 0.14 * h, topY, x + w, topY + 0.02 * h, x + w, shY)
+    body.lineTo(x + w, y - rBot)
+    body.quadraticCurveTo(x + w, y, x + w - rBot, y)
+    body.closePath()
+    fillLobe(c, body, hue, edge, x, y - 0.31 * h, 0.42 * h, lw)
+
+    const hr = 0.165 * h
+    const hy = y - 0.82 * h
+    const head = new Path2D()
+    head.arc(x, hy, hr, 0, TAU)
+    fillLobe(c, head, hue, edge, x, hy, hr * 1.35, lw)
+    c.restore()
+  }
+
+  function bead(c, x, y, r, hue, edge, alpha = 1) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    const g = c.createRadialGradient(x - r * 0.34, y - r * 0.36, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.62)))
+    g.addColorStop(0.58, rgb(hue))
+    g.addColorStop(1, rgb(shade(hue, 0.78)))
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = 1.05
+    c.stroke()
+    c.restore()
+  }
+
+  function textWidth(c, str, size, weight = 600) {
+    c.font = `${weight} ${size}px ${P.font}`
+    return c.measureText(str).width
   }
 
   /** 집과 서비스 기관 사이를 오가는 정도. 0은 집, 1은 기관 안 */
   function away(lane, m) {
     let out = 0
     for (const v of LANES[lane].visits) out = Math.max(out, phase(m, v - 0.46, v - 0.16) * (1 - phase(m, v + 0.16, v + 0.46)))
-    // 다시 신청하러 갔다가 문 앞에서 돌아온다.
+    // 다시 신청하러 갔다가 문 앞에서 돌아온다
     if (lane === 0) out = Math.max(out, 0.74 * phase(m, APPLY - 0.1, APPLY + 0.4) * (1 - phase(m, APPLY + 0.9, APPLY + 1.4)))
     return out
   }
 
-  function scene(pen, lane, m, { L }) {
+  function drawScene(c, lane, m, { L }) {
     const [x, y, w, h] = P.scene
     const s = P.s
-    pen.save()
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, 6)
-    pen.clip()
-    pen.fillStyle = '#fbfaf6'
-    pen.fillRect(x, y, w, h)
-    const ground = y + h - (P.narrow ? 14 : 26)
-    pen.fillStyle = 'rgb(222,228,220)'
-    pen.fillRect(x, ground - 4, w, h)
-    const hx = x + 40 * s
-    const cx = x + w - 48 * s
-    // 집
-    shape(pen, rgba(HOME), null, 0, () => pen.rect(hx - 24 * s, ground - 46 * s, 48 * s, 46 * s))
-    shape(pen, 'rgb(150,116,84)', null, 0, () => { pen.moveTo(hx - 31 * s, ground - 45 * s); pen.lineTo(hx, ground - 74 * s); pen.lineTo(hx + 31 * s, ground - 45 * s) })
-    pen.fillStyle = 'rgb(246,236,216)'
-    pen.fillRect(hx - 13 * s, ground - 40 * s, 26 * s, 40 * s)
-    // 기관
-    const open = lane === 1 ? phase(m, FIRST - 0.3, FIRST) : Math.max(phase(m, FIRST - 0.3, FIRST) * (1 - phase(m, CLOSE, CLOSE + 0.3)), phase(m, REOPEN - 0.1, REOPEN + 0.1))
-    shape(pen, rgba(TEAL), null, 0, () => pen.roundRect(cx - 38 * s, ground - 86 * s, 76 * s, 86 * s, [4, 4, 0, 0]))
-    pen.fillStyle = 'rgba(255,255,255,.8)'
-    for (let i = 0; i < 4; i++) pen.fillRect(cx - 31 * s + 17 * s * i, ground - 78 * s, 11 * s, 11 * s)
-    pen.fillStyle = mix(0, 1, open) > 0.5 ? 'rgb(255,240,200)' : 'rgb(246,236,216)'
-    pen.fillRect(cx - 27 * s, ground - 52 * s, 54 * s, 52 * s)
-    if (open > 0.02) person(pen, cx + 13 * s, ground, 44 * s, STAFF, open)
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, 8)
+    c.clip()
+
+    // 하늘과 잔디 바닥 그라데이션
+    const sky = c.createLinearGradient(0, y, 0, y + h)
+    sky.addColorStop(0, '#f8fbfa')
+    sky.addColorStop(0.75, '#f0f5f3')
+    sky.addColorStop(1, '#e8f0ed')
+    c.fillStyle = sky
+    c.fillRect(x, y, w, h)
+
+    const ground = y + h - (P.narrow ? 14 : 22)
+    const lawn = c.createLinearGradient(0, ground - 5, 0, y + h)
+    lawn.addColorStop(0, '#dce6dc')
+    lawn.addColorStop(1, '#ccd9ce')
+    c.fillStyle = lawn
+    c.fillRect(x, ground - 5, w, h)
+
+    // 집과 기관을 잇는 산책길
+    const hx = x + (P.narrow ? 42 : 44 * s)
+    const cx = x + w - (P.narrow ? 53 : 55 * s)
+    const pH = 38 * s
+    c.fillStyle = '#ece7dc'
+    c.strokeStyle = '#cfc7b7'
+    c.lineWidth = 0.9
+    c.beginPath()
+    c.roundRect(hx - 14 * s, ground - 3, cx - hx + 28 * s, 9, 4)
+    c.fill()
+    c.stroke()
+
+    // ---- 집 ----
+    c.fillStyle = 'rgba(72, 54, 34, 0.12)'
+    c.beginPath()
+    c.ellipse(hx, ground + 1.5, 29 * s, 4 * s, 0, 0, TAU)
+    c.fill()
+
+    // 집 본체 벽(출입구 안 인물 머리 위로 여유 공간 확보)
+    const hw = 48 * s, hh = 51 * s
+    const wallG = c.createLinearGradient(hx - hw / 2, 0, hx + hw / 2, 0)
+    wallG.addColorStop(0, rgb(tint(HOME, WHITE, 0.25)))
+    wallG.addColorStop(0.65, rgb(HOME))
+    wallG.addColorStop(1, rgb(shade(HOME, 0.88)))
+    c.fillStyle = wallG
+    c.strokeStyle = rgb(HOME_EDGE)
+    c.lineWidth = 1.2
+    c.beginPath()
+    c.roundRect(hx - hw / 2, ground - hh, hw, hh, [2, 2, 0, 0])
+    c.fill()
+    c.stroke()
+
+    // 집 출입구(따뜻한 실내, 높이 45*s로 인물 38*s를 여유 있게 감싼다)
+    const hdw = 27 * s, hdh = 45 * s
+    const doorG = c.createLinearGradient(0, ground - hdh, 0, ground)
+    doorG.addColorStop(0, '#fff7e5')
+    doorG.addColorStop(1, '#f3e3c6')
+    c.fillStyle = doorG
+    c.strokeStyle = rgb(HOME_EDGE, 0.72)
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(hx - hdw / 2, ground - hdh, hdw, hdh, [3, 3, 0, 0])
+    c.fill()
+    c.stroke()
+
+    // 집 지붕
+    const roofG = c.createLinearGradient(0, ground - 77 * s, 0, ground - 49 * s)
+    roofG.addColorStop(0, rgb(tint(ROOF, WHITE, 0.22)))
+    roofG.addColorStop(1, rgb(shade(ROOF, 0.88)))
+    c.fillStyle = roofG
+    c.strokeStyle = rgb(HOME_EDGE)
+    c.lineWidth = 1.25
+    c.lineJoin = 'round'
+    c.beginPath()
+    c.moveTo(hx - 31 * s, ground - 49 * s)
+    c.lineTo(hx, ground - 76 * s)
+    c.lineTo(hx + 31 * s, ground - 49 * s)
+    c.closePath()
+    c.fill()
+    c.stroke()
+
+    // ---- 서비스 기관 ----
+    const open =
+      lane === 1
+        ? phase(m, FIRST - 0.3, FIRST)
+        : Math.max(phase(m, FIRST - 0.3, FIRST) * (1 - phase(m, CLOSE, CLOSE + 0.3)), phase(m, REOPEN - 0.1, REOPEN + 0.1))
+
+    // 좁은 배치에서도 영문 상태 배지(Waiting, Ended)가 셔터 폭 안에 여유 있게 들어가도록 폭을 확보한다
+    const bw = P.narrow ? 86 : 84 * s
+    const bh = 84 * s
+    const doorW = P.narrow ? 66 : 64 * s
+    const doorH = 52 * s
+
+    c.fillStyle = 'rgba(34, 58, 56, 0.13)'
+    c.beginPath()
+    c.ellipse(cx, ground + 1.5, bw * 0.54, 4.2 * s, 0, 0, TAU)
+    c.fill()
+
+    // 건물 본체
+    const bldgG = c.createLinearGradient(cx - bw / 2, ground - bh, cx + bw / 2, ground)
+    bldgG.addColorStop(0, rgb(tint(TEAL, WHITE, 0.14)))
+    bldgG.addColorStop(0.55, rgb(TEAL))
+    bldgG.addColorStop(1, rgb(shade(TEAL, 0.82)))
+    c.fillStyle = bldgG
+    c.strokeStyle = rgb(TEAL_EDGE)
+    c.lineWidth = 1.25
+    c.beginPath()
+    c.roundRect(cx - bw / 2, ground - bh, bw, bh, [5, 5, 0, 0])
+    c.fill()
+    c.stroke()
+
+    // 건물 상단 처마선
+    c.fillStyle = rgb(tint(TEAL, WHITE, 0.32))
+    c.fillRect(cx - bw / 2 + 2, ground - bh + 2, bw - 4, 3 * s)
+
+    // 2층 유리창 4개
+    const winW = 11 * s
+    const winPad = 7 * s
+    const winGap = (bw - 2 * winPad - 4 * winW) / 3
+    for (let i = 0; i < 4; i++) {
+      const wx = cx - bw / 2 + winPad + i * (winW + winGap)
+      const wy = ground - 75 * s
+      const wg = c.createLinearGradient(wx, wy, wx + winW, wy + winW)
+      wg.addColorStop(0, '#f3faf9')
+      wg.addColorStop(1, '#cde3e0')
+      c.fillStyle = wg
+      c.strokeStyle = rgb(TEAL_EDGE, 0.78)
+      c.lineWidth = 0.9
+      c.beginPath()
+      c.roundRect(wx, wy, winW, winW, 2)
+      c.fill()
+      c.stroke()
+    }
+
+    // 기관 출입구 실내
+    const inG = c.createLinearGradient(0, ground - doorH, 0, ground)
+    if (open > 0.5) {
+      inG.addColorStop(0, '#fff5d4')
+      inG.addColorStop(1, '#fbe6b2')
+    } else {
+      inG.addColorStop(0, '#f4ecd8')
+      inG.addColorStop(1, '#e8dcc0')
+    }
+    c.fillStyle = inG
+    c.fillRect(cx - doorW / 2, ground - doorH, doorW, doorH)
+
+    // 열린 동안 실내 따뜻한 광채
     const at = away(lane, m)
-    const sx = mix(hx, cx - 12 * s, at)
+    if (open > 0.4 && at > 0.75) {
+      halo(c, cx, ground - doorH * 0.5, 32 * s, MARK, 0.42 * open * phase(at, 0.75, 0.98))
+    }
+
+    if (open > 0.02) person(c, cx + doorW * 0.23, ground, pH, STAFF, STAFF_EDGE, open)
+
+    const sx = mix(hx, cx - doorW * 0.22, at)
     const behind = lane === 0 && open < 0.5
-    const me = () => person(pen, sx, ground + (at > 0.02 && at < 0.98 ? 2 : 0), 44 * s, SELF)
-    if (!behind) me()
-    // 닫힌 문
+    const drawMe = () => person(c, sx, ground + (at > 0.02 && at < 0.98 ? 1.5 : 0), pH, SELF, SELF_EDGE)
+    if (!behind) drawMe()
+
+    // 닫히는 금속 셔터 문
     if (open < 0.98) {
-      const dw = 54 * s * (1 - open)
-      shape(pen, 'rgb(150,164,166)', null, 0, () => pen.rect(cx - 27 * s, ground - 52 * s, dw, 52 * s))
+      const dw = doorW * (1 - open)
+      const sg = c.createLinearGradient(cx - doorW / 2, 0, cx - doorW / 2 + dw, 0)
+      sg.addColorStop(0, '#b5c2c5')
+      sg.addColorStop(0.5, '#9eacb0')
+      sg.addColorStop(1, '#8c9b9f')
+      c.fillStyle = sg
+      c.fillRect(cx - doorW / 2, ground - doorH, dw, doorH)
+      c.strokeStyle = '#68787c'
+      c.lineWidth = 1
+      c.strokeRect(cx - doorW / 2, ground - doorH, dw, doorH)
+
+      // 셔터 가로 주름
+      c.strokeStyle = 'rgba(255, 255, 255, 0.25)'
+      c.lineWidth = 0.8
+      for (let ry = ground - doorH + 10 * s; ry < ground - 4; ry += 10 * s) {
+        c.beginPath()
+        c.moveTo(cx - doorW / 2 + 1, ry)
+        c.lineTo(cx - doorW / 2 + dw - 1, ry)
+        c.stroke()
+      }
+
       if (open < 0.4) {
         const word = m < FIRST ? '' : m < APPLY + 0.5 ? L('종결', 'Ended') : L('대기', 'Waiting')
         if (word) {
-          const tw = P.narrow ? L(34, 50) : L(36, 52)
-          shape(pen, '#fff', null, 0, () => pen.roundRect(cx - tw / 2, ground - 38 * s, tw, 18, 3))
-          text(pen, cx, ground - 38 * s + 13, word, 1, { size: 11.5, weight: 600, align: 'center' })
+          const fSize = 11
+          const tw = Math.min(doorW - 8, Math.max(36, textWidth(c, word, fSize, 600) + 12))
+          const px = cx - tw / 2
+          const py = ground - doorH * 0.68
+          c.save()
+          c.shadowColor = 'rgba(34, 50, 54, 0.16)'
+          c.shadowBlur = 4
+          c.shadowOffsetY = 1
+          c.fillStyle = '#ffffff'
+          c.strokeStyle = m < APPLY + 0.5 ? '#7c8f93' : rgb(GOLD_EDGE, 0.8)
+          c.lineWidth = 1.1
+          c.beginPath()
+          c.roundRect(px, py, tw, 18, 4.5)
+          c.fill()
+          c.stroke()
+          c.restore()
+          note(c, cx, py + 9, word, 1, { size: fSize, weight: 600, align: 'center', color: INK, haloColor: null })
         }
       }
     }
+
+    // 문틀 마감
+    c.strokeStyle = rgb(TEAL_EDGE)
+    c.lineWidth = 1.2
+    c.strokeRect(cx - doorW / 2, ground - doorH, doorW, doorH)
+
     if (behind) {
-      me()
-      // 손에 든 신청서
+      drawMe()
+      // 손에 든 재신청 서류
       const hold = phase(m, APPLY - 0.2, APPLY) * (1 - phase(m, APPLY + 0.75, APPLY + 0.9))
-      if (hold > 0) {
-        pen.save()
-        pen.globalAlpha = hold
-        shape(pen, '#fff', rgba(INK, 0.7), 1, () => pen.rect(sx + 9 * s, ground - 28 * s, 12 * s, 15 * s))
-        for (let i = 0; i < 3; i++) { pen.fillStyle = rgba(INK, 0.5); pen.fillRect(sx + 11.5 * s, ground - 24.5 * s + 4 * s * i, 7 * s, 1.2) }
-        pen.restore()
+      if (hold > 0.01) {
+        c.save()
+        c.globalAlpha *= hold
+        const fx = sx + 9 * s, fy = ground - 29 * s, fw = 12 * s, fh = 15 * s
+        c.shadowColor = 'rgba(34, 50, 54, 0.18)'
+        c.shadowBlur = 3
+        c.fillStyle = '#ffffff'
+        c.strokeStyle = rgb(INK, 0.72)
+        c.lineWidth = 1
+        c.beginPath()
+        c.roundRect(fx, fy, fw, fh, 1.8)
+        c.fill()
+        c.stroke()
+        c.shadowColor = 'transparent'
+        c.fillStyle = rgb(MUTED, 0.7)
+        for (let i = 0; i < 3; i++) c.fillRect(fx + 2.4 * s, fy + (3.5 + 3.8 * i) * s, 7.2 * s, 1.2)
+        c.restore()
       }
     }
-    pen.restore()
+
+    c.restore()
+
+    c.strokeStyle = '#cfdadd'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, 8)
+    c.stroke()
   }
 
-  function chart(pen, lane, m, view) {
-    const { L } = view
+  function drawChart(c, lane, m, { L }) {
     const [x, y, w, h] = P.chart
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,.16)'
-    pen.shadowBlur = 8
-    pen.shadowOffsetY = 2
-    shape(pen, '#fff', null, 0, () => pen.roundRect(x, y, w, h, 3))
-    pen.restore()
-    const left = x + 12
-    const right = x + w - 12
-    const base = y + h - (P.narrow ? 30 : 36)
-    const tall = h - (P.narrow ? 52 : 64)
+    // 깔끔한 차트 내부 패널
+    c.save()
+    c.fillStyle = '#ffffff'
+    c.strokeStyle = '#d7e2e4'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, 8)
+    c.fill()
+    c.stroke()
+    c.restore()
+
+    const left = x + 14
+    const right = x + w - 14
+    const base = y + h - (P.narrow ? 30 : 35)
+    const tall = h - (P.narrow ? 52 : 62)
     const X = (a) => mix(left, right, a / MONTHS)
     const Y = (a) => base - tall * need(a) * 1.08
-    text(pen, x + 10, y + 16, L('필요한 도움의 정도', 'How much help is needed'), 0.9, { size: 11.5 })
-    text(pen, x + w - 10, y + 16, L('모의 자료', 'Simulated data'), 0.7, { size: 11, align: 'right' })
-    // 지원과 이어진 때
+
+    // 상단 라벨
+    note(c, x + 12, y + 14, L('필요한 도움의 정도', 'How much help is needed'), 0.96, { size: 11.5, weight: 700, color: INK, haloColor: null })
+    note(c, x + w - 12, y + 14, L('모의 자료', 'Simulated data'), 0.85, { size: 11, weight: 500, align: 'right', color: MUTED, haloColor: null })
+
+    // 은은한 수평 격자선
+    c.save()
+    c.strokeStyle = '#e5edf0'
+    c.lineWidth = 1
+    c.setLineDash([3, 3])
+    for (const frac of [0.35, 0.72]) {
+      const gy = base - tall * frac
+      c.beginPath()
+      c.moveTo(left, gy)
+      c.lineTo(right, gy)
+      c.stroke()
+    }
+    // 6, 12, 18개월 수직 보조선
+    for (const a of [6, 12]) {
+      c.beginPath()
+      c.moveTo(X(a), base - tall)
+      c.lineTo(X(a), base)
+      c.stroke()
+    }
+    c.restore()
+
+    // 지원과 이어진 때 (부드러운 민트 청록 수직 그라데이션)
     const step = 0.05
     let run = null
     const flush = (to) => {
-      if (run === null) return
+      if (run === null || to - run < 0.02) { run = null; return }
       const from = run
-      shape(pen, rgba([120, 178, 170]), null, 0, () => {
-        pen.moveTo(X(from), base)
-        for (let a = from; a < to; a += step) pen.lineTo(X(a), Y(a))
-        pen.lineTo(X(to), Y(to))
-        pen.lineTo(X(to), base)
-      })
+      const area = new Path2D()
+      area.moveTo(X(from), base)
+      for (let a = from; a < to; a += step) area.lineTo(X(a), Y(a))
+      area.lineTo(X(to), Y(to))
+      area.lineTo(X(to), base)
+      area.closePath()
+
+      const ag = c.createLinearGradient(0, base - tall, 0, base)
+      ag.addColorStop(0, rgb(TEAL_LIGHT, 0.62))
+      ag.addColorStop(0.65, rgb(TEAL_LIGHT, 0.36))
+      ag.addColorStop(1, rgb(TEAL_LIGHT, 0.14))
+      c.fillStyle = ag
+      c.fill(area)
+
+      // 활성 구간 경계 수직선
+      c.strokeStyle = rgb(TEAL, 0.42)
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(X(from), base)
+      c.lineTo(X(from), Y(from))
+      c.stroke()
       run = null
     }
     for (let a = 0; a <= m; a += step) {
@@ -175,70 +565,206 @@
       if (!on && run !== null) flush(a)
     }
     flush(m)
-    // 기다리는 동안
+
+    // 기다리는 동안(위쪽 노란색 수직 그라데이션 + 은은한 사선 무늬)
     if (lane === 0 && m > APPLY + 0.5) {
       const to = Math.min(m, REOPEN)
       const live = 1 - phase(m, REOPEN, REOPEN + 0.4)
-      shape(pen, rgba(MARK, mix(0.28, 0.55, live)), null, 0, () => {
-        pen.moveTo(X(APPLY + 0.5), base)
-        for (let a = APPLY + 0.5; a < to; a += step) pen.lineTo(X(a), Y(a))
-        pen.lineTo(X(to), Y(to))
-        pen.lineTo(X(to), base)
+      const waitPath = new Path2D()
+      waitPath.moveTo(X(APPLY + 0.5), base)
+      for (let a = APPLY + 0.5; a < to; a += step) waitPath.lineTo(X(a), Y(a))
+      waitPath.lineTo(X(to), Y(to))
+      waitPath.lineTo(X(to), base)
+      waitPath.closePath()
+
+      const wg = c.createLinearGradient(0, base - tall, 0, base)
+      wg.addColorStop(0, rgb(MARK, mix(0.42, 0.64, live)))
+      wg.addColorStop(1, rgb(MARK, mix(0.16, 0.3, live)))
+      c.fillStyle = wg
+      c.fill(waitPath)
+
+      // 은은한 대각선 빗금
+      c.save()
+      c.clip(waitPath)
+      c.strokeStyle = rgb(GOLD_EDGE, 0.12)
+      c.lineWidth = 1.2
+      for (let sx = X(APPLY + 0.5) - tall; sx < X(to) + tall; sx += 9) {
+        c.beginPath()
+        c.moveTo(sx, base)
+        c.lineTo(sx + tall, base - tall)
+        c.stroke()
+      }
+      c.restore()
+
+      const wText = L('기다림', 'Waiting')
+      const wSize = P.narrow ? 11.2 : 12
+      const wMidX = X((APPLY + 0.5 + REOPEN) / 2)
+      const pxPerMo = (right - left) / MONTHS
+      const wHalf = textWidth(c, wText, wSize, 600) / 2 + 6
+      const wClearMo = (APPLY + 0.5 + REOPEN) / 2 + wHalf / pxPerMo
+      const wLabel = phase(m, Math.max(13.2, wClearMo), Math.max(13.6, wClearMo + 0.35))
+      note(c, wMidX, base - (P.narrow ? 12 : 15), wText, wLabel, {
+        size: wSize,
+        weight: 600,
+        align: 'center',
+        color: [112, 74, 12],
+        haloColor: 'rgba(255, 250, 232, 0.88)',
       })
-      text(pen, X((APPLY + 0.5 + REOPEN) / 2), base - 8, L('기다림', 'Waiting'), phase(m, 12.6, 13.2), { size: 12, weight: 600, align: 'center' })
     }
-    // 축과 곡선
-    pen.fillStyle = rgba(INK, 0.5)
-    pen.fillRect(left, base, right - left, 1.2)
-    shape(pen, null, rgba(INK, 0.9), 2, () => {
-      pen.moveTo(X(0), Y(0))
-      for (let a = 0; a <= m; a += step) pen.lineTo(X(a), Y(a))
-    })
+
+    // 축선
+    c.strokeStyle = rgb(INK, 0.45)
+    c.lineWidth = 1.3
+    c.beginPath()
+    c.moveTo(left, base)
+    c.lineTo(right, base)
+    c.stroke()
+
+    // 필요한 도움 곡선
+    c.save()
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.strokeStyle = rgb(INK, 0.92)
+    c.lineWidth = 2.4
+    c.beginPath()
+    c.moveTo(X(0), Y(0))
+    for (let a = 0; a <= m; a += step) c.lineTo(X(a), Y(a))
+    c.lineTo(X(m), Y(m))
+    c.stroke()
+    c.restore()
+
+    // 현재 시점 마커
     if (m < MONTHS) {
-      shape(pen, rgba(SELF), '#fff', 1.4, () => pen.arc(X(m), Y(m), 5, 0, 7))
+      const mx = X(m), my = Y(m)
+      c.save()
+      c.strokeStyle = rgb(SELF, 0.42)
+      c.lineWidth = 1.1
+      c.setLineDash([2.5, 2.5])
+      c.beginPath()
+      c.moveTo(mx, my)
+      c.lineTo(mx, base)
+      c.stroke()
+      c.restore()
+      halo(c, mx, my, 13, SELF, 0.5)
+      c.fillStyle = '#ffffff'
+      c.beginPath()
+      c.arc(mx, my, 6.2, 0, TAU)
+      c.fill()
+      bead(c, mx, my, 4.6, SELF, SELF_EDGE)
     }
-    // 만난 때
-    const dot = base + (P.narrow ? 9 : 11)
+
+    // 만남 점 트랙과 입체 청록 구슬
+    const dotY = base + (P.narrow ? 10 : 12)
+    c.strokeStyle = '#e6eeef'
+    c.lineWidth = 1.4
+    c.beginPath()
+    c.moveTo(left, dotY)
+    c.lineTo(right, dotY)
+    c.stroke()
+
+    const rDot = P.narrow ? 3.8 : 4.4
     for (const v of LANES[lane].visits) {
-      const t = phase(m, v - 0.05, v + 0.15)
-      if (t > 0) shape(pen, rgba(TEAL, t), null, 0, () => pen.arc(X(v), dot, (P.narrow ? 3.4 : 4) * t, 0, 7))
+      const t = phase(m, v - 0.05, v + 0.16)
+      if (t > 0.01) {
+        if (t < 0.95) halo(c, X(v), dotY, 12, TEAL, 0.55 * Math.sin(t * Math.PI))
+        bead(c, X(v), dotY, rDot * mix(0.6, 1, t), TEAL, TEAL_EDGE, t)
+      }
     }
-    for (const a of [6, 12, 18]) text(pen, X(a), y + h - (P.narrow ? 6 : 8), L(`${a}개월`, `${a} mo`), 0.8, { size: 11, align: a === 18 ? 'right' : 'center' })
+
+    // 개월 눈금 라벨
+    for (const a of [6, 12, 18]) {
+      note(c, X(a), y + h - (P.narrow ? 7 : 8.5), L(`${a}개월`, `${a} mo`), 0.92, {
+        size: 11,
+        weight: 600,
+        align: a === 18 ? 'right' : 'center',
+        color: MUTED,
+        haloColor: null,
+      })
+    }
   }
 
-  function paint(pen, time, view) {
+  function drawLegendItems(c, rightX, centerY, { L }) {
+    const fSize = 11.5
+    const word1 = L('만난 때', 'Meeting')
+    note(c, rightX, centerY, word1, 0.96, { size: fSize, weight: 600, align: 'right', color: INK, haloColor: null })
+    const dotX = rightX - textWidth(c, word1, fSize, 600) - 9
+    bead(c, dotX, centerY, 4.4, TEAL, TEAL_EDGE)
+
+    const gap = P.narrow ? 14 : 20
+    const word2 = L('지원과 이어진 때', P.narrow ? 'Connected to support' : 'Connected to support')
+    const w2Right = dotX - gap
+    note(c, w2Right, centerY, word2, 0.96, { size: fSize, weight: 600, align: 'right', color: INK, haloColor: null })
+    const swX = w2Right - textWidth(c, word2, fSize, 600) - 18
+    const sg = c.createLinearGradient(0, centerY - 5, 0, centerY + 5)
+    sg.addColorStop(0, rgb(TEAL_LIGHT, 0.72))
+    sg.addColorStop(1, rgb(TEAL_LIGHT, 0.3))
+    c.fillStyle = sg
+    c.strokeStyle = rgb(TEAL, 0.65)
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(swX, centerY - 5, 13, 10, 3)
+    c.fill()
+    c.stroke()
+  }
+
+  function paint(c, time, view) {
     const { L } = view
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+
     const m = MONTHS * clamp((time - START) / (STOP - START))
     const names = [L('횟수가 정해진 서비스', 'A fixed number of sessions'), L('필요할 때 드나드는 서비스', 'In and out as needed')]
+
+    // 좁은 배치 전용 상단 범례 바(제목과 겹침 방지)
+    if (P.narrow && P.legendCard) {
+      const [lx, ly, lw, lh] = P.legendCard
+      card(c, lx, ly, lw, lh, () => {
+        const fSize = 11.5
+        const w1 = textWidth(c, L('만난 때', 'Meeting'), fSize, 600)
+        const w2 = textWidth(c, L('지원과 이어진 때', 'Connected to support'), fSize, 600)
+        const total = 18 + w2 + 16 + 13 + w1
+        drawLegendItems(c, lx + (lw + total) / 2, ly + lh / 2, view)
+      }, { r: 9 })
+    }
+
     for (const lane of [0, 1]) {
-      pen.save()
-      pen.translate(0, P.y + lane * P.lane)
-      text(pen, P.scene[0] + 1, 15, names[lane], 1, { size: 13.5, weight: 600, color: TEAL })
-      // 범례는 도표 위 오른쪽
-      if (lane === 0) {
-        const right = P.chart[0] + P.chart[2] - 2
-        const word = L('만난 때', 'Meeting')
-        text(pen, right, 15, word, 0.95, { size: 11.5, align: 'right' })
-        const a = right - pen.measureText(word).width - 9
-        shape(pen, rgba(TEAL), null, 0, () => pen.arc(a, 11, 4, 0, 7))
-        const gap = P.narrow ? 12 : 18
-        const word2 = L('지원과 이어진 때', P.narrow ? 'Supported' : 'Connected to support')
-        text(pen, a - gap, 15, word2, 0.95, { size: 11.5, align: 'right' })
-        const b = a - gap - pen.measureText(word2).width - 17
-        shape(pen, rgba([120, 178, 170]), null, 0, () => pen.rect(b, 6, 12, 10))
-      }
-      scene(pen, lane, m, view)
-      chart(pen, lane, m, view)
-      pen.restore()
+      const [cx, cy, cw, ch] = P.cards[lane]
+      card(c, cx, cy, cw, ch, () => {
+        c.save()
+        c.translate(cx, cy)
+
+        // 카드 상단 헤더 바
+        const hBar = P.narrow ? 25 : 28
+        const hg = c.createLinearGradient(0, 0, 0, hBar)
+        hg.addColorStop(0, '#f4f8f8')
+        hg.addColorStop(1, '#eaf1f1')
+        c.fillStyle = hg
+        c.fillRect(0, 0, cw, hBar)
+        c.strokeStyle = '#d7e2e4'
+        c.lineWidth = 1
+        c.beginPath()
+        c.moveTo(0, hBar)
+        c.lineTo(cw, hBar)
+        c.stroke()
+
+        note(c, 12, hBar / 2 + 0.5, names[lane], 1, { size: P.narrow ? 12.5 : 13.5, weight: 700, color: TEAL_EDGE, haloColor: null })
+        if (!P.narrow && lane === 0) {
+          drawLegendItems(c, cw - 14, hBar / 2 + 0.5, view)
+        }
+
+        drawScene(c, lane, m, view)
+        drawChart(c, lane, m, view)
+        c.restore()
+      })
     }
   }
 
   const at = (m) => START + (m / MONTHS) * (STOP - START)
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 494] : [722, 386]),
+    size: ({ narrow }) => (narrow ? [350, 544] : [722, 404]),
     setup,
     paint,
     caption(time, { L }) {
