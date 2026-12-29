@@ -46,7 +46,7 @@
 
 그래서 이 방법을 쓰려면 되도록 많은 사람에게 되도록 여러 가지를 물어야 합니다. 미국의 SPARK에는 자폐 진단을 받은 사람과 그 가족이 많이 참여하고 있어서 그런 자료가 쌓여 있었습니다. 한 연구진이 이 자료로 묶음을 찾아 나섰습니다([Litman et al. 2025](https://doi.org/10.1038/s41588-025-02224-z)). 자폐 진단을 받은 4~18세 아이 5,392명의 기록에서 특성 239개를 추렸습니다. 기록은 대부분 보호자가 답한 설문입니다. 아이가 사람들과 어떻게 어울리는지, 어떤 행동을 되풀이하는지, 걱정이 많은지, 한 가지 일에 오래 집중하는지를 물었습니다. 처음 걸은 나이와 처음 단어를 말한 나이도 들어 있습니다. 앞선 예의 아이 4명이 3칸짜리 답을 가졌다면 여기서는 1명이 239칸짜리 답을 갖습니다.
 
-<iframe src="../assets/animations/answers-to-subtypes.html?v=4" title="설문 응답이 네 아형으로 묶이는 과정" loading="lazy" style="display:block;width:100%;height:550px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/answers-to-subtypes.html?v=5" title="설문 응답이 네 아형으로 묶이는 과정" loading="lazy" style="display:block;width:100%;height:562px;margin:1.5em 0 1em;border:0">
 
 ![특성 응답이 비슷한 사람끼리 네 묶음으로 모인 두 코호트](../assets/animations/answers-to-subtypes.png)
 
@@ -112,7 +112,7 @@ SPARK의 네 묶음은 한 걸음 더 나아간 시험을 거쳤습니다. 가�
 
 원형을 가려내자는 연구자와 묶음을 찾자는 연구자는 서로 반대쪽으로 걷는 듯하지만 출발점은 같습니다. 양쪽 모두 지금의 자폐스펙트럼장애를 생물학적으로 한 덩어리인 집단으로 보지 않습니다. 캐너가 기록한 좁은 모습에서 지금의 넓은 스펙트럼까지 진단의 역사를 되짚은 논문은 원형적 자폐를 제안한 연구진이 썼습니다([Rabot et al. 2023](https://doi.org/10.1016/j.neubiorev.2023.105201)). 그럼에도 이 논문은 범주를 좁히는 길과 안에서 나누는 길을 나란히 놓고 살폈습니다. 어느 길이 옳은지는 아직 정해지지 않았고 두 길에서 얻은 답을 나중에 맞추어 볼 수도 있습니다. 한 사람을 따라가 보면 두 길의 차이가 분명히 드러납니다.
 
-<iframe src="../assets/animations/narrow-or-divide.html?v=4" title="범주를 좁히는 방법과 범주를 두고 나누는 방법" loading="lazy" style="display:block;width:100%;height:538px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/narrow-or-divide.html?v=5" title="범주를 좁히는 방법과 범주를 두고 나누는 방법" loading="lazy" style="display:block;width:100%;height:558px;margin:1.5em 0 1em;border:0">
 
 ![같은 사람들을 한쪽에서는 좁은 범주로 추리고 다른 쪽에서는 유전변이에 따라 나눈 모습](../assets/animations/narrow-or-divide.png)
 

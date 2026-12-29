@@ -44,7 +44,7 @@
 
 가리지 않는 아이라도 짧은 시간에 다 보이지는 않습니다. ADOS는 40분에서 60분쯤 걸립니다. 임상가는 아이의 나이와 말하는 수준에 맞는 검사 꾸러미를 골라 낯선 방에서 정해진 놀이와 대화를 차례로 해 나갑니다. 긴장해서 평소만큼 하지 못하는 아이가 있는가 하면 오히려 이 방이 하루 가운데 가장 편한 아이도 있습니다. 어른은 한 사람이고 할 일이 분명하며 두 사람의 말이 겹치지도 않습니다. 그런 아이를 규칙이 수시로 바뀌는 교실이나 시끄러운 급식실에서 만나면 전혀 다른 모습을 보게 됩니다.
 
-<iframe src="../assets/animations/observed-hour.html?v=3" title="50분의 ADOS 관찰이 한 주의 시간표에서 차지하는 자리와 집, 학교, 가게에서 지내는 같은 아이의 모습" loading="lazy" style="display:block;width:100%;height:579px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/observed-hour.html?v=4" title="50분의 ADOS 관찰이 한 주의 시간표에서 차지하는 자리와 집, 학교, 가게에서 지내는 같은 아이의 모습" loading="lazy" style="display:block;width:100%;height:589px;margin:1.5em 0 1em;border:0">
 
 ![50분의 ADOS 관찰이 한 주의 시간표에서 차지하는 자리와 집, 학교, 가게에서 지내는 같은 아이의 모습](../assets/animations/observed-hour.png)
 
@@ -114,7 +114,7 @@
 
 줄어든 폭은 가장 작은 것이 45%였고 큰 것은 80%가 넘었습니다. 2000년 무렵의 연구자에게 자폐의 뚜렷한 특징으로 보였던 차이가 2015년의 연구자에게는 절반 남짓으로, 어떤 것은 5분의 1도 안 되게 보였다는 말입니다. 연구 방법이 나아져서 그렇다면 다른 분야에서도 비슷한 일이 일어났을 텐데 같은 기간 조현병 연구에서는 효과 크기가 줄지 않았습니다. 연구 설계의 좋고 나쁨도 자폐에서 일어난 감소를 설명하지 못했습니다. 그래서 가장 유력한 설명으로 떠오른 것은 연구에 참여한 사람들의 구성 변화입니다. 편람의 문구가 바뀌든 같은 문구를 더 너그럽게 적용하든 진단의 선이 바깥으로 옮겨지면 예전에는 선 밖에 있던 사람들이 자폐 집단에 들어옵니다. 시험이 그대로여도 집단의 평균은 진단이 없는 사람들 쪽으로 옮겨 갑니다.
 
-<iframe src="../assets/animations/study-gap.html?v=4" title="연구에 모인 사람이 달라지면서 자폐 진단이 있는 집단과 없는 집단의 평균 차이가 줄어드는 과정" loading="lazy" style="display:block;width:100%;height:534px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/study-gap.html?v=5" title="연구에 모인 사람이 달라지면서 자폐 진단이 있는 집단과 없는 집단의 평균 차이가 줄어드는 과정" loading="lazy" style="display:block;width:100%;height:554px;margin:1.5em 0 1em;border:0">
 
 ![연구에 모인 사람이 달라지면서 자폐 진단이 있는 집단과 없는 집단의 평균 차이가 줄어드는 과정](../assets/animations/study-gap.png)
 

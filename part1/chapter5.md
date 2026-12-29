@@ -24,7 +24,7 @@
 
 84명이 사는 마을을 하나 떠올려 봅시다. 의사가 이 마을에 와서 자폐 진단을 받은 사람을 세었더니 2명이었습니다. 여러 해가 지나 다른 의사가 같은 마을에서 다시 세었더니 14명이었습니다. 그사이 태어난 사람도, 떠난 사람도, 성격이나 행동이 달라진 사람도 없다고 합시다. 그런데도 수는 7배가 될 수 있습니다. 이 마을에서 같은 사람들을 기준만 바꾸어 두 번 세어 보면 숫자가 어떻게 달라지는지 바로 드러납니다. 여기서 든 84명과 14명은 원리를 설명하려고 정한 가상의 수입니다.
 
-<iframe src="../assets/animations/counting-the-same-people.html?v=3" title="같은 84명을 예전 기준과 지금 기준으로 센 모습. 사람은 그대로인데 자폐 진단은 2명에서 14명이 됩니다" loading="lazy" style="display:block;width:100%;height:466px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/counting-the-same-people.html?v=4" title="같은 84명을 예전 기준과 지금 기준으로 센 모습. 사람은 그대로인데 자폐 진단은 2명에서 14명이 됩니다" loading="lazy" style="display:block;width:100%;height:505px;margin:1.5em 0 1em;border:0">
 
 ![같은 84명을 예전 기준과 지금 기준으로 센 모습. 사람은 그대로인데 자폐 진단은 2명에서 14명이 됩니다](../assets/animations/counting-the-same-people.png)
 
@@ -91,7 +91,7 @@
 
 아이 100명을 놓고 2020년 미국 조사의 36명당 1명으로 셈하면 자폐 진단을 받는 아이는 약 3명이며 2022년의 31명당 1명을 써도 결과는 거의 같습니다. 여기에 1.66을 곱하면 약 5명이 되어 늘어나는 아이는 100명 가운데 2명입니다. 나머지 95명은 아버지가 50세가 넘었어도 자폐 진단을 받지 않습니다. 정자에 새 변이가 쌓이는 과정에서 시작해 자녀 100명 가운데 진단 수를 세는 화면의 새 변이 약 30개와 90개는 앞서 셈한 20세와 50세 아버지 쪽의 값입니다. 이렇게 100명 단위로 바꾸어 보아야 상대적 배수가 실제 가족에게 뜻하는 크기가 드러납니다.
 
-<iframe src="../assets/animations/paternal-age-variants.html?v=3" title="아버지가 20대일 때와 50세 이상일 때 정자에 담기는 새 변이의 수와 자녀 100명 중 자폐 진단을 받는 수" loading="lazy" style="display:block;width:100%;height:512px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/paternal-age-variants.html?v=4" title="아버지가 20대일 때와 50세 이상일 때 정자에 담기는 새 변이의 수와 자녀 100명 중 자폐 진단을 받는 수" loading="lazy" style="display:block;width:100%;height:522px;margin:1.5em 0 1em;border:0">
 
 ![아버지가 20대일 때와 50세 이상일 때 정자에 담기는 새 변이의 수와 자녀 100명 중 자폐 진단을 받는 수](../assets/animations/paternal-age-variants.png)
 
@@ -123,7 +123,7 @@
 
 이 순서는 유전체를 함께 물려받은 비율이 줄어드는 순서와 같습니다. 부모는 저마다 유전체를 두 벌씩 지니며 아이에게는 두 벌의 조각을 섞어 만든 한 벌을 줍니다. 둘째에게 줄 때는 처음부터 다시 섞습니다. 그래서 첫째와 둘째는 자리마다 같은 조각이나 다른 조각을 받아 평균하면 유전체의 절반을 함께 물려받습니다. 부모 한쪽만 같은 형제는 4분의 1, 사촌은 8분의 1입니다. 수정란 하나가 둘로 나뉜 일란성 쌍둥이는 거의 전부를 함께 지닙니다.
 
-<iframe src="../assets/animations/shared-genome-relatives.html?v=4" title="일란성 쌍둥이, 형제, 부모 한쪽이 같은 형제, 사촌이 함께 물려받은 유전체의 비율과 자폐 진단의 재발 위험" loading="lazy" style="display:block;width:100%;height:573px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/shared-genome-relatives.html?v=5" title="일란성 쌍둥이, 형제, 부모 한쪽이 같은 형제, 사촌이 함께 물려받은 유전체의 비율과 자폐 진단의 재발 위험" loading="lazy" style="display:block;width:100%;height:605px;margin:1.5em 0 1em;border:0">
 
 ![일란성 쌍둥이, 형제, 부모 한쪽이 같은 형제, 사촌이 함께 물려받은 유전체의 비율과 자폐 진단의 재발 위험](../assets/animations/shared-genome-relatives.png)
 

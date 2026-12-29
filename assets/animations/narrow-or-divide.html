@@ -17,13 +17,38 @@
  * 노란색으로 표시한 한 사람을 두 쪽에서 따라간다. 사람 수와 배정은 모의 데이터다.
  */
 (() => {
-  const { mix, phase } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const TEAL = [45, 106, 106]
-  const HUE = [[214, 106, 84], [92, 126, 178], [150, 112, 168]]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const { clamp, mix, phase } = motion
+  const TAU = 2 * Math.PI
+
+  // 저채도 파스텔 + 조화로운 진한 균일 윤곽선 팔레트(38장 입체 디자인 규격)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SLATE = [104, 126, 136]
+  const SLATE_EDGE = [52, 70, 78]
+  const TEAL = [46, 138, 120]
+  const TEAL_BODY = [72, 162, 144]
+  const TEAL_EDGE = [34, 96, 86]
+  const MARK = [255, 206, 76]
+  const GOLD = [242, 186, 56]
+  const GOLD_EDGE = [148, 98, 14]
+  const CHROM = [184, 198, 204]
+  const CHROM_EDGE = [94, 114, 122]
+
+  // 오른쪽 3개 유전변이 하위 집단(코랄 CHD8, 블루 16p11.2 결실, 퍼플 흔한 유전변이)
+  const HUE = [
+    [224, 124, 102],
+    [118, 156, 212],
+    [174, 142, 206],
+  ]
+  const HUE_EDGE = [
+    [148, 66, 48],
+    [50, 78, 126],
+    [90, 62, 120],
+  ]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
   const tint = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+  const shade = (c, k) => c.map((v) => v * k)
 
   // 시각(초)
   const SPLIT = [3.4, 4.8]
@@ -39,29 +64,53 @@
   const KIND = [2, 0, 2, 2, 1, 2, 2, 1, 2, 0, 2, 2, 2, 2, 2, 1, 2, 0]
   const FULL = [3, 8, 11, 14] // 네 특징을 모두 갖춘 사람
   const LACK = { 0: [1], 1: [2], 2: [0], 4: [1, 2], 5: [3], 6: [0, 3], 7: [2], 9: [2], 10: [1], 12: [0], 13: [3, 1], 15: [0, 2], 16: [0], 17: [1, 2] }
-  const ME = 9 // 따라가 볼 사람
+  const ME = 9 // 따라가 볼 사람(특징 3개 보유, CHD8 신생 변이 보유)
   const has = (i, k) => !(LACK[i] || []).includes(k)
 
   let P
   function setup(view) {
-    const { narrow } = view
+    const { narrow, font } = view
     const W = narrow ? 350 : 722
-    const H = narrow ? 742 : 440
-    const w = narrow ? 326 : 336
-    const h = narrow ? 300 : 356
-    const left = narrow ? { x: 12, y: 46 } : { x: 14, y: 62 }
-    const right = narrow ? { x: 12, y: 424 } : { x: 372, y: 62 }
-    const start = { x: (W - w) / 2, y: narrow ? 200 : 62 }
-    // 처음에는 6명씩 세 줄로 선다.
-    const crowd = KIND.map((_, i) => [(w * ((i % 6) + 0.5)) / 6, h * (0.2 + 0.3 * Math.floor(i / 6))])
+    const H = narrow ? 756 : 460
 
-    // 왼쪽. 네 명은 가운데에, 나머지는 원래 자리와 가까운 바깥 자리에 선다.
-    const inner = { x: w / 2 - 108, y: h / 2 - 44, w: 216, h: 88 }
+    // 두 스테이지 카드(넓은 배치는 좌우, 좁은 배치는 상하)
+    const cw = narrow ? 338 : 346
+    const ch = narrow ? 366 : 440
+    const leftCard = narrow ? { x: 6, y: 6 } : { x: 10, y: 10 }
+    const rightCard = narrow ? { x: 6, y: 384 } : { x: 366, y: 10 }
+    const startCard = { x: (W - cw) / 2, y: narrow ? (H - ch) / 2 : 10 }
+
+    // 각 카드 안쪽의 범주 무대(arena) 좌표 오프셋
+    const padX = narrow ? 10 : 14
+    const padTop = narrow ? 42 : 48
+    const padBot = narrow ? 12 : 14
+    const aw = cw - 2 * padX // 318 (넓은 배치와 좁은 배치 동일)
+    const ah = ch - padTop - padBot // wide 378, narrow 312
+
+    // 처음에는 6명씩 세 줄로 선다
+    const crowd = KIND.map((_, i) => [(aw * ((i % 6) + 0.5)) / 6, ah * (0.2 + 0.3 * Math.floor(i / 6))])
+
+    // 왼쪽: 4명은 가운데 원형적 자폐 상자 안에, 나머지 14명은 바깥 둘레에 선다
+    const inner = narrow
+      ? { x: aw / 2 - 99, y: ah / 2 - 41, w: 198, h: 82 }
+      : { x: aw / 2 - 101, y: ah / 2 - 46, w: 202, h: 92 }
     const ring = []
-    for (let c = 0; c < 5; c++) ring.push([(w * (c + 0.5)) / 5, h * 0.13], [(w * (c + 0.5)) / 5, h * 0.87])
-    for (const x of [w * 0.085, w * 0.915]) ring.push([x, h * 0.38], [x, h * 0.62])
+    const topY = narrow ? 36 : 46
+    const botY = narrow ? ah - 40 : ah - 50
+    const sideY1 = narrow ? ah * 0.39 : ah * 0.39
+    const sideY2 = narrow ? ah * 0.62 : ah * 0.615
+    for (let col = 0; col < 5; col++) {
+      const rx = (aw * (col + 0.5)) / 5
+      ring.push([rx, topY], [rx, botY])
+    }
+    for (const rx of [24, aw - 24]) ring.push([rx, sideY1], [rx, sideY2])
+
     const pick = []
-    FULL.map((i) => i).sort((a, b) => crowd[a][0] - crowd[b][0]).forEach((i, k) => (pick[i] = [w / 2 + 50 * (k - 1.5), h / 2]))
+    const innerStep = narrow ? 45 : 46.5
+    FULL.map((i) => i)
+      .sort((a, b) => crowd[a][0] - crowd[b][0])
+      .forEach((i, k) => (pick[i] = [aw / 2 + innerStep * (k - 1.5), ah / 2 - 3]))
+
     const free = [...ring]
     KIND.forEach((_, i) => {
       if (pick[i]) return
@@ -69,237 +118,629 @@
       pick[i] = free.splice(d.indexOf(Math.min(...d)), 1)[0]
     })
 
-    // 오른쪽. 변이에 따라 세 칸으로 나뉜다.
-    const m = 9
-    const upper = h * 0.4
+    // 오른쪽: 유전변이에 따라 3개 하위 집단으로 나뉜다
+    const m = 8
+    const upper = narrow ? 136 : 158
     const boxes = [
-      { x: m, y: m, w: w / 2 - 1.5 * m, h: upper - m },
-      { x: w / 2 + m / 2, y: m, w: w / 2 - 1.5 * m, h: upper - m },
-      { x: m, y: upper + m, w: w - 2 * m, h: h - upper - 2 * m },
+      { x: m, y: m, w: (aw - 3 * m) / 2, h: upper - m },
+      { x: aw / 2 + m / 2, y: m, w: (aw - 3 * m) / 2, h: upper - m },
+      { x: m, y: upper + m, w: aw - 2 * m, h: ah - upper - 2 * m },
     ]
     const count = [0, 0, 0]
     const place = KIND.map((k) => {
       const n = count[k]++
       const b = boxes[k]
       const cols = k < 2 ? 3 : 6
-      const top = narrow ? 46 : 54
-      const room = b.h - top
       const rows = k < 2 ? 1 : 2
-      return [b.x + (b.w * ((n % cols) + 0.5)) / cols, b.y + top + (room * (Math.floor(n / cols) + 0.5)) / rows - (narrow ? 5 : 8)]
+      if (k < 2) {
+        // 위 2칸(CHD8, 16p11.2): 사람과 염색체 간격을 고르게 두고 아래 배지 공간을 확보한다
+        const py = b.y + (narrow ? 72 : 84)
+        const px = b.x + 25 + n * ((b.w - 50) / 2)
+        return [px, py]
+      }
+      const headerH = narrow ? 42 : 52
+      const room = b.h - headerH - 6
+      return [
+        b.x + (b.w * ((n % cols) + 0.5)) / cols,
+        b.y + headerH + (room * (Math.floor(n / cols) + 0.5)) / rows,
+      ]
     })
-    P = { W, H, w, h, left, right, start, crowd, inner, pick, boxes, place, font: view.font, narrow }
+
+    P = {
+      W, H, narrow, font,
+      cw, ch, leftCard, rightCard, startCard,
+      padX, padTop, aw, ah,
+      crowd, inner, pick, boxes, place,
+    }
   }
 
-  /* ---- 그리는 도구 ---- */
+  /* ---- 공통 입체 그리기 도구 ---- */
 
-  function text(pen, x, y, str, alpha, { size = 12.5, weight = 400, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
-  function body(pen, x, y, s, color, alpha = 1) {
-    pen.fillStyle = rgba(color, alpha)
-    pen.beginPath()
-    pen.arc(x, y - 0.26 * s, 0.23 * s, 0, Math.PI * 2)
-    pen.fill()
-    pen.beginPath()
-    pen.roundRect(x - 0.38 * s, y + 0.04 * s, 0.76 * s, 0.46 * s, [0.34 * s, 0.34 * s, 0.05 * s, 0.05 * s])
-    pen.fill()
-  }
-  /** 범주의 테두리. 안쪽은 흰 바탕이다. */
-  function fence(pen, x, y, w, h, color, alpha, { fill = 0.72, width = 2, dash = [] } = {}) {
-    if (alpha <= 0) return
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, 16)
-    pen.fillStyle = `rgba(255,255,255,${fill * alpha})`
-    pen.fill()
-    pen.strokeStyle = rgba(color, alpha)
-    pen.lineWidth = width
-    pen.setLineDash(dash)
-    pen.stroke()
-    pen.setLineDash([])
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.34), 0.9))
+    g.addColorStop(0.58, rgb(hue, 0.36))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  /** 염색체 하나. cen은 동원체의 자리, 위에서부터의 비율이다. */
-  function chromosome(pen, x, y, w, h, cen, color, alpha) {
-    pen.fillStyle = rgba(color, alpha)
-    pen.beginPath()
-    pen.roundRect(x - w / 2, y, w, h * cen - 0.4, w / 2)
-    pen.roundRect(x - w / 2, y + h * cen + 0.4, w, h * (1 - cen) - 0.4, w / 2)
-    pen.fill()
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
   }
-  const BASE = [176, 192, 193]
+
+  /** 스테이지 카드(그림자 + 미세 수직 그라데이션 + 1px 테두리) */
+  function drawCard(c, x, y, w, h, alpha = 1, r = 12, fn = null) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    if (fn) fn(c)
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
   /**
-   * 변이가 있는 염색체. CHD8은 14번 염색체의 약 20% 자리, 16p11.2는 16번 염색체의 약 33% 자리에 있다.
-   * 흔한 유전변이는 여러 염색체에 흩어진 가는 표시로 그린다.
+   * 단정한 입체 사람 아이콘(표정과 특이 몸짓 없음, 2톤 방사형 광택 + 균일 진한 윤곽선).
    */
-  function genome(pen, x, y, s, kind, alpha, lit) {
-    if (alpha <= 0) return
+  function personIcon(c, x, y, s, bodyCol, edgeCol, alpha = 1) {
+    if (alpha <= 0.004) return
+    const lw = 1.25
+    const hr = 0.22 * s
+    const hy = y - 0.25 * s
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    // 부드러운 바닥 그림자
+    c.fillStyle = 'rgba(34, 50, 54, 0.1)'
+    c.beginPath()
+    c.ellipse(x, y + 0.45 * s, 0.33 * s, 0.065 * s, 0, 0, TAU)
+    c.fill()
+
+    // 머리
+    const hg = c.createRadialGradient(x - hr * 0.34, hy - hr * 0.38, hr * 0.08, x, hy, hr * 1.15)
+    hg.addColorStop(0, rgb(tint(bodyCol, WHITE, 0.58)))
+    hg.addColorStop(0.56, rgb(bodyCol))
+    hg.addColorStop(1, rgb(shade(bodyCol, 0.84)))
+    c.fillStyle = hg
+    c.beginPath()
+    c.arc(x, hy, hr, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(edgeCol, 0.94)
+    c.lineWidth = lw
+    c.stroke()
+
+    // 어깨와 상체
+    const bw = 0.72 * s
+    const bh = 0.41 * s
+    const bx = x - bw / 2
+    const by = y + 0.02 * s
+    const bg = c.createRadialGradient(x - bw * 0.22, by + bh * 0.12, bw * 0.06, x, by + bh * 0.45, bw * 0.72)
+    bg.addColorStop(0, rgb(tint(bodyCol, WHITE, 0.52)))
+    bg.addColorStop(0.55, rgb(bodyCol))
+    bg.addColorStop(1, rgb(shade(bodyCol, 0.84)))
+    c.fillStyle = bg
+    c.beginPath()
+    c.roundRect(bx, by, bw, bh, [0.32 * s, 0.32 * s, 0.08 * s, 0.08 * s])
+    c.fill()
+    c.strokeStyle = rgb(edgeCol, 0.94)
+    c.lineWidth = lw
+    c.stroke()
+
+    c.restore()
+  }
+
+  /** 따라가는 노란 강조 원판 + 다층 광채 */
+  function focusRing(c, x, y, r, alpha) {
+    if (alpha <= 0.004) return
+    halo(c, x, y, r * 1.48, MARK, 0.84 * alpha)
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const g = c.createRadialGradient(x - r * 0.28, y - r * 0.32, r * 0.1, x, y, r)
+    g.addColorStop(0, '#fff7cf')
+    g.addColorStop(0.62, rgb(MARK))
+    g.addColorStop(1, rgb(GOLD))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(GOLD_EDGE, 0.82)
+    c.lineWidth = 1.3
+    c.stroke()
+    c.restore()
+  }
+
+  /** 범주의 테두리 */
+  function fence(c, x, y, w, h, color, alpha, { fillTop = '#ffffff', fillBot = '#f7fbfb', fillAlpha = 0.88, width = 1.9, dash = [], shadow = false } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    if (shadow) {
+      c.save()
+      c.shadowColor = 'rgba(34, 96, 86, 0.16)'
+      c.shadowBlur = 10
+      c.shadowOffsetY = 3
+      c.fillStyle = '#ffffff'
+      c.beginPath()
+      c.roundRect(x, y, w, h, 14)
+      c.fill()
+      c.restore()
+    }
+    if (fillAlpha > 0) {
+      const g = c.createLinearGradient(0, y, 0, y + h)
+      g.addColorStop(0, fillTop)
+      g.addColorStop(1, fillBot)
+      c.save()
+      c.globalAlpha *= fillAlpha
+      c.fillStyle = g
+      c.beginPath()
+      c.roundRect(x, y, w, h, 14)
+      c.fill()
+      c.restore()
+    }
+    c.strokeStyle = rgb(color)
+    c.lineWidth = width
+    c.setLineDash(dash)
+    c.beginPath()
+    c.roundRect(x, y, w, h, 14)
+    c.stroke()
+    c.setLineDash([])
+    c.restore()
+  }
+
+  /** 입체 염색체 하나(동원체 잘록함 + 원통 2톤 그라데이션 + 1px 테두리) */
+  function chromArm(c, x, y, w, h, alpha) {
+    if (h <= 0.5) return
+    const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
+    g.addColorStop(0, rgb(tint(CHROM, WHITE, 0.55)))
+    g.addColorStop(0.36, rgb(tint(CHROM, WHITE, 0.2)))
+    g.addColorStop(0.76, rgb(CHROM))
+    g.addColorStop(1, rgb(shade(CHROM, 0.82)))
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(x - w / 2, y, w, h, w / 2)
+    c.fill()
+    c.strokeStyle = rgb(CHROM_EDGE, 0.85)
+    c.lineWidth = Math.max(0.7, w * 0.17)
+    c.stroke()
+  }
+
+  function chromosome(c, x, y, w, h, cen, alpha) {
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const gap = Math.max(0.7, h * 0.03)
+    const pH = h * cen - gap / 2
+    const qY = y + h * cen + gap / 2
+    const qH = h * (1 - cen) - gap / 2
+    chromArm(c, x, y, w, pH, 1)
+    chromArm(c, x, qY, w, qH, 1)
+    // 동원체 잘록한 연결부
+    c.fillStyle = rgb(CHROM_EDGE, 0.55)
+    c.beginPath()
+    c.ellipse(x, y + h * cen, w * 0.32, Math.max(0.9, gap * 0.7), 0, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  /**
+   * 변이가 있는 입체 염색체.
+   * CHD8은 14번 염색체 약 20% 자리, 16p11.2는 16번 염색체 약 33% 자리에 있다.
+   * 흔한 유전변이는 여러 염색체에 흩어진 표시로 그린다.
+   */
+  function genome(c, x, y, s, kind, alpha, lit) {
+    if (alpha <= 0.004) return
     const color = HUE[kind]
-    const w = 0.17 * s
+    const edge = HUE_EDGE[kind]
+    const w = Math.max(3.6, 0.18 * s)
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    if (lit > 0.004) {
+      halo(c, x, y, 0.85 * s, MARK, 0.72 * lit)
+    }
+
     if (kind < 2) {
-      const [h, cen, at] = kind === 0 ? [s, 0.16, 0.2] : [0.86 * s, 0.41, 0.33]
+      const [h, cen, at] = kind === 0 ? [s, 0.18, 0.21] : [0.88 * s, 0.41, 0.33]
       const top = y - h / 2
       for (const [k, dx] of [-0.15 * s, 0.15 * s].entries()) {
-        chromosome(pen, x + dx, top, w, h, cen, BASE, alpha)
+        chromosome(c, x + dx, top, w, h, cen, 1)
         if (k === 0) continue
         if (kind === 0) {
-          pen.fillStyle = rgba(color, alpha)
-          pen.fillRect(x + dx - w / 2 - 0.05 * s, top + h * at, w + 0.1 * s, 0.11 * s)
+          // CHD8 신생 변이 입체 띠
+          const bw = w + 0.12 * s
+          const bh = Math.max(2.6, 0.12 * s)
+          const by = top + h * at
+          const bg = c.createLinearGradient(x + dx - bw / 2, 0, x + dx + bw / 2, 0)
+          bg.addColorStop(0, rgb(tint(color, WHITE, 0.4)))
+          bg.addColorStop(0.5, rgb(color))
+          bg.addColorStop(1, rgb(shade(color, 0.84)))
+          c.fillStyle = bg
+          c.beginPath()
+          c.roundRect(x + dx - bw / 2, by, bw, bh, bh / 2)
+          c.fill()
+          c.strokeStyle = rgb(edge, 0.92)
+          c.lineWidth = 0.85
+          c.stroke()
         } else {
-          // 결실. 염색체의 한 토막이 비어 있다.
-          pen.fillStyle = rgba([255, 255, 255], alpha)
-          pen.fillRect(x + dx - w / 2 - 0.5, top + h * at - 0.05 * s, w + 1, 0.12 * s)
-          pen.strokeStyle = rgba(color, alpha)
-          pen.lineWidth = Math.max(1, 0.05 * s)
-          pen.strokeRect(x + dx - w / 2 - 0.03 * s, top + h * at - 0.05 * s, w + 0.06 * s, 0.12 * s)
+          // 16p11.2 결실: 염색체 한 구간이 비어 있고 파란 테두리 표시가 감싼다
+          const bw = w + 0.12 * s
+          const bh = Math.max(3.0, 0.14 * s)
+          const by = top + h * at - bh / 2
+          c.fillStyle = '#ffffff'
+          c.beginPath()
+          c.roundRect(x + dx - bw / 2, by, bw, bh, 1.8)
+          c.fill()
+          c.strokeStyle = rgb(edge, 0.92)
+          c.lineWidth = Math.max(1.05, 0.05 * s)
+          c.beginPath()
+          c.roundRect(x + dx - bw / 2, by, bw, bh, 1.8)
+          c.stroke()
         }
       }
     } else {
       const tall = [1, 0.86, 0.72]
-      const cens = [0.45, 0.38, 0.4]
+      const cens = [0.44, 0.38, 0.4]
+      const marks = [
+        [0.12, 0.28, 0.58, 0.74, 0.89],
+        [0.16, 0.5, 0.69, 0.86],
+        [0.14, 0.32, 0.62, 0.82],
+      ]
       tall.forEach((t, k) => {
         const h = s * t
         const cx = x + (k - 1) * 0.27 * s
         const top = y - s / 2 + (s - h)
-        chromosome(pen, cx, top, w, h, cens[k], BASE, alpha)
-        pen.fillStyle = rgba([112, 66, 134], alpha)
-        for (const at of [[0.1, 0.27, 0.57, 0.72, 0.9], [0.16, 0.5, 0.68, 0.86], [0.12, 0.3, 0.6, 0.82]][k]) pen.fillRect(cx - w / 2, top + h * at, w, Math.max(1.3, 0.05 * s))
+        chromosome(c, cx, top, w * 0.92, h, cens[k], 1)
+        const mh = Math.max(1.6, 0.06 * s)
+        for (const at of marks[k]) {
+          c.fillStyle = rgb(edge, 0.92)
+          c.beginPath()
+          c.roundRect(cx - w * 0.52, top + h * at, w * 1.04, mh, 0.8)
+          c.fill()
+        }
       })
     }
-    if (lit > 0) {
-      pen.strokeStyle = rgba(MARK, lit)
-      pen.lineWidth = 2.5
-      pen.beginPath()
-      pen.roundRect(x - 0.46 * s, y - 0.58 * s, 0.92 * s, 1.16 * s, 4)
-      pen.stroke()
+
+    if (lit > 0.004) {
+      const boxHalfW = (kind < 2 ? 0.36 : 0.43) * s
+      c.strokeStyle = rgb(GOLD_EDGE, 0.9 * lit)
+      c.lineWidth = 1.5
+      c.beginPath()
+      c.roundRect(x - boxHalfW, y - 0.57 * s, 2 * boxHalfW, 1.14 * s, 4.5)
+      c.stroke()
     }
+    c.restore()
   }
 
-  /** 네 특징의 표시. 갖춘 것은 채운 동그라미, 아닌 것은 빈 동그라미 */
-  function ticks(pen, x, y, i, time) {
+  /** 원형적 자폐의 네 특징 입체 점 표시 */
+  function ticks(c, x, y, i, time) {
+    const r = P.narrow ? 2.7 : 3.0
+    const sp = P.narrow ? 8.4 : 9.2
     for (let k = 0; k < 4; k++) {
       const at = CHECK + STEP * k + 0.35 * (i / KIND.length)
       const a = phase(time, at, at + 0.25)
-      if (a <= 0) continue
+      if (a <= 0.004) continue
       const lit = 1 - phase(time, at + 0.5, at + 0.9)
-      const cx = x + 9 * (k - 1.5)
-      if (lit > 0) {
-        pen.fillStyle = rgba(MARK, a * lit)
-        pen.beginPath()
-        pen.arc(cx, y, 6, 0, Math.PI * 2)
-        pen.fill()
+      const cx = x + sp * (k - 1.5)
+      if (lit > 0.01) halo(c, cx, y, 8.5, MARK, a * lit * 0.9)
+
+      c.save()
+      c.globalAlpha *= a
+      c.beginPath()
+      c.arc(cx, y, r, 0, TAU)
+      if (has(i, k)) {
+        const g = c.createRadialGradient(cx - r * 0.35, y - r * 0.35, 0.2, cx, y, r)
+        g.addColorStop(0, rgb(tint(TEAL_BODY, WHITE, 0.52)))
+        g.addColorStop(0.6, rgb(TEAL))
+        g.addColorStop(1, rgb(TEAL_EDGE))
+        c.fillStyle = g
+        c.fill()
+        c.strokeStyle = rgb(TEAL_EDGE, 0.9)
+        c.lineWidth = 1.05
+        c.stroke()
+      } else {
+        c.fillStyle = '#f5f9f9'
+        c.fill()
+        c.strokeStyle = rgb(SLATE, 0.85)
+        c.lineWidth = 1.05
+        c.stroke()
       }
-      pen.beginPath()
-      pen.arc(cx, y, 2.9, 0, Math.PI * 2)
-      pen.fillStyle = has(i, k) ? rgba(TEAL, a) : `rgba(255,255,255,${a})`
-      pen.fill()
-      pen.strokeStyle = rgba(TEAL, a)
-      pen.lineWidth = 1.1
-      pen.stroke()
+      c.restore()
     }
   }
-  function halo(pen, x, y, r, a) {
-    if (a <= 0) return
-    pen.fillStyle = rgba(MARK, 0.9 * a)
-    pen.beginPath()
-    pen.arc(x, y, r, 0, Math.PI * 2)
-    pen.fill()
+
+  /** 말풍선 꼬리가 달린 '같은 사람' 강조 알약 배지 */
+  function pointerPill(c, targetX, pillY, str, alpha, dir = 'down', minX = 12, maxX = P.W - 12) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `700 11.5px ${P.font}`
+    const tw = c.measureText(str).width
+    const pw = tw + 18
+    const ph = 21
+    const cx = Math.max(minX + pw / 2, Math.min(maxX - pw / 2, targetX))
+    const px = cx - pw / 2
+    const py = pillY - ph / 2
+
+    // 그림자
+    c.save()
+    c.shadowColor = 'rgba(24, 38, 42, 0.25)'
+    c.shadowBlur = 7
+    c.shadowOffsetY = 2
+    const g = c.createLinearGradient(0, py, 0, py + ph)
+    g.addColorStop(0, '#30474d')
+    g.addColorStop(1, '#1e2f34')
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(px, py, pw, ph, ph / 2)
+    c.fill()
+    c.restore()
+
+    // 말풍선 꼬리(노란 사람 방향)
+    const tipX = Math.max(px + 10, Math.min(px + pw - 10, targetX))
+    c.fillStyle = dir === 'down' ? '#1e2f34' : '#30474d'
+    c.beginPath()
+    if (dir === 'down') {
+      c.moveTo(tipX - 4.5, py + ph - 0.5)
+      c.lineTo(tipX + 4.5, py + ph - 0.5)
+      c.lineTo(tipX, py + ph + 5)
+    } else {
+      c.moveTo(tipX - 4.5, py + 0.5)
+      c.lineTo(tipX + 4.5, py + 0.5)
+      c.lineTo(tipX, py - 5)
+    }
+    c.closePath()
+    c.fill()
+
+    // 미세한 골드 림
+    c.strokeStyle = rgb(GOLD, 0.72)
+    c.lineWidth = 1.15
+    c.beginPath()
+    c.roundRect(px, py, pw, ph, ph / 2)
+    c.stroke()
+
+    c.fillStyle = '#ffffff'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(str, cx, pillY + 0.5)
+    c.restore()
   }
 
-  function paint(pen, time, view) {
-    const { W, H, w, h, left, right, start, crowd, inner, pick, boxes, place, narrow } = P
+  /** 원형적 자폐 알약 라벨 */
+  function protoPill(c, cx, cy, str, alpha) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `700 ${P.narrow ? 12 : 12.5}px ${P.font}`
+    const tw = c.measureText(str).width
+    const bw = tw + 18
+    const bh = 22
+    const g = c.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2)
+    g.addColorStop(0, '#eef8f5')
+    g.addColorStop(1, '#d9efe9')
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, 11)
+    c.fill()
+    c.strokeStyle = rgb(TEAL, 0.55)
+    c.lineWidth = 1.1
+    c.stroke()
+    c.fillStyle = rgb(TEAL_EDGE)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(str, cx, cy + 0.5)
+    c.restore()
+  }
+
+  /* ---- 메인 페인트 ---- */
+
+  function paint(c, time, view) {
+    const {
+      W, H, narrow, cw, ch, leftCard, rightCard, startCard,
+      padX, padTop, aw, ah, crowd, inner, pick, boxes, place,
+    } = P
     const { L } = view
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
+    const cardR = narrow ? 10 : 12
+
+    c.globalAlpha = 1
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
 
     const split = phase(time, ...SPLIT)
     const shut = phase(time, ...NARROWING)
     const cut = phase(time, ...DIVIDE)
-    const lx = mix(start.x, left.x, split)
-    const ly = mix(start.y, left.y, split)
-    const rx = mix(start.x, right.x, split)
-    const ry = mix(start.y, right.y, split)
     const come = phase(time, 0, 0.7)
     const follow = phase(time, SPLIT[1] - 0.2, SPLIT[1] + 0.4)
-    const beat = time > MEET ? 1 + 0.12 * Math.sin(4 * (time - MEET)) * (1 - phase(time, END - 1.4, END - 0.4)) : 1
+    const beat = time > MEET ? 1 + 0.07 * Math.sin(4 * (time - MEET)) * (1 - phase(time, END - 1.4, END - 0.4)) : 1
 
-    // 제목
+    const lcx = mix(startCard.x, leftCard.x, split)
+    const lcy = mix(startCard.y, leftCard.y, split)
+    const rcx = mix(startCard.x, rightCard.x, split)
+    const rcy = mix(startCard.y, rightCard.y, split)
+
     const one = 1 - phase(time, SPLIT[0], SPLIT[0] + 0.5)
     const two = phase(time, SPLIT[1] - 0.4, SPLIT[1] + 0.2)
-    text(pen, start.x + w / 2, start.y - 16, L('자폐스펙트럼장애 진단을 받은 사람들', 'People diagnosed with autism spectrum disorder'), one * come, { size: 14, weight: 600, align: 'center' })
-    text(pen, left.x + w / 2, left.y - 28 + (narrow ? 9 : 0), L('범주 좁히기', 'Narrow the category'), two, { size: 15, weight: 600, align: 'center' })
-    text(pen, right.x + w / 2, right.y - 28 + (narrow ? 9 : 0), L('범주를 두고 나누기', 'Keep the category and divide it'), two, { size: 15, weight: 600, align: 'center' })
-
-    /* 왼쪽 */
-    if (split > 0) {
-      fence(pen, lx, ly, w, h, INK, 0.35 * shut, { fill: 0, width: 1.2, dash: [4, 5] })
-      fence(pen, lx + inner.x * shut, ly + inner.y * shut, mix(w, inner.w, shut), mix(h, inner.h, shut), TEAL, split)
-      const named = phase(time, NARROWING[1] - 0.2, NARROWING[1] + 0.4)
-      text(pen, lx + w / 2, ly + inner.y + inner.h + 17, L('원형적 자폐', 'Prototypical autism'), named, { size: 13, weight: 600, align: 'center', color: TEAL })
-      const order = KIND.map((_, i) => i).sort((a, b) => (a === ME) - (b === ME))
-      for (const i of order) {
-        const x = lx + mix(crowd[i][0], pick[i][0], shut)
-        const y = ly + mix(crowd[i][1], pick[i][1], shut)
-        if (i === ME) halo(pen, x, y - 4, 18 * beat, follow)
-        body(pen, x, y - 4, 26, FULL.includes(i) ? tint(INK, TEAL, shut) : INK, split)
-        ticks(pen, x, y + 18, i, time)
-      }
-    }
-
-    /* 오른쪽. 나뉘기 전에는 이 한 벌이 처음의 사람들이다. */
-    fence(pen, rx, ry, w, h, TEAL, come)
-    boxes.forEach((b, k) => {
-      if (cut <= 0) return
-      pen.fillStyle = rgba(HUE[k], 0.13 * cut)
-      pen.beginPath()
-      pen.roundRect(rx + b.x, ry + b.y, b.w, b.h, 11)
-      pen.fill()
-      const s = narrow ? 27 : 32
-      const wide = k === 2 ? 0.95 * s : 0.6 * s
-      const label = [L('CHD8 신생 변이', 'De novo\nCHD8 variant'), L('16p11.2 결실', '16p11.2 deletion'), L('수천 개의 흔한 유전변이', 'Thousands of common variants')][k]
-      genome(pen, rx + b.x + 10 + wide / 2, ry + b.y + 9 + s / 2, s, k, cut, 0)
-      label.split('\n').forEach((part, n, all) => {
-        text(pen, rx + b.x + 16 + wide, ry + b.y + 13 + s / 2 + 14 * (n - (all.length - 1) / 2), part, cut, { size: 12.5, weight: 600, color: tint(HUE[k], INK, 0.45) })
-      })
-    })
+    const headOffsetY = narrow ? 22 : 25
+    const personSize = narrow ? 21 : 23
     const order = KIND.map((_, i) => i).sort((a, b) => (a === ME) - (b === ME))
-    for (const i of order) {
-      const at = 0.2 + 0.09 * i
-      const here = phase(time, at, at + 0.5)
-      const seen = phase(time, READ[0] + 0.12 * i, READ[0] + 0.12 * i + 0.4)
-      const lit = seen * (1 - phase(time, READ[0] + 0.12 * i + 0.5, READ[0] + 0.12 * i + 1))
-      const x = rx + mix(crowd[i][0], place[i][0], cut)
-      const y = ry + mix(crowd[i][1], place[i][1], cut)
-      const dx = 11 * seen
-      if (i === ME) halo(pen, x - dx - 1, y - 4, 17 * beat, follow)
-      body(pen, x - dx, y - 4 + 8 * (1 - here), 26, tint(INK, HUE[KIND[i]], cut), here)
-      genome(pen, x + 14, y - 3, 23, KIND[i], seen, lit)
+
+    /* 왼쪽 카드(분리 후 나타난다): 범주 좁히기 */
+    if (split > 0.004) {
+      drawCard(c, lcx, lcy, cw, ch, split, cardR, (cc) => {
+        note(cc, lcx + cw / 2, lcy + headOffsetY, L('범주 좁히기', 'Narrow the category'), two, { size: narrow ? 14 : 15, weight: 700 })
+
+        const ax = lcx + padX
+        const ay = lcy + padTop
+
+        // 원래 넓은 범주(점선 외곽선)
+        fence(cc, ax, ay, aw, ah, SLATE, 0.55 * shut, { fillAlpha: 0, width: 1.3, dash: [5, 5] })
+
+        // 좁아지는 원형적 자폐 범주 상자
+        fence(
+          cc,
+          ax + inner.x * shut,
+          ay + inner.y * shut,
+          mix(aw, inner.w, shut),
+          mix(ah, inner.h, shut),
+          TEAL,
+          1,
+          { fillTop: '#ffffff', fillBot: '#eff8f6', fillAlpha: 0.94, width: 1.9, shadow: shut > 0.2 }
+        )
+
+        const named = phase(time, NARROWING[1] - 0.2, NARROWING[1] + 0.4)
+        protoPill(cc, ax + aw / 2, ay + inner.y + inner.h + (narrow ? 19 : 21), L('원형적 자폐', 'Prototypical autism'), named)
+
+        for (const i of order) {
+          const x = ax + mix(crowd[i][0], pick[i][0], shut)
+          const y = ay + mix(crowd[i][1], pick[i][1], shut)
+          const isFull = FULL.includes(i)
+          const bc = isFull ? tint(SLATE, TEAL_BODY, shut) : SLATE
+          const ec = isFull ? tint(SLATE_EDGE, TEAL_EDGE, shut) : SLATE_EDGE
+          if (i === ME) focusRing(cc, x, y - 4.5, (narrow ? 12.8 : 13.8) * beat, follow)
+          personIcon(cc, x, y - 4.5, personSize, bc, ec, 1)
+          ticks(cc, x, y + (narrow ? 16 : 17.5), i, time)
+        }
+
+        // 따라가 본 사람의 이름표(바깥 점선 테두리 안쪽에 여유 있게 배치)
+        const meet = phase(time, MEET, MEET + 0.6)
+        if (meet > 0.004) {
+          const mx = ax + pick[ME][0]
+          const my = ay + pick[ME][1] - (narrow ? 36 : 41)
+          pointerPill(cc, mx, my, L('같은 사람', 'Same person'), meet, 'down', ax + 6, ax + aw - 6)
+        }
+      })
     }
 
-    // 따라가 본 사람의 이름표
-    const meet = phase(time, MEET, MEET + 0.6)
-    if (meet > 0) {
-      const tag = L('같은 사람', 'Same person')
-      pen.font = `600 12px ${P.font}`
-      const tw = pen.measureText(tag).width + 14
-      for (const [x, y] of [[lx + pick[ME][0], ly + pick[ME][1]], [rx + place[ME][0] - 11, ry + place[ME][1] + 60]]) {
-        const cx = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, x))
-        pen.fillStyle = rgba(INK, meet)
-        pen.beginPath()
-        pen.roundRect(cx - tw / 2, y - 45, tw, 20, 10)
-        pen.fill()
-        text(pen, cx, y - 31, tag, meet, { size: 12, weight: 600, align: 'center', color: [255, 255, 255] })
+    /* 오른쪽 카드(분리 전에는 중앙의 첫 카드): 범주를 두고 나누기 */
+    drawCard(c, rcx, rcy, cw, ch, come, cardR, (cc) => {
+      note(cc, rcx + cw / 2, rcy + headOffsetY, L('자폐스펙트럼장애 진단을 받은 사람들', 'People diagnosed with autism spectrum disorder'), one * come, { size: narrow ? 12 : 13.5, weight: 700 })
+      note(cc, rcx + cw / 2, rcy + headOffsetY, L('범주를 두고 나누기', 'Keep the category and divide it'), two, { size: narrow ? 14 : 15, weight: 700 })
+
+      const ax = rcx + padX
+      const ay = rcy + padTop
+
+      // 범주 테두리는 그대로 유지한다
+      fence(cc, ax, ay, aw, ah, TEAL, come, { fillTop: '#ffffff', fillBot: '#f8fbfb', fillAlpha: 0.92, width: 1.9 })
+
+      // 3개 유전변이 하위 집단 상자
+      boxes.forEach((b, k) => {
+        if (cut <= 0.004) return
+        cc.save()
+        cc.globalAlpha *= cut
+        const bx = ax + b.x
+        const by = ay + b.y
+        const bg = cc.createLinearGradient(0, by, 0, by + b.h)
+        bg.addColorStop(0, rgb(tint(HUE[k], WHITE, 0.88)))
+        bg.addColorStop(1, rgb(tint(HUE[k], WHITE, 0.81)))
+        cc.fillStyle = bg
+        cc.beginPath()
+        cc.roundRect(bx, by, b.w, b.h, 11)
+        cc.fill()
+        cc.strokeStyle = rgb(HUE_EDGE[k], 0.34)
+        cc.lineWidth = 1.15
+        cc.stroke()
+
+        const gs = narrow ? 25 : 28
+        const gWide = k === 2 ? 0.96 * gs : 0.6 * gs
+        const gx = bx + 9 + gWide / 2
+        const gy = by + (narrow ? 21 : 25)
+        genome(cc, gx, gy, gs, k, 1, 0)
+
+        const label = [
+          L('CHD8 신생 변이', 'De novo\nCHD8 variant'),
+          L('16p11.2 결실', '16p11.2\ndeletion'),
+          L('수천 개의 흔한 유전변이', 'Thousands of common variants'),
+        ][k]
+        const lines = label.split('\n')
+        const fs = k < 2 ? (narrow ? 11.5 : 12) : (narrow ? 12 : 12.5)
+        const tx = bx + 15 + gWide
+        lines.forEach((part, idx) => {
+          note(cc, tx, gy + (idx - (lines.length - 1) / 2) * 14.5, part, 1, {
+            size: fs,
+            weight: 700,
+            align: 'left',
+            color: tint(HUE_EDGE[k], INK, 0.2),
+            haloColor: rgb(tint(HUE[k], WHITE, 0.86), 0.92),
+          })
+        })
+        cc.restore()
+      })
+
+      for (const i of order) {
+        const at = 0.2 + 0.09 * i
+        const here = phase(time, at, at + 0.5)
+        const seen = phase(time, READ[0] + 0.12 * i, READ[0] + 0.12 * i + 0.4)
+        const lit = seen * (1 - phase(time, READ[0] + 0.12 * i + 0.5, READ[0] + 0.12 * i + 1))
+        const x = ax + mix(crowd[i][0], place[i][0], cut)
+        const y = ay + mix(crowd[i][1], place[i][1], cut)
+        const dx = 11.5 * seen
+        const bc = tint(SLATE, HUE[KIND[i]], cut)
+        const ec = tint(SLATE_EDGE, HUE_EDGE[KIND[i]], cut)
+        if (i === ME) focusRing(cc, x - dx, y - 3.5, (narrow ? 12.6 : 13.6) * beat, follow)
+        personIcon(cc, x - dx, y - 3.5 + 7 * (1 - here), personSize, bc, ec, here)
+        genome(cc, x + 13.5, y - 2.5, narrow ? 18.5 : 20, KIND[i], seen, lit)
       }
-    }
+
+      // 따라가 본 사람의 이름표(CHD8 칸 안쪽 사람 아래에 깔끔히 배치)
+      const meet = phase(time, MEET, MEET + 0.6)
+      if (meet > 0.004) {
+        const mx = ax + place[ME][0] - 11.5
+        const my = ay + place[ME][1] + (narrow ? 33 : 38)
+        pointerPill(cc, mx, my, L('같은 사람', 'Same person'), meet, 'up', ax + boxes[0].x + 6, ax + boxes[0].x + boxes[0].w - 6)
+      }
+    })
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 742] : [722, 440]),
+    size: ({ narrow }) => (narrow ? [350, 756] : [722, 460]),
     setup,
     paint,
     caption(time, { L }) {

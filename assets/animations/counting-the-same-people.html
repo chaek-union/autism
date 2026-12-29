@@ -10,65 +10,35 @@
 <script src="player.js"></script>
 <script>
 /*
- * 5장. 유병률이 늘어난 까닭 가운데 세는 방식의 변화.
+ * 5장. 유병률이 늘어난 이유 가운데 세는 방식의 변화.
  *
- * 왼쪽과 오른쪽에 같은 84명이 같은 자리에 서 있다. 오른쪽에서만 진단 기준이 넓어지고, 진료를 받는
- * 사람이 늘고, 지적장애나 다른 진단을 받았던 사람의 진단명이 바뀐다. 사람은 한 명도 늘지 않는다.
+ * 왼쪽과 오른쪽에 같은 84명이 같은 자리에 서 있다. 오른쪽에서만 진단 기준이 넓어지고 진료를 받는
+ * 사람이 늘고 지적장애나 다른 진단을 받았던 사람의 진단명이 바뀐다. 사람은 한 명도 늘지 않는다.
  * 사람 수는 설명을 위해 정한 값이고 연구 결과가 아니다.
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const TEAL = [45, 106, 106]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
-  let P
+  const TAU = 2 * Math.PI
 
-  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
-  function box(pen, x, y, w, h, r) {
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, r)
-  }
-  function paper(pen, x, y, w, h, r, blur = 9) {
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,0.22)'
-    pen.shadowBlur = blur
-    pen.shadowOffsetY = 2.5
-    pen.fillStyle = '#fff'
-    box(pen, x, y, w, h, r)
-    pen.fill()
-    pen.restore()
-    pen.strokeStyle = 'rgba(38,56,58,0.18)'
-    pen.lineWidth = 0.7
-    box(pen, x, y, w, h, r)
-    pen.stroke()
-  }
-  /** 모든 사람은 같은 모양이다. (x, y)는 발밑, on은 색이 칠해진 정도 */
-  function person(pen, x, y, h, color, on = 1) {
-    const r = h * 0.17
-    const w = h * 0.42
-    pen.beginPath()
-    pen.roundRect(x - w / 2, y - h * 0.6, w, h * 0.6, [w * 0.46, w * 0.46, h * 0.07, h * 0.07])
-    pen.moveTo(x + r, y - h * 0.81)
-    pen.arc(x, y - h * 0.81, r, 0, Math.PI * 2)
-    pen.fillStyle = '#fff'
-    pen.fill()
-    if (on > 0 && color) {
-      pen.fillStyle = rgba(color, on)
-      pen.fill()
-    }
-    pen.strokeStyle = color ? rgba(color.map((v, i) => mix(INK[i], v, on)), mix(0.5, 1, on)) : rgba(INK, 0.5)
-    pen.lineWidth = 1
-    pen.stroke()
-  }
-  const BLUE = [92, 126, 178] // 지적장애 진단
-  const PLUM = [150, 112, 168] // 불안, 우울 등 다른 진단
+  // 저채도 파스텔 + 조화로운 진한 균일 윤곽선 팔레트
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [30, 88, 78]
+  const BLUE = [108, 148, 206] // 지적장애 진단
+  const BLUE_EDGE = [50, 78, 126]
+  const PLUM = [166, 132, 198] // 불안, 우울 등 다른 진단
+  const PLUM_EDGE = [90, 62, 120]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [148, 98, 14]
+  const NEUTRAL = [234, 241, 243]
+  const NEUTRAL_EDGE = [86, 108, 114]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+
   const COLS = 14
   const ROWS = 6
   const STRICT = 13 // 예전 기준에 드는 첫 열
@@ -93,14 +63,19 @@
   const PLUMS = [[11, 4], [12, 1], [9, 0], [4, 4], [7, 5]]
   const key = ([c, r]) => c * 10 + r
 
+  let P
+
   function setup(view) {
-    const { narrow } = view
+    const { narrow, font } = view
     const random = seeded(5)
-    const pw = narrow ? 326 : 339
-    const ph = narrow ? 303 : 345
-    const dy = narrow ? 32 : 38
+    const W = narrow ? 350 : 722
+    const H = narrow ? 708 : 408
+    const pw = narrow ? 338 : 346
+    const ph = narrow ? 343 : 388
+    const topY = 54
+    const dy = narrow ? 32.5 : 39.2
     const people = []
-    for (let c = 0; c < COLS; c++)
+    for (let c = 0; c < COLS; c++) {
       for (let r = 0; r < ROWS; r++) {
         const k = key([c, r])
         const has = (list) => list.some((p) => key(p) === k)
@@ -112,153 +87,517 @@
         people.push({
           c, r, at, early: has(EARLY),
           was: has(BLUES) ? BLUE : has(PLUMS) ? PLUM : null,
-          x: 18 + ((c + 0.5) * (pw - 36)) / COLS + 2 * (random() - 0.5),
-          y: 56 + dy * (r + 0.86) + 5 * (random() - 0.5),
+          x: 17 + ((c + 0.5) * (pw - 34)) / COLS + 1.8 * (random() - 0.5),
+          y: topY + dy * (r + 0.88) + 4.2 * (random() - 0.5),
         })
       }
+    }
     P = {
-      W: narrow ? 350 : 722, H: narrow ? 642 : 369, pw, ph, dy, people, narrow, font: view.font, size: narrow ? 25 : 29,
-      spots: narrow ? [[12, 12], [12, 327]] : [[13, 12], [370, 12]],
-      edge: (c) => 18 + (c * (pw - 36)) / COLS - 1,
+      W, H, pw, ph, topY, dy, people, narrow, font,
+      size: narrow ? 25 : 29,
+      spots: narrow ? [[6, 6], [6, 359]] : [[10, 10], [366, 10]],
+      edge: (c) => 17 + (c * (pw - 34)) / COLS - 1.5,
+    }
+  }
+
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.88))
+    g.addColorStop(0.55, rgb(hue, 0.36))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 600, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 3.8
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function card(c, x, y, w, h, fn, { r = 12 } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.25) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.4 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+    g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.12)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function edgeFor(hue) {
+    if (hue === TEAL) return TEAL_EDGE
+    if (hue === BLUE) return BLUE_EDGE
+    if (hue === PLUM) return PLUM_EDGE
+    return NEUTRAL_EDGE
+  }
+
+  /**
+   * 모든 사람은 크기와 생김새가 같은 단정한 입체 실루엣이다.
+   * 표정이나 특이한 몸짓 없이, 진단군 구분만 색과 이름표로 표시한다.
+   */
+  function person(c, x, y, h, color, on = 1, { shadow = true } = {}) {
+    const r = h * 0.175
+    const w = h * 0.44
+    const bodyTop = y - h * 0.61
+    const bodyH = h * 0.61
+    const headY = y - h * 0.82
+    const active = color && on > 0.01
+    const baseHue = active ? tint(NEUTRAL, color, on) : WHITE
+    const edgeHue = active ? tint(NEUTRAL_EDGE, edgeFor(color), on) : NEUTRAL_EDGE
+    const edgeAlpha = active ? mix(0.62, 0.95, on) : 0.55
+
+    if (shadow) {
+      c.save()
+      c.fillStyle = 'rgba(34, 54, 58, 0.10)'
+      c.beginPath()
+      c.ellipse(x, y + 0.6, w * 0.54, Math.max(1.5, h * 0.065), 0, 0, TAU)
+      c.fill()
+      c.restore()
+    }
+
+    const body = new Path2D()
+    body.roundRect(x - w / 2, bodyTop, w, bodyH, [w * 0.48, w * 0.48, h * 0.09, h * 0.09])
+
+    const head = new Path2D()
+    head.arc(x, headY, r, 0, TAU)
+
+    const lw = Math.max(1.0, Math.min(1.3, h * 0.044))
+
+    if (active) {
+      fillLobe(c, body, baseHue, tint(edgeHue, WHITE, 1 - edgeAlpha), x, bodyTop + bodyH * 0.5, bodyH * 0.88, lw)
+      fillLobe(c, head, baseHue, tint(edgeHue, WHITE, 1 - edgeAlpha), x, headY, r * 1.4, lw)
+    } else {
+      // 미진단 기본 사람도 부드러운 2톤 진주빛 입체 명암을 준다
+      const bg = c.createLinearGradient(x - w * 0.4, bodyTop, x + w * 0.5, y)
+      bg.addColorStop(0, '#ffffff')
+      bg.addColorStop(0.65, '#f6f9fa')
+      bg.addColorStop(1, '#e4ecef')
+      c.fillStyle = bg
+      c.fill(body)
+      c.strokeStyle = rgb(NEUTRAL_EDGE, 0.56)
+      c.lineWidth = lw
+      c.stroke(body)
+
+      const hg = c.createRadialGradient(x - r * 0.35, headY - r * 0.35, r * 0.08, x, headY, r * 1.2)
+      hg.addColorStop(0, '#ffffff')
+      hg.addColorStop(0.68, '#f5f9fa')
+      hg.addColorStop(1, '#e1eaed')
+      c.fillStyle = hg
+      c.fill(head)
+      c.strokeStyle = rgb(NEUTRAL_EDGE, 0.56)
+      c.lineWidth = lw
+      c.stroke(head)
     }
   }
 
   /** 지금 진료 기록을 펼친 단계 */
   const opened = (time) => STEP.findIndex((s) => time >= s && time < s + 5)
 
-  function panel(pen, now, time, view) {
-    const { pw, ph, dy, people, spots, edge, size } = P
-    const { L } = view
+  function panel(c, now, time, view) {
+    const { pw, ph, topY, dy, people, spots, edge, size, narrow } = P
+    const { L, lang } = view
     const come = now ? phase(time, COPY, COPY + 1.4) : 1
     if (come <= 0) return
     const [ox, oy] = [0, 1].map((i) => mix(spots[0][i], spots[+now][i], come))
-    pen.save()
-    pen.globalAlpha = now ? clamp(come * 3) : 1
-    pen.translate(ox, oy)
-    paper(pen, 0, 0, pw, ph, 5)
-    text(pen, 16, 25, now ? L('지금 셀 때', 'Counted today') : L('예전에 셀 때', 'Counted in the past'), 1, { size: 14, weight: 600 })
 
-    // 진단 기준. 사람은 그대로 있고 이 범위만 넓어진다.
-    const show = phase(time, 1.6, 2.4)
-    const wide = now ? phase(time, STEP[0] + 0.4, STEP[0] + 1.7) : 0
-    const left = mix(edge(STRICT), edge(BROAD), wide)
-    const bottom = 56 + dy * ROWS + 6
-    if (show > 0) {
-      pen.fillStyle = rgba(TEAL, 0.12 * show)
-      box(pen, left, 44, pw - 13 - left, bottom - 44, 6)
-      pen.fill()
-      pen.strokeStyle = rgba(TEAL, 0.85 * show)
-      pen.lineWidth = 1.4
-      pen.stroke()
-      text(pen, pw - 14, 36, L('진단 기준', 'Diagnostic criteria'), show, { size: 12, weight: 600, align: 'right', color: TEAL })
-    }
+    c.save()
+    c.globalAlpha = now ? clamp(come * 3) : 1
+    c.translate(ox, oy)
 
-    const s = opened(time)
-    const focus = s >= 0 ? key(JOIN[s][0]) : -1
-    const look = s >= 0 ? phase(time, STEP[s] + 0.5, STEP[s] + 0.9) * (1 - phase(time, STEP[s] + 4.4, STEP[s] + 4.9)) : 0
-    const tally = { asd: 0, blue: 0, plum: 0 }
-    let pick
-    for (const p of people) {
-      const at = now ? p.at : p.early ? FIRST : Infinity
-      const on = at < Infinity ? phase(time, at, at + 0.4) : 0
-      if (on > 0.5) tally.asd++
-      else if (p.was) tally[p.was === BLUE ? 'blue' : 'plum']++
-      if (key([p.c, p.r]) === focus) {
-        pick = p
-        pen.fillStyle = rgba(MARK, 0.9 * look)
-        box(pen, p.x - 10, p.y - size - 3, 20, size + 6, 7)
-        pen.fill()
+    card(c, 0, 0, pw, ph, () => {
+      // 상단 헤더 제목
+      note(c, 16, 23, now ? L('지금 셀 때', 'Counted today') : L('예전에 셀 때', 'Counted in the past'), 1, {
+        size: narrow ? 13.5 : 14.5,
+        weight: 700,
+        align: 'left',
+        color: INK,
+      })
+
+      // 진단 기준 영역. 사람은 그대로 있고 이 범위만 넓어진다.
+      const show = phase(time, 1.6, 2.4)
+      const wide = now ? phase(time, STEP[0] + 0.4, STEP[0] + 1.7) : 0
+      const left = mix(edge(STRICT), edge(BROAD), wide)
+      const zoneTop = topY - 8
+      const zoneBot = topY + dy * ROWS + 6
+      const zoneRight = pw - 12
+
+      if (show > 0) {
+        c.save()
+        c.globalAlpha *= show
+        const zg = c.createLinearGradient(0, zoneTop, 0, zoneBot)
+        zg.addColorStop(0, rgb(TEAL, 0.14))
+        zg.addColorStop(1, rgb([104, 186, 164], 0.07))
+        c.fillStyle = zg
+        c.beginPath()
+        c.roundRect(left, zoneTop, zoneRight - left, zoneBot - zoneTop, 8)
+        c.fill()
+        c.strokeStyle = rgb(TEAL, 0.78)
+        c.lineWidth = 1.45
+        c.stroke()
+
+        // 우상단 진단 기준 태그 배지
+        const tag = L('진단 기준', 'Diagnostic criteria')
+        c.font = `700 11.5px ${P.font}`
+        const tw = c.measureText(tag).width + 14
+        const tx = zoneRight - tw
+        const ty = 13
+        c.fillStyle = rgb(tint(TEAL, WHITE, 0.85))
+        c.beginPath()
+        c.roundRect(tx, ty, tw, 20, 10)
+        c.fill()
+        c.strokeStyle = rgb(TEAL, 0.55)
+        c.lineWidth = 1
+        c.stroke()
+        c.fillStyle = rgb(TEAL_EDGE)
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        c.fillText(tag, tx + tw / 2, ty + 10.5)
+        c.restore()
       }
-      const flash = at < Infinity && time > at ? Math.exp(-(time - at) * 2) : 0
-      if (p.was && on < 1) person(pen, p.x, p.y, size, p.was)
-      if (!p.was || on > 0) {
-        pen.save()
-        if (p.was) pen.globalAlpha *= on
-        person(pen, p.x, p.y, size * (1 + 0.16 * flash), at < Infinity ? TEAL : null, on)
-        pen.restore()
+
+      // 84명 인물 배치
+      const s = opened(time)
+      const focus = s >= 0 ? key(JOIN[s][0]) : -1
+      const look = s >= 0 ? phase(time, STEP[s] + 0.5, STEP[s] + 0.9) * (1 - phase(time, STEP[s] + 4.4, STEP[s] + 4.9)) : 0
+      const tally = { asd: 0, blue: 0, plum: 0 }
+      let pick
+
+      for (const p of people) {
+        const at = now ? p.at : p.early ? FIRST : Infinity
+        const on = at < Infinity ? phase(time, at, at + 0.45) : 0
+        if (on > 0.5) tally.asd++
+        else if (p.was) tally[p.was === BLUE ? 'blue' : 'plum']++
+
+        if (now && key([p.c, p.r]) === focus) {
+          pick = p
+          if (look > 0.01) {
+            halo(c, p.x, p.y - size * 0.48, size * 0.95, MARK, 0.65 * look)
+            c.save()
+            c.globalAlpha *= 0.85 * look
+            c.fillStyle = rgb(tint(MARK, WHITE, 0.35))
+            c.strokeStyle = rgb(GOLD_EDGE, 0.75)
+            c.lineWidth = 1.2
+            c.beginPath()
+            c.roundRect(p.x - 10.5, p.y - size - 3, 21, size + 6, 7)
+            c.fill()
+            c.stroke()
+            c.restore()
+          }
+        }
+
+        const flash = at < Infinity && time > at ? Math.exp(-(time - at) * 2.2) : 0
+        if (flash > 0.03) halo(c, p.x, p.y - size * 0.5, size * 0.85, TEAL, 0.45 * flash)
+
+        if (p.was && on < 1) {
+          person(c, p.x, p.y, size, p.was, 1)
+        }
+        if (!p.was || on > 0) {
+          c.save()
+          if (p.was) c.globalAlpha *= on
+          person(c, p.x, p.y, size * (1 + 0.14 * flash), at < Infinity ? TEAL : null, on, { shadow: !p.was })
+          c.restore()
+        }
       }
-    }
 
-    // 가로축. 오른쪽에 설수록 특성이 뚜렷하다.
-    const ay = bottom + 15
-    text(pen, 16, ay + 4, L('자폐 특성이 뚜렷한 정도', 'How marked autistic traits are'), 0.8, { size: 11 })
-    const from = 24 + pen.measureText(L('자폐 특성이 뚜렷한 정도', 'How marked autistic traits are')).width
-    pen.strokeStyle = rgba(INK, 0.45)
-    pen.lineWidth = 1
-    pen.beginPath()
-    pen.moveTo(from, ay)
-    pen.lineTo(pw - 16, ay)
-    pen.moveTo(pw - 21, ay - 3.5)
-    pen.lineTo(pw - 16, ay)
-    pen.lineTo(pw - 21, ay + 3.5)
-    pen.stroke()
+      // 가로축: 자폐 특성이 뚜렷한 정도 ->
+      const ay = zoneBot + 16
+      const axisStr = L('자폐 특성이 뚜렷한 정도', 'How marked autistic traits are')
+      c.font = `500 11.5px ${P.font}`
+      const axisW = c.measureText(axisStr).width
+      note(c, 16, ay, axisStr, 0.88, { size: 11.5, weight: 500, align: 'left', color: MUTED })
+      const arrowX0 = 24 + axisW
+      const arrowX1 = pw - 16
+      if (arrowX1 - arrowX0 > 18) {
+        c.strokeStyle = rgb(MUTED, 0.58)
+        c.lineWidth = 1.25
+        c.beginPath()
+        c.moveTo(arrowX0, ay)
+        c.lineTo(arrowX1 - 2, ay)
+        c.stroke()
+        c.fillStyle = rgb(MUTED, 0.72)
+        c.beginPath()
+        c.moveTo(arrowX1, ay)
+        c.lineTo(arrowX1 - 6.5, ay - 3.6)
+        c.lineTo(arrowX1 - 6.5, ay + 3.6)
+        c.closePath()
+        c.fill()
+      }
 
-    // 진단 이름마다 센 사람 수
-    const cy = ph - 11
-    const bits = [[TEAL, L('자폐', 'Autism'), tally.asd], [BLUE, L('지적장애', 'Intellectual disability'), tally.blue], [PLUM, L('불안, 우울 등', 'Anxiety, etc.'), tally.plum]]
-    let x = view.lang === 'en' ? 19 : 22
-    bits.forEach(([color, name, n], i) => {
-      person(pen, x, cy + 2, 17, color)
-      const str = L(`${name} ${n}명`, `${name} ${n}`)
-      text(pen, x + 9, cy - 1, str, 1, { size: i ? (view.lang === 'en' ? 11 : 11.5) : 14, weight: i ? 400 : 600, color: i ? INK : TEAL })
-      x += pen.measureText(str).width + (view.lang === 'en' ? 19 : 30)
+      // 하단 구분선
+      const divY = ay + 14
+      c.strokeStyle = '#e1e9ec'
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(14, divY)
+      c.lineTo(pw - 14, divY)
+      c.stroke()
+
+      // 진단별 인원 집계 (넓은 국문은 1줄, 좁거나 영문으로 길어지면 깔끔한 2줄 배치)
+      const items = [
+        { color: TEAL, edge: TEAL_EDGE, name: L('자폐', 'Autism'), n: tally.asd, main: true },
+        { color: BLUE, edge: BLUE_EDGE, name: L('지적장애', 'Intellectual disability'), n: tally.blue, main: false },
+        { color: PLUM, edge: PLUM_EDGE, name: L('불안, 우울 등', 'Anxiety, etc.'), n: tally.plum, main: false },
+      ]
+      const labels = items.map((it) => L(`${it.name} ${it.n}명`, `${it.name} ${it.n}`))
+      c.font = `700 ${narrow ? 13 : 13.5}px ${P.font}`
+      const w0 = c.measureText(labels[0]).width + 32
+      c.font = `500 11.5px ${P.font}`
+      const w1 = c.measureText(labels[1]).width + 20
+      const w2 = c.measureText(labels[2]).width + 20
+      const oneLine = (w0 + w1 + w2 + 22) <= (pw - 28)
+
+      const drawMainPill = (x, cy, pillH = 24) => {
+        c.save()
+        const pg = c.createLinearGradient(0, cy - pillH / 2, 0, cy + pillH / 2)
+        pg.addColorStop(0, rgb(tint(TEAL, WHITE, 0.87)))
+        pg.addColorStop(1, rgb(tint(TEAL, WHITE, 0.78)))
+        c.fillStyle = pg
+        c.beginPath()
+        c.roundRect(x, cy - pillH / 2, w0, pillH, pillH / 2)
+        c.fill()
+        c.strokeStyle = rgb(TEAL, 0.45)
+        c.lineWidth = 1
+        c.stroke()
+        c.restore()
+        person(c, x + 13, cy + 7.2, 15.5, TEAL, 1, { shadow: false })
+        note(c, x + 23, cy, labels[0], 1, { size: narrow ? 13 : 13.5, weight: 700, color: TEAL_EDGE, haloColor: '#eef7f5' })
+      }
+
+      const drawSubItem = (x, cy, idx) => {
+        person(c, x + 6, cy + 7.2, 15, items[idx].color, 1, { shadow: false })
+        note(c, x + 15, cy, labels[idx], 1, { size: 11.5, weight: 500, color: INK })
+      }
+
+      const footTop = divY + 4
+      const footH = ph - footTop - 4
+      if (oneLine) {
+        const cy = footTop + footH / 2
+        const total = w0 + w1 + w2 + 24
+        let x = 14 + Math.max(0, (pw - 28 - total) * 0.25)
+        drawMainPill(x, cy, 25)
+        x += w0 + 13
+        drawSubItem(x, cy, 1)
+        x += w1 + 11
+        drawSubItem(x, cy, 2)
+      } else {
+        const cy1 = footTop + 14
+        const cy2 = footTop + 40
+        drawMainPill(14, cy1, 22)
+        drawSubItem(16, cy2, 1)
+        drawSubItem(16 + w1 + 12, cy2, 2)
+      }
+
+      if (now && pick && look > 0) record(c, pick, s, time, look, view)
+    }, { r: narrow ? 10 : 12 })
+
+    c.restore()
+  }
+
+  /** 한 사람의 진료 기록 카드. 적힌 진단만 바뀐다. */
+  function record(c, p, s, time, alpha, { L }) {
+    const old = [
+      L('진단 없음', 'No diagnosis'),
+      L('진단 없음', 'No diagnosis'),
+      L('지적장애', 'Intellectual disability'),
+      L('불안장애, 우울장애', 'Anxiety, depression'),
+    ][s]
+    const nextName = L('자폐스펙트럼장애', 'Autism spectrum disorder')
+
+    c.font = `700 11.5px ${P.font}`
+    const wNext = c.measureText(nextName).width
+    c.font = `500 12px ${P.font}`
+    const wOld = c.measureText(old).width
+    const w = Math.max(166, Math.ceil(Math.max(wNext, wOld) + 28))
+    const h = 84
+
+    const rawX = p.x - 20 - w
+    const x = clamp((rawX - 10) / Math.max(1, P.pw - w - 20)) * Math.max(0, P.pw - w - 20) + 10
+    const minY = P.topY - 2
+    const maxY = P.topY + P.dy * ROWS - h + 4
+    const rawY = p.y - P.size * 0.55 - h / 2
+    const y = Math.max(minY, Math.min(maxY, rawY))
+
+    c.save()
+    c.globalAlpha *= alpha
+
+    // 포커스된 사람과 진료 기록을 잇는 지시선
+    const anchorY = Math.max(y + 16, Math.min(y + h - 16, p.y - P.size * 0.5))
+    c.strokeStyle = rgb(GOLD_EDGE, 0.7)
+    c.lineWidth = 1.4
+    c.beginPath()
+    c.moveTo(x + w, anchorY)
+    c.lineTo(p.x - 11, p.y - P.size * 0.5)
+    c.stroke()
+    c.fillStyle = rgb(GOLD_EDGE)
+    c.beginPath()
+    c.arc(p.x - 11, p.y - P.size * 0.5, 2.4, 0, TAU)
+    c.fill()
+
+    // 입체 차트 종이 카드
+    c.save()
+    c.shadowColor = 'rgba(34, 54, 58, 0.24)'
+    c.shadowBlur = 14
+    c.shadowOffsetY = 4
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, 8)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, 8)
+    c.clip()
+
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f4f8f9')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+
+    // 상단 임상 차트 헤더 띠
+    c.fillStyle = '#e5eff1'
+    c.fillRect(x, y, w, 24)
+    c.strokeStyle = '#cfdce0'
+    c.lineWidth = 1
+    c.beginPath()
+    c.moveTo(x, y + 24)
+    c.lineTo(x + w, y + 24)
+    c.stroke()
+
+    // 작은 차트 아이콘
+    c.fillStyle = rgb(TEAL, 0.75)
+    c.beginPath()
+    c.roundRect(x + 10, y + 7, 9, 10, 2)
+    c.fill()
+    c.fillStyle = '#ffffff'
+    c.fillRect(x + 12, y + 10, 5, 1.3)
+    c.fillRect(x + 12, y + 13, 3.5, 1.3)
+
+    note(c, x + 24, y + 12.5, L('진료 기록', 'Medical record'), 0.92, {
+      size: 11,
+      weight: 700,
+      color: MUTED,
+      haloColor: '#e5eff1',
     })
 
-    if (now && pick && look > 0) record(pen, pick, s, time, look, view)
-    pen.restore()
-  }
+    // 기존 진단명 + 취소선 애니메이션
+    const oldY = y + 41
+    note(c, x + 12, oldY, old, 0.95, { size: 12, weight: 500, color: INK })
+    const cross = phase(time, STEP[s] + 1.5, STEP[s] + 1.85)
+    if (cross > 0) {
+      c.strokeStyle = rgb([166, 68, 54], 0.92)
+      c.lineWidth = 1.6
+      c.beginPath()
+      c.moveTo(x + 11, oldY + 0.5)
+      c.lineTo(x + 11 + (wOld + 2) * cross, oldY + 0.5)
+      c.stroke()
+    }
 
-  /** 한 사람의 진료 기록. 적힌 진단만 바뀐다. */
-  function record(pen, p, s, time, alpha, { L }) {
-    const old = [L('진단 없음', 'No diagnosis'), L('진단 없음', 'No diagnosis'), L('지적장애', 'Intellectual disability'), L('불안장애, 우울장애', 'Anxiety, depression')][s]
-    const w = 158
-    const h = 74
-    const x = p.x - 15 - w
-    const y = clamp((p.y - 50 - 48) / (P.dy * ROWS - h)) * (P.dy * ROWS - h) + 50
-    pen.save()
-    pen.globalAlpha *= alpha
-    paper(pen, x, y, w, h, 4, 14)
-    text(pen, x + 11, y + 17, L('진료 기록', 'Medical record'), 0.7, { size: 11 })
-    pen.fillStyle = rgba(INK, 0.2)
-    pen.fillRect(x + 11, y + 23, w - 22, 0.8)
-    text(pen, x + 11, y + 41, old, 0.95, { size: 12.5 })
-    const cross = phase(time, STEP[s] + 1.5, STEP[s] + 1.8)
-    const wide = pen.measureText(old).width
-    pen.fillStyle = rgba(INK, 0.9)
-    pen.fillRect(x + 11, y + 36.5, wide * cross, 1.2)
+    // 새 진단명 + 형광펜 하이라이트 스윕
     const write = phase(time, STEP[s] + 1.9, STEP[s] + 2.4)
     if (write > 0) {
-      const name = L('자폐스펙트럼장애', 'Autism spectrum disorder')
-      pen.font = `600 11.5px ${P.font}`
-      pen.fillStyle = rgba(MARK, 0.6 * write)
-      pen.fillRect(x + 9, y + 49, (pen.measureText(name).width + 5) * write, 17)
-      text(pen, x + 11, y + 62, name, write, { size: 11.5, weight: 600, color: TEAL })
+      const ny = y + 66
+      const hw = (wNext + 10) * write
+      c.fillStyle = rgb(MARK, 0.58 * write)
+      c.beginPath()
+      c.roundRect(x + 8, ny - 10, hw, 20, 5)
+      c.fill()
+      note(c, x + 12, ny, nextName, write, {
+        size: 11.5,
+        weight: 700,
+        color: TEAL_EDGE,
+        haloColor: 'rgba(255,232,150,0.85)',
+      })
     }
-    pen.restore()
+
+    c.restore()
+
+    c.strokeStyle = '#b4c7cc'
+    c.lineWidth = 1.15
+    c.beginPath()
+    c.roundRect(x, y, w, h, 8)
+    c.stroke()
+    c.restore()
   }
 
-  function paint(pen, time, view) {
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
-    if (time > COPY) panel(pen, true, time, view)
-    panel(pen, false, time, view)
+  function paint(c, time, view) {
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+    if (time > COPY) panel(c, true, time, view)
+    panel(c, false, time, view)
   }
 
   function caption(time, { L }) {
-    if (time < COPY) return L('84명의 사람들이 모여 있다고 해 봅시다. 오른쪽에 설수록 자폐 특성이 뚜렷한데, 예전의 좁은 기준으로는 이 가운데 2명만 자폐 진단을 받았습니다. (사람 수는 설명을 위한 값입니다.)', 'Imagine a group of 84 people, with more marked autistic traits further right. Under the older, narrower criteria, only two receive an autism diagnosis. (Illustrative counts.)')
-    if (time < STEP[0]) return L('이제 똑같은 84명을 한 명도 바꾸지 않은 채, 지금의 방식으로 다시 세어 봅시다.', 'Now let us take the exact same 84 people and count them again the way we do today.')
+    if (time < COPY) return L('84명의 사람들이 모여 있다고 해 봅시다. 오른쪽에 설수록 자폐 특성이 뚜렷한데 예전의 좁은 기준으로는 이 가운데 2명만 자폐 진단을 받았습니다. (사람 수는 설명을 위한 값입니다.)', 'Imagine a group of 84 people, with more marked autistic traits further right. Under the older, narrower criteria, only two receive an autism diagnosis. (Illustrative counts.)')
+    if (time < STEP[0]) return L('이제 똑같은 84명을 한 명도 바꾸지 않은 채 지금의 방식으로 다시 세어 봅시다.', 'Now let us take the exact same 84 people and count them again the way we do today.')
     if (time < STEP[1]) return L('진단 기준이 넓어지면 전에는 기준 밖에 있던 사람이 안에 들어옵니다. 사람은 제자리에 있고 기준이 움직입니다.', 'When the criteria broaden, people who used to fall outside them are now inside. The people stay put. The criteria move.')
-    if (time < STEP[2]) return L('부모, 교사, 의사가 자폐를 더 잘 알아보고 선별 검사가 늘면, 진료를 받은 적이 없던 사람도 진단을 받습니다.', 'As parents, teachers and doctors recognize autism more often and screening spreads, people who were never assessed receive a diagnosis.')
+    if (time < STEP[2]) return L('부모, 교사, 의사가 자폐를 더 잘 알아보고 선별 검사가 늘면 진료를 받은 적이 없던 사람도 진단을 받습니다.', 'As parents, teachers and doctors recognize autism more often and screening spreads, people who were never assessed receive a diagnosis.')
     if (time < STEP[3]) return L('지적장애 진단을 받았던 사람 가운데 일부는 진단명이 자폐로 바뀝니다. 자폐가 늘어난 만큼 지적장애는 줄어듭니다.', 'Some people once diagnosed with intellectual disability are now diagnosed with autism. One count rises as the other falls.')
     if (time < SUM) return L('불안이나 우울로 진료를 받다가 어른이 되어서야 자폐를 확인받는 사람도 있습니다.', 'Some people are treated for anxiety or depression for years, and their autism is recognized only in adulthood.')
-    return L('사람은 똑같은 84명인데 자폐 진단은 2명에서 14명으로 늘었습니다. 전체 인구에서 진단받은 비율(유병률)이 오른 현상도 상당 부분이 이렇게 설명되지만, 전부 설명되는지는 아직 모릅니다.', 'The same 84 people, yet diagnoses rose from 2 to 14. Much of the real rise in prevalence (the share of people diagnosed) is explained this way, though whether all of it is remains unknown.')
+    return L('사람은 똑같은 84명인데 자폐 진단은 2명에서 14명으로 늘었습니다. 전체 인구에서 진단받은 비율(유병률)이 오른 현상도 상당 부분이 이렇게 설명되지만 전부 설명되는지는 아직 모릅니다.', 'The same 84 people, yet diagnoses rose from 2 to 14. Much of the real rise in prevalence (the share of people diagnosed) is explained this way, though whether all of it is remains unknown.')
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 642] : [722, 369]),
+    size: ({ narrow }) => (narrow ? [350, 708] : [722, 408]),
     setup, paint, caption,
-    alt: ({ L }) => L('같은 84명을 예전과 지금의 방식으로 셉니다. 진단 기준이 넓어지고, 진료가 늘고, 진단명이 바뀌면서 사람은 그대로인데 자폐 진단이 2명에서 14명으로 늘어납니다.', 'The same 84 people are counted in the past and today. As criteria broaden, assessment spreads and diagnoses change, autism diagnoses rise from 2 to 14 although no one is added.'),
+    alt: ({ L }) => L('같은 84명을 예전과 지금의 방식으로 셉니다. 진단 기준이 넓어지고 진료가 늘고 진단명이 바뀌면서 사람은 그대로인데 자폐 진단이 2명에서 14명으로 늘어납니다.', 'The same 84 people are counted in the past and today. As criteria broaden, assessment spreads and diagnoses change, autism diagnoses rise from 2 to 14 although no one is added.'),
   })
 })()
 </script>

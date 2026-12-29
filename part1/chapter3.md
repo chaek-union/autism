@@ -34,7 +34,7 @@
 
 백분율을 사람 수로 바꾸어 비교 집단의 부모 100명을 낮은 점수부터 왼쪽에서 오른쪽으로 배치해 봅시다. 자폐 아이의 부모 100명도 같은 방식으로 따로 배치합니다. 이 애니메이션에 나오는 사람들은 실제 참여자가 아니며 점수도 모의로 만들었습니다. 가운데에 사람이 많고 양 끝으로 갈수록 드문 종 모양을 이룬다고 가정하고 평균과 흩어진 정도만 연구 결과에 맞추었습니다. 선의 오른쪽에 선 사람은 비교 집단에서 7명, 자폐 아이의 부모에서 19명입니다.
 
-<iframe src="../assets/animations/trait-scores.html?v=3" title="설문 점수로 본 비교 집단 부모와 자폐 아동 부모의 자폐적 특성 분포" loading="lazy" style="display:block;width:100%;height:544px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/trait-scores.html?v=4" title="설문 점수로 본 비교 집단 부모와 자폐 아동 부모의 자폐적 특성 분포" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
 
 ![설문 점수로 본 비교 집단 부모와 자폐 아동 부모의 자폐적 특성 분포](../assets/animations/trait-scores.png)
 
@@ -98,7 +98,7 @@
 
 앞에서 숫자로 지어낸 가족 옆에 둘째 가족을 나란히 놓아 봅시다. 이번에는 아버지가 작은 변이를 8개, 어머니가 11개 지녀 둘 다 일반 인구의 가운데에 있습니다. 아이가 물려받은 것은 9개이니 여기까지라면 아이도 부모 곁에 섰을 것입니다. 그런데 이 아이에게는 부모에게 없던 변이 1개가 생겼고 그 효과가 작은 변이 9개와 맞먹는다고 합시다. 한 사람이 지닌 작은 변이를 평균 10개로 줄여 잡은 이야기이므로 9개는 거의 한 사람이 지닌 전부에 해당합니다. 아이는 단번에 18개의 자리로 옮겨 갑니다. 첫째 가족의 아이가 작은 변이 18개를 받아 도착한 바로 그 자리입니다.
 
-<iframe src="../assets/animations/two-family-paths.html?v=4" title="작은 변이를 물려받은 가족과 신생 변이가 생긴 가족" loading="lazy" style="display:block;width:100%;height:565px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/two-family-paths.html?v=5" title="작은 변이를 물려받은 가족과 신생 변이가 생긴 가족" loading="lazy" style="display:block;width:100%;height:583px;margin:1.5em 0 1em;border:0">
 
 ![작은 변이를 물려받은 가족과 신생 변이가 생긴 가족](../assets/animations/two-family-paths.png)
 

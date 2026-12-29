@@ -124,7 +124,7 @@ DSM-IV를 쓰던 시절에는 새로운 고민이 생겼습니다. 자폐 장애
 
 네 판을 한자리에 놓아 봅시다. 놀이터에 아이들이 모여 있고 바닥에 분필로 선이 그어져 있다고 해 봅시다. 선은 각 판의 기준이고 그 안에 있는 아이가 진단명을 받습니다. 1980년의 선은 좁고 1987년의 선은 넓습니다. 1994년에는 선이 여러 개로 나뉘었다가 2013년에 하나로 합쳐집니다.
 
-<iframe src="../assets/animations/dsm-editions.html?v=3" title="DSM의 판이 바뀔 때마다 같은 아이들의 진단명이 달라지는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:585px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/dsm-editions.html?v=4" title="DSM의 판이 바뀔 때마다 같은 아이들의 진단명이 달라지는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:603px;margin:1.5em 0 1em;border:0">
 
 ![같은 놀이터의 같은 아이들을 DSM-III, DSM-IIIR, DSM-IV, DSM-5의 기준으로 묶은 사진 네 장](../assets/animations/dsm-editions.png)
 
@@ -148,7 +148,7 @@ DSM-IV를 쓰던 시절에는 새로운 고민이 생겼습니다. 자폐 장애
 
 그래서 두 번째 단계로 추가 면접을 합니다. 의심되는 답이 나온 문항만 골라 구체적인 장면을 다시 묻습니다. 이름을 불러도 돌아보지 않는다고 답했다면 텔레비전이 꺼져 있을 때는 어떤지, 가장 최근에 돌아본 것은 언제인지를 물을 수 있습니다. 이 짧은 대화로 상당수가 양성에서 음성으로 바뀝니다. 미국에서 아기 약 1만 6천 명에게 설문과 추가 면접을 해 본 연구에서는 면접 뒤에도 양성으로 분류된 아이 가운데 절반 가까이가 자폐 진단을 받았습니다. 나머지 아이들도 대부분은 말이나 발달의 다른 영역에서 도움이 필요했습니다([Robins et al. 2014](https://doi.org/10.1542/peds.2013-1813)). 양성이라는 결과는 진단이 되기에는 부족해도 더 자세히 살펴볼 이유로는 충분합니다. 지우도 추가 면접 뒤에 여전히 양성으로 분류되었습니다. 같은 설문을 받은 아이 40명이 선별에서 평가까지 어떤 경로로 나뉘는지 단계별로 살펴봅시다.
 
-<iframe src="../assets/animations/screening-to-diagnosis.html?v=3" title="선별 설문에서 추가 면접을 거쳐 전문 평가까지 가는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:569px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/screening-to-diagnosis.html?v=4" title="선별 설문에서 추가 면접을 거쳐 전문 평가까지 가는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:591px;margin:1.5em 0 1em;border:0">
 
 ![선별 설문, 추가 면접, 전문 평가로 이어지는 길과 나중에 전문 평가를 받은 아이들](../assets/animations/screening-to-diagnosis.png)
 
