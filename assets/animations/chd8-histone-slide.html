@@ -12,63 +12,151 @@
 /*
  * 38장. 크로마틴 리모델러 하나가 히스톤을 미는 과정.
  *
- * DNA는 제자리에 있고, CHD8이 ATP를 쓸 때마다 히스톤이 글자 한 쌍만큼씩 DNA를 따라 옮겨 간다.
+ * DNA는 제자리에 있고 CHD8이 ATP를 쓸 때마다 히스톤이 글자 한 쌍만큼씩 DNA를 따라 옮겨 간다.
  * 한쪽에서 DNA를 끌어 감고 다른 쪽으로 풀어 내므로 감긴 길이(147쌍)는 그대로이고 감긴 자리만 바뀐다.
- * 감겨 있던 자리가 드러나면 전사 조절 인자가 붙는다.
+ * 감겨 있던 노란 자리가 드러나면 파란 전사 조절 인자가 붙고 초록 유전자에서 RNA가 만들어진다.
  *
- * 히스톤과 DNA의 비율, 글자 10.5쌍마다 한 바퀴인 꼬임은 실제 비율에 가깝다. CHD8, 전사 조절 인자의 모양은 단순화했다.
+ * 히스톤과 DNA의 비율, 글자 10.5쌍마다 한 바퀴인 꼬임은 실제 비율에 가깝다.
  * ATP 하나에 한 쌍은 같은 무리의 효모 단백질 Chd1에서 나온 모형(Winger et al. 2018)이다.
  */
 (() => {
   const { clamp, mix, phase } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const MARK = [255, 205, 72]
-  const GENE = [58, 142, 128]
-  const REMODEL = [150, 112, 168]
-  const FACTOR = [92, 126, 178]
-  const CORD = [138, 156, 159]
-  const HISTONE = [226, 208, 168]
-  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
-  const dark = (c, k = 0.7) => c.map((v) => v * k)
-  const light = (c, k = 0.5) => c.map((v) => v + (255 - v) * k)
-  let FONT
-  function tag(pen, x, y, str, alpha = 1, { size = 13, weight = 600, align = 'center', color = INK, halo = '233,238,238' } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${FONT}`
-    pen.textAlign = align
-    pen.textBaseline = 'alphabetic'
-    pen.lineWidth = 4
-    pen.lineJoin = 'round'
-    pen.strokeStyle = `rgba(${halo},${0.9 * alpha})`
-    pen.strokeText(str, x, y)
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
-  /** 여러 타원을 하나의 덩어리로 그린다: [x, y, rx, ry, 기울기] */
-  function lump(pen, parts, color, { edge = 1.3, alpha = 1 } = {}) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    for (const [c, grow] of [[dark(color), edge], [color, 0]]) {
-      pen.fillStyle = rgba(c)
-      pen.beginPath()
-      for (const [x, y, rx, ry, turn = 0] of parts) {
-        pen.moveTo(x + (rx + grow) * Math.cos(turn), y + (rx + grow) * Math.sin(turn))
-        pen.ellipse(x, y, rx + grow, ry + grow, turn, 0, 2 * Math.PI)
-      }
-      pen.fill()
+  const TAU = 2 * Math.PI
+
+  // 본문 색상 약속(보라 CHD8, 노란 결합 자리, 파란 전사 조절 인자, 초록 유전자와 RNA)을
+  // 저채도 파스텔 + 3D 광택 + 조화로운 진한 윤곽선 팔레트로 구현한다.
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const HISTONE = [228, 206, 162]
+  const HISTONE_LINE = [122, 95, 48]
+  const DNA_A = [76, 102, 134]
+  const DNA_B = [132, 156, 182]
+  const SITE_A = [226, 154, 18]
+  const SITE_B = [246, 204, 78]
+  const GENE_A = [46, 138, 120]
+  const GENE_B = [104, 186, 164]
+  const MARK = [255, 206, 76]
+  const CHD8_BODY = [178, 150, 210]
+  const CHD8_CLAW = [156, 122, 194]
+  const CHD8_EDGE = [94, 66, 124]
+  const FACTOR_BODY = [118, 156, 212]
+  const FACTOR_BACK = [148, 180, 226]
+  const FACTOR_EDGE = [54, 84, 132]
+  const POL_BODY = [118, 174, 164]
+  const POL_FRONT = [96, 156, 146]
+  const POL_EDGE = [42, 88, 82]
+  const AMBER = [242, 174, 52]
+  const RNA_TONE = [56, 162, 138]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+
+  /** 점들을 지나는 매끄러운 닫힌 3차 베지어 곡선 */
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
     }
-    pen.restore()
+    path.closePath()
+    return path
   }
-  /**
-   * 히스톤에 감긴 DNA. DNA의 자리는 글자 쌍 번호 b로 정하고, 히스톤은 처음 자리에서 n쌍만큼 왼쪽으로 간다.
-   * 감긴 147쌍은 히스톤을 두 바퀴 가까이 돈다. 이어지는 DNA(b가 바깥)는 화면에서 움직이지 않는다.
-   * o = { x, y, R, n, from, to, color(b) }
-   */
+
+  // CHD8 크로마틴 리모델러(원점 = DNA를 붙드는 집게 중심, 크기 기준 R=60)
+  // 크로모도메인 등판과 두 ATPase 로브 사이의 부드러운 결합 홈으로 구성한다.
+  const CHD8_BACK = blob([
+    [-74, -18], [-64, -50], [-36, -62], [-4, -56], [16, -38],
+    [10, -10], [10, 14], [14, 42], [-10, 58], [-42, 60], [-68, 42], [-76, 14],
+  ])
+  const CHD8_GROOVE = blob([
+    [-34, -28], [22, -32], [24, 32], [-34, 28], [-44, 0],
+  ])
+  const CHD8_TOP = blob([
+    [-36, -48], [-12, -60], [18, -53], [29, -32], [20, -14], [-6, -13], [-28, -24],
+  ])
+  const CHD8_BOT = blob([
+    [-34, 46], [-10, 58], [18, 52], [27, 32], [18, 14], [-6, 13], [-28, 24],
+  ])
+
+  // 전사 조절 인자 이합체(슬림한 호메오도메인/지퍼 비율로 노란 DNA 양끝이 좌우로 드러난다)
+  const TF_SADDLE = blob([
+    [-16, -8], [0, -13], [16, -8], [15, 11], [0, 14], [-15, 11],
+  ])
+  const TF_LEFT = blob([
+    [-25, -24], [-18, -45], [-4, -43], [1, -22], [0, 4], [-8, 13], [-21, 8], [-27, -6],
+  ])
+  const TF_RIGHT = blob([
+    [25, -24], [18, -45], [4, -43], [-1, -22], [0, 4], [8, 13], [21, 8], [27, -6],
+  ])
+
+  // RNA 중합효소(원점 = DNA 읽기 중심)
+  const POL_BACK = blob([
+    [-33, -10], [-25, -31], [-4, -37], [20, -33], [34, -13],
+    [32, 12], [20, 30], [-6, 34], [-27, 24], [-35, 8],
+  ])
+  const POL_GROOVE = blob([
+    [-38, -13], [38, -13], [38, 13], [-38, 13],
+  ])
+  const POL_CLAMP = blob([
+    [-20, 10], [-6, 3], [14, 6], [22, 17], [15, 30], [-7, 32], [-22, 23],
+  ])
+
+  // 시간표(초)
+  const ARRIVE = [3.0, 4.6]
+  const STEPS = [5.6, 7.6, 9.6]
+  const RUN = [11.0, 18.2]
+  const LEAVE = [18.6, 20.0]
+  const BIND = [20.4, 22.0]
+  const READ = [22.6, 28.0]
+  const END = 29.0
+
+  // 뉴클레오솜 기하
   const HALF = 73.5
   const TILT = 0.33
   const scaleOf = (R) => (2 * Math.PI * R) / HALF
+
+  let P
+  function setup(view) {
+    const { narrow, font } = view
+    const W = narrow ? 350 : 722
+    const H = narrow ? 364 : 412
+    const card = narrow ? [6, 6, 338, 352] : [10, 10, 702, 392]
+    const R = narrow ? 40 : 60
+    const k = scaleOf(R)
+    const total = narrow ? 35 : 44
+    const x = narrow ? 224 : 446
+    const y = narrow ? 202 : 226
+    // 노란 결합 구간을 12쌍으로 잡아 전사 조절 인자 도킹 후에도 양옆에 노란 DNA가 또렷이 보인다
+    const site = [HALF - (narrow ? 21 : 27), HALF - (narrow ? 9 : 15)]
+    const gene = HALF + (narrow ? 0 : 3)
+    P = { narrow, font, W, H, card, R, k, total, x, y, site, gene }
+    P.from = -HALF - (x + 28) / k
+    P.to = HALF + (W - x + 28) / k
+  }
+
+  function moved(time) {
+    let n = 0
+    for (const t of STEPS) n += phase(time, t, t + 0.36)
+    const t = clamp((time - RUN[0]) / (RUN[1] - RUN[0]))
+    const e = t < 0.25 ? (t * t) / 0.25 / 1.75 : t > 0.9 ? 1 - ((1 - t) * (1 - t)) / 0.1 / 1.75 : (2 * t - 0.25) / 1.75
+    return n + (P.total - STEPS.length) * clamp(e)
+  }
+
+  function grip(time) {
+    let g = 0
+    for (const t of STEPS) g = Math.max(g, phase(time, t - 0.25, t) * (1 - phase(time, t + 0.5, t + 0.9)))
+    if (time > RUN[0] && time < RUN[1]) g = 0.5 + 0.5 * Math.sin((time - RUN[0]) * 13)
+    return g
+  }
+
   function spot(o, b) {
     const { x, y, R, n } = o
     const k = scaleOf(R)
@@ -76,328 +164,853 @@
     const rise = R * 0.64
     const th = clamp((u + HALF) / (2 * HALF)) * 4 * Math.PI
     const out = u > HALF ? u - HALF : u < -HALF ? u + HALF : 0
-    return { u, th, x: x - n * k + (out ? out * k : R * Math.sin(th)), z: out ? R : R * Math.cos(th), y: y - (rise * Math.max(-HALF, Math.min(HALF, u))) / HALF, out }
+    return {
+      u, th,
+      x: x - n * k + (out ? out * k : R * Math.sin(th)),
+      z: out ? R : R * Math.cos(th),
+      y: y - (rise * Math.max(-HALF, Math.min(HALF, u))) / HALF,
+      out,
+    }
   }
   const flat = (o, p) => [p.x, p.y + p.z * Math.sin(TILT)]
-  function nucleosome(pen, o, between) {
-    const { R, from, to, color } = o
-    const a = R * 0.2
-    const back = []
-    const front = []
+  const level = (up) => P.y - (up ? 1 : -1) * P.R * 0.64 + P.R * Math.sin(TILT)
+  const bx = (b) => P.x + (b - HALF) * P.k
+
+  function strandColors(b) {
+    if (b >= P.site[0] && b <= P.site[1]) return [SITE_A, SITE_B]
+    if (b > P.gene + 11.5) return [GENE_A, GENE_B]
+    return [DNA_A, DNA_B]
+  }
+
+  /* ---- 공통 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.88))
+    g.addColorStop(0.55, rgb(hue, 0.36))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4.2
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.45) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.6)))
+    g.addColorStop(0.54, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.15)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function phosphateBead(c, x, y, r, hue = AMBER) {
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    const g = c.createRadialGradient(x - r * 0.36, y - r * 0.36, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.68)))
+    g.addColorStop(0.65, rgb(hue))
+    g.addColorStop(1, rgb(shade(hue, 0.78)))
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = '#7e520e'
+    c.lineWidth = 0.95
+    c.stroke()
+  }
+
+  /* ---- 히스톤 8량체 코어와 원래 자리 유령 실루엣 ---- */
+
+  function ghostCore(c, alpha) {
+    if (alpha <= 0.004) return
+    const { x, y, R } = P
+    const r = R * 0.8
+    const h = R * 0.82
+    const e = r * Math.sin(TILT)
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.fillStyle = rgb(HISTONE, 0.1)
+    c.beginPath()
+    c.ellipse(x, y + h, r, e, 0, 0, Math.PI)
+    c.lineTo(x - r, y - h)
+    c.ellipse(x, y - h, r, e, 0, Math.PI, TAU)
+    c.closePath()
+    c.fill()
+    c.setLineDash([4.5, 4])
+    c.strokeStyle = rgb(HISTONE_LINE, 0.68)
+    c.lineWidth = 1.3
+    c.beginPath()
+    c.ellipse(x, y - h, r, e, 0, 0, TAU)
+    c.stroke()
+    c.beginPath()
+    c.moveTo(x - r, y - h)
+    c.lineTo(x - r, y + h)
+    c.ellipse(x, y + h, r, e, 0, Math.PI, 0, true)
+    c.lineTo(x + r, y - h)
+    c.stroke()
+    c.setLineDash([])
+    c.restore()
+  }
+
+  function core(c, o) {
+    const { R } = o
+    const x = o.x - o.n * scaleOf(R)
+    const y = o.y
+    const r = R * 0.8
+    const h = R * 0.82
+    const e = r * Math.sin(TILT)
+
+    // 바닥 부드러운 그림자
+    c.save()
+    const sh = c.createRadialGradient(x, y + h + e * 0.45, r * 0.1, x, y + h + e * 0.45, r * 1.16)
+    sh.addColorStop(0, 'rgba(38, 56, 58, 0.13)')
+    sh.addColorStop(1, 'rgba(38, 56, 58, 0)')
+    c.fillStyle = sh
+    c.beginPath()
+    c.ellipse(x, y + h + e * 0.45, r * 1.15, e * 1.45, 0, 0, TAU)
+    c.fill()
+    c.restore()
+
+    // 실린더 본체
+    const body = new Path2D()
+    body.ellipse(x, y + h, r, e, 0, 0, Math.PI)
+    body.lineTo(x - r, y - h)
+    body.ellipse(x, y - h, r, e, 0, Math.PI, TAU)
+    body.closePath()
+
+    const g = c.createLinearGradient(x - r, 0, x + r, 0)
+    g.addColorStop(0, rgb(shade(HISTONE, 0.83)))
+    g.addColorStop(0.28, rgb(tint(HISTONE, WHITE, 0.36)))
+    g.addColorStop(0.55, rgb(HISTONE))
+    g.addColorStop(0.86, rgb(shade(HISTONE, 0.88)))
+    g.addColorStop(1, rgb(shade(HISTONE, 0.77)))
+    c.fillStyle = g
+    c.fill(body)
+
+    // 8량체 상/하 2단 소단위 경계
+    c.save()
+    c.clip(body)
+    c.strokeStyle = rgb(HISTONE_LINE, 0.22)
+    c.lineWidth = 1.1
+    c.beginPath()
+    c.moveTo(x - r * 0.08, y - h + e)
+    c.lineTo(x - r * 0.08, y + h + e)
+    c.stroke()
+    c.strokeStyle = rgb(HISTONE_LINE, 0.28)
+    c.lineWidth = 1.2
+    c.beginPath()
+    c.ellipse(x, y, r, e, 0, 0, Math.PI)
+    c.stroke()
+    c.strokeStyle = 'rgba(255,252,240,0.45)'
+    c.lineWidth = 1.0
+    c.beginPath()
+    c.ellipse(x, y + 1.5, r, e, 0, 0, Math.PI)
+    c.stroke()
+    const botGrad = c.createLinearGradient(0, y + h - e * 0.8, 0, y + h + e)
+    botGrad.addColorStop(0, 'rgba(110,82,36,0)')
+    botGrad.addColorStop(1, 'rgba(110,82,36,0.16)')
+    c.fillStyle = botGrad
+    c.fillRect(x - r, y + h - e, 2 * r, 2 * e)
+    c.restore()
+
+    c.strokeStyle = rgb(HISTONE_LINE, 0.9)
+    c.lineWidth = 1.4
+    c.stroke(body)
+
+    // 윗면 타원 뚜껑(좌상단 광원)
+    const topG = c.createRadialGradient(x - r * 0.3, y - h - e * 0.3, r * 0.08, x, y - h, r * 1.1)
+    topG.addColorStop(0, rgb(tint(HISTONE, WHITE, 0.58)))
+    topG.addColorStop(0.62, rgb(tint(HISTONE, WHITE, 0.24)))
+    topG.addColorStop(1, rgb(shade(HISTONE, 0.9)))
+    c.fillStyle = topG
+    c.beginPath()
+    c.ellipse(x, y - h, r, e, 0, 0, TAU)
+    c.fill()
+
+    // 윗면 소단위 경계(4분할 곡선)
+    c.save()
+    c.strokeStyle = rgb(HISTONE_LINE, 0.34)
+    c.lineWidth = 1.05
+    c.beginPath()
+    c.moveTo(x - r * 0.72, y - h - e * 0.66)
+    c.quadraticCurveTo(x, y - h, x + r * 0.72, y - h + e * 0.66)
+    c.moveTo(x + r * 0.72, y - h - e * 0.66)
+    c.quadraticCurveTo(x, y - h, x - r * 0.72, y - h + e * 0.66)
+    c.stroke()
+    c.restore()
+
+    c.strokeStyle = rgb(HISTONE_LINE, 0.9)
+    c.lineWidth = 1.4
+    c.beginPath()
+    c.ellipse(x, y - h, r, e, 0, 0, TAU)
+    c.stroke()
+  }
+
+  /* ---- 3중 리본 DNA 이중나선 (히스톤 감김 + 앞뒤 깊이 분리) ---- */
+
+  function nucleosome(c, o) {
+    const { R, from, to } = o
+    const a = R * 0.19
+    const thick = Math.max(2.5, R * 0.064)
+    const step = 0.35
+
     const at = (b, turn) => {
       const p = spot(o, b)
-      const w = (2 * Math.PI * b) / 10.5 + turn
-      const [er, ey] = [a * Math.cos(w), a * Math.sin(w)]
+      const w = (TAU * b) / 10.5 + turn
+      const er = a * Math.cos(w)
+      const ey = a * Math.sin(w)
       const sx = p.out ? 0 : Math.sin(p.th)
       const sz = p.out ? 1 : Math.cos(p.th)
       const q = { x: p.x + er * sx, y: p.y + ey, z: p.z + er * sz }
       return [...flat(o, q), q.z, p.z]
     }
-    const step = 0.5
-    // DNA의 두께
-    for (let b = from; b < to; b += 1) {
-      const [p, q] = [spot(o, b), spot(o, b + 1.1)]
-      ;(p.z < 0 ? back : front).push([p.z - a * 1.2, flat(o, p), flat(o, q), color(b), 0.74, 2])
-    }
-    for (const turn of [0, 2.5]) {
-      let last = at(from, turn)
-      for (let b = from + step; b <= to; b += step) {
-        const now = at(b, turn)
-        ;(now[3] < 0 ? back : front).push([now[2], last, now, color(b), turn ? 0.22 : 0, 1])
-        last = now
-      }
-    }
-    for (let b = Math.ceil(from); b <= to; b++) {
-      const [p, q] = [at(b, 0), at(b, 2.5)]
-      ;(p[3] < 0 ? back : front).push([(p[2] + q[2]) / 2, p, q, color(b), 0.45, 0])
-    }
-    const thick = Math.max(1.6, R * 0.055)
-    const draw = (list, fade) => {
-      list.sort((p, q) => p[0] - q[0])
-      for (const [, p, q, c, pale, strand] of list) {
-        pen.lineCap = strand === 2 ? 'butt' : 'round'
-        pen.beginPath()
-        pen.moveTo(p[0], p[1])
-        pen.lineTo(q[0], q[1])
-        pen.strokeStyle = rgba(light(c, clamp(pale + fade)))
-        pen.lineWidth = strand === 2 ? 2 * a : strand ? thick : thick * 0.45
-        pen.stroke()
-      }
-      pen.lineCap = 'butt'
-    }
-    draw(back, 0.25)
-    core(pen, o)
-    between?.()
-    draw(front, 0)
-  }
-  /** 히스톤 여덟 개가 뭉친 실패 */
-  function core(pen, o) {
-    const { R } = o
-    const x = o.x - o.n * scaleOf(R)
-    const r = R * 0.8
-    const h = R * 0.82
-    const e = r * Math.sin(TILT)
-    const g = pen.createLinearGradient(x - r, 0, x + r, 0)
-    g.addColorStop(0, rgba(dark(HISTONE, 0.86)))
-    g.addColorStop(0.35, rgba(HISTONE))
-    g.addColorStop(1, rgba(dark(HISTONE, 0.82)))
-    pen.fillStyle = g
-    pen.strokeStyle = rgba([150, 128, 84], 0.8)
-    pen.lineWidth = 1.1
-    pen.beginPath()
-    pen.ellipse(x, o.y + h, r, e, 0, 0, Math.PI)
-    pen.lineTo(x - r, o.y - h)
-    pen.ellipse(x, o.y - h, r, e, 0, Math.PI, 2 * Math.PI)
-    pen.closePath()
-    pen.fill()
-    pen.stroke()
-    pen.fillStyle = rgba(light(HISTONE, 0.35))
-    pen.beginPath()
-    pen.ellipse(x, o.y - h, r, e, 0, 0, 2 * Math.PI)
-    pen.fill()
-    pen.stroke()
-    // 맞물린 히스톤의 경계
-    pen.strokeStyle = rgba([150, 128, 84], 0.35)
-    pen.beginPath()
-    pen.moveTo(x - r * 0.72, o.y - h - e * 0.68)
-    pen.quadraticCurveTo(x, o.y - h, x + r * 0.72, o.y - h + e * 0.68)
-    pen.moveTo(x + r * 0.72, o.y - h - e * 0.68)
-    pen.quadraticCurveTo(x, o.y - h, x - r * 0.72, o.y - h + e * 0.68)
-    pen.stroke()
-  }
-  const ARRIVE = [3, 4.6]
-  const STEPS = [5.6, 7.6, 9.6] // ATP를 하나씩 쓰는 순간
-  const RUN = [11, 18.2]
-  const LEAVE = [18.6, 20]
-  const BIND = [20.4, 22]
-  const READ = [22.6, 28]
-  const END = 29
-  let P
 
-  function setup(view) {
-    const { narrow } = view
-    FONT = view.font
-    const R = narrow ? 45 : 64
-    const k = scaleOf(R)
-    const total = narrow ? 33 : 44
-    const x = narrow ? 226 : 452
-    const site = [HALF - (narrow ? 20 : 26), HALF - (narrow ? 10 : 16)] // 전사 조절 인자가 붙는 열 쌍
-    P = { narrow, R, k, total, x, y: narrow ? 182 : 226, W: narrow ? 350 : 722, H: narrow ? 330 : 390, site, gene: HALF + (narrow ? 0 : 3) }
-    P.from = -HALF - (x + 20) / k
-    P.to = HALF + (P.W - x + 20) / k
-  }
-  function moved(time) {
-    let n = 0
-    for (const t of STEPS) n += phase(time, t, t + 0.35)
-    const t = clamp((time - RUN[0]) / (RUN[1] - RUN[0]))
-    // 천천히 시작해서 일정하게 가다가 멈춘다
-    const e = t < 0.25 ? (t * t) / 0.25 / 1.75 : t > 0.9 ? 1 - ((1 - t) * (1 - t)) / 0.1 / 1.75 / 1 : (2 * t - 0.25) / 1.75
-    return n + (P.total - STEPS.length) * clamp(e)
-  }
-  const color = (b) => (b >= P.site[0] && b <= P.site[1] ? [214, 150, 20] : b > P.gene + 12 ? GENE : CORD)
-  const level = (up) => P.y - (up ? 1 : -1) * P.R * 0.64 + P.R * Math.sin(TILT)
-  const bx = (b) => P.x + (b - HALF) * P.k // 풀린 DNA에서 글자 쌍 b의 자리
+    const drawSide = (isFront) => {
+      const rungs = []
+      const behind = []
+      const ahead = []
 
-  /** ATP를 쥐면 닫히고 놓으면 열린다 */
-  function grip(time) {
-    let g = 0
-    for (const t of STEPS) g = Math.max(g, phase(time, t - 0.25, t) * (1 - phase(time, t + 0.5, t + 0.9)))
-    if (time > RUN[0] && time < RUN[1]) g = 0.5 + 0.5 * Math.sin((time - RUN[0]) * 13)
-    return g
+      for (let b = Math.ceil(from); b <= to; b++) {
+        const p = at(b, 0)
+        const q = at(b, 2.55)
+        const onSide = isFront ? p[3] >= 0 : p[3] < 0
+        if (!onSide) continue
+        const [c1, c2] = strandColors(b)
+        rungs.push({ p, q, c1, c2 })
+      }
+
+      const turns = [[0, 0], [2.55, 1]]
+      for (const [turn, idx] of turns) {
+        let last = at(from, turn)
+        for (let b = from + step; b <= to; b += step) {
+          const now = at(b, turn)
+          const midB = b - step / 2
+          const onSide = isFront ? now[3] >= 0 : now[3] < 0
+          if (onSide && (isFront ? last[3] >= -5 : last[3] < 5)) {
+            const cols = strandColors(midB)
+            const seg = {
+              p: last,
+              q: now,
+              hue: cols[idx],
+              dim: !isFront,
+            }
+            const relZ = (last[2] + now[2]) / 2 - (last[3] + now[3]) / 2
+            ;(relZ < 0 ? behind : ahead).push(seg)
+          }
+          last = now
+        }
+      }
+
+      const paintRibbonList = (list, backRibbon) => {
+        if (!list.length) return
+        c.lineCap = 'round'
+        c.lineJoin = 'round'
+        // 1) 조화로운 진한 외곽선
+        for (const s of list) {
+          const edge = tint(s.hue, INK, s.dim ? 0.45 : 0.6)
+          c.strokeStyle = rgb(s.dim ? tint(edge, WHITE, 0.36) : edge)
+          c.lineWidth = thick * 1.48
+          c.beginPath()
+          c.moveTo(s.p[0], s.p[1])
+          c.lineTo(s.q[0], s.q[1])
+          c.stroke()
+        }
+        // 2) 본체 색
+        for (const s of list) {
+          let tone = backRibbon ? tint(s.hue, INK, 0.18) : s.hue
+          if (s.dim) tone = tint(tone, WHITE, 0.42)
+          c.strokeStyle = rgb(tone)
+          c.lineWidth = thick
+          c.beginPath()
+          c.moveTo(s.p[0], s.p[1])
+          c.lineTo(s.q[0], s.q[1])
+          c.stroke()
+        }
+        // 3) 앞쪽 광택 하이라이트
+        if (!backRibbon) {
+          for (const s of list) {
+            if (s.dim) continue
+            c.strokeStyle = rgb(tint(s.hue, WHITE, 0.56), 0.74)
+            c.lineWidth = thick * 0.26
+            c.beginPath()
+            c.moveTo(s.p[0], s.p[1] - thick * 0.22)
+            c.lineTo(s.q[0], s.q[1] - thick * 0.22)
+            c.stroke()
+          }
+        }
+      }
+
+      paintRibbonList(behind, true)
+
+      // 염기쌍 가로대
+      c.lineCap = 'butt'
+      for (const r of rungs) {
+        const mx = (r.p[0] + r.q[0]) / 2
+        const my = (r.p[1] + r.q[1]) / 2
+        const fade = isFront ? 0.34 : 0.58
+        c.lineWidth = Math.max(1.4, thick * 0.5)
+        c.strokeStyle = rgb(tint(r.c1, WHITE, fade))
+        c.beginPath()
+        c.moveTo(r.p[0], r.p[1])
+        c.lineTo(mx, my)
+        c.stroke()
+        c.strokeStyle = rgb(tint(r.c2, WHITE, fade))
+        c.beginPath()
+        c.moveTo(mx, my)
+        c.lineTo(r.q[0], r.q[1])
+        c.stroke()
+      }
+
+      paintRibbonList(ahead, false)
+      c.lineCap = 'butt'
+    }
+
+    drawSide(false)
+    core(c, o)
+    drawSide(true)
   }
+
+  /* ---- 입체 3층 CHD8 리모델러 ---- */
+
   function remodelerAt(time, n) {
-    const { x, y, R, k } = P
-    const hold = [x - n * k - R * 1.06, y + 0.12 * R]
+    const { x, y, R, k, narrow } = P
+    const hold = [x - n * k - R * 0.94, y + 0.1 * R]
     const come = phase(time, ...ARRIVE)
     const go = phase(time, ...LEAVE)
-    const far = [mix(P.W * 0.27, 1.3 * R, go), 1.22 * R]
+    const startPos = [narrow ? 72 : 186, narrow ? 68 : 88]
+    const restPos = [narrow ? 68 : 98, narrow ? 74 : 90]
+    const far = [mix(startPos[0], restPos[0], go), mix(startPos[1], restPos[1], go)]
     const s = come * (1 - go)
-    return { p: [mix(far[0], hold[0], s), mix(far[1], hold[1], s) + (1 - s) * 2 * Math.sin(1.4 * time)], s }
+    const bob = (1 - s) * 2.2 * Math.sin(1.4 * time)
+    return { p: [mix(far[0], hold[0], s), mix(far[1], hold[1], s) + bob], s, go }
   }
-  function remodeler(pen, time, n) {
+
+  function remodeler(c, time, n, layer) {
     const { R } = P
-    const { p: [x, y] } = remodelerAt(time, n)
-    const g = 0.07 * R * grip(time)
+    const { p: [rx, ry], s, go } = remodelerAt(time, n)
     const alpha = phase(time, 0.4, 1.2)
-    const parts = [
-      [x - 0.72 * R, y, 0.44 * R, 0.66 * R],
-      [x - 0.26 * R, y - 0.5 * R + g, 0.52 * R, 0.33 * R, 0.18],
-      [x - 0.26 * R, y + 0.5 * R - g, 0.5 * R, 0.31 * R, -0.18],
-    ]
-    lump(pen, parts, REMODEL, { alpha, edge: 1.6 })
-    return [x, y]
-  }
-  function pill(pen, x, y, str, alpha, on) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha = alpha
-    pen.fillStyle = on ? rgba(MARK) : '#fff'
-    pen.strokeStyle = on ? rgba([176, 130, 20]) : rgba(CORD)
-    pen.lineWidth = 1.1
-    pen.beginPath()
-    pen.roundRect(x - 17, y - 9.5, 34, 19, 9.5)
-    pen.fill()
-    pen.stroke()
-    pen.restore()
-    pen.font = `600 11px ${FONT}`
-    pen.textAlign = 'center'
-    pen.fillStyle = rgba(INK, alpha)
-    pen.fillText(str, x, y + 4)
-  }
-  function fuel(pen, time, n) {
-    const { R } = P
-    const { p: [x, y] } = remodelerAt(time, n)
-    const seat = [x - 0.62 * R, y]
-    const from = [x - 0.5 * R, y - 1.75 * R]
-    for (const t of STEPS) {
-      if (time < t - 1.2 || time > t + 1.3) continue
-      const come = phase(time, t - 1.1, t - 0.2)
-      const out = phase(time, t + 0.4, t + 1.2)
-      const p = [mix(from[0], seat[0], come), mix(from[1], seat[1], come)]
-      if (time < t + 0.4) pill(pen, p[0], p[1], 'ATP', phase(time, t - 1.2, t - 0.9), true)
-      else pill(pen, seat[0] - 0.3 * R * out, seat[1] + 1.25 * R * out, 'ADP', 1 - phase(time, t + 0.8, t + 1.2), false)
+    if (alpha <= 0.004) return [rx, ry]
+    const sc = (R / 62) * mix(mix(0.92, 0.84, go), 1.0, s)
+    const clench = grip(time)
+    const lw = 1.45 / Math.max(sc, 0.55)
+
+    c.save()
+    c.globalAlpha *= alpha
+    c.translate(rx, ry)
+    c.scale(sc, sc)
+
+    if (layer === 'back') {
+      fillLobe(c, CHD8_BACK, CHD8_BODY, CHD8_EDGE, -28, 0, 76, lw)
+      c.save()
+      c.clip(CHD8_BACK)
+      // DNA와 ATP가 맞물리는 부드러운 중앙 결합 홈(과도한 원형 구멍 없이 자연스러운 곡면 음영)
+      const cg = c.createRadialGradient(-24, 0, 4, -18, 0, 46)
+      cg.addColorStop(0, rgb(CHD8_EDGE, 0.34))
+      cg.addColorStop(0.65, rgb(CHD8_EDGE, 0.16))
+      cg.addColorStop(1, rgb(CHD8_EDGE, 0))
+      c.fillStyle = cg
+      c.fill(CHD8_GROOVE)
+      c.restore()
+    } else {
+      c.save()
+      c.translate(-22, -26)
+      c.rotate(mix(-0.08, 0.14, clench))
+      c.translate(22, 26)
+      fillLobe(c, CHD8_TOP, CHD8_CLAW, CHD8_EDGE, -4, -36, 38, lw)
+      c.restore()
+
+      c.save()
+      c.translate(-22, 26)
+      c.rotate(mix(0.08, -0.14, clench))
+      c.translate(22, -26)
+      fillLobe(c, CHD8_BOT, CHD8_CLAW, CHD8_EDGE, -4, 36, 38, lw)
+      c.restore()
     }
-    if (time > RUN[0] && time < RUN[1]) pill(pen, ...seat, 'ATP', 1, Math.sin((time - RUN[0]) * 13) > -0.2)
+
+    c.restore()
+    return [rx, ry]
   }
-  function factor(pen, time) {
-    const { site, R, k, W } = P
+
+  /* ---- 실제 분자 모양 ATP -> ADP + Pi ---- */
+
+  function drawATP(c, x, y, alpha, kind, sc = 1) {
+    if (alpha <= 0.004) return
+    const isATP = kind === 'ATP'
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.translate(x, y)
+    c.scale(sc, sc)
+
+    if (isATP) halo(c, 0, 0, 26, MARK, 0.45)
+
+    const w = 32, h = 19
+    c.beginPath()
+    c.roundRect(-w / 2 - 4, -h / 2, w, h, 8)
+    const g = c.createLinearGradient(0, -h / 2, 0, h / 2)
+    if (isATP) {
+      g.addColorStop(0, '#fff2bc')
+      g.addColorStop(1, '#f4cf62')
+    } else {
+      g.addColorStop(0, '#ffffff')
+      g.addColorStop(1, '#dce5e8')
+    }
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = isATP ? '#9a6b12' : '#6f858d'
+    c.lineWidth = 1.25
+    c.stroke()
+
+    c.font = `700 10.5px ${P.font}`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = isATP ? '#473004' : '#3d5258'
+    c.fillText(kind, -4, 0.5)
+
+    const count = isATP ? 3 : 2
+    for (let i = 0; i < count; i++) {
+      phosphateBead(c, 15 + i * 7.2, 0, 4.1, isATP ? AMBER : [170, 186, 194])
+    }
+    c.restore()
+  }
+
+  function fuel(c, time, n) {
+    const { R, narrow } = P
+    const { p: [rx, ry], s } = remodelerAt(time, n)
+    const sc = narrow ? 0.78 : 0.94
+    const seat = [rx - 0.62 * R, ry]
+    // ATP가 왼쪽 위 대각선에서 내려와 CHD8 이름표와 겹치지 않게 한다
+    const from = [rx - (narrow ? 1.3 : 1.55) * R, ry - 1.38 * R]
+
+    for (const t of STEPS) {
+      if (time < t - 1.2 || time > t + 1.35) continue
+      const come = phase(time, t - 1.1, t - 0.18)
+      const out = phase(time, t + 0.42, t + 1.25)
+
+      if (time < t + 0.35) {
+        const px = mix(from[0], seat[0], come)
+        const py = mix(from[1], seat[1], come)
+        drawATP(c, px, py, phase(time, t - 1.2, t - 0.9), 'ATP', sc)
+      }
+      const burst = phase(time, t - 0.04, t + 0.12) * (1 - phase(time, t + 0.18, t + 0.65))
+      if (burst > 0.01) {
+        halo(c, seat[0] + 18 * sc, seat[1], 32 * sc, MARK, burst * 0.95)
+      }
+      if (time >= t + 0.08 && time <= t + 0.95) {
+        const fly = phase(time, t + 0.08, t + 0.9)
+        const pAlpha = 1 - phase(time, t + 0.55, t + 0.92)
+        c.save()
+        c.globalAlpha *= pAlpha
+        phosphateBead(c, seat[0] + (24 + 22 * fly) * sc, seat[1] - 18 * Math.sin(Math.PI * fly) * sc + 16 * fly * sc, 4.4 * sc, AMBER)
+        c.restore()
+      }
+      if (time >= t + 0.35) {
+        const adpAlpha = 1 - phase(time, t + 0.82, t + 1.25)
+        drawATP(c, seat[0] - 0.36 * R * out, seat[1] + 1.16 * R * out, adpAlpha, 'ADP', sc)
+      }
+    }
+
+    if (time > RUN[0] && time < RUN[1] && s > 0.5) {
+      const cyc = ((time - RUN[0]) * 2.1) % 1
+      const pulse = Math.sin(cyc * Math.PI)
+      halo(c, seat[0] + 14 * sc, seat[1], 24 * sc, MARK, 0.55 * pulse)
+      drawATP(c, seat[0], seat[1], 0.95, cyc < 0.62 ? 'ATP' : 'ADP', sc * 0.94)
+      if (cyc > 0.45) {
+        const u = (cyc - 0.45) / 0.55
+        c.save()
+        c.globalAlpha *= 1 - u
+        phosphateBead(c, seat[0] + (20 + 18 * u) * sc, seat[1] + (10 * u - 14 * Math.sin(Math.PI * u)) * sc, 3.8 * sc, AMBER)
+        c.restore()
+      }
+    }
+  }
+
+  /* ---- 입체 전사 조절 인자 이합체 ---- */
+
+  function factorPos(time) {
+    const { site, R, W, narrow } = P
     const x = bx((site[0] + site[1]) / 2)
     const y = level(true)
     const s = phase(time, ...BIND)
-    const c = R * 0.02
-    const home = [Math.min(W - (P.narrow ? 72 : 40), x + 2.3 * R), y - 1.75 * R + 2.5 * Math.sin(1.2 * time)]
-    const p = [mix(home[0], x, s), mix(home[1], y - 0.1 * R, s)]
-    lump(pen, [[p[0] - 13 * c, p[1] - 6 * c, 12 * c, 21 * c, -0.25]], FACTOR, { alpha: phase(time, 0.6, 1.4) })
-    lump(pen, [[p[0] + 13 * c, p[1] - 6 * c, 12 * c, 21 * c, 0.25]], FACTOR, { alpha: phase(time, 0.6, 1.4) })
-    return p
-  }
-  function reader(pen, time) {
-    const { gene, R, W } = P
-    const show = phase(time, READ[0] - 0.4, READ[0] + 0.2)
-    if (!show) return
-    const y = level(true)
-    const a = bx(gene + 13)
-    const x = mix(a, W - 34, clamp((time - READ[0]) / (READ[1] - READ[0])))
-    pen.save()
-    pen.globalAlpha = show
-    pen.strokeStyle = rgba(GENE)
-    pen.lineWidth = 2.6
-    pen.lineCap = 'round'
-    pen.beginPath()
-    const len = (x - a) * 0.8
-    for (let s = 0; s <= len; s += 1) pen.lineTo(x - 4 - 0.55 * s + 2.6 * Math.sin(s / 4 + time), y - 12 - 0.62 * s)
-    pen.stroke()
-    pen.fillStyle = rgba([104, 124, 128])
-    pen.strokeStyle = 'rgba(255,255,255,0.9)'
-    pen.lineWidth = 1.4
-    pen.beginPath()
-    pen.ellipse(x, y, 0.32 * R, 0.29 * R, 0, 0, 2 * Math.PI)
-    pen.fill()
-    pen.stroke()
-    pen.restore()
-    pen.lineCap = 'butt'
+    const home = [
+      Math.min(W - (narrow ? 66 : 62), x + (narrow ? 1.9 : 2.35) * R),
+      y - (narrow ? 1.88 : 1.72) * R + 2.4 * Math.sin(1.25 * time),
+    ]
+    const arc = Math.sin(Math.PI * s) * (narrow ? -12 : -18)
+    // 도킹 시 DNA 윗면을 감싸 앉아 아래쪽 노란 DNA 가닥이 선명히 드러나게 한다
+    return [mix(home[0], x, s), mix(home[1], y - 0.18 * R, s) + arc, s]
   }
 
-  function paint(pen, time, view) {
+  function factor(c, time, layer) {
+    const { R } = P
+    const [fx, fy, s] = factorPos(time)
+    const alpha = phase(time, 0.6, 1.4)
+    if (alpha <= 0.004) return [fx, fy]
+    const sc = R / 62
+    const lw = 1.45 / Math.max(sc, 0.55)
+
+    c.save()
+    c.globalAlpha *= alpha
+    c.translate(fx, fy)
+    c.scale(sc, sc)
+    if (layer === 'back') {
+      fillLobe(c, TF_SADDLE, FACTOR_BACK, FACTOR_EDGE, 0, 2, 20, lw)
+    } else {
+      const pinch = mix(-0.08, 0.04, s)
+      c.save()
+      c.translate(-6, 4); c.rotate(pinch); c.translate(6, -4)
+      fillLobe(c, TF_LEFT, FACTOR_BODY, FACTOR_EDGE, -12, -18, 32, lw)
+      c.restore()
+
+      c.save()
+      c.translate(6, 4); c.rotate(-pinch); c.translate(-6, -4)
+      fillLobe(c, TF_RIGHT, FACTOR_BODY, FACTOR_EDGE, 12, -18, 32, lw)
+      c.restore()
+    }
+    c.restore()
+    return [fx, fy]
+  }
+
+  /* ---- 입체 RNA 중합효소와 생성되는 RNA 리본 ---- */
+
+  function readerPos(time) {
+    const { gene, W, narrow } = P
+    const show = phase(time, READ[0] - 0.4, READ[0] + 0.25)
+    const prog = clamp((time - READ[0]) / (READ[1] - READ[0]))
+    const startX = bx(gene + 13)
+    const endX = W - (narrow ? 42 : 68)
+    const x = mix(startX, endX, prog)
+    const len = narrow ? prog * 68 : Math.max(0, (x - startX) * 0.92)
+    return { show, prog, x, y: level(true), startX, len }
+  }
+
+  function reader(c, time, layer) {
+    const { R } = P
+    const { show, x, y, len } = readerPos(time)
+    if (show <= 0.004) return
+    const sc = R / 62
+    const lw = 1.45 / Math.max(sc, 0.55)
+
+    c.save()
+    c.globalAlpha *= show
+
+    if (layer === 'back') {
+      if (len > 4) {
+        const pts = []
+        const steps = Math.max(12, Math.round(len / 2.2))
+        for (let i = 0; i <= steps; i++) {
+          const s = (len * i) / steps
+          const sway = 3.2 * Math.sin(s / 5.5 + time * 1.4) * Math.min(1, s / 16)
+          pts.push([x - 4 * sc - 0.5 * s + sway, y - 10 * sc - 0.66 * s])
+        }
+        c.strokeStyle = rgb(tint(RNA_TONE, INK, 0.22), 0.72)
+        c.lineWidth = 1.35
+        c.lineCap = 'round'
+        for (let i = 3; i < pts.length - 1; i += 4) {
+          const [px, py] = pts[i]
+          const [qx, qy] = pts[i - 1]
+          const ang = Math.atan2(py - qy, px - qx) + Math.PI / 2
+          c.beginPath()
+          c.moveTo(px, py)
+          c.lineTo(px + Math.cos(ang) * 5.0 * sc, py + Math.sin(ang) * 5.0 * sc)
+          c.stroke()
+        }
+        const drawPath = () => {
+          c.beginPath()
+          pts.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px, py))
+          c.stroke()
+        }
+        c.lineJoin = 'round'
+        c.lineCap = 'round'
+        c.strokeStyle = rgb(POL_EDGE)
+        c.lineWidth = 4.8 * sc
+        drawPath()
+        c.strokeStyle = rgb(RNA_TONE)
+        c.lineWidth = 2.9 * sc
+        drawPath()
+        c.strokeStyle = rgb(tint(RNA_TONE, WHITE, 0.55), 0.78)
+        c.lineWidth = 1.0 * sc
+        drawPath()
+
+        const tip = pts[pts.length - 1]
+        halo(c, tip[0], tip[1], 16 * sc, [96, 224, 188], 0.55)
+      }
+
+      c.save()
+      c.translate(x, y)
+      c.scale(sc, sc)
+      fillLobe(c, POL_BACK, POL_BODY, POL_EDGE, 0, -4, 41, lw)
+      c.save()
+      c.clip(POL_BACK)
+      c.fillStyle = rgb(POL_EDGE, 0.28)
+      c.fill(POL_GROOVE)
+      c.restore()
+      c.restore()
+    } else {
+      c.save()
+      c.translate(x, y)
+      c.scale(sc, sc)
+      fillLobe(c, POL_CLAMP, POL_FRONT, POL_EDGE, 0, 17, 27, lw)
+      c.restore()
+    }
+
+    c.restore()
+  }
+
+  /* ---- 메인 페인트 ---- */
+
+  function paint(c, time, view) {
     const { L, narrow } = view
-    const { W, H, R, x, y, k, site, gene, total } = P
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
+    const { W, H, card, R, x, y, k, site, gene } = P
+
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
+    const [cx0, cy0, cw, ch] = card
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(cx0, cy0, cw, ch, 12)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(cx0, cy0, cw, ch, 12)
+    c.clip()
+
+    const bg = c.createLinearGradient(0, cy0, 0, cy0 + ch)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(cx0, cy0, cw, ch)
+
     const n = moved(time)
-    const o = { x, y, R, n, from: P.from, to: P.to, color }
-    const after = phase(time, RUN[1], RUN[1] + 0.8)
+    const o = { x, y, R, n, from: P.from, to: P.to }
+    const after = phase(time, RUN[1] - 0.6, RUN[1] + 0.7)
+    const bindLit = phase(time, BIND[0] + 0.4, BIND[1])
 
-    // 처음 히스톤이 있던 자리
-    if (n > 6) {
-      pen.save()
-      pen.globalAlpha = phase(n, 6, 16)
-      pen.setLineDash([5, 4])
-      pen.strokeStyle = rgba([150, 128, 84])
-      pen.lineWidth = 1.4
-      pen.beginPath()
-      pen.roundRect(x - 0.84 * R, y - 1.04 * R, 1.68 * R, 2.1 * R, 0.3 * R)
-      pen.stroke()
-      pen.restore()
-    }
-    // 감겨 있던 자리의 형광
-    if (after > 0) {
-      pen.fillStyle = rgba(MARK, 0.45 * after)
-      pen.beginPath()
-      pen.roundRect(bx(site[0]) - 5, level(true) - 0.33 * R, (site[1] - site[0]) * k + 10, 0.66 * R, 6)
-      pen.fill()
-    }
-    nucleosome(pen, o)
-    remodeler(pen, time, n)
-    fuel(pen, time, n)
-    reader(pen, time)
-    const f = factor(pen, time)
+    // 1) 원래 히스톤이 있던 자리의 점선 원통 실루엣
+    if (n > 4) ghostCore(c, phase(n, 4, 14))
 
-    // 이름표
+    // 2) 노란 결합 자리가 드러났을 때의 황금 하이라이트와 광채
+    const sx0 = bx(site[0])
+    const sx1 = bx(site[1])
+    const smid = (sx0 + sx1) / 2
+    const topY = level(true)
+    if (after > 0.004) {
+      halo(c, smid, topY, (narrow ? 34 : 50), MARK, 0.52 * after + 0.2 * bindLit)
+      c.save()
+      c.globalAlpha *= 0.36 * after
+      c.fillStyle = rgb(MARK)
+      c.beginPath()
+      c.roundRect(sx0 - 5, topY - 0.3 * R, sx1 - sx0 + 10, 0.6 * R, 7)
+      c.fill()
+      c.restore()
+    }
+
+    // 3) 초록 유전자 시작 지점의 전사 시작 화살표(TSS)
+    const gx = bx(gene + 12.2)
+    const both = phase(time, 0.6, 1.4)
+    if (both > 0.01) {
+      c.save()
+      c.globalAlpha *= 0.85 * both
+      const ty = topY - 0.34 * R
+      const th = narrow ? 14 : 18
+      const tw = narrow ? 13 : 17
+      c.strokeStyle = rgb(GENE_A)
+      c.lineWidth = 1.7
+      c.beginPath()
+      c.moveTo(gx, ty)
+      c.lineTo(gx, ty - th)
+      c.lineTo(gx + tw, ty - th)
+      c.stroke()
+      c.fillStyle = rgb(GENE_A)
+      c.beginPath()
+      c.moveTo(gx + tw + 4, ty - th)
+      c.lineTo(gx + tw - 2.5, ty - th - 3.6)
+      c.lineTo(gx + tw - 2.5, ty - th + 3.6)
+      c.closePath()
+      c.fill()
+      c.restore()
+    }
+
+    // 4) 뒤쪽 단백질 층 -> 뉴클레오솜 + 3중 리본 DNA -> 앞쪽 단백질 층
+    remodeler(c, time, n, 'back')
+    factor(c, time, 'back')
+    reader(c, time, 'back')
+
+    nucleosome(c, o)
+
+    remodeler(c, time, n, 'front')
+    const f = factor(c, time, 'front')
+    reader(c, time, 'front')
+    fuel(c, time, n)
+
+    // 5) 이름표 (겹침 없음)
     const { p: [rx, ry], s } = remodelerAt(time, n)
     const cx = x - n * k
     const early = 1 - phase(time, RUN[0] - 0.4, RUN[0] + 0.3)
     const late = phase(time, LEAVE[1] - 0.4, LEAVE[1] + 0.4)
-    const size = narrow ? 12.5 : 14
-    const both = phase(time, 0.6, 1.4)
-    tag(pen, cx, y + 1.62 * R, L('히스톤', 'Histones'), both, { size, color: [122, 100, 54] })
-    const nameY = s > 0.5 ? ry - 1.02 * R : ry + 1.16 * R
-    tag(pen, narrow ? Math.max(34, rx - 0.45 * R) : rx - 0.45 * R, nameY, 'CHD8', both * (0.35 + 0.65 * Math.abs(2 * s - 1)), { size, color: dark(REMODEL, 0.78) })
-    tag(pen, f[0], f[1] - 0.66 * R, L('전사 조절 인자', 'Transcription factor'), both, { size, color: dark(FACTOR, 0.78) })
-    const sx = bx((site[0] + site[1]) / 2)
-    tag(pen, sx, level(true) + (narrow ? 0.7 : 0.62) * R, L('드러난 자리', 'Now exposed'), late, { size, color: [140, 94, 0] })
-    // 유전자가 시작하는 자리
-    const gx = bx(gene + 12.5)
-    const gy = level(true) + 0.36 * R
-    pen.strokeStyle = rgba(GENE, both)
-    pen.fillStyle = rgba(GENE, both)
-    pen.lineWidth = 2
-    tag(pen, narrow ? W - 8 : gx + 4, level(true) + (narrow ? 1.12 : 0.62) * R, L('유전자', 'Gene'), both, { size, color: dark(GENE, 0.78), align: narrow ? 'right' : 'left' })
-    // 처음에는 감긴 자리를 가리킨다
-    if (early > 0) {
-      const q = spot(o, (site[0] + site[1]) / 2)
-      const [px, py] = flat(o, q)
-      const a = both * early
-      const lx = narrow ? 178 : px - 18
-      const ly = y - (narrow ? 1.62 : 1.62) * R
-      if (time < 3.4) {
-        const b = a * (1 - phase(time, 2.7, 3.3))
-        pen.strokeStyle = rgba([140, 94, 0], b)
-        pen.lineWidth = 1.3
-        pen.beginPath()
-        pen.moveTo(lx + 8, ly + 6)
-        pen.lineTo(px - 2, py - 0.26 * R)
-        pen.stroke()
-        tag(pen, lx, ly, L('감겨서 가려진 자리', 'Covered by the wrap'), b, { size, color: [140, 94, 0] })
+    const fSize = narrow ? 12 : 13.5
+
+    // 히스톤 이름표
+    note(c, cx, y + 1.5 * R, L('히스톤', 'Histones'), both, { size: fSize, color: HISTONE_LINE })
+
+    // CHD8 이름표(좁은 배치 결합 중에는 히스톤 상단 타원 위로 충분히 띄워 겹침을 막는다)
+    const chdX = s > 0.5
+      ? rx - (narrow ? 0.14 : 0.08) * R
+      : (narrow ? Math.max(40, rx - 0.26 * R) : rx - 0.28 * R)
+    const chdY = s > 0.5 ? ry - (narrow ? 1.48 : 1.2) * R : ry + 1.12 * R
+    note(c, chdX, chdY, 'CHD8', both * (0.4 + 0.6 * Math.abs(2 * s - 1)), { size: fSize, color: CHD8_EDGE })
+
+    // 전사 조절 인자 이름표
+    note(c, f[0], f[1] - (narrow ? 0.98 : 0.92) * R, L('전사 조절 인자', 'Transcription factor'), both, { size: fSize, color: FACTOR_EDGE })
+
+    // 드러난 자리 이름표(좁은 배치에서는 점선 원통 아래 빈 공간에 두고 지시선으로 잇는다)
+    if (narrow) {
+      if (late > 0.01) {
+        const ly = y + 1.5 * R
+        const lx = smid + 6
+        c.save()
+        c.globalAlpha *= late
+        c.strokeStyle = rgb([156, 104, 10], 0.85)
+        c.lineWidth = 1.25
+        c.beginPath()
+        c.moveTo(smid, topY + 0.34 * R)
+        c.lineTo(lx, ly - 10)
+        c.stroke()
+        c.fillStyle = rgb([156, 104, 10])
+        c.beginPath()
+        c.arc(smid, topY + 0.34 * R, 2.4, 0, TAU)
+        c.fill()
+        c.restore()
+        note(c, lx, ly, L('드러난 자리', 'Exposed site'), late, { size: fSize, color: [148, 96, 6] })
+      }
+    } else {
+      note(c, smid, topY + 0.64 * R, L('드러난 자리', 'Exposed site'), late, { size: fSize, color: [148, 96, 6] })
+    }
+
+    // 유전자 이름표(좁은 배치에서는 RNA 중합효소 아래로 충분히 띄운다)
+    note(c, narrow ? W - 16 : gx + 2, topY + (narrow ? 0.96 : 0.64) * R, L('유전자', 'Gene'), both, {
+      size: fSize,
+      color: [34, 108, 94],
+      align: narrow ? 'right' : 'left',
+    })
+
+    // 생성되는 RNA 이름표
+    const rd = readerPos(time)
+    const rnaTag = phase(time, READ[0] + 1.8, READ[0] + 2.6)
+    if (rnaTag > 0.01) {
+      const tipX = rd.x - 4 * (R / 62) - 0.5 * rd.len
+      const tipY = rd.y - 10 * (R / 62) - 0.66 * rd.len
+      note(c, Math.min(W - 34, tipX + (narrow ? 14 : 22)), Math.max(cy0 + 22, tipY - 6), 'RNA', rnaTag, {
+        size: narrow ? 11.5 : 13,
+        color: [34, 108, 94],
+        align: 'left',
+      })
+    }
+
+    // 초반: 감겨서 가려진 자리 콜아웃(좁은 배치 영문에서도 전사 조절 인자와 충분히 띄운다)
+    if (early > 0 && time < 3.4) {
+      const b = both * early * (1 - phase(time, 2.7, 3.3))
+      if (b > 0.01) {
+        const q = spot(o, (site[0] + site[1]) / 2)
+        const [px, py] = flat(o, q)
+        const lx = narrow ? 158 : px - 14
+        const ly = y - (narrow ? 1.56 : 1.72) * R
+        c.save()
+        c.globalAlpha *= b
+        c.strokeStyle = rgb([156, 104, 10])
+        c.lineWidth = 1.35
+        c.beginPath()
+        c.moveTo(lx + (narrow ? 14 : 4), ly + 10)
+        c.lineTo(px - 2, py - 0.24 * R)
+        c.stroke()
+        c.fillStyle = rgb([156, 104, 10])
+        c.beginPath()
+        c.arc(px - 2, py - 0.24 * R, 2.8, 0, TAU)
+        c.fill()
+        c.restore()
+        note(c, lx, ly, L('감겨서 가려진 자리', 'Covered by the wrap'), b, { size: fSize, color: [148, 96, 6] })
       }
     }
-    // 히스톤이 간 거리
-    const d = phase(n, 0.5, 1)
-    if (d > 0) {
-      const ay = y + 1.98 * R
-      pen.strokeStyle = rgba(INK, d)
-      pen.fillStyle = rgba(INK, d)
-      pen.lineWidth = 1.6
-      pen.beginPath()
-      pen.moveTo(x, ay - 6)
-      pen.lineTo(x, ay + 6)
-      pen.moveTo(x, ay)
-      pen.lineTo(cx + (n > 3 ? 6 : 0), ay)
-      pen.stroke()
+
+    // 6) 하단 이동 거리 치수선(글자 N쌍)
+    const d = phase(n, 0.72, 1.05)
+    if (d > 0.004) {
+      const ay = y + (narrow ? 2.02 : 1.96) * R
+      c.save()
+      c.globalAlpha *= d
+      c.strokeStyle = rgb(INK, 0.85)
+      c.fillStyle = rgb(INK, 0.85)
+      c.lineWidth = 1.6
+      c.beginPath()
+      c.moveTo(x, ay - 6)
+      c.lineTo(x, ay + 6)
+      c.moveTo(x, ay)
+      c.lineTo(cx + (n > 3 ? 7 : 0), ay)
+      c.stroke()
       if (n > 3) {
-        pen.beginPath()
-        pen.moveTo(cx, ay)
-        pen.lineTo(cx + 9, ay - 5)
-        pen.lineTo(cx + 9, ay + 5)
-        pen.fill()
+        c.beginPath()
+        c.moveTo(cx, ay)
+        c.lineTo(cx + 9, ay - 4.5)
+        c.lineTo(cx + 9, ay + 4.5)
+        c.closePath()
+        c.fill()
       }
-      tag(pen, x + 10, ay + 5, L(`글자 ${Math.round(n)}쌍`, `${Math.round(n)} base pair${Math.round(n) > 1 ? 's' : ''}`), d, { size, align: 'left' })
+      c.restore()
+      const bp = Math.round(n)
+      note(c, x + 10, ay, L(`글자 ${bp}쌍`, `${bp} base pair${bp > 1 ? 's' : ''}`), d, {
+        size: fSize,
+        color: INK,
+        align: 'left',
+      })
     }
+
+    c.restore()
+
+    // 카드 미세 외곽 테두리
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(cx0, cy0, cw, ch, 12)
+    c.stroke()
   }
 
   conceptAnimation({
     seconds: END,
-    size: () => (innerWidth < 560 ? [350, 330] : [722, 390]),
-    setup, paint,
+    size: ({ narrow }) => (narrow ? [350, 364] : [722, 412]),
+    setup,
+    paint,
     caption(time, { L }) {
       if (time < 3.2) return L('유전자 앞의 DNA가 히스톤에 2바퀴 가까이 감겼다고 합시다. 전사 조절 인자가 붙을 자리가 가려져 있습니다.', 'DNA just before a gene wraps nearly twice around spool-like histone proteins, covering the spot a transcription factor needs.')
       if (time < 5.2) return L('CHD8이 히스톤 옆에서 DNA를 붙듭니다.', 'Then CHD8, a chromatin remodeler that reshapes how DNA is packed, grips the DNA beside the histones.')

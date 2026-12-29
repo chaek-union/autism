@@ -10,7 +10,7 @@
 
 유전자 앞에 단백질 1개가 붙어야 세포가 그 유전자를 더 자주 읽을 수 있다고 합시다. 이 단백질은 DNA에서 몇 글자가 정해진 순서로 적힌 자리를 알아보고 거기에 붙습니다. 설명을 위해 그 자리를 노란색으로 칠해 봅시다. DNA를 곧게 펴면 노란 구간이 훤히 보입니다. 하지만 사람의 세포핵에서는 염색체 2벌에 든 약 2미터 길이의 DNA가 지름 몇 마이크로미터 공간 안에 접혀 들어 있습니다. DNA가 히스톤(histone) 단백질 뭉치를 2바퀴 가까이 감고 있는 자리가 곳곳에 있습니다([Ozer et al. 2015](https://doi.org/10.1016/j.sbi.2015.04.002)). 노란 구간이 히스톤 안쪽에 맞닿아 가려져 있을 때 CHD8이 감긴 자리를 옆으로 밀어 이 구간을 드러냅니다.
 
-<iframe src="../assets/animations/chd8-histone-slide.html?v=3" title="CHD8이 히스톤을 밀어 가려진 DNA를 드러내는 과정" loading="lazy" style="display:block;width:100%;height:487px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/chd8-histone-slide.html?v=4" title="CHD8이 히스톤을 밀어 가려진 DNA를 드러내는 과정" loading="lazy" style="display:block;width:100%;height:486px;margin:1.5em 0 1em;border:0">
 
 ![히스톤이 옆으로 밀려나 드러난 DNA에 전사 조절 인자가 붙고 유전자가 읽히는 모습](../assets/animations/chd8-histone-slide.png)
 
