@@ -10,7 +10,7 @@
 
 조각을 고르려면 TBR1을 직접 붙잡아야 합니다. 단백질 표면의 특정 부분을 알아보고 잘 달라붙는 또 다른 단백질을 이용할 수 있습니다. 우리 몸이 낯선 물질을 만났을 때 만드는 항체(antibody)가 그런 일을 합니다. TBR1을 알아보는 항체를 넣었다가 도로 건져 내면 항체에 붙은 TBR1을 따라 DNA 조각도 함께 딸려 나옵니다. 이렇게 TBR1이 달린 조각만 모은 뒤에는 단백질을 모두 떼어 내고 짧은 조각들의 위치를 찾습니다.
 
-<iframe src="../assets/animations/chip-seq-peaks.html?v=4" title="항체로 건진 DNA 조각이 TBR1의 결합 봉우리가 되는 과정" loading="lazy" style="display:block;width:100%;height:548px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/chip-seq-peaks.html?v=5" title="항체로 건진 DNA 조각이 TBR1의 결합 봉우리가 되는 과정" loading="lazy" style="display:block;width:100%;height:544px;margin:1.5em 0 1em;border:0">
 
 ![항체로 건진 DNA 조각이 TBR1의 결합 봉우리가 되는 과정](../assets/animations/chip-seq-peaks.png)
 
@@ -28,7 +28,7 @@
 
 저희 연구팀은 임신 23주에 해당하는 사람 태아의 이마 쪽 대뇌 피질에서 인자 5종의 자리를 ChIP-seq로 따로 찾았습니다. 생쥐 배아의 대뇌 피질도 함께 조사했습니다. 사람의 피질에서 인자별로 봉우리를 세어 보니 어느 인자든 수만 곳에 이르렀고 TBR1은 10만 곳이 넘었습니다([Fazel Darbandi et al. 2024](https://doi.org/10.1016/j.celrep.2024.114329)). 봉우리가 이처럼 많으면 두 줄만 나란히 놓아도 일부는 우연히 가까이 놓일 수 있습니다. 그래서 5종이 모두 겹치는 자리만 추렸습니다.
 
-<iframe src="../assets/animations/shared-binding-sites.html?v=4" title="전사 조절 인자 5종의 결합 지도를 겹쳐 공유 결합 부위를 찾는 과정" loading="lazy" style="display:block;width:100%;height:554px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/shared-binding-sites.html?v=5" title="전사 조절 인자 5종의 결합 지도를 겹쳐 공유 결합 부위를 찾는 과정" loading="lazy" style="display:block;width:100%;height:623px;margin:1.5em 0 1em;border:0">
 
 ![전사 조절 인자 5종의 결합 지도를 겹쳐 공유 결합 부위를 찾는 과정](../assets/animations/shared-binding-sites.png)
 
@@ -58,7 +58,7 @@ CHD8 앞의 2곳에는 인자 5종의 봉우리가 겹치고 DNA가 열려 있�
 
 저희 연구팀은 갓 태어난 생쥐의 대뇌 피질에서 세포를 꺼내 두 무리로 나누어 길렀습니다. 한 무리에서는 ARID1B를, 다른 무리에서는 TBR1을 덜 읽게 했습니다([Fazel Darbandi et al. 2024](https://doi.org/10.1016/j.celrep.2024.114329)). 원하는 유전자 앞에만 찾아가 전사를 억제할 때는 글자 순서에 따라 짝이 되는 DNA 자리로 안내하는 RNA 한 가닥을 씁니다. 이 RNA를 따라가는 단백질은 원래 DNA를 자르는 효소에서 자르는 기능을 없앤 dCas9에 전사 억제 부위를 붙인 형태입니다. 안내 RNA가 이 단백질을 ARID1B의 프로모터로 데려가면 그 자리에서 전사를 시작하기 어려워집니다. 이렇게 DNA 글자를 바꾸지 않고 유전자를 덜 읽게 하는 방법이 CRISPR 간섭(CRISPR interference, CRISPRi)입니다. 세포가 자라면서 발현량 자체가 변할 수 있으므로 어느 유전자로도 안내하지 않는 RNA를 넣고 같은 기간 기른 대조군과 비교했습니다. 8일째에 두 유전자의 RNA 양을 측정했습니다. ARID1B는 대조군의 25%, TBR1은 대조군의 5% 수준이었습니다. 한 단백질이 다른 유전자의 발현에 영향을 미칠 때 영향을 받는 쪽을 하류 유전자(downstream gene)라고 합니다.
 
-<iframe src="../assets/animations/two-knockdowns.html?v=4" title="ARID1B와 TBR1을 따로 억제해도 같은 하류 유전자들의 RNA가 비슷한 방향으로 바뀌는 과정" loading="lazy" style="display:block;width:100%;height:579px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/two-knockdowns.html?v=5" title="ARID1B와 TBR1을 따로 억제해도 같은 하류 유전자들의 RNA가 비슷한 방향으로 바뀌는 과정" loading="lazy" style="display:block;width:100%;height:580px;margin:1.5em 0 1em;border:0">
 
 ![ARID1B와 TBR1을 따로 억제해도 같은 하류 유전자들의 RNA가 비슷한 방향으로 바뀌는 과정](../assets/animations/two-knockdowns.png)
 

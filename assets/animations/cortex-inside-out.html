@@ -22,13 +22,30 @@
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const DEEP = [45, 106, 106]
-  const UPPER = [92, 126, 178]
-  const GLIA = [150, 112, 168]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const TAU = 2 * Math.PI
+
+  // 본문 색상 약속(보라 전구세포와 섬유, 청록 깊은 층 5~6층과 축삭, 파란 위쪽 층 2~4층, 노란 시드 유전자 9개)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const DEEP = [46, 138, 120]
+  const DEEP_LIGHT = [104, 186, 164]
+  const DEEP_EDGE = [28, 86, 76]
+  const UPPER = [104, 146, 204]
+  const UPPER_LIGHT = [152, 184, 228]
+  const UPPER_EDGE = [46, 76, 124]
+  const GLIA = [174, 142, 206]
+  const GLIA_EDGE = [94, 64, 124]
+  const GOLD = [242, 186, 56]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [148, 98, 14]
+  const BRAIN_TONE = [238, 224, 212]
+  const BRAIN_EDGE = [138, 112, 98]
   const GENES = ['CHD8', 'DYRK1A', 'GRIN2B', 'KATNAL2', 'POGZ', 'SCN2A', 'TBR1', 'ANK2', 'CUL3']
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   // 시각(초)
   const GO = 3 // 수정 뒤 8주
@@ -41,16 +58,63 @@
   // 줄마다 [첫 뉴런이 떠나는 시각, 마지막 뉴런이 떠나는 시각, 올라가는 시간]. 0, 1번이 깊은 층
   const ROWS = [[3.1, 5.6, 2.9], [5.4, 7.9, 2.7], [9.4, 11.4, 3.1], [11.4, 13.9, 3.4], [14, 16.4, 3.6]]
 
+  /** 점들을 지나는 매끄러운 닫힌 3차 베지어 곡선 */
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
+  }
+
+  // 전구세포 유기적 실루엣(원점 중심)
+  const PROG_SOMA = blob([
+    [0, -10.5], [6.4, -7.2], [7.8, 0.5], [6.0, 8.2], [0, 10.4], [-6.0, 8.2], [-7.8, 0.5], [-6.4, -7.2],
+  ])
+
   let P
   function setup({ narrow, font }) {
     P = narrow
-      ? { W: 350, H: 622, slab: [10, 176, 330, 366], cols: 6, pad: 74, brain: [2, 6, 0.86], nuc: [170, 28, 176, 104], axis: [22, 328, 582] }
-      : { W: 722, H: 462, slab: [14, 14, 436, 370], cols: 9, pad: 78, brain: [470, 10, 1.16], nuc: [474, 268, 232, 116], axis: [26, 696, 420] }
+      ? {
+          W: 350,
+          H: 642,
+          brainCard: [6, 6, 152, 162],
+          brain: [10, 26, 0.7],
+          nuc: [164, 28, 180, 140],
+          slab: [6, 176, 338, 392],
+          cols: 6,
+          pad: 80,
+          axisCard: [6, 576, 338, 60],
+          axis: [22, 328, 606],
+        }
+      : {
+          W: 722,
+          H: 484,
+          slab: [10, 10, 438, 398],
+          cols: 9,
+          pad: 80,
+          brainCard: [458, 10, 254, 212],
+          brain: [478, 22, 1.05],
+          nuc: [458, 254, 254, 154],
+          axisCard: [10, 418, 702, 56],
+          axis: [28, 694, 446],
+        }
     Object.assign(P, { narrow, font })
     const [sx, sy, sw, sh] = P.slab
-    P.floor = sy + sh - 20
-    P.rowY = [0, 1, 2, 3, 4].map((k) => sy + 198 - 34 * k + (k > 1 ? -8 : 0))
-    const cw = (sw - P.pad - 14) / P.cols
+    P.floor = sy + sh - 24
+    const rowBase = narrow ? sy + 216 : sy + 218
+    const rowStep = narrow ? 35 : 36
+    P.rowY = [0, 1, 2, 3, 4].map((k) => rowBase - rowStep * k + (k > 1 ? -10 : 0))
+    const cw = (sw - P.pad - (narrow ? 28 : 16)) / P.cols
     P.colX = Array.from({ length: P.cols }, (_, i) => sx + P.pad + cw * (i + 0.5))
     const random = seeded(26)
     P.cells = ROWS.flatMap(([a, b, dur], k) => {
@@ -60,32 +124,95 @@
         return {
           k, c, dur,
           start: mix(a, b, n / (P.cols - 1)),
-          x: x + (k % 2 ? 0.24 : -0.2) * cw + 0.12 * cw * (random() - 0.5),
-          y: P.rowY[k] + 5 * (random() - 0.5),
-          lean: 0.3 * (random() - 0.5),
+          x: x + (k % 2 ? 0.23 : -0.19) * cw + 0.11 * cw * (random() - 0.5),
+          y: P.rowY[k] + 4.5 * (random() - 0.5),
+          lean: 0.28 * (random() - 0.5),
           lead: n === 0 && (k === 0 || k === 3),
         }
       })
     })
-    P.focus = P.cells.find((c) => c.k === 1 && c.c === P.cols - (narrow ? 2 : 1))
+    P.focus = P.cells.find((c) => c.k === 1 && c.c === P.cols - 1)
   }
 
-  function text(pen, x, y, str, alpha, { size = 12, weight = 600, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function card(c, x, y, w, h, fn, { r = 12, alpha = 1 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    if (fn) fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
   }
-  function halo(pen, x, y, r, alpha) {
-    if (alpha <= 0) return
-    const g = pen.createRadialGradient(x, y, r * 0.35, x, y, r)
-    g.addColorStop(0, rgba(MARK, 0.95 * alpha))
-    g.addColorStop(1, rgba(MARK, 0))
-    pen.fillStyle = g
-    pen.beginPath()
-    pen.arc(x, y, r, 0, 2 * Math.PI)
-    pen.fill()
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.8)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.34), 0.84))
+    g.addColorStop(0.6, rgb(hue, 0.32))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.35) {
+    const g = c.createRadialGradient(gx - 0.34 * r, gy - 0.42 * r, r * 0.05, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.62)))
+    g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
   }
 
   /** 표면의 높이. 줄이 하나 찰 때마다 위로 밀려난다 */
@@ -98,354 +225,869 @@
     return y
   }
 
-  /** 뉴런. m이 0이면 섬유를 타는 길쭉한 모양, 1이면 자리를 잡은 피라미드 모양 */
-  function neuron(pen, x, y, m, lean, color, grow = 1) {
-    const s = 6.4 * grow
-    pen.strokeStyle = rgba(color, 0.95)
-    pen.lineCap = 'round'
-    pen.lineWidth = mix(1.8, 2, m)
-    pen.beginPath()
-    pen.moveTo(x, y - s)
-    pen.lineTo(x + lean * 10 * m, y - s - mix(15, 13, m) * grow)
-    pen.stroke()
-    if (m > 0) {
-      const d = 9 * m
-      pen.lineWidth = 1.3
-      pen.beginPath()
-      pen.moveTo(x - s * 0.7, y + s * 0.5)
-      pen.lineTo(x - s * 0.7 - d, y + s * 0.5 + d * 0.35)
-      pen.moveTo(x + s * 0.7, y + s * 0.5)
-      pen.lineTo(x + s * 0.7 + d, y + s * 0.5 + d * 0.35)
-      pen.moveTo(x + lean * 10 * m, y - s - 13)
-      pen.lineTo(x + lean * 10 * m - 4 * m, y - s - 13 - 4 * m)
-      pen.moveTo(x + lean * 10 * m, y - s - 13)
-      pen.lineTo(x + lean * 10 * m + 4 * m, y - s - 13 - 4 * m)
-      pen.stroke()
+  /** 입체 뉴런. m이 0이면 섬유를 타는 길쭉한 이동 세포, 1이면 자리를 잡은 피라미드 뉴런 */
+  function neuron(c, x, y, m, lean, hue, edge, grow = 1) {
+    const s = 6.6 * grow
+    const topTipX = x + lean * 10 * m
+    const topTipY = y - s - mix(15, 13.5, m) * grow
+
+    c.save()
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+
+    // 수상돌기(꼭대기 돌기와 기저 가지)
+    c.strokeStyle = rgb(edge, 0.92)
+    c.lineWidth = mix(2.0, 2.3, m)
+    c.beginPath()
+    c.moveTo(x, y - s * 0.85)
+    c.quadraticCurveTo(x + lean * 4 * m, y - s - 6 * grow, topTipX, topTipY)
+    c.stroke()
+    c.strokeStyle = rgb(tint(hue, WHITE, 0.25), 0.72)
+    c.lineWidth = 0.85
+    c.beginPath()
+    c.moveTo(x - 0.3, y - s * 0.85)
+    c.quadraticCurveTo(x + lean * 4 * m - 0.3, y - s - 6 * grow, topTipX - 0.3, topTipY)
+    c.stroke()
+
+    if (m > 0.02) {
+      const d = 9.5 * m * grow
+      c.strokeStyle = rgb(edge, 0.88)
+      c.lineWidth = 1.45
+      c.beginPath()
+      // 기저 수상돌기
+      c.moveTo(x - s * 0.65, y + s * 0.45)
+      c.quadraticCurveTo(x - s * 0.65 - d * 0.5, y + s * 0.55 + d * 0.1, x - s * 0.65 - d, y + s * 0.48 + d * 0.38)
+      c.moveTo(x + s * 0.65, y + s * 0.45)
+      c.quadraticCurveTo(x + s * 0.65 + d * 0.5, y + s * 0.55 + d * 0.1, x + s * 0.65 + d, y + s * 0.48 + d * 0.38)
+      // 꼭대기 가지
+      c.moveTo(topTipX, topTipY)
+      c.lineTo(topTipX - 4.4 * m, topTipY - 4.4 * m)
+      c.moveTo(topTipX, topTipY)
+      c.lineTo(topTipX + 4.4 * m, topTipY - 4.4 * m)
+      c.stroke()
     }
-    // 세포체: 길쭉한 타원에서 둥근 세모로
-    const w = mix(s * 0.62, s * 1.05, m)
-    const top = mix(-s * 1.5, -s * 1.35, m)
-    const low = mix(s * 1.4, s * 0.85, m)
-    pen.fillStyle = rgba(color, 1)
-    pen.beginPath()
-    pen.moveTo(x, y + top)
-    pen.bezierCurveTo(x + w * mix(1.2, 0.5, m), y + top * mix(0.6, 0.5, m), x + w * 1.25, y + low * mix(0.4, 0.75, m), x + w * mix(0.2, 0.6, m), y + low)
-    pen.quadraticCurveTo(x, y + low * 1.12, x - w * mix(0.2, 0.6, m), y + low)
-    pen.bezierCurveTo(x - w * 1.25, y + low * mix(0.4, 0.75, m), x - w * mix(1.2, 0.5, m), y + top * mix(0.6, 0.5, m), x, y + top)
-    pen.fill()
-    pen.fillStyle = 'rgba(255,255,255,.75)'
-    pen.beginPath()
-    pen.ellipse(x, y + 0.4, 2.3 * grow, mix(3, 2.4, m) * grow, 0, 0, 2 * Math.PI)
-    pen.fill()
-    pen.lineCap = 'butt'
+
+    // 입체 피라미드 세포체
+    const w = mix(s * 0.64, s * 1.12, m)
+    const top = mix(-s * 1.55, -s * 1.4, m)
+    const low = mix(s * 1.38, s * 0.92, m)
+    const soma = new Path2D()
+    soma.moveTo(x, y + top)
+    soma.bezierCurveTo(
+      x + w * mix(1.18, 0.52, m), y + top * mix(0.6, 0.5, m),
+      x + w * 1.24, y + low * mix(0.42, 0.78, m),
+      x + w * mix(0.24, 0.68, m), y + low
+    )
+    soma.quadraticCurveTo(x, y + low * 1.14, x - w * mix(0.24, 0.68, m), y + low)
+    soma.bezierCurveTo(
+      x - w * 1.24, y + low * mix(0.42, 0.78, m),
+      x - w * mix(1.18, 0.52, m), y + top * mix(0.6, 0.5, m),
+      x, y + top
+    )
+    soma.closePath()
+
+    // 바닥 미세 그림자
+    c.fillStyle = 'rgba(34, 50, 54, 0.12)'
+    c.beginPath()
+    c.ellipse(x + 0.6, y + low + 1.2, w * 0.78, 2.1 * grow, 0, 0, TAU)
+    c.fill()
+
+    fillLobe(c, soma, hue, edge, x, y, Math.max(w, s) * 1.5, 1.3)
+
+    // 내부 3D 핵
+    const nrX = 2.4 * grow
+    const nrY = mix(3.1, 2.5, m) * grow
+    const ng = c.createRadialGradient(x - 0.8 * grow, y - 0.4 * grow, 0.2, x, y + 0.5, nrY * 1.2)
+    ng.addColorStop(0, '#ffffff')
+    ng.addColorStop(0.65, rgb(tint(hue, WHITE, 0.72)))
+    ng.addColorStop(1, rgb(tint(hue, WHITE, 0.42)))
+    c.fillStyle = ng
+    c.beginPath()
+    c.ellipse(x, y + 0.6, nrX, nrY, 0, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(edge, 0.35)
+    c.lineWidth = 0.7
+    c.stroke()
+    c.restore()
   }
 
-  function slab(pen, time, view) {
+  /* ---- 대뇌 피질 단면 카드 ---- */
+
+  function slab(c, time, view) {
     const { slab: [sx, sy, sw, sh], floor, colX, cells, rowY, pad, narrow } = P
-    pen.fillStyle = '#fff'
-    pen.shadowColor = 'rgba(28,52,56,.2)'
-    pen.shadowBlur = 8
-    pen.shadowOffsetY = 2
-    pen.beginPath()
-    pen.roundRect(sx, sy, sw, sh, 6)
-    pen.fill()
-    pen.shadowColor = 'transparent'
-    pen.shadowBlur = pen.shadowOffsetY = 0
     const top = surface(time)
-    const x0 = sx + pad - 6
+    const x0 = sx + pad - 4
     const x1 = sx + sw
     const edge = (x) => top + 2.4 * Math.sin(x / 31)
-    pen.save()
-    pen.beginPath()
-    pen.roundRect(sx, sy, sw, sh, 6)
-    pen.clip()
-    // 조직
-    pen.beginPath()
-    pen.moveTo(x0, sy + sh)
-    pen.lineTo(x0, edge(x0))
-    for (let x = x0; x <= x1 + 4; x += 6) pen.lineTo(x, edge(x))
-    pen.lineTo(x1 + 4, sy + sh)
-    pen.closePath()
-    pen.fillStyle = '#f3eee9'
-    pen.fill()
-    // 층의 바탕
     const deep = phase(time, 7, 10)
     const upper = phase(time, 16.5, 20)
     const cut = (rowY[1] + rowY[2]) / 2 - 3
     const base = rowY[0] + 22
-    pen.fillStyle = rgba(DEEP, 0.09 * deep)
-    pen.fillRect(x0, cut, x1 - x0, base - cut)
-    pen.fillStyle = rgba(UPPER, 0.1 * upper)
-    pen.fillRect(x0, rowY[4] - 22, x1 - x0, cut - rowY[4] + 22)
-    pen.strokeStyle = 'rgba(168,140,124,.9)'
-    pen.lineWidth = 2
-    pen.beginPath()
-    for (let x = x0; x <= x1 + 4; x += 6) pen[x === x0 ? 'moveTo' : 'lineTo'](x, edge(x))
-    pen.stroke()
 
-    // 전구세포와 표면까지 뻗은 섬유
-    for (const x of colX) {
-      pen.strokeStyle = rgba(GLIA, 0.42)
-      pen.lineWidth = 1.5
-      pen.beginPath()
-      pen.moveTo(x, floor)
-      pen.lineTo(x, edge(x) + 2)
-      pen.stroke()
-      pen.fillStyle = rgba(GLIA, 0.42)
-      pen.beginPath()
-      pen.moveTo(x - 5, edge(x) + 1.5)
-      pen.lineTo(x + 5, edge(x) + 1.5)
-      pen.lineTo(x, edge(x) + 8)
-      pen.fill()
-    }
-    cells.forEach((c) => {
-      // 떠나기 직전의 세포 분열
-      const bud = phase(time, c.start - 0.7, c.start) * (1 - phase(time, c.start, c.start + 0.3))
-      c.bud = bud
-    })
-    colX.forEach((x, i) => {
-      const swell = Math.max(...cells.filter((c) => c.c === i).map((c) => c.bud))
-      pen.fillStyle = rgba(GLIA, 0.95)
-      pen.beginPath()
-      pen.ellipse(x, floor + 2, 7 + 1.2 * swell, 10 - 1 * swell, 0, 0, 2 * Math.PI)
-      pen.fill()
-      pen.fillStyle = 'rgba(255,255,255,.6)'
-      pen.beginPath()
-      pen.ellipse(x, floor + 2, 3, 4.2, 0, 0, 2 * Math.PI)
-      pen.fill()
-    })
+    card(c, sx, sy, sw, sh, () => {
+      // 좌측 라벨 거터 미세 구분선
+      c.fillStyle = 'rgba(241, 245, 247, 0.55)'
+      c.fillRect(sx, sy, x0 - sx, sh)
+      c.strokeStyle = '#e0e8ea'
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(x0, sy)
+      c.lineTo(x0, sy + sh)
+      c.stroke()
 
-    // 깊은 층 투사 뉴런의 축삭: 아래로 내려가 조직을 빠져나간다
-    const run = clamp((time - AXON) / 2.6)
-    if (run > 0) {
-      const deepCells = cells.filter((c) => c.k < 2)
-      pen.save()
-      pen.lineWidth = 1.7
-      pen.strokeStyle = rgba(DEEP, 0.85)
-      deepCells.forEach((c, i) => {
-        const lane = base + 34 + 3.1 * ((i * 7) % deepCells.length)
-        const r = 16
-        const L1 = lane - r - c.y
-        const total = L1 + 25 + (x1 - c.x)
-        pen.setLineDash([total * phase(run, 0, 1), 9999])
-        pen.beginPath()
-        pen.moveTo(c.x, c.y + 5)
-        pen.lineTo(c.x, lane - r)
-        pen.quadraticCurveTo(c.x, lane, c.x + r, lane)
-        pen.lineTo(x1 + 4, lane)
-        pen.stroke()
+      // 대뇌 피질 조직 바탕(2톤 부드러운 수직 그라데이션)
+      c.beginPath()
+      c.moveTo(x0, sy + sh)
+      c.lineTo(x0, edge(x0))
+      for (let x = x0; x <= x1 + 4; x += 6) c.lineTo(x, edge(x))
+      c.lineTo(x1 + 4, sy + sh)
+      c.closePath()
+      const tissueG = c.createLinearGradient(0, top, 0, sy + sh)
+      tissueG.addColorStop(0, '#f8f4ef')
+      tissueG.addColorStop(0.75, '#f2ece5')
+      tissueG.addColorStop(1, '#eae3ea')
+      c.fillStyle = tissueG
+      c.fill()
+
+      // 뇌실 바닥 띠(전구세포 구역)
+      const vzG = c.createLinearGradient(0, floor - 18, 0, sy + sh)
+      vzG.addColorStop(0, 'rgba(174, 142, 206, 0)')
+      vzG.addColorStop(1, 'rgba(174, 142, 206, 0.14)')
+      c.fillStyle = vzG
+      c.fillRect(x0, floor - 18, x1 - x0, sy + sh - (floor - 18))
+
+      // 깊은 층(5, 6층)과 위쪽 층(2~4층) 파스텔 띠
+      if (deep > 0.01) {
+        const dg = c.createLinearGradient(0, cut, 0, base)
+        dg.addColorStop(0, rgb(DEEP_LIGHT, 0.14 * deep))
+        dg.addColorStop(1, rgb(DEEP, 0.08 * deep))
+        c.fillStyle = dg
+        c.fillRect(x0, cut, x1 - x0, base - cut)
+      }
+      if (upper > 0.01) {
+        const ug = c.createLinearGradient(0, rowY[4] - 24, 0, cut)
+        ug.addColorStop(0, rgb(UPPER_LIGHT, 0.16 * upper))
+        ug.addColorStop(1, rgb(UPPER, 0.08 * upper))
+        c.fillStyle = ug
+        c.fillRect(x0, rowY[4] - 24, x1 - x0, cut - (rowY[4] - 24))
+      }
+
+      // 층 경계 점선
+      c.save()
+      c.setLineDash([4, 4])
+      c.lineWidth = 1
+      if (deep > 0.01) {
+        c.strokeStyle = rgb(DEEP_EDGE, 0.25 * deep)
+        c.beginPath()
+        c.moveTo(x0, base); c.lineTo(x1, base)
+        c.stroke()
+      }
+      if (deep > 0.01 || upper > 0.01) {
+        c.strokeStyle = rgb(MUTED, 0.34 * Math.max(deep, upper))
+        c.beginPath()
+        c.moveTo(x0, cut); c.lineTo(x1, cut)
+        c.stroke()
+      }
+      c.restore()
+
+      // 뇌 표면 연질막(2톤 리본 + 외곽선)
+      c.save()
+      c.beginPath()
+      for (let x = x0; x <= x1 + 4; x += 6) c[x === x0 ? 'moveTo' : 'lineTo'](x, edge(x) - 2.2)
+      for (let x = x1 + 4; x >= x0; x -= 6) c.lineTo(x, edge(x) + 3.0)
+      c.closePath()
+      const piaG = c.createLinearGradient(0, top - 4, 0, top + 5)
+      piaG.addColorStop(0, '#e6d3c5')
+      piaG.addColorStop(1, '#c9ae9d')
+      c.fillStyle = piaG
+      c.fill()
+      c.strokeStyle = rgb(BRAIN_EDGE, 0.9)
+      c.lineWidth = 1.35
+      c.beginPath()
+      for (let x = x0; x <= x1 + 4; x += 6) c[x === x0 ? 'moveTo' : 'lineTo'](x, edge(x) - 2.2)
+      c.stroke()
+      c.strokeStyle = rgb(BRAIN_EDGE, 0.45)
+      c.lineWidth = 0.9
+      c.beginPath()
+      for (let x = x0; x <= x1 + 4; x += 6) c[x === x0 ? 'moveTo' : 'lineTo'](x, edge(x) + 3.0)
+      c.stroke()
+      c.restore()
+
+      // 방사 글리아 섬유와 표면 부착 발판
+      for (const x of colX) {
+        const ey = edge(x) + 2.8
+        // 이중 섬유(은은한 외곽 + 중심 광택)
+        c.strokeStyle = rgb(GLIA_EDGE, 0.3)
+        c.lineWidth = 2.2
+        c.beginPath()
+        c.moveTo(x, floor - 4)
+        c.lineTo(x, ey + 2)
+        c.stroke()
+        c.strokeStyle = rgb(tint(GLIA, WHITE, 0.35), 0.72)
+        c.lineWidth = 0.9
+        c.beginPath()
+        c.moveTo(x - 0.3, floor - 4)
+        c.lineTo(x - 0.3, ey + 2)
+        c.stroke()
+
+        // 표면 쪽 방사 글리아 끝발(나팔 모양 입체)
+        const foot = new Path2D()
+        foot.moveTo(x - 6, ey)
+        foot.lineTo(x + 6, ey)
+        foot.quadraticCurveTo(x + 1.8, ey + 3.5, x + 0.9, ey + 9)
+        foot.lineTo(x - 0.9, ey + 9)
+        foot.quadraticCurveTo(x - 1.8, ey + 3.5, x - 6, ey)
+        foot.closePath()
+        c.fillStyle = rgb(GLIA, 0.56)
+        c.fill(foot)
+        c.strokeStyle = rgb(GLIA_EDGE, 0.45)
+        c.lineWidth = 0.85
+        c.stroke(foot)
+      }
+
+      // 전구세포 분열 준비 팽창 계산
+      cells.forEach((cell) => {
+        cell.bud = phase(time, cell.start - 0.7, cell.start) * (1 - phase(time, cell.start, cell.start + 0.3))
       })
-      pen.restore()
-    }
 
-    // 뉴런
-    const glow = phase(time, FIND, FIND + 1)
-    for (const c of [...cells].sort((a, b) => a.k - b.k)) {
-      const born = phase(time, c.start - 0.7, c.start)
-      if (born <= 0) continue
-      const t = clamp((time - c.start) / c.dur)
-      const go = t * t * (3 - 2 * t)
-      const rail = colX[c.c]
-      const y = mix(floor - 12 * born, c.y, go)
-      const x = mix(rail, c.x, phase(go, 0.86, 1))
-      const color = c.k < 2 ? DEEP : UPPER
-      if (c.k < 2 && glow > 0) halo(pen, x, y, 19, glow)
-      if (c.lead) halo(pen, x, y, 21, born * (1 - phase(t, 0.96, 1)) * (1 - glow))
-      neuron(pen, x, y, phase(time, c.start + c.dur * 0.86, c.start + c.dur + 0.9), c.lean, color, mix(0.55, 1, born))
-    }
-    pen.restore()
+      // 입체 전구세포(보라색)
+      colX.forEach((x, i) => {
+        const swell = Math.max(...cells.filter((cell) => cell.c === i).map((cell) => cell.bud))
+        c.save()
+        c.translate(x, floor)
+        c.scale(1 + 0.14 * swell, 1 - 0.08 * swell)
+        // 바닥 접촉 그림자
+        c.fillStyle = 'rgba(54, 36, 76, 0.14)'
+        c.beginPath()
+        c.ellipse(0.6, 10.6, 6.8, 2.2, 0, 0, TAU)
+        c.fill()
+        fillLobe(c, PROG_SOMA, GLIA, GLIA_EDGE, 0, 0, 12, 1.3)
+        // 내부 핵
+        const ng = c.createRadialGradient(-1, -1.5, 0.4, 0, 0, 5)
+        ng.addColorStop(0, '#ffffff')
+        ng.addColorStop(0.6, rgb(tint(GLIA, WHITE, 0.65)))
+        ng.addColorStop(1, rgb(tint(GLIA, WHITE, 0.32)))
+        c.fillStyle = ng
+        c.beginPath()
+        c.ellipse(0, 0.4, 3.3, 4.4, 0, 0, TAU)
+        c.fill()
+        c.strokeStyle = rgb(GLIA_EDGE, 0.4)
+        c.lineWidth = 0.75
+        c.stroke()
+        c.restore()
+      })
 
-    // 이름표
-    const lx = sx + 10
-    text(pen, lx, top + 4, view.L('뇌 표면', 'Surface'), phase(time, 0.4, 1.2))
-    text(pen, lx, floor + 6, view.L('전구세포', 'Progenitor'), phase(time, 0.4, 1.2), { color: [118, 82, 138], size: view.L(12, 11) })
-    text(pen, lx, (cut + base) / 2 - 3, view.L('5, 6층', 'Layers 5, 6'), deep, { color: DEEP, size: view.L(13, 11) })
-    text(pen, lx, (cut + base) / 2 + 13, view.L('깊은 층', 'deep'), deep, { color: DEEP, weight: 400 })
-    text(pen, lx, (rowY[4] + rowY[2]) / 2 + 2, view.L('2~4층', 'Layers 2–4'), upper, { color: [66, 98, 150], size: view.L(13, 11) })
-    text(pen, lx, (rowY[4] + rowY[2]) / 2 + 18, view.L('위쪽 층', 'upper'), upper, { color: [66, 98, 150], weight: 400 })
-    if (!narrow || view.lang === 'ko') {
-      const a = phase(time, AXON + 1, AXON + 1.8)
-      text(pen, lx, base + 58, view.L('축삭', 'Axons'), a, { color: DEEP })
-    }
+      // 깊은 층 투사 뉴런의 축삭(아래로 내려가 다발을 이루어 오른쪽으로 빠져나감)
+      const run = clamp((time - AXON) / 2.6)
+      if (run > 0) {
+        const deepCells = cells.filter((cell) => cell.k < 2)
+        c.save()
+        c.lineCap = 'round'
+        c.lineJoin = 'round'
+        deepCells.forEach((cell, i) => {
+          const lane = base + 34 + 3.4 * ((i * 7) % deepCells.length)
+          const r = 16
+          const L1 = lane - r - cell.y
+          const total = L1 + 25 + (x1 - cell.x)
+          const dash = total * phase(run, 0, 1)
+          const path = new Path2D()
+          path.moveTo(cell.x, cell.y + 5.5)
+          path.lineTo(cell.x, lane - r)
+          path.quadraticCurveTo(cell.x, lane, cell.x + r, lane)
+          path.lineTo(x1 + 4, lane)
+
+          c.setLineDash([dash, 9999])
+          c.strokeStyle = rgb(DEEP_EDGE, 0.42)
+          c.lineWidth = 2.6
+          c.stroke(path)
+          c.strokeStyle = rgb(DEEP, 0.92)
+          c.lineWidth = 1.55
+          c.stroke(path)
+        })
+        c.restore()
+      }
+
+      // 뉴런들(깊은 층 청록, 위쪽 층 파랑)
+      const glow = phase(time, FIND, FIND + 1)
+      for (const cell of [...cells].sort((a, b) => a.k - b.k)) {
+        const born = phase(time, cell.start - 0.7, cell.start)
+        if (born <= 0) continue
+        const t = clamp((time - cell.start) / cell.dur)
+        const go = t * t * (3 - 2 * t)
+        const rail = colX[cell.c]
+        const y = mix(floor - 13 * born, cell.y, go)
+        const x = mix(rail, cell.x, phase(go, 0.86, 1))
+        const isDeep = cell.k < 2
+        if (isDeep && glow > 0) halo(c, x, y, 22, MARK, 0.85 * glow)
+        if (cell.lead) halo(c, x, y, 23, MARK, 0.75 * born * (1 - phase(t, 0.96, 1)) * (1 - glow))
+        neuron(
+          c, x, y,
+          phase(time, cell.start + cell.dur * 0.86, cell.start + cell.dur + 0.9),
+          cell.lean,
+          isDeep ? DEEP : UPPER,
+          isDeep ? DEEP_EDGE : UPPER_EDGE,
+          mix(0.58, 1, born)
+        )
+      }
+
+      // 좌측 거터 이름표(겹침 없음, 11px 이상)
+      const lx = sx + (narrow ? 8 : 10)
+      const baseSize = narrow ? 11.5 : 12.5
+      const titleSize = narrow ? 12 : 13
+      const introA = phase(time, 0.4, 1.2)
+      note(c, lx, Math.max(sy + 14, top + 1), view.L('뇌 표면', 'Surface'), introA, { size: baseSize, color: INK })
+      note(c, lx, floor + 1, view.L('전구세포', 'Progenitor'), introA, { size: narrow ? 11 : 12, color: GLIA_EDGE })
+
+      // 층 괄호 눈금 + 라벨
+      const drawBracket = (yTop, yBot, col, a) => {
+        if (a <= 0.01) return
+        c.save()
+        c.globalAlpha *= a
+        c.strokeStyle = rgb(col, 0.65)
+        c.lineWidth = 1.4
+        c.beginPath()
+        c.moveTo(x0 - 6, yTop + 4)
+        c.lineTo(x0 - 2.5, yTop + 4)
+        c.lineTo(x0 - 2.5, yBot - 4)
+        c.lineTo(x0 - 6, yBot - 4)
+        c.stroke()
+        c.restore()
+      }
+      drawBracket(cut, base, DEEP_EDGE, deep)
+      drawBracket(rowY[4] - 20, cut, UPPER_EDGE, upper)
+
+      note(c, lx, (cut + base) / 2 - 7, view.L('5, 6층', 'Layers 5, 6'), deep, { color: DEEP_EDGE, size: view.L(titleSize, 11) })
+      note(c, lx, (cut + base) / 2 + 9, view.L('깊은 층', 'deep'), deep, { color: DEEP, weight: 500, size: 11.5 })
+      note(c, lx, (rowY[4] + rowY[2]) / 2 - 4, view.L('2~4층', 'Layers 2–4'), upper, { color: UPPER_EDGE, size: view.L(titleSize, 11) })
+      note(c, lx, (rowY[4] + rowY[2]) / 2 + 12, view.L('위쪽 층', 'upper'), upper, { color: UPPER, weight: 500, size: 11.5 })
+
+      const axonA = phase(time, AXON + 1, AXON + 1.8)
+      note(c, lx, base + (narrow ? 62 : 66), view.L('축삭', 'Axons'), axonA, { color: DEEP_EDGE, size: baseSize })
+    }, { r: narrow ? 10 : 12 })
   }
 
-  /** 옆에서 본 태아의 뇌. 왼쪽이 앞이다 */
-  function brain(pen, time, view) {
-    const { brain: [bx, by, k], slab: [sx, sy, sw, sh], narrow } = P
+  /* ---- 옆에서 본 입체 태아 뇌 카드 ---- */
+
+  function brain(c, time, view) {
+    const { brainCard: [bcx, bcy, bcw, bch], brain: [bx, by, k], slab: [sx, sy, sw, sh], narrow } = P
     const at = (x, y) => [bx + x * k, by + y * k]
-    const spot = [78, 14]
-    pen.save()
-    pen.translate(bx, by)
-    pen.scale(k, k)
-    const stem = new Path2D('M104 84 C108 100 112 112 116 126 C119 138 120 150 120 172 L131 172 C131 150 131 138 133 124 C136 110 134 98 130 86 Z')
-    pen.fillStyle = '#e3d6cc'
-    pen.strokeStyle = 'rgba(150,122,106,.8)'
-    pen.lineWidth = 1.2
-    pen.fill(stem); pen.stroke(stem)
-    pen.beginPath()
-    pen.ellipse(154, 110, 24, 15, -0.12, 0, 2 * Math.PI)
-    pen.fillStyle = '#e6d8ce'
-    pen.fill(); pen.stroke()
-    const lobe = new Path2D('M14 66 C12 34 46 8 92 6 C142 4 186 32 188 68 C189 88 176 100 156 98 C138 97 128 104 108 108 C86 112 62 108 58 97 C56 91 60 87 54 86 C36 86 16 84 14 66 Z')
-    pen.shadowColor = 'rgba(28,52,56,.18)'
-    pen.shadowBlur = 7
-    pen.shadowOffsetY = 2
-    pen.fillStyle = '#f1e7df'
-    pen.fill(lobe)
-    pen.shadowColor = 'transparent'
-    pen.shadowBlur = pen.shadowOffsetY = 0
-    // 전두엽과 일차 운동, 체감각 피질
-    pen.save()
-    pen.clip(lobe)
-    pen.fillStyle = rgba(MARK, mix(0.16, 0.6, phase(time, FIND, FIND + 1)))
-    pen.beginPath()
-    pen.moveTo(0, 0); pen.lineTo(124, 0); pen.quadraticCurveTo(106, 40, 82, 78); pen.lineTo(56, 90); pen.lineTo(0, 92)
-    pen.fill()
-    pen.restore()
-    pen.stroke(lobe)
-    // 외측 고랑. 태아 중기에는 겉면이 거의 매끈하다
-    pen.beginPath()
-    pen.moveTo(56, 87); pen.quadraticCurveTo(78, 84, 104, 68)
-    pen.stroke()
-
-    // 깊은 층 뉴런의 축삭이 닿는 곳
-    const reach = phase(time, AXON + 1.8, AXON + 4.6)
-    if (reach > 0) {
-      const to = clamp(reach * 4)
-      pen.fillStyle = rgba(DEEP, 0.24 * to)
-      pen.beginPath()
-      pen.ellipse(113, 68, 14, 9, 0.1, 0, 2 * Math.PI)
-      pen.fill()
-      pen.strokeStyle = rgba(DEEP, 0.95)
-      pen.lineCap = 'round'
-      pen.lineWidth = 2
-      const ROUTES = [
-        ['M70 16 C78 40 92 58 109 66', 66, [109, 66]],
-        ['M78 15 C88 48 104 74 119 112', 110, [119, 112]],
-        ['M87 14 C98 48 116 76 123 112 C126 130 126 146 126 166', 164, [126, 166]],
-      ]
-      ROUTES.forEach(([d, len, end], i) => {
-        const go = clamp((reach * 1.5 * 164) / len - 0.12 * i)
-        if (go <= 0) return
-        pen.setLineDash([len * go, 999])
-        pen.stroke(new Path2D(d))
-        if (go >= 1) {
-          pen.fillStyle = rgba(DEEP, 1)
-          pen.beginPath()
-          pen.arc(...end, 3, 0, 2 * Math.PI)
-          pen.fill()
-        }
-      })
-      pen.setLineDash([])
-      pen.lineCap = 'butt'
-    }
-    pen.fillStyle = 'rgba(255,255,255,.5)'
-    pen.strokeStyle = rgba(INK, 0.9)
-    pen.lineWidth = 1.4
-    pen.beginPath()
-    pen.rect(spot[0] - 7, spot[1] - 7, 14, 14)
-    if (reach <= 0) pen.fill()
-    pen.stroke()
-    pen.restore()
-
-    // 확대한 자리에서 단면으로 이어지는 선
+    const spot = [78, 15]
     const [mx, my] = at(...spot)
-    pen.strokeStyle = 'rgba(38,56,58,.3)'
-    pen.lineWidth = 1
-    pen.beginPath()
-    if (narrow) {
-      pen.moveTo(mx - 7, my + 7); pen.lineTo(sx + 4, sy)
-      pen.moveTo(mx + 7, my + 7); pen.lineTo(sx + sw - 4, sy)
-    } else {
-      pen.moveTo(mx - 8, my - 8); pen.lineTo(sx + sw, sy + 4)
-      pen.moveTo(mx - 8, my + 8); pen.lineTo(sx + sw, sy + sh - 4)
-    }
-    pen.stroke()
+    const boxR = 7 * k
 
-    const late = phase(time, AXON + 2.4, AXON + 3.4)
-    const [tx, ty] = at(131, 66)
-    text(pen, tx, ty, view.L('시상', 'Thalamus'), late, { color: DEEP })
-    const [ax, ay] = at(114, 122)
-    text(pen, ax - 3, ay + 4, view.L('뇌간', 'Brainstem'), late, { color: DEEP, align: 'right' })
-    const [cx, cy] = at(115, 164)
-    text(pen, cx - 2, cy, view.L('척수', 'Spinal cord'), late, { color: DEEP, align: 'right' })
-    const [fx, fy] = at(20, 60)
-    text(pen, fx, fy, view.L('앞쪽', 'Front'), phase(time, 0.4, 1.2) * (1 - phase(time, FIND - 0.5, FIND)), { weight: 400 })
+    card(c, bcx, bcy, bcw, bch, () => {
+      c.save()
+      c.translate(bx, by)
+      c.scale(k, k)
+      const lw = 1.35 / k
+
+      // 뇌간과 척수(입체 원통형 수평 그라데이션)
+      const stem = new Path2D('M104 84 C108 100 112 112 116 126 C119 138 120 150 120 172 L132 172 C132 150 132 138 134 124 C137 110 135 98 130 86 Z')
+      const stemG = c.createLinearGradient(108, 0, 136, 0)
+      stemG.addColorStop(0, rgb(tint(BRAIN_TONE, WHITE, 0.22)))
+      stemG.addColorStop(0.55, rgb(shade(BRAIN_TONE, 0.94)))
+      stemG.addColorStop(1, rgb(shade(BRAIN_TONE, 0.82)))
+      c.fillStyle = stemG
+      c.fill(stem)
+      c.strokeStyle = rgb(BRAIN_EDGE, 0.9)
+      c.lineWidth = lw
+      c.stroke(stem)
+
+      // 소뇌(입체 3D 구엽 + 섬세한 주름 선)
+      const cbPath = new Path2D()
+      cbPath.ellipse(154, 111, 24, 15, -0.12, 0, TAU)
+      fillLobe(c, cbPath, shade(BRAIN_TONE, 0.95), BRAIN_EDGE, 154, 111, 26, lw)
+      c.save()
+      c.clip(cbPath)
+      c.strokeStyle = rgb(BRAIN_EDGE, 0.28)
+      c.lineWidth = 0.85 / k
+      for (const dy of [-5, 0, 5]) {
+        c.beginPath()
+        c.moveTo(132, 111 + dy)
+        c.quadraticCurveTo(154, 108 + dy, 176, 112 + dy)
+        c.stroke()
+      }
+      c.restore()
+
+      // 대뇌 반구(좌상단 광원 3D 그라데이션 + 부드러운 그림자)
+      const lobe = new Path2D('M14 66 C12 34 46 8 92 6 C142 4 186 32 188 68 C189 88 176 100 156 98 C138 97 128 104 108 108 C86 112 62 108 58 97 C56 91 60 87 54 86 C36 86 16 84 14 66 Z')
+      c.save()
+      c.shadowColor = 'rgba(46, 58, 60, 0.16)'
+      c.shadowBlur = 8
+      c.shadowOffsetY = 3
+      c.fillStyle = '#f5ece4'
+      c.fill(lobe)
+      c.restore()
+
+      const lobeG = c.createRadialGradient(68, 28, 12, 100, 62, 124)
+      lobeG.addColorStop(0, '#fdf9f5')
+      lobeG.addColorStop(0.55, '#f2e6dc')
+      lobeG.addColorStop(1, '#decbc0')
+      c.fillStyle = lobeG
+      c.fill(lobe)
+
+      // 전전두 피질과 일차 운동, 체감각 피질 영역(부드러운 황금 그라데이션)
+      c.save()
+      c.clip(lobe)
+      const lit = phase(time, FIND, FIND + 1)
+      const regionG = c.createRadialGradient(54, 34, 8, 62, 48, 92)
+      regionG.addColorStop(0, rgb(MARK, mix(0.24, 0.72, lit)))
+      regionG.addColorStop(0.7, rgb(GOLD, mix(0.16, 0.54, lit)))
+      regionG.addColorStop(1, rgb(GOLD, mix(0.08, 0.36, lit)))
+      c.fillStyle = regionG
+      c.beginPath()
+      c.moveTo(0, 0); c.lineTo(124, 0); c.quadraticCurveTo(106, 40, 82, 78); c.lineTo(56, 90); c.lineTo(0, 92)
+      c.closePath()
+      c.fill()
+
+      // 하단 입체 음영
+      const rimShade = c.createLinearGradient(0, 78, 0, 114)
+      rimShade.addColorStop(0, 'rgba(128, 96, 80, 0)')
+      rimShade.addColorStop(1, 'rgba(128, 96, 80, 0.16)')
+      c.fillStyle = rimShade
+      c.fillRect(0, 78, 200, 38)
+      c.restore()
+
+      c.strokeStyle = rgb(BRAIN_EDGE, 0.92)
+      c.lineWidth = lw
+      c.stroke(lobe)
+
+      // 외측 고랑(태아 중기 특유의 얕고 매끄러운 고랑)
+      c.strokeStyle = rgb(BRAIN_EDGE, 0.72)
+      c.lineWidth = lw * 0.95
+      c.beginPath()
+      c.moveTo(56, 87); c.quadraticCurveTo(78, 84, 104, 68)
+      c.stroke()
+
+      // 깊은 층 뉴런의 축삭이 닿는 곳(시상, 뇌간, 척수)
+      const reach = phase(time, AXON + 1.8, AXON + 4.6)
+      if (reach > 0) {
+        const to = clamp(reach * 4)
+        // 시상 입체 타원
+        const thal = new Path2D()
+        thal.ellipse(113, 68, 15, 9.5, 0.1, 0, TAU)
+        const tg = c.createRadialGradient(109, 64, 1, 113, 68, 16)
+        tg.addColorStop(0, rgb(DEEP_LIGHT, 0.45 * to))
+        tg.addColorStop(1, rgb(DEEP, 0.24 * to))
+        c.fillStyle = tg
+        c.fill(thal)
+        c.strokeStyle = rgb(DEEP_EDGE, 0.42 * to)
+        c.lineWidth = 0.9 / k
+        c.stroke(thal)
+
+        const ROUTES = [
+          ['M70 16 C78 40 92 58 109 66', 66, [109, 66]],
+          ['M78 15 C88 48 104 74 119 112', 110, [119, 112]],
+          ['M87 14 C98 48 116 76 123 112 C126 130 126 146 126 166', 164, [126, 166]],
+        ]
+        c.lineCap = 'round'
+        ROUTES.forEach(([d, len, end], i) => {
+          const go = clamp((reach * 1.5 * 164) / len - 0.12 * i)
+          if (go <= 0) return
+          const path = new Path2D(d)
+          c.setLineDash([len * go, 999])
+          c.strokeStyle = 'rgba(255, 255, 255, 0.7)'
+          c.lineWidth = 3.4 / k
+          c.stroke(path)
+          c.strokeStyle = rgb(DEEP_EDGE, 0.95)
+          c.lineWidth = 2.1 / k
+          c.stroke(path)
+          c.setLineDash([])
+          if (go >= 1) {
+            halo(c, end[0], end[1], 8.5 / k, DEEP_LIGHT, 0.55)
+            const bg = c.createRadialGradient(end[0] - 1, end[1] - 1, 0.3, end[0], end[1], 3.8)
+            bg.addColorStop(0, '#c8f2e6')
+            bg.addColorStop(0.55, rgb(DEEP))
+            bg.addColorStop(1, rgb(DEEP_EDGE))
+            c.fillStyle = bg
+            c.beginPath()
+            c.arc(end[0], end[1], 3.4, 0, TAU)
+            c.fill()
+            c.strokeStyle = rgb(DEEP_EDGE)
+            c.lineWidth = 0.85 / k
+            c.stroke()
+          }
+        })
+        c.lineCap = 'butt'
+      }
+
+      // 확대 자리(피질 절편 영역) 프레임
+      c.fillStyle = reach > 0 ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.52)'
+      c.strokeStyle = rgb(INK, 0.92)
+      c.lineWidth = 1.5 / k
+      c.beginPath()
+      c.roundRect(spot[0] - 7, spot[1] - 7, 14, 14, 2.5)
+      c.fill()
+      c.stroke()
+      c.restore()
+
+      // 뇌 라벨(흰 외곽 halo로 배경 위에서도 또렷하게, 외곽선 및 축삭과 겹침 없음)
+      const late = phase(time, AXON + 2.4, AXON + 3.4)
+      const fSize = narrow ? 11 : 12.5
+      if (narrow) {
+        // 좁은 배치: 시상을 대뇌 반구 위쪽 우측 여백에 두고 얇은 지시선으로 시상 타원에 연결한다
+        if (late > 0.01) {
+          const [ox, oy] = at(121, 61)
+          const lx = bcx + bcw - 22
+          const ly = bcy + 22
+          c.save()
+          c.globalAlpha *= late
+          c.strokeStyle = rgb(DEEP_EDGE, 0.52)
+          c.lineWidth = 1.05
+          c.beginPath()
+          c.moveTo(ox, oy)
+          c.lineTo(lx, ly)
+          c.stroke()
+          c.fillStyle = rgb(DEEP_EDGE, 0.78)
+          c.beginPath()
+          c.arc(ox, oy, 2.0, 0, TAU)
+          c.fill()
+          c.restore()
+        }
+        note(c, bcx + bcw - 6, bcy + 14, view.L('시상', 'Thalamus'), late, {
+          color: DEEP_EDGE,
+          size: fSize,
+          align: 'right',
+        })
+      } else {
+        const [tx, ty] = at(131, 66)
+        note(c, tx, ty, view.L('시상', 'Thalamus'), late, { color: DEEP_EDGE, size: fSize, align: 'left' })
+      }
+      const [ax, ay] = at(112, narrow ? 124 : 122)
+      note(c, ax - 3, ay + 2, view.L('뇌간', 'Brainstem'), late, { color: DEEP_EDGE, size: fSize, align: 'right' })
+      const [cx, cy] = at(114, 162)
+      note(c, cx - 3, cy, view.L('척수', 'Spinal cord'), late, { color: DEEP_EDGE, size: fSize, align: 'right' })
+      const [fx, fy] = at(22, 56)
+      note(c, fx, fy, view.L('앞쪽', 'Front'), phase(time, 0.4, 1.2) * (1 - phase(time, FIND - 0.5, FIND)), {
+        weight: 600,
+        size: narrow ? 11 : 12,
+        color: MUTED,
+      })
+    }, { r: narrow ? 10 : 12 })
+
+    // 확대 영역(ROI)에서 단면 카드로 이어지는 깔끔한 우회 지시선(뇌 라벨과 핵 카드를 전혀 침범하지 않음)
+    c.save()
+    c.strokeStyle = rgb(INK, 0.46)
+    c.fillStyle = rgb(INK, 0.56)
+    c.lineWidth = 1.2
+    c.setLineDash([4, 3])
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    if (narrow) {
+      const topY = bcy + 8
+      const leftX = bcx + 6.5
+      const gapY = sy - 4
+      const targetX = sx + P.pad + 26
+      c.beginPath()
+      c.moveTo(mx, my - boxR)
+      c.lineTo(mx, topY + 3)
+      c.quadraticCurveTo(mx, topY, mx - 3, topY)
+      c.lineTo(leftX + 3, topY)
+      c.quadraticCurveTo(leftX, topY, leftX, topY + 3)
+      c.lineTo(leftX, gapY - 3)
+      c.quadraticCurveTo(leftX, gapY, leftX + 3, gapY)
+      c.lineTo(targetX - 3, gapY)
+      c.quadraticCurveTo(targetX, gapY, targetX, gapY + 2)
+      c.lineTo(targetX, sy - 1)
+      c.stroke()
+      c.setLineDash([])
+      c.beginPath()
+      c.moveTo(targetX, sy + 1)
+      c.lineTo(targetX - 3.6, sy - 4.5)
+      c.lineTo(targetX + 3.6, sy - 4.5)
+      c.closePath()
+      c.fill()
+    } else {
+      const topY = bcy + 7.5
+      c.beginPath()
+      c.moveTo(mx, my - boxR)
+      c.lineTo(mx, topY + 3)
+      c.quadraticCurveTo(mx, topY, mx - 3, topY)
+      c.lineTo(sx + sw + 2, topY)
+      c.stroke()
+      c.setLineDash([])
+      c.beginPath()
+      c.moveTo(sx + sw - 1, topY)
+      c.lineTo(sx + sw + 5, topY - 3.6)
+      c.lineTo(sx + sw + 5, topY + 3.6)
+      c.closePath()
+      c.fill()
+    }
+    c.restore()
   }
 
-  /** 깊은 층 뉴런 하나의 핵 */
-  function nucleus(pen, time, view) {
+  /* ---- 입체 깊은 층 뉴런 하나의 핵(9개 시드 유전자) ---- */
+
+  function nucleus(c, time, view) {
     const { nuc: [x, y, w, h], focus, narrow } = P
     const come = phase(time, FIND + 0.5, FIND + 1.4)
-    if (come <= 0) return
+    if (come <= 0.004) return
     const on = phase(time, FIND + 1.6, FIND + 2.5)
-    pen.strokeStyle = rgba(INK, 0.4 * come)
-    pen.lineWidth = 1
-    pen.beginPath()
-    if (narrow) { pen.moveTo(focus.x, focus.y - 4); pen.lineTo(x + w * 0.62, y + h - 1) }
-    else { pen.moveTo(focus.x + 4, focus.y); pen.lineTo(x + 12, y + h * 0.36) }
-    pen.stroke()
-    pen.fillStyle = rgba([255, 255, 255], come)
-    pen.strokeStyle = rgba(DEEP, 0.75 * come)
-    pen.lineWidth = 2
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, [narrow ? 36 : 50])
-    pen.fill()
-    pen.stroke()
-    text(pen, x + w / 2, y - 9, view.L('깊은 층 뉴런의 핵', 'Nucleus of a deep-layer neuron'), come, { align: 'center', color: DEEP, size: view.L(12, 11) })
-    const cw = narrow ? 54 : 62
+
+    // 선택된 깊은 층 뉴런에서 핵으로 이어지는 확대 연결선
+    c.save()
+    c.globalAlpha *= come
+    halo(c, focus.x, focus.y - 1, 18, MARK, 0.55)
+    c.strokeStyle = 'rgba(255, 255, 255, 0.85)'
+    c.lineWidth = 2.8
+    c.beginPath()
+    c.arc(focus.x, focus.y - 1, 11.5, 0, TAU)
+    c.stroke()
+    c.strokeStyle = rgb(DEEP_EDGE, 0.88)
+    c.lineWidth = 1.4
+    c.setLineDash([3.5, 2.5])
+    c.beginPath()
+    c.arc(focus.x, focus.y - 1, 11.5, 0, TAU)
+    c.stroke()
+
+    c.strokeStyle = rgb(DEEP_EDGE, 0.62)
+    c.lineWidth = 1.3
+    c.setLineDash([4, 3])
+    c.lineJoin = 'round'
+    c.beginPath()
+    if (narrow) {
+      // 좁은 배치: 가장 오른쪽 열 focus 뉴런에서 단면 우측 여백 통로를 따라 올라가 위쪽 층 파란 뉴런을 전혀 관통하지 않음
+      const railX = P.slab[0] + P.slab[2] - 8
+      const endX = x + w - 24
+      c.moveTo(focus.x + 11.5, focus.y - 1)
+      c.lineTo(railX - 5, focus.y - 1)
+      c.quadraticCurveTo(railX, focus.y - 1, railX, focus.y - 6)
+      c.lineTo(railX, y + h + 10)
+      c.quadraticCurveTo(railX, y + h + 3, endX, y + h)
+    } else {
+      c.moveTo(focus.x + 11.5, focus.y - 1)
+      c.quadraticCurveTo(x - 16, focus.y + 18, x, y + h * 0.48)
+    }
+    c.stroke()
+    c.setLineDash([])
+    c.restore()
+
+    // 입체 이중 핵막 봉투(그림자 + 부드러운 방사형 배경 + 안팎 핵막)
+    const rad = narrow ? 22 : 40
+    c.save()
+    c.globalAlpha *= come
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, rad)
+    c.fill()
+    c.restore()
+
+    const ng = c.createRadialGradient(x + w * 0.34, y + h * 0.24, 10, x + w * 0.5, y + h * 0.5, w * 0.72)
+    ng.addColorStop(0, '#ffffff')
+    ng.addColorStop(0.62, '#f5faf9')
+    ng.addColorStop(1, '#e1efec')
+    c.fillStyle = ng
+    c.beginPath()
+    c.roundRect(x, y, w, h, rad)
+    c.fill()
+
+    // 외핵막과 내핵막(미세한 핵공 점선)
+    c.strokeStyle = rgb(DEEP_EDGE, 0.82)
+    c.lineWidth = 1.8
+    c.beginPath()
+    c.roundRect(x, y, w, h, rad)
+    c.stroke()
+
+    c.strokeStyle = rgb(DEEP, 0.32)
+    c.lineWidth = 1.15
+    c.setLineDash([9, 5])
+    c.beginPath()
+    c.roundRect(x + 4.5, y + 4.5, w - 9, h - 9, Math.max(8, rad - 4))
+    c.stroke()
+    c.setLineDash([])
+    c.restore()
+
+    // 제목
+    note(
+      c, x + w / 2, y - (narrow ? 13 : 14),
+      view.L('깊은 층 뉴런의 핵', narrow ? 'Deep-layer nucleus' : 'Nucleus of a deep-layer neuron'),
+      come,
+      { align: 'center', color: DEEP_EDGE, size: narrow ? 11.5 : 12.5 }
+    )
+
+    // 9개 시드 유전자 입체 골드 배지
+    const colStep = narrow ? 55.5 : 74
+    const rowStep = narrow ? 31 : 34
+    const bw = narrow ? 53.5 : 68
+    const bh = narrow ? 22 : 24
     GENES.forEach((g, i) => {
-      const gx = x + w / 2 + ((i % 3) - 1) * cw
-      const gy = y + h / 2 + (Math.floor(i / 3) - 1) * 25
-      const bw = narrow ? 52 : 57
-      pen.fillStyle = rgba(MARK, on * come)
-      pen.beginPath()
-      pen.roundRect(gx - bw / 2, gy - 9.5, bw, 19, 4)
-      pen.fill()
-      text(pen, gx, gy + 4, g, come * mix(0.45, 1, on), { align: 'center', size: narrow ? 11 : 12 })
+      const gx = x + w / 2 + ((i % 3) - 1) * colStep
+      const gy = y + h / 2 + (Math.floor(i / 3) - 1) * rowStep
+      c.save()
+      c.globalAlpha *= come
+      if (on > 0.05) halo(c, gx, gy, bw * 0.56, MARK, 0.22 * on)
+      c.beginPath()
+      c.roundRect(gx - bw / 2, gy - bh / 2, bw, bh, 6)
+      const pg = c.createLinearGradient(0, gy - bh / 2, 0, gy + bh / 2)
+      pg.addColorStop(0, rgb(tint(MARK, WHITE, mix(0.75, 0.36, on))))
+      pg.addColorStop(1, rgb(tint(GOLD, WHITE, mix(0.68, 0.02, on))))
+      c.fillStyle = pg
+      c.fill()
+      c.strokeStyle = rgb(GOLD_EDGE, mix(0.28, 0.85, on))
+      c.lineWidth = 1.15
+      c.stroke()
+      // 상단 미세 광택
+      c.strokeStyle = `rgba(255,255,255,${0.55 * on})`
+      c.lineWidth = 0.9
+      c.beginPath()
+      c.moveTo(gx - bw / 2 + 5, gy - bh / 2 + 1.5)
+      c.lineTo(gx + bw / 2 - 5, gy - bh / 2 + 1.5)
+      c.stroke()
+      c.restore()
+
+      note(c, gx, gy, g, come * mix(0.55, 1, on), {
+        align: 'center',
+        size: narrow ? 11 : 12,
+        weight: narrow ? 600 : 700,
+        color: [66, 44, 6],
+        haloColor: 'rgba(255, 245, 200, 0.45)',
+      })
     })
   }
 
-  function axis(pen, time, view) {
-    const { axis: [a, b, y], narrow } = P
+  /* ---- 하단 발달 시기 시간축 카드 ---- */
+
+  function axis(c, time, view) {
+    const { axisCard: [acx, acy, acw, ach], axis: [a, b, y], narrow } = P
     const week = mix(WEEK[0], WEEK[1], clamp((time - GO) / (FULL - GO)))
     const px = (w) => mix(a, b, (w - WEEK[0]) / (BIRTH - WEEK[0]))
     const on = phase(time, FIND, FIND + 1)
-    pen.fillStyle = 'rgba(255,255,255,.85)'
-    pen.beginPath()
-    pen.roundRect(a, y - 6, b - a, 12, 6)
-    pen.fill()
-    pen.fillStyle = rgba(MARK, on)
-    pen.fillRect(px(10), y - 6, px(24) - px(10), 12)
-    pen.fillStyle = rgba(DEEP, 0.55 * (1 - on))
-    pen.beginPath()
-    pen.roundRect(a, y - 2, Math.max(4, px(week) - a), 4, 2)
-    pen.fill()
-    pen.fillStyle = rgba(INK, 1 - on)
-    pen.beginPath()
-    pen.arc(px(week), y, 5.5, 0, 2 * Math.PI)
-    pen.fill()
-    for (const w of [10, 24]) text(pen, px(w), y + 24, view.L(`${w}주`, narrow ? `${w}` : `week ${w}`), 1, { align: 'center' })
-    text(pen, b, y + 24, view.L('출생', 'Birth'), 1, { align: 'right' })
-    const mid = (px(10) + px(24)) / 2
-    text(pen, mid, y + 24, view.L('수정 뒤', narrow ? 'weeks after conception' : 'weeks after conception'), 1 - on, { align: 'center', weight: 400, size: 11.5 })
-    text(pen, mid, y + 24, view.L('태아 중기(수정 뒤)', narrow ? 'Mid-fetal' : 'Mid-fetal (after conception)'), on, { align: 'center' })
+
+    card(c, acx, acy, acw, ach, () => {
+      const trackY = narrow ? y - 2 : y - 5
+      // 움푹 들어간 시간축 트랙
+      const tg = c.createLinearGradient(0, trackY - 6, 0, trackY + 6)
+      tg.addColorStop(0, '#dde6e8')
+      tg.addColorStop(1, '#eef3f5')
+      c.fillStyle = tg
+      c.beginPath()
+      c.roundRect(a, trackY - 6, b - a, 12, 6)
+      c.fill()
+      c.strokeStyle = '#c5d3d7'
+      c.lineWidth = 1
+      c.stroke()
+
+      // 태아 중기(10~24주) 골드 하이라이트 띠
+      if (on > 0.01) {
+        const x10 = px(10)
+        const x24 = px(24)
+        c.save()
+        c.globalAlpha *= on
+        const gg = c.createLinearGradient(0, trackY - 6, 0, trackY + 6)
+        gg.addColorStop(0, '#ffe48a')
+        gg.addColorStop(1, '#ebb02e')
+        c.fillStyle = gg
+        c.beginPath()
+        c.roundRect(x10, trackY - 6, x24 - x10, 12, 5)
+        c.fill()
+        c.strokeStyle = rgb(GOLD_EDGE, 0.85)
+        c.lineWidth = 1.15
+        c.stroke()
+        c.restore()
+      }
+
+      // 현재 진행 막대와 입체 구슬 커서
+      if (1 - on > 0.01) {
+        const curX = px(week)
+        c.save()
+        c.globalAlpha *= 1 - on
+        const pg = c.createLinearGradient(0, trackY - 3, 0, trackY + 3)
+        pg.addColorStop(0, rgb(DEEP_LIGHT))
+        pg.addColorStop(1, rgb(DEEP))
+        c.fillStyle = pg
+        c.beginPath()
+        c.roundRect(a + 1, trackY - 3.5, Math.max(6, curX - a - 1), 7, 3.5)
+        c.fill()
+
+        halo(c, curX, trackY, 14, DEEP_LIGHT, 0.55)
+        const bg = c.createRadialGradient(curX - 2, trackY - 2, 0.5, curX, trackY, 6.5)
+        bg.addColorStop(0, '#ffffff')
+        bg.addColorStop(0.42, rgb(DEEP_LIGHT))
+        bg.addColorStop(1, rgb(DEEP_EDGE))
+        c.fillStyle = bg
+        c.beginPath()
+        c.arc(curX, trackY, 6.2, 0, TAU)
+        c.fill()
+        c.strokeStyle = '#ffffff'
+        c.lineWidth = 1.5
+        c.stroke()
+        c.strokeStyle = rgb(DEEP_EDGE)
+        c.lineWidth = 1.1
+        c.stroke()
+        c.restore()
+      }
+
+      // 10주, 24주 눈금선
+      c.strokeStyle = rgb(MUTED, 0.55)
+      c.lineWidth = 1.1
+      for (const w of [10, 24]) {
+        const tx = px(w)
+        c.beginPath()
+        c.moveTo(tx, trackY + 6.5)
+        c.lineTo(tx, trackY + 11.5)
+        c.stroke()
+      }
+
+      const mid = (px(10) + px(24)) / 2
+      const tickSize = narrow ? 11.5 : 12
+      for (const w of [10, 24]) {
+        note(c, px(w), trackY + 21, view.L(`${w}주`, narrow ? `${w}w` : `week ${w}`), 1, {
+          align: 'center',
+          size: tickSize,
+          color: INK,
+        })
+      }
+      note(c, b, trackY + 21, view.L('출생', 'Birth'), 1, { align: 'right', size: tickSize, color: INK })
+
+      // 좁은 배치에서는 중앙 설명을 트랙 위에 두어 10w/24w 눈금과 절대 겹치지 않게 한다
+      if (narrow) {
+        note(c, mid, trackY - 15, view.L('수정 뒤', 'Weeks after conception'), 1 - on, {
+          align: 'center',
+          weight: 600,
+          size: 11,
+          color: MUTED,
+        })
+        note(c, mid, trackY - 15, view.L('태아 중기(수정 뒤)', 'Mid-fetal (after conception)'), on, {
+          align: 'center',
+          weight: 700,
+          size: 11,
+          color: GOLD_EDGE,
+        })
+      } else {
+        note(c, mid, trackY + 21, view.L('수정 뒤', 'weeks after conception'), 1 - on, {
+          align: 'center',
+          weight: 600,
+          size: 11.5,
+          color: MUTED,
+        })
+        note(c, mid, trackY + 21, view.L('태아 중기(수정 뒤)', 'Mid-fetal (after conception)'), on, {
+          align: 'center',
+          weight: 700,
+          size: 12,
+          color: GOLD_EDGE,
+        })
+      }
+    }, { r: narrow ? 10 : 12 })
   }
 
-  function paint(pen, time, view) {
-    pen.globalAlpha = 1
-    pen.setLineDash([])
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
-    brain(pen, time, view)
-    slab(pen, time, view)
-    nucleus(pen, time, view)
-    axis(pen, time, view)
+  function paint(c, time, view) {
+    c.globalAlpha = 1
+    c.setLineDash([])
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+    brain(c, time, view)
+    slab(c, time, view)
+    nucleus(c, time, view)
+    axis(c, time, view)
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 622] : [722, 462]),
+    size: ({ narrow }) => (narrow ? [350, 642] : [722, 484]),
     setup,
     paint,
     caption(time, { L }) {

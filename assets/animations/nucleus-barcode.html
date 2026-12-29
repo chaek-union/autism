@@ -19,18 +19,30 @@
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const RNA = [96, 112, 116]
-  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
-  const tint = (c, k) => c.map((v) => Math.round(mix(255, v, k)))
+  const TAU = 2 * Math.PI
+
+  // 공통 입체 파스텔 + 조화로운 진한 균일 윤곽선 팔레트 (염기 고정 색 포함)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB = [88, 112, 116]
+  const MARK = [255, 206, 76]
+  const RNA = [104, 124, 132]
+  const RNA_EDGE = [54, 70, 76]
+  const BASE = {
+    A: [58, 142, 128],
+    C: [92, 126, 178],
+    G: [214, 150, 20],
+    T: [214, 106, 84],
+  }
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   const KIND = {
-    ex: { color: [92, 126, 178], name: ['흥분성 뉴런', 'Excitatory neuron'], gene: 'SLC17A7' },
-    inh: { color: [58, 142, 128], name: ['억제성 뉴런', 'Inhibitory neuron'], gene: 'GAD1' },
-    ast: { color: [176, 138, 84], name: ['성상세포', 'Astrocyte'], gene: 'AQP4' },
-    mic: { color: [150, 112, 168], name: ['미세아교세포', 'Microglia'], gene: 'CSF1R' },
+    ex: { color: [118, 156, 212], edge: [50, 78, 126], name: ['흥분성 뉴런', 'Excitatory neuron'], gene: 'SLC17A7' },
+    inh: { color: [78, 166, 148], edge: [34, 96, 86], name: ['억제성 뉴런', 'Inhibitory neuron'], gene: 'GAD1' },
+    ast: { color: [216, 178, 114], edge: [124, 92, 42], name: ['성상세포', 'Astrocyte'], gene: 'AQP4' },
+    mic: { color: [174, 138, 208], edge: [90, 62, 120], name: ['미세아교세포', 'Microglia'], gene: 'CSF1R' },
   }
   const KINDS = Object.keys(KIND)
   // 물방울에 들어가는 순서대로 본 핵. rna는 유전자 네 개의 가닥 수
@@ -46,7 +58,9 @@
   ]
   const N = NUCLEI.length
   NUCLEI.forEach((c) => (c.rank = 0))
-  ;[...NUCLEI].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || NUCLEI.indexOf(a) - NUCLEI.indexOf(b)).forEach((c, i) => (c.rank = i))
+  ;[...NUCLEI]
+    .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || NUCLEI.indexOf(a) - NUCLEI.indexOf(b))
+    .forEach((c, i) => (c.rank = i))
 
   // 시각(초)
   const FREE = 2.6 // 핵만 남는 때
@@ -71,7 +85,107 @@
     ;[...STRANDS].sort((a, b) => ((a.key * 7) % 1) - ((b.key * 7) % 1)).forEach((s, i) => (s.spot = i))
   }
 
-  /* ---- 세포의 모양. 세포체의 반지름을 1로 둔 선과 윤곽 ---- */
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
+  }
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.84)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.36), 0.86))
+    g.addColorStop(0.6, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 3.8
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.35) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.38 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.72)))
+    g.addColorStop(0.56, rgb(tint(hue, WHITE, 0.24)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.14)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function card(c, x, y, w, h, fn, { r = 12, alpha = 1 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  /* ---- 세포의 입체 모양 ---- */
+
   function shape(kind, seed) {
     const random = seeded(seed)
     const segs = []
@@ -82,428 +196,783 @@
         dir += kink * (random() - 0.5)
         const nx = px + (len / n) * Math.cos(dir)
         const ny = py + (len / n) * Math.sin(dir)
-        segs.push([px, py, nx, ny, w * (1 - (0.55 * i) / n)])
+        segs.push([px, py, nx, ny, w * (1 - (0.52 * i) / n)])
         if (depth > 0 && i > 0) for (const s of [-1, 1]) if (random() < 0.8) limb(nx, ny, dir + s * (0.6 + 0.4 * random()), len * 0.36, w * 0.55, depth - 1, kink)
         ;[px, py] = [nx, ny]
       }
     }
-    const ring = (n, f) => Array.from({ length: n }, (_, i) => f((i * 2 * Math.PI) / n, i))
+    const ring = (n, f) => Array.from({ length: n }, (_, i) => f((i * TAU) / n, i))
     let edge
     if (kind === 'ex') {
-      edge = [[0, -1.5], [0.62, -0.5], [1.12, 0.72], [0.5, 1], [-0.5, 1], [-1.12, 0.72], [-0.62, -0.5]]
-      limb(0, -1.3, -Math.PI / 2, 1.25, 0.34, 1, 0.25)
-      for (const a of [0.35, 0.95, Math.PI - 0.95, Math.PI - 0.35]) limb(0.85 * Math.cos(a), 0.55 + 0.35 * Math.sin(a), a, 1, 0.2, 1, 0.5)
-      segs.push([0, 0.9, 0.06, 2.1, 0.1])
+      edge = [[0, -1.48], [0.64, -0.48], [1.14, 0.72], [0.52, 1.02], [-0.52, 1.02], [-1.14, 0.72], [-0.64, -0.48]]
+      limb(0, -1.28, -Math.PI / 2, 1.18, 0.34, 1, 0.24)
+      for (const a of [0.35, 0.95, Math.PI - 0.95, Math.PI - 0.35]) limb(0.86 * Math.cos(a), 0.55 + 0.35 * Math.sin(a), a, 0.95, 0.21, 1, 0.48)
+      segs.push([0, 0.9, 0.05, 1.98, 0.14])
     } else if (kind === 'ast') {
-      edge = ring(16, (a, i) => [(i % 2 ? 0.86 : 1.16) * Math.cos(a), (i % 2 ? 0.86 : 1.16) * Math.sin(a)])
-      ring(8, (a) => limb(Math.cos(a), Math.sin(a), a, 1.05, 0.22, 1, 0.5))
+      edge = ring(16, (a, i) => [(i % 2 ? 0.88 : 1.16) * Math.cos(a), (i % 2 ? 0.88 : 1.16) * Math.sin(a)])
+      ring(8, (a) => limb(Math.cos(a), Math.sin(a), a, 1.0, 0.22, 1, 0.48))
     } else if (kind === 'mic') {
-      edge = ring(12, (a) => [1.12 * Math.cos(a), 0.92 * Math.sin(a)])
-      ring(6, (a) => limb(1.05 * Math.cos(a + 0.3), 0.86 * Math.sin(a + 0.3), a + 0.3, 1.3, 0.13, 1, 1.5))
+      edge = ring(12, (a) => [1.14 * Math.cos(a), 0.96 * Math.sin(a)])
+      ring(6, (a) => limb(1.06 * Math.cos(a + 0.3), 0.88 * Math.sin(a + 0.3), a + 0.3, 1.24, 0.14, 1, 1.4))
     } else {
-      edge = ring(12, (a) => [Math.cos(a), Math.sin(a)])
-      ring(5, (a) => limb(0.9 * Math.cos(a + 0.5), 0.9 * Math.sin(a + 0.5), a + 0.5, 1.35, 0.22, 0, 1))
+      edge = ring(12, (a) => [1.02 * Math.cos(a), 1.02 * Math.sin(a)])
+      ring(5, (a) => limb(0.92 * Math.cos(a + 0.5), 0.92 * Math.sin(a + 0.5), a + 0.5, 1.28, 0.22, 0, 0.92))
     }
-    return { segs, edge }
+    return { segs, soma: blob(edge) }
   }
   const SHAPE = NUCLEI.map((c, i) => shape(c.kind, 31 + 5 * i))
 
-  function cell(pen, { segs, edge }, kind, x, y, r) {
-    const { color } = KIND[kind]
-    pen.save()
-    pen.translate(x, y)
-    pen.scale(r, r)
-    pen.lineCap = 'round'
-    pen.strokeStyle = rgba(tint(color, 0.82))
-    for (const [a, b, c, d, w] of segs) {
-      pen.lineWidth = w
-      pen.beginPath()
-      pen.moveTo(a, b)
-      pen.lineTo(c, d)
-      pen.stroke()
+  function cell(c, { segs, soma }, kind, x, y, r) {
+    const { color, edge } = KIND[kind]
+    c.save()
+    c.translate(x, y)
+    c.scale(r, r)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+
+    const pad = r >= 8 ? 0.13 : 0.18
+    c.strokeStyle = rgb(edge, 0.88)
+    for (const [a, b, d, e, w] of segs) {
+      c.lineWidth = w + pad
+      c.beginPath()
+      c.moveTo(a, b)
+      c.lineTo(d, e)
+      c.stroke()
     }
-    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
-    pen.beginPath()
-    pen.moveTo(...mid(edge.at(-1), edge[0]))
-    edge.forEach((p, i) => pen.quadraticCurveTo(...p, ...mid(p, edge[(i + 1) % edge.length])))
-    pen.closePath()
-    pen.fillStyle = rgba(tint(color, 0.2))
-    pen.fill()
-    pen.lineWidth = 0.14
-    pen.strokeStyle = rgba(color)
-    pen.stroke()
-    pen.restore()
+    c.strokeStyle = rgb(tint(color, WHITE, 0.22))
+    for (const [a, b, d, e, w] of segs) {
+      c.lineWidth = Math.max(0.06, w)
+      c.beginPath()
+      c.moveTo(a, b)
+      c.lineTo(d, e)
+      c.stroke()
+    }
+    const lw = r >= 8 ? 1.25 / r : Math.max(0.14, 0.9 / r)
+    fillLobe(c, soma, color, edge, 0, 0, 1.45, lw)
+    c.restore()
   }
 
   let P
   function setup({ narrow, font }) {
     P = narrow
       ? {
-          W: 350, H: 656, narrow, font,
-          big: { x: 8, y: 30, w: 176, h: 262, r: 14, line: 236, join: 236, top: 44, pipe: 17, bay: [8, 332, 334, 314], dr: 34, bead: 8, note: 316 },
-          small: { x: 8, y: 28, w: 130, h: 128, r: 8, line: 98, join: 176, top: 30, pipe: 13, bay: [8, 176, 334, 128], dr: 21, bead: 5, note: 166 },
-          tube: { x: 12, y: 340, w: 60, h: 150 },
-          table: { x: 86, y: 324, w: 258, row: 31, head: 32, tagX: 7, colX: 55, col: 50 },
+          W: 350, H: 690, narrow, font,
+          big: {
+            card: [6, 6, 338, 678],
+            x: 14, y: 36, w: 164, h: 256, r: 13.5,
+            line: 234, join: 252, top: 46, pipe: 16,
+            bay: [14, 334, 322, 336], dr: 31.5, bead: 7.8, note: 317,
+            tagW: 54, tagH: 16, tagGap: 14,
+          },
+          small: {
+            card: [6, 6, 338, 304],
+            x: 14, y: 32, w: 120, h: 122, r: 7.6,
+            line: 95, join: 174, top: 34, pipe: 12,
+            bay: [14, 174, 322, 128], dr: 18.5, bead: 4.8, note: 162,
+            tagW: 44, tagH: 13.5, tagGap: 10,
+          },
+          tubeCard: [6, 318, 66, 206],
+          tube: { x: 13, y: 350, w: 52, h: 164 },
+          tableCard: [78, 318, 266, 348],
+          table: { x: 78, y: 318, w: 266, row: 28, head: 34, tagX: 15, colX: 63, col: 50 },
         }
       : {
-          W: 722, H: 486, narrow, font,
-          big: { x: 12, y: 34, w: 226, h: 420, r: 17, line: 222, join: 288, top: 34, pipe: 21, bay: [310, 124, 402, 330], dr: 39, bead: 9.5, note: 112 },
-          small: { x: 12, y: 30, w: 148, h: 140, r: 9.5, line: 98, join: 212, top: 26, pipe: 15, bay: [225, 67, 487, 62], dr: 24, bead: 5.4, note: 58 },
-          tube: { x: 30, y: 246, w: 84, h: 190 },
-          table: { x: 172, y: 204, w: 538, row: 27, head: 34, tagX: 14, colX: 90, col: 71 },
+          W: 722, H: 496, narrow, font,
+          big: {
+            card: [10, 10, 702, 476],
+            x: 22, y: 46, w: 220, h: 424, r: 16.5,
+            line: 228, join: 294, top: 46, pipe: 20,
+            bay: [316, 132, 384, 338], dr: 38, bead: 9.4, note: 115,
+            tagW: 62, tagH: 17, tagGap: 15,
+          },
+          small: {
+            card: [10, 10, 702, 174],
+            x: 20, y: 38, w: 146, h: 134, r: 9.0,
+            line: 104, join: 212, top: 34, pipe: 14,
+            bay: [228, 66, 472, 106], dr: 23, bead: 5.5, note: 52,
+            tagW: 46, tagH: 15, tagGap: 15,
+          },
+          tubeCard: [10, 194, 140, 274],
+          tube: { x: 38, y: 242, w: 84, h: 206 },
+          tableCard: [160, 194, 552, 274],
+          table: { x: 160, y: 194, w: 552, row: 28, head: 38, tagX: 16, colX: 92, col: 69 },
         }
+
     const random = seeded(3)
     const jit = NUCLEI.map(() => [random() - 0.5, random() - 0.5])
     for (const v of [P.big, P.small]) {
       v.cells = NUCLEI.map((_, i) => [
-        v.x + 6 + ((v.w - 12) * ((i % 3) + (i > 5 ? 1 : 0.5))) / 3 + 0.5 * v.r * jit[i][0],
-        v.y + 10 + ((v.h - 14) * (Math.floor(i / 3) + 0.5)) / 3 + 0.5 * v.r * jit[i][1],
+        v.x + 8 + ((v.w - 16) * ((i % 3) + (i > 5 ? 1 : 0.5))) / 3 + 0.45 * v.r * jit[i][0],
+        v.y + 12 + ((v.h - 20) * (Math.floor(i / 3) + 0.5)) / 3 + 0.45 * v.r * jit[i][1],
       ])
-      // 물방울이 멈추는 자리. 먼저 나온 것이 먼 자리로 간다
       const pitch = v.bay[2] / 4
-      v.drops = NUCLEI.map((_, i) =>
-        !narrow && v === P.small ? [690 - 54 * i, 98] : [v.bay[0] + pitch * (3.5 - (i % 4)), v.bay[1] + v.bay[3] * (i < 4 ? 0.7 : 0.22) + (narrow ? 0 : 2)]
-      )
+      v.drops = NUCLEI.map((_, i) => {
+        if (!narrow && v === P.small) return [671 - 57 * i, 100]
+        if (narrow && v === P.small) {
+          return [v.bay[0] + pitch * (3.5 - (i % 4)), i < 4 ? 259 : 199]
+        }
+        return [
+          v.bay[0] + pitch * (3.5 - (i % 4)),
+          v.bay[1] + v.bay[3] * (i < 4 ? 0.72 : 0.22),
+        ]
+      })
     }
+
     const u = P.tube
     const cols = narrow ? 2 : 3
     const rows = Math.ceil(STRANDS.length / cols)
     STRANDS.forEach((s) => {
-      s.px = u.x + 8 + ((s.spot % cols) + 0.5) * ((u.w - 16) / cols) + 5 * (s.key - 0.5)
+      s.px = u.x + 8 + ((s.spot % cols) + 0.5) * ((u.w - 16) / cols) + 4.5 * (s.key - 0.5)
       s.py = u.y + 34 + (Math.floor(s.spot / cols) + 0.5) * ((u.h - 56) / rows)
     })
   }
 
-  function text(pen, x, y, str, alpha = 1, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
+  /** 3D 파스텔 + 미세 수직 그라데이션 + 진한 테두리 염기 꼬리표 타일 */
+  function tagMark(c, tag, x, y, w, h, letters) {
+    const segW = w / 4
+    const rad = letters ? 4 : 1.5
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y - h / 2, w, h, rad)
+    c.clip()
 
-  /** 꼬리표 하나. big이면 염기 글자를 함께 적는다 */
-  function tagMark(pen, tag, x, y, w, h, letters) {
     ;[...tag].forEach((b, i) => {
-      pen.fillStyle = rgba(BASE[b])
-      pen.fillRect(x + (i * w) / 4, y - h / 2, w / 4 + 0.15, h)
+      const col = BASE[b]
+      const sx = x + i * segW
+      const g = c.createLinearGradient(0, y - h / 2, 0, y + h / 2)
+      g.addColorStop(0, rgb(tint(col, WHITE, 0.26)))
+      g.addColorStop(0.55, rgb(col))
+      g.addColorStop(1, rgb(shade(col, 0.84)))
+      c.fillStyle = g
+      c.fillRect(sx, y - h / 2, segW + 0.4, h)
+
+      if (i > 0 && letters) {
+        c.strokeStyle = 'rgba(255,255,255,0.34)'
+        c.lineWidth = 0.8
+        c.beginPath()
+        c.moveTo(sx, y - h / 2)
+        c.lineTo(sx, y + h / 2)
+        c.stroke()
+      }
       if (letters) {
-        pen.font = `600 ${h * 0.86}px ${P.font}`
-        pen.textAlign = 'center'
-        pen.fillStyle = '#fff'
-        pen.fillText(b, x + ((i + 0.5) * w) / 4, y + h * 0.31)
+        const fs = Math.max(11, Math.min(12.5, h * 0.78))
+        c.font = `700 ${fs}px ${P.font}`
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        c.fillStyle = 'rgba(20,34,38,0.28)'
+        c.fillText(b, sx + segW / 2, y + 1.1)
+        c.fillStyle = '#ffffff'
+        c.fillText(b, sx + segW / 2, y + 0.4)
       }
     })
-  }
+    c.restore()
 
-  /** RNA 한 가닥과 그 끝에 붙은 꼬리표 */
-  function strand(pen, x, y, len, turn, tag, tagged, color = RNA) {
-    pen.save()
-    pen.translate(x, y)
-    pen.rotate(turn)
-    pen.strokeStyle = rgba(color)
-    pen.lineWidth = 1.7
-    pen.lineCap = 'round'
-    pen.beginPath()
-    for (let s = 0; s <= 8; s++) {
-      const px = len * (s / 8 - 0.5)
-      const py = 1.5 * Math.sin((s / 8) * Math.PI * 2.4)
-      s ? pen.lineTo(px, py) : pen.moveTo(px, py)
+    if (letters) {
+      c.save()
+      c.strokeStyle = 'rgba(34, 54, 60, 0.55)'
+      c.lineWidth = 1.05
+      c.beginPath()
+      c.roundRect(x, y - h / 2, w, h, rad)
+      c.stroke()
+      c.restore()
     }
-    pen.stroke()
-    if (tagged > 0) {
-      pen.globalAlpha *= tagged
-      tagMark(pen, tag, len / 2, 0, len * 0.95, 4.6)
+  }
+
+  /** 3중 리본 RNA 한 가닥과 그 끝에 붙은 꼬리표 */
+  function strand(c, x, y, len, turn, tag, tagged, color = RNA, edgeColor = RNA_EDGE) {
+    c.save()
+    c.translate(x, y)
+    c.rotate(turn)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+
+    const trace = (dy = 0) => {
+      c.beginPath()
+      for (let s = 0; s <= 9; s++) {
+        const px = len * (s / 9 - 0.5)
+        const py = 1.55 * Math.sin((s / 9) * Math.PI * 2.4) + dy
+        s ? c.lineTo(px, py) : c.moveTo(px, py)
+      }
+      c.stroke()
     }
-    pen.restore()
+    c.strokeStyle = rgb(edgeColor, 0.85)
+    c.lineWidth = 2.65
+    trace(0)
+    c.strokeStyle = rgb(color)
+    c.lineWidth = 1.7
+    trace(0)
+    c.strokeStyle = rgb(tint(color, WHITE, 0.55), 0.72)
+    c.lineWidth = 0.58
+    trace(-0.38)
+
+    if (tagged > 0.004) {
+      c.globalAlpha *= clamp(tagged)
+      tagMark(c, tag, len / 2, 0, len * 0.94, 4.8, false)
+      c.strokeStyle = 'rgba(38, 56, 60, 0.5)'
+      c.lineWidth = 0.65
+      c.beginPath()
+      c.roundRect(len / 2, -2.4, len * 0.94, 4.8, 1.5)
+      c.stroke()
+    }
+    c.restore()
   }
 
-  function nucleus(pen, x, y, r, alpha) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.fillStyle = 'rgb(214,222,236)'
-    pen.strokeStyle = 'rgba(82,100,136,0.9)'
-    pen.lineWidth = 1.2
-    pen.beginPath()
-    pen.arc(x, y, r, 0, 7)
-    pen.fill()
-    pen.stroke()
-    pen.restore()
+  /** 입체 세포핵 구슬 */
+  function nucleus(c, x, y, r, alpha) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const g = c.createRadialGradient(x - r * 0.34, y - r * 0.36, r * 0.08, x, y, r)
+    g.addColorStop(0, '#f3f7fd')
+    g.addColorStop(0.55, '#cad8ec')
+    g.addColorStop(1, '#98aed0')
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+
+    // 핵 내부 은은한 염색질 곡선
+    c.strokeStyle = 'rgba(72, 94, 134, 0.28)'
+    c.lineWidth = Math.max(0.8, r * 0.1)
+    c.beginPath()
+    c.arc(x + r * 0.1, y + r * 0.06, r * 0.48, 0.2, 2.2)
+    c.stroke()
+
+    c.strokeStyle = 'rgba(66, 86, 126, 0.88)'
+    c.lineWidth = 1.25
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.stroke()
+    c.restore()
   }
 
-  /** 꼬리표가 잔뜩 붙은 구슬 */
-  function bead(pen, tag, x, y, r, alpha) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.translate(x, y)
+  /** 꼬리표 DNA가 사방으로 붙은 입체 하이드로겔 구슬 */
+  function bead(c, tag, x, y, r, alpha) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.translate(x, y)
     for (let i = 0; i < 9; i++) {
-      pen.save()
-      pen.rotate((i * 2 * Math.PI) / 9)
-      tagMark(pen, tag, r * 0.8, 0, r * 0.95, 2.4)
-      pen.restore()
+      c.save()
+      c.rotate((i * TAU) / 9)
+      tagMark(c, tag, r * 0.78, 0, r * 0.96, Math.max(2.1, r * 0.3), false)
+      c.restore()
     }
-    pen.fillStyle = 'rgb(120,136,140)'
-    pen.beginPath()
-    pen.arc(0, 0, r, 0, 7)
-    pen.fill()
-    pen.restore()
+    const g = c.createRadialGradient(-r * 0.34, -r * 0.36, r * 0.08, 0, 0, r)
+    g.addColorStop(0, '#dce6ea')
+    g.addColorStop(0.52, '#8fa4ac')
+    g.addColorStop(1, '#586e76')
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(0, 0, r, 0, TAU)
+    c.fill()
+    c.strokeStyle = '#3f545c'
+    c.lineWidth = 1.05
+    c.stroke()
+    c.restore()
   }
 
-  const born = (i) => DROP + PACE * i // 물방울이 만들어지는 때
+  /** 입체 광택 물방울 */
+  function droplet(c, x, y, r, alpha) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const g = c.createRadialGradient(x - r * 0.32, y - r * 0.35, r * 0.08, x, y, r)
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.96)')
+    g.addColorStop(0.42, 'rgba(218, 238, 246, 0.92)')
+    g.addColorStop(0.84, 'rgba(182, 218, 232, 0.88)')
+    g.addColorStop(1, 'rgba(148, 194, 212, 0.92)')
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
 
-  /** 그 시각의 배치. 크게 보다가 섞기 전에 위쪽으로 줄인다 */
+    // 좌상단 유리 물방울 초승달 광택
+    c.strokeStyle = 'rgba(255, 255, 255, 0.85)'
+    c.lineWidth = Math.max(1.5, r * 0.09)
+    c.lineCap = 'round'
+    c.beginPath()
+    c.arc(x, y, r * 0.72, -2.55, -1.65)
+    c.stroke()
+
+    c.strokeStyle = 'rgba(72, 120, 142, 0.8)'
+    c.lineWidth = 1.35
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.stroke()
+    c.restore()
+  }
+
+  const born = (i) => DROP + PACE * i
+
   function lay(time) {
     const k = phase(time, ...SHIFT)
     const blend = (a, b) => (Array.isArray(a) ? a.map((v, i) => blend(v, b[i])) : mix(a, b, k))
     return Object.fromEntries(Object.keys(P.big).map((key) => [key, blend(P.big[key], P.small[key])]))
   }
 
-  /** 물방울의 자리 */
   function drop(i, time, v = lay(time)) {
     const [x, y] = v.drops[i]
     const t = phase(time, born(i), born(i) + 1.7)
     return P.narrow ? { x: mix(v.join, x, t * t), y: mix(v.line, y, t) } : { x: mix(v.join, x, t), y: mix(v.line, y, t * t) }
   }
 
-  function machine(pen, time, L) {
+  function machine(c, time, L) {
     const { narrow } = P
     const t = lay(time)
     const { r, dr, line, join: bx, pipe: half } = t
-    const near = 1 - phase(time, ...SHIFT) // 크게 보는 동안 1
-    // 조직
-    pen.fillStyle = 'rgb(247,239,233)'
-    pen.strokeStyle = 'rgba(190,160,140,0.55)'
-    pen.lineWidth = 1.2
-    pen.beginPath()
-    pen.roundRect(t.x, t.y, t.w, t.h, mix(20, 34, near))
-    pen.fill()
-    pen.stroke()
-    text(pen, t.x + 2, 20, L('뇌 조직', 'Brain tissue'), 1, { size: 13 })
+    const near = 1 - phase(time, ...SHIFT)
+    const [cx0, cy0, cw, ch] = t.card
 
-    // 핵과 구슬이 지나는 관
-    const pipe = phase(time, 3.2, 4)
-    if (pipe > 0) {
-      pen.save()
-      pen.globalAlpha = pipe
-      const [ox, oy, ow, oh] = t.bay
-      pen.fillStyle = 'rgba(244,236,206,0.95)'
-      pen.beginPath()
-      pen.roundRect(ox, oy, ow, oh, 14)
-      pen.fill()
-      if (narrow) {
-        pen.beginPath()
-        pen.moveTo(bx - half, line)
-        pen.lineTo(bx + half, line)
-        pen.lineTo(bx + half * 2, oy + 2)
-        pen.lineTo(bx - half * 2, oy + 2)
-        pen.fill()
-      }
-      pen.fillStyle = 'rgb(208,221,226)'
-      pen.beginPath()
-      pen.roundRect(t.x + t.w - 6, line - half, bx - t.x - t.w + 6 + half, half * 2, 5)
-      pen.fill()
-      pen.beginPath()
-      pen.roundRect(bx - half, t.top, half * 2, line - t.top + half, 5)
-      pen.fill()
-      pen.restore()
-      text(pen, narrow ? bx : bx + half + 7, narrow ? t.top - 8 : t.top + 13, L('꼬리표가 붙은 구슬', 'Tagged beads'), pipe, { size: 12.5, align: narrow ? 'center' : 'left' })
-      text(pen, ox + ow, t.note, L('물방울마다 핵 하나, 구슬 하나', 'One nucleus and one bead per drop'), phase(time, 6.2, 6.9), { size: narrow ? 11.5 : 12.5, align: 'right' })
-    }
+    card(c, cx0, cy0, cw, ch, () => {
+      // 뇌 조직 트레이
+      const tg = c.createLinearGradient(0, t.y, 0, t.y + t.h)
+      tg.addColorStop(0, '#fcf6f1')
+      tg.addColorStop(1, '#f2e6dc')
+      c.fillStyle = tg
+      c.beginPath()
+      c.roundRect(t.x, t.y, t.w, t.h, mix(16, 26, near))
+      c.fill()
+      c.strokeStyle = 'rgba(182, 148, 124, 0.56)'
+      c.lineWidth = 1.25
+      c.stroke()
 
-    NUCLEI.forEach((c, i) => {
-      const home = { x: t.cells[i][0], y: t.cells[i][1] }
-      const at = born(i)
-      const bare = phase(time, FREE, FREE + 1)
-      // 핵 밖의 세포 부분은 버린다
-      pen.save()
-      pen.globalAlpha = 1 - 0.8 * bare
-      cell(pen, SHAPE[i], c.kind, home.x, home.y, r)
-      pen.restore()
-      const made = phase(time, at - 0.15, at + 0.25)
-      const burst = phase(time, POOL + 0.09 * i, POOL + 0.09 * i + 0.7)
-      const d = drop(i, time, t)
-      const stay = 1 - 0.45 * burst // 섞은 뒤에는 물방울을 흐리게 남긴다
-      const dn = dr * mix(0.7, 1, phase(time, at, at + 1.3)) // 갓 생긴 물방울은 작다
-      // 물방울
-      if (made > 0) {
-        pen.save()
-        pen.globalAlpha = made * stay
-        pen.fillStyle = 'rgba(206,228,238,0.96)'
-        pen.strokeStyle = 'rgba(92,136,156,0.75)'
-        pen.lineWidth = 1.4
-        pen.beginPath()
-        pen.arc(d.x, d.y, dn, 0, 7)
-        pen.fill()
-        pen.stroke()
-        pen.restore()
-      }
-      // 핵이 관을 따라 합류점까지 간다
-      const lead = 2.2
-      const leave = Math.max(FREE + 1.1, at - lead)
-      const go = clamp((time - leave) / (at - leave))
-      const edge = t.x + t.w - 2
-      let nx, ny
-      if (time < at) {
-        const a = clamp(go / 0.45)
-        const b = clamp((go - 0.45) / 0.55)
-        const e = a * a * (3 - 2 * a)
-        nx = b > 0 ? mix(edge, bx, b) : mix(home.x, edge, e)
-        ny = mix(home.y, line, e)
-      } else {
-        nx = mix(bx, d.x - dn * 0.42, made)
-        ny = mix(line, d.y - dn * 0.36, made)
-      }
-      const nr = r * 0.8
-      const open = phase(time, TAG - 1.2, TAG - 0.2)
-      pen.save()
-      pen.globalAlpha = bare
-      nucleus(pen, nx, ny, nr, stay * (1 - 0.75 * open))
-      pen.restore()
-      // 구슬
-      const wait = clamp((time - (at - 2.6)) / 2.6)
-      const byBead = mix(t.top + 12, line, wait)
-      const br = t.bead
-      if (time > 3.8 && wait > 0) {
-        const fx = made > 0 ? mix(bx, d.x + dn * 0.42, made) : bx
-        const fy = made > 0 ? mix(line, d.y + dn * 0.4, made) : byBead
-        bead(pen, c.tag, fx, fy, br, Math.min(1, wait * 6) * stay)
-      }
-      // 물방울 밑의 꼬리표 글자
-      const label = phase(time, TAG - 1.6, TAG - 1) * 1
-      if (label > 0) {
-        pen.save()
-        pen.globalAlpha = label
-        const lw = mix(narrow ? 40 : 42, narrow ? 56 : 62, near)
-        const lh = mix(narrow ? 11.5 : 13, 17, near)
-        tagMark(pen, c.tag, d.x - lw / 2, d.y + dr + lh / 2 + (narrow ? mix(2, 7, near) : mix(12, 7, near)), lw, lh, true)
-        pen.restore()
-      }
-    })
+      c.font = `700 ${narrow ? 12.5 : 13.5}px ${P.font}`
+      c.textAlign = 'left'
+      c.textBaseline = 'middle'
+      c.fillStyle = rgb(INK)
+      c.fillText(L('뇌 조직', 'Brain tissue'), t.x + 2, narrow ? 20 : 25)
 
-    // 핵 속의 RNA 가닥, 물방울 속의 가닥
-    if (time < POOL + 1.4) {
-      const v = lay(time)
-      STRANDS.forEach((s) => inDrop(pen, s, time, v))
-    }
+      // 미세유체 관과 오일 챔버
+      const pipe = phase(time, 3.2, 4)
+      if (pipe > 0.004) {
+        c.save()
+        c.globalAlpha *= pipe
+        const [ox, oy, ow, oh] = t.bay
+
+        // 오일 챔버 (좁은 배치에서는 깔때기와 단일 연속 윤곽으로 연결해 입구 가로선 제거)
+        const og = c.createLinearGradient(0, narrow ? line : oy, 0, oy + oh)
+        og.addColorStop(0, '#fbf4df')
+        og.addColorStop(1, '#f1e4be')
+        c.fillStyle = og
+
+        const oilPath = new Path2D()
+        if (narrow) {
+          const rad = 14
+          const fxL = bx - half * 1.85
+          const fxR = bx + half * 1.85
+          oilPath.moveTo(bx - half, line)
+          oilPath.lineTo(fxL, oy)
+          oilPath.lineTo(ox + rad, oy)
+          oilPath.quadraticCurveTo(ox, oy, ox, oy + rad)
+          oilPath.lineTo(ox, oy + oh - rad)
+          oilPath.quadraticCurveTo(ox, oy + oh, ox + rad, oy + oh)
+          oilPath.lineTo(ox + ow - rad, oy + oh)
+          oilPath.quadraticCurveTo(ox + ow, oy + oh, ox + ow, oy + oh - rad)
+          oilPath.lineTo(ox + ow, oy + rad)
+          oilPath.quadraticCurveTo(ox + ow, oy, ox + ow - rad, oy)
+          oilPath.lineTo(fxR, oy)
+          oilPath.lineTo(bx + half, line)
+          oilPath.closePath()
+        } else {
+          oilPath.roundRect(ox, oy, ow, oh, 14)
+        }
+        c.fill(oilPath)
+        c.strokeStyle = 'rgba(196, 174, 118, 0.65)'
+        c.lineWidth = 1.15
+        c.stroke(oilPath)
+
+        // 미세유체 L자 합류 관 (이음새 없는 단일 외곽선 + 입체 음영)
+        const px0 = t.x + t.w - 6
+        const py0 = t.top
+        const lPath = new Path2D()
+        lPath.moveTo(bx - half, py0 + 5)
+        lPath.quadraticCurveTo(bx - half, py0, bx - half + 5, py0)
+        lPath.lineTo(bx + half - 5, py0)
+        lPath.quadraticCurveTo(bx + half, py0, bx + half, py0 + 5)
+        lPath.lineTo(bx + half, line + half - 6)
+        lPath.quadraticCurveTo(bx + half, line + half, bx + half - 6, line + half)
+        lPath.lineTo(px0 + 5, line + half)
+        lPath.quadraticCurveTo(px0, line + half, px0, line + half - 5)
+        lPath.lineTo(px0, line - half + 5)
+        lPath.quadraticCurveTo(px0, line - half, px0 + 5, line - half)
+        lPath.lineTo(bx - half, line - half)
+        lPath.closePath()
+
+        c.save()
+        c.clip(lPath)
+        const hPipeG = c.createLinearGradient(0, line - half, 0, line + half)
+        hPipeG.addColorStop(0, '#c8dce4')
+        hPipeG.addColorStop(0.45, '#e5f1f6')
+        hPipeG.addColorStop(1, '#bdd3dc')
+        c.fillStyle = hPipeG
+        c.fillRect(px0, line - half, bx + half - px0, half * 2)
+
+        const vPipeG = c.createLinearGradient(bx - half, 0, bx + half, 0)
+        vPipeG.addColorStop(0, '#c8dce4')
+        vPipeG.addColorStop(0.45, '#e5f1f6')
+        vPipeG.addColorStop(1, '#bdd3dc')
+        c.fillStyle = vPipeG
+        c.fillRect(bx - half, py0, half * 2, line - py0)
+        c.restore()
+
+        c.strokeStyle = 'rgba(116, 148, 162, 0.62)'
+        c.lineWidth = 1.1
+        c.stroke(lPath)
+        c.restore()
+
+        const beadLabelX = narrow ? (near > 0.5 ? bx + 4 : bx + half + 8) : bx + half + 8
+        const beadLabelY = narrow ? (near > 0.5 ? t.top - 12 : t.top + 10) : t.top + 12
+        const beadAlign = narrow ? (near > 0.5 ? 'center' : 'left') : 'left'
+        note(c, beadLabelX, beadLabelY, L('꼬리표가 붙은 구슬', 'Tagged beads'), pipe, {
+          size: narrow ? 11.5 : 12,
+          weight: 700,
+          align: beadAlign,
+          color: INK,
+        })
+        const dropNoteAlpha = phase(time, 6.2, 6.9)
+        if (narrow && near <= 0.5) {
+          // 좁은 축소 배치에서는 깔때기 오른쪽 빈 공간(x>=202)에 2줄로 배치해 깔때기와 겹침 방지
+          note(c, ox + ow - 2, 138, L('물방울마다 핵 하나,', 'One nucleus and'), dropNoteAlpha, {
+            size: 11.5,
+            weight: 600,
+            align: 'right',
+            color: SUB,
+          })
+          note(c, ox + ow - 2, 154, L('구슬 하나', 'one bead per drop'), dropNoteAlpha, {
+            size: 11.5,
+            weight: 600,
+            align: 'right',
+            color: SUB,
+          })
+        } else {
+          const dropNoteX = narrow ? 18 : ox + ow - 2
+          const dropNoteAlign = narrow ? 'left' : 'right'
+          note(c, dropNoteX, t.note, L('물방울마다 핵 하나, 구슬 하나', 'One nucleus and one bead per drop'), dropNoteAlpha, {
+            size: narrow ? 11.5 : 12,
+            weight: 600,
+            align: dropNoteAlign,
+            color: SUB,
+          })
+        }
+      }
+
+      // 8개 세포 -> 핵 분리 -> 물방울 포집
+      NUCLEI.forEach((nc, i) => {
+        const home = { x: t.cells[i][0], y: t.cells[i][1] }
+        const at = born(i)
+        const bare = phase(time, FREE, FREE + 1)
+
+        // 세포질은 흐리게 남기고 핵만 분리
+        c.save()
+        c.globalAlpha *= 1 - 0.82 * bare
+        cell(c, SHAPE[i], nc.kind, home.x, home.y, r)
+        c.restore()
+
+        const made = phase(time, at - 0.15, at + 0.25)
+        const burst = phase(time, POOL + 0.09 * i, POOL + 0.09 * i + 0.7)
+        const d = drop(i, time, t)
+        const stay = 1 - 0.45 * burst
+        const dn = dr * mix(0.7, 1, phase(time, at, at + 1.3))
+
+        if (made > 0.004) droplet(c, d.x, d.y, dn, made * stay)
+
+        const lead = 2.2
+        const leave = Math.max(FREE + 1.1, at - lead)
+        const go = clamp((time - leave) / (at - leave))
+        const edgeX = t.x + t.w - 2
+        let nx, ny
+        if (time < at) {
+          const a = clamp(go / 0.45)
+          const b = clamp((go - 0.45) / 0.55)
+          const e = a * a * (3 - 2 * a)
+          nx = b > 0 ? mix(edgeX, bx, b) : mix(home.x, edgeX, e)
+          ny = mix(home.y, line, e)
+        } else {
+          nx = mix(bx, d.x - dn * 0.4, made)
+          ny = mix(line, d.y - dn * 0.34, made)
+        }
+        const nr = r * 0.82
+        const open = phase(time, TAG - 1.2, TAG - 0.2)
+        c.save()
+        c.globalAlpha *= bare
+        nucleus(c, nx, ny, nr, stay * (1 - 0.75 * open))
+        c.restore()
+
+        // 구슬
+        const wait = clamp((time - (at - 2.6)) / 2.6)
+        const byBead = mix(t.top + 12, line, wait)
+        const br = t.bead
+        if (time > 3.8 && wait > 0) {
+          const fx = made > 0 ? mix(bx, d.x + dn * 0.4, made) : bx
+          const fy = made > 0 ? mix(line, d.y + dn * 0.38, made) : byBead
+          bead(c, nc.tag, fx, fy, br, Math.min(1, wait * 6) * stay)
+        }
+
+        // 물방울 밑의 꼬리표 3D 염기 타일
+        const label = phase(time, TAG - 1.6, TAG - 1)
+        if (label > 0.004) {
+          c.save()
+          c.globalAlpha *= label
+          tagMark(c, nc.tag, d.x - t.tagW / 2, d.y + dr + t.tagGap, t.tagW, t.tagH, true)
+          c.restore()
+        }
+      })
+
+      // 물방울 안의 RNA 가닥과 꼬리표 결합
+      if (time < POOL + 1.4) {
+        const v = lay(time)
+        STRANDS.forEach((s) => inDrop(c, s, time, v))
+      }
+    }, { r: narrow ? 10 : 12 })
   }
 
   function dropSpot(s, time, v = lay(time)) {
     const d = drop(s.n, time, v)
     const { dr } = v
-    const a = (2 * Math.PI * (s.i + 0.3)) / s.of + s.n
-    return { x: d.x + dr * 0.55 * Math.cos(a), y: d.y + dr * 0.6 * Math.sin(a) }
-  }
-  function inDrop(pen, s, time, v) {
-    const out = phase(time, TAG - 1.1 + 0.05 * s.i, TAG + 0.05 * s.i)
-    if (out <= 0 || time > POOL + 0.09 * s.n) return
-    const q = dropSpot(s, time, v)
-    const k = v.dr / P.small.dr
-    pen.save()
-    pen.globalAlpha = out
-    pen.translate(q.x - 4 * k, q.y)
-    pen.scale(k, k)
-    strand(pen, 0, 0, 9, s.turn * 0.4, NUCLEI[s.n].tag, phase(time, TAG + 0.5 + 0.12 * s.i, TAG + 1.1 + 0.12 * s.i))
-    pen.restore()
+    const a = (TAU * (s.i + 0.3)) / s.of + s.n
+    return { x: d.x + dr * 0.36 * Math.cos(a), y: d.y + dr * 0.38 * Math.sin(a) }
   }
 
-  /** 표에서 핵 하나가 놓이는 줄의 가운데 높이. 좁은 화면은 묶을 때 유형 이름의 자리를 띄운다 */
+  function inDrop(c, s, time, v) {
+    const out = phase(time, TAG - 1.1 + 0.05 * s.i, TAG + 0.05 * s.i)
+    if (out <= 0.004 || time > POOL + 0.09 * s.n) return
+    const q = dropSpot(s, time, v)
+    const k = (v.dr / 23) * (P.narrow ? 0.85 : 0.92)
+    c.save()
+    c.globalAlpha *= out
+    c.translate(q.x, q.y)
+    c.scale(k, k)
+    // RNA(-4.5..4.5)와 꼬리표(4.5..13.0) 전체의 무게중심(+4.2)을 원점에 맞춰 물방울 내부 여백 확보
+    c.rotate(s.turn * 0.4)
+    strand(c, -4.2, 0, 9, 0, NUCLEI[s.n].tag, phase(time, TAG + 0.5 + 0.12 * s.i, TAG + 1.1 + 0.12 * s.i))
+    c.restore()
+  }
+
   function rowY(n, sorted) {
     const { table: b, narrow } = P
     const rank = NUCLEI[n].rank
-    const end = narrow ? 66 * Math.floor(rank / 2) + 30 + 24 * (rank % 2) : b.row * (rank + 0.5)
+    const end = narrow ? 76 * Math.floor(rank / 2) + 37 + 24 * (rank % 2) : b.row * (rank + 0.5)
     return b.y + b.head + mix(b.row * (n + 0.5), end, sorted)
   }
+
   function tablePlace(s, time) {
-    const { table: b } = P
-    const gap = P.narrow ? 8 : 10.4
-    return { x: b.x + b.colX + b.col * s.g + 9 + gap * s.j, y: rowY(s.n, phase(time, SORT, SORT + 1.6)) }
+    const { table: b, narrow } = P
+    const gap = narrow ? 7.8 : 10.2
+    return { x: b.x + b.colX + b.col * s.g + (narrow ? 7 : 10) + gap * s.j, y: rowY(s.n, phase(time, SORT, SORT + 1.6)) }
   }
 
-  function table(pen, time, L) {
-    const { narrow, table: b, tube: u } = P
+  function drawPoolTube(c, u, come) {
+    const r = u.w / 2
+    const path = () => {
+      c.beginPath()
+      c.moveTo(u.x, u.y)
+      c.lineTo(u.x, u.y + u.h - r)
+      c.arc(u.x + r, u.y + u.h - r, r, Math.PI, 0, true)
+      c.lineTo(u.x + u.w, u.y)
+    }
+    const liqY = u.y + 24
+    c.save()
+    c.globalAlpha *= clamp(come)
+
+    // 유리관 본체
+    path()
+    const bg = c.createLinearGradient(u.x, 0, u.x + u.w, 0)
+    bg.addColorStop(0, '#edf3f5')
+    bg.addColorStop(0.28, '#ffffff')
+    bg.addColorStop(0.76, '#f6fafb')
+    bg.addColorStop(1, '#e1ebee')
+    c.fillStyle = bg
+    c.fill()
+
+    // 내부 액체
+    c.save()
+    path()
+    c.clip()
+    const lg = c.createLinearGradient(0, liqY, 0, u.y + u.h)
+    lg.addColorStop(0, 'rgba(216, 234, 240, 0.86)')
+    lg.addColorStop(1, 'rgba(182, 212, 224, 0.94)')
+    c.fillStyle = lg
+    c.fillRect(u.x, liqY, u.w, u.h)
+
+    c.fillStyle = 'rgba(238, 248, 251, 0.92)'
+    c.beginPath()
+    c.ellipse(u.x + r, liqY, r + 1, 4.6, 0, 0, TAU)
+    c.fill()
+    c.strokeStyle = 'rgba(130, 168, 180, 0.48)'
+    c.lineWidth = 1
+    c.stroke()
+
+    // 눈금
+    c.strokeStyle = 'rgba(84, 114, 122, 0.32)'
+    c.lineWidth = 1
+    for (let k = 0; k < 5; k++) {
+      const ty = u.y + 44 + k * 24
+      c.beginPath()
+      c.moveTo(u.x + u.w - 10, ty)
+      c.lineTo(u.x + u.w - 3, ty)
+      c.stroke()
+    }
+    c.restore()
+
+    // 유리 전면 광택 오버레이는 가닥 뒤에 그리도록 반환
+    c.restore()
+  }
+
+  function drawPoolTubeRim(c, u, come) {
+    const r = u.w / 2
+    const path = () => {
+      c.beginPath()
+      c.moveTo(u.x, u.y)
+      c.lineTo(u.x, u.y + u.h - r)
+      c.arc(u.x + r, u.y + u.h - r, r, Math.PI, 0, true)
+      c.lineTo(u.x + u.w, u.y)
+    }
+    c.save()
+    c.globalAlpha *= clamp(come)
+
+    c.save()
+    path()
+    c.clip()
+    const specL = c.createLinearGradient(u.x + 3, 0, u.x + 16, 0)
+    specL.addColorStop(0, 'rgba(255,255,255,0)')
+    specL.addColorStop(0.45, 'rgba(255,255,255,0.62)')
+    specL.addColorStop(1, 'rgba(255,255,255,0)')
+    c.fillStyle = specL
+    c.fillRect(u.x + 3, u.y + 4, 13, u.h - 14)
+    c.restore()
+
+    path()
+    c.strokeStyle = 'rgba(72, 98, 106, 0.72)'
+    c.lineWidth = 1.65
+    c.stroke()
+
+    c.beginPath()
+    c.roundRect(u.x - 5, u.y - 3.5, u.w + 10, 7, 3.5)
+    const rimG = c.createLinearGradient(u.x - 5, 0, u.x + u.w + 5, 0)
+    rimG.addColorStop(0, '#c6d4d8')
+    rimG.addColorStop(0.28, '#ffffff')
+    rimG.addColorStop(0.75, '#dce7ea')
+    rimG.addColorStop(1, '#a9bcc2')
+    c.fillStyle = rimG
+    c.fill()
+    c.strokeStyle = 'rgba(72, 98, 106, 0.76)'
+    c.lineWidth = 1.2
+    c.stroke()
+    c.restore()
+  }
+
+  function table(c, time, L) {
+    const { narrow, table: b, tube: u, tubeCard, tableCard } = P
     const show = phase(time, READ[0] - 1.6, READ[0] - 0.8)
-    if (show > 0) {
-      pen.save()
-      pen.globalAlpha = show
-      pen.save()
-      pen.shadowColor = 'rgba(28,52,56,0.18)'
-      pen.shadowBlur = 9
-      pen.shadowOffsetY = 2.5
-      pen.fillStyle = '#fff'
-      pen.beginPath()
-      pen.roundRect(b.x, b.y, b.w, b.head + (narrow ? 270 : b.row * N + 8), 6)
-      pen.fill()
-      pen.restore()
-      text(pen, b.x + b.tagX, b.y + 22, L('꼬리표', 'Tag'), 1, { size: narrow ? 11.5 : 12.5 })
-      KINDS.forEach((k, g) => text(pen, b.x + b.colX + b.col * g + 3, b.y + 22, KIND[k].gene, 1, { size: narrow ? 11 : 12.5 }))
-      const named = phase(time, SORT + 1.8, SORT + 2.6)
-      const sorted = phase(time, SORT, SORT + 1.6)
-      KINDS.forEach((k, g) => {
-        pen.fillStyle = rgba(KIND[k].color, 0.17 * named)
-        pen.fillRect(b.x + 5, b.y + b.head + (narrow ? 66 : 2 * b.row) * g + 1.5, b.w - 10, (narrow ? 66 : 2 * b.row) - 3)
-      })
-      NUCLEI.forEach((c, n) => {
-        const y = rowY(n, sorted)
-        pen.fillStyle = rgba(INK, 0.035 * (1 - sorted))
-        pen.fillRect(b.x + 5, y - b.row / 2 + 1.5, b.w - 10, b.row - 3)
-        tagMark(pen, c.tag, b.x + b.tagX, y, narrow ? 42 : 56, narrow ? 13 : 15, true)
-      })
-      // 세포 유형
-      KINDS.forEach((k, g) => {
-        const y = b.y + b.head + b.row * (2 * g + 1)
-        if (!named) return
-        pen.save()
-        pen.globalAlpha = named
-        if (!narrow) {
-          cell(pen, SHAPE[NUCLEI.findIndex((c) => c.kind === k)], k, b.x + b.colX + b.col * 4 + 20, y + 2, 9)
-          text(pen, b.x + b.colX + b.col * 4 + 46, y + 5, L(...KIND[k].name), 1, { size: 13, color: KIND[k].color.map((v) => v * 0.72) })
-        }
-        pen.restore()
-      })
-      pen.restore()
+    const come = phase(time, SHIFT[1] - 0.2, SHIFT[1] + 0.5)
+    const named = phase(time, SORT + 1.8, SORT + 2.6)
+    const sorted = phase(time, SORT, SORT + 1.6)
+
+    // 하단 좌측: 모두 섞은 시험관 카드
+    if (come > 0.004) {
+      card(c, ...tubeCard, () => {
+        c.font = `700 ${narrow ? 11.2 : 13}px ${P.font}`
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        c.fillStyle = rgb(INK)
+        c.fillText(L('모두 섞는다', 'All mixed'), u.x + u.w / 2, narrow ? 334 : 218)
+        drawPoolTube(c, u, 1)
+      }, { r: narrow ? 10 : 12, alpha: come })
     }
 
-    // 모두 섞은 시험관
-    const come = phase(time, SHIFT[1] - 0.2, SHIFT[1] + 0.5)
-    if (come > 0) {
-      const r = u.w / 2
-      const path = () => {
-        pen.beginPath()
-        pen.moveTo(u.x, u.y)
-        pen.lineTo(u.x, u.y + u.h - r)
-        pen.arc(u.x + r, u.y + u.h - r, r, Math.PI, 0, true)
-        pen.lineTo(u.x + u.w, u.y)
-      }
-      pen.save()
-      pen.globalAlpha = come
-      path()
-      pen.fillStyle = '#fff'
-      pen.fill()
-      pen.save()
-      path()
-      pen.clip()
-      pen.fillStyle = 'rgba(222,233,236,0.9)'
-      pen.fillRect(u.x, u.y + 24, u.w, u.h)
-      pen.restore()
-      path()
-      pen.strokeStyle = rgba(INK, 0.5)
-      pen.lineWidth = 1.8
-      pen.stroke()
-      pen.beginPath()
-      pen.moveTo(u.x - 5, u.y)
-      pen.lineTo(u.x + u.w + 5, u.y)
-      pen.lineWidth = 3
-      pen.stroke()
-      pen.restore()
-      text(pen, u.x + u.w / 2, u.y - 11, L('모두 섞는다', 'All mixed'), come, { size: 12.5, align: 'center' })
+    // 하단 우측: 발현량 집계 표 카드
+    if (show > 0.004) {
+      card(c, ...tableCard, () => {
+        // 표 헤더 배경띠
+        c.fillStyle = '#f2f6f8'
+        c.fillRect(b.x, b.y, b.w, b.head - 4)
+        c.strokeStyle = '#dbe4e7'
+        c.lineWidth = 1
+        c.beginPath()
+        c.moveTo(b.x, b.y + b.head - 4)
+        c.lineTo(b.x + b.w, b.y + b.head - 4)
+        c.stroke()
+
+        c.textAlign = 'left'
+        c.textBaseline = 'middle'
+        c.font = `700 ${narrow ? 11 : 12.5}px ${P.font}`
+        c.fillStyle = rgb(INK)
+        c.fillText(L('꼬리표', 'Tag'), b.x + b.tagX, b.y + (b.head - 4) / 2 + 1)
+        KINDS.forEach((k, g) => {
+          c.fillStyle = rgb(KIND[k].edge)
+          c.fillText(KIND[k].gene, b.x + b.colX + b.col * g + 2, b.y + (b.head - 4) / 2 + 1)
+        })
+
+        // 세포 유형별 2줄 그룹 배경 띠
+        const bandH = narrow ? 76 : 2 * b.row
+        KINDS.forEach((k, g) => {
+          if (named <= 0.004) return
+          const by = b.y + b.head + bandH * g + 2
+          const bh = bandH - 4
+          c.save()
+          c.globalAlpha *= named
+          const bg = c.createLinearGradient(b.x + 6, 0, b.x + b.w - 6, 0)
+          bg.addColorStop(0, rgb(KIND[k].color, 0.16))
+          bg.addColorStop(1, rgb(KIND[k].color, 0.09))
+          c.fillStyle = bg
+          c.beginPath()
+          c.roundRect(b.x + 6, by, b.w - 12, bh, 7)
+          c.fill()
+          // 왼쪽 컬러 포인트 바
+          c.fillStyle = rgb(KIND[k].color, 0.85)
+          c.beginPath()
+          c.roundRect(b.x + 6, by, 3.2, bh, [7, 0, 0, 7])
+          c.fill()
+          c.restore()
+        })
+
+        // 정렬 전 개별 행 배경과 3D 꼬리표 타일
+        NUCLEI.forEach((nc, n) => {
+          const y = rowY(n, sorted)
+          if (1 - sorted > 0.004) {
+            c.fillStyle = rgb(INK, 0.036 * (1 - sorted))
+            c.beginPath()
+            c.roundRect(b.x + 6, y - b.row / 2 + 2, b.w - 12, b.row - 4, 5)
+            c.fill()
+          }
+          tagMark(c, nc.tag, b.x + b.tagX, y, narrow ? 42 : 56, narrow ? 13.5 : 16, true)
+        })
+
+        // 세포 유형 아이콘과 이름
+        if (named > 0.004) {
+          KINDS.forEach((k, g) => {
+            c.save()
+            c.globalAlpha *= named
+            if (!narrow) {
+              const cy = b.y + b.head + b.row * (2 * g + 1)
+              const ix = b.x + b.colX + b.col * 4 + 24
+              cell(c, SHAPE[NUCLEI.findIndex((nc) => nc.kind === k)], k, ix, cy + 1, 9.2)
+              c.font = `700 13px ${P.font}`
+              c.textAlign = 'left'
+              c.textBaseline = 'middle'
+              c.fillStyle = rgb(KIND[k].edge)
+              c.fillText(L(...KIND[k].name), ix + 24, cy + 1)
+            } else {
+              const ty = b.y + b.head + 76 * g + 14
+              cell(c, SHAPE[NUCLEI.findIndex((nc) => nc.kind === k)], k, b.x + b.tagX + 8, ty, 3.0)
+              c.font = `700 11.5px ${P.font}`
+              c.textAlign = 'left'
+              c.textBaseline = 'middle'
+              c.fillStyle = rgb(KIND[k].edge)
+              c.fillText(L(...KIND[k].name), b.x + b.tagX + 19, ty + 0.5)
+            }
+            c.restore()
+          })
+        }
+      }, { r: narrow ? 10 : 12, alpha: show })
     }
-    // 시험관으로 가는 가닥과 표로 가는 가닥
+
+    // 시험관으로 모이는 가닥 -> 읽혀서 표로 날아가는 가닥
     STRANDS.forEach((s) => {
       const start = POOL + 0.09 * s.n
       if (time <= start) return
-      const c = NUCLEI[s.n]
+      const nc = NUCLEI[s.n]
       const go = phase(time, start, start + 1.7)
       const from = dropSpot(s, start)
       const sway = 1 - 0.8 * phase(time, POOL + 2, POOL + 3.4)
@@ -513,63 +982,70 @@
       let x = mix(from.x, px, Math.sqrt(go))
       let y = mix(from.y, py, go * go)
       if (go < 1 && y > mouth) x = clamp((x - u.x) / u.w) * u.w + u.x
-      // 섞인 가닥은 시험관에 흐리게 남고, 읽은 가닥이 표에 놓인다
+
       const at = mix(READ[0], READ[1] - 0.7, s.order / (STRANDS.length - 1))
       const move = phase(time, at, at + 0.7)
-      const len = P.narrow ? 11 : 12
-      pen.save()
-      pen.globalAlpha = 1 - 0.55 * move
-      strand(pen, x - 5, y, len, s.turn, c.tag, 1)
-      pen.restore()
-      if (move > 0) {
+      const len = narrow ? 10.5 : 12
+
+      c.save()
+      c.globalAlpha = 1 - 0.55 * move
+      strand(c, x - 5, y, len, s.turn, nc.tag, 1)
+      c.restore()
+
+      if (move > 0.004) {
         const to = tablePlace(s, time)
         const mx = mix(x, to.x, move)
         const my = mix(y, to.y, move) - 26 * Math.sin(Math.PI * move)
         const settle = phase(time, at + 0.6, at + 1)
         const big = 1 - settle
-        if (big > 0) {
-          pen.save()
-          pen.globalAlpha = big
-          pen.fillStyle = rgba(MARK, 0.9)
-          pen.beginPath()
-          pen.arc(mx, my, 10, 0, 7)
-          pen.fill()
-          strand(pen, mx - 5, my, len, 0, c.tag, 1)
-          pen.restore()
+        if (big > 0.004) {
+          c.save()
+          c.globalAlpha = big
+          halo(c, mx, my, 15, MARK, 0.92)
+          strand(c, mx - 5, my, len, 0, nc.tag, 1)
+          c.restore()
         }
-        if (settle > 0) {
-          // 표에서는 가닥 하나를 세운 막대로 센다
-          pen.save()
-          pen.globalAlpha = settle
-          pen.translate(to.x, to.y)
-          pen.rotate(Math.PI / 2)
-          strand(pen, 0, 0, P.narrow ? 14 : 15, 0, c.tag, 0, KIND[KINDS[s.g]].color.map((v) => v * 0.85))
-          pen.restore()
+        if (settle > 0.004) {
+          const gk = KIND[KINDS[s.g]]
+          c.save()
+          c.globalAlpha = settle
+          c.translate(to.x, to.y)
+          c.rotate(Math.PI / 2)
+          strand(c, 0, 0, narrow ? 13.5 : 15, 0, nc.tag, 0, gk.color, gk.edge)
+          c.restore()
         }
       }
     })
-    // 좁은 화면의 세포 유형 이름
-    if (narrow) {
-      const named = phase(time, SORT + 1.8, SORT + 2.6)
-      KINDS.forEach((k, g) => {
-        text(pen, b.x + b.tagX, b.y + b.head + 66 * g + 14, L(...KIND[k].name), named, { size: 12, color: KIND[k].color.map((v) => v * 0.72) })
-      })
-    }
+
+    // 시험관 유리 전면 광택과 림 마감
+    if (come > 0.004) drawPoolTubeRim(c, u, come)
   }
 
-  function paint(pen, time, { L }) {
+  function paint(c, time, { L }) {
     const { W, H, narrow } = P
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    machine(pen, time, L)
-    table(pen, time, L)
-    text(pen, W - (narrow ? 8 : 12), H - 10, L('가닥 하나가 RNA 하나, 모의 데이터', 'One strand is one RNA. Simulated data'), phase(time, READ[0] - 1.6, READ[0] - 0.8), { size: 11.5, weight: 400, align: 'right' })
+    c.globalAlpha = 1
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
+    machine(c, time, L)
+    table(c, time, L)
+
+    const footAlpha = phase(time, READ[0] - 1.6, READ[0] - 0.8)
+    if (footAlpha > 0.004) {
+      c.save()
+      c.globalAlpha = footAlpha
+      c.font = `500 ${narrow ? 11 : 11.5}px ${P.font}`
+      c.textAlign = 'right'
+      c.textBaseline = 'middle'
+      c.fillStyle = rgb(SUB)
+      c.fillText(L('가닥 하나가 RNA 하나, 모의 데이터', 'One strand is one RNA. Simulated data'), W - (narrow ? 8 : 12), H - 12)
+      c.restore()
+    }
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 656] : [722, 486]),
+    size: ({ narrow }) => (narrow ? [350, 690] : [722, 496]),
     setup,
     paint,
     caption(time, { L }) {

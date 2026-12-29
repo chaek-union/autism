@@ -2,7 +2,7 @@
 
 뇌 조직에서 세포 1개를 골라 어느 유전자의 RNA가 몇 가닥 들어 있는지 확인한다고 해 봅시다. 마침 같은 조직을 먼저 조사한 기록에는 세포 1개당 평균 3가닥이라고 적혀 있습니다. 세포마다 조금씩 다르더라도 여러 세포를 살피다 보면 3가닥을 지닌 세포를 금세 만날 듯합니다. 하지만 조직 안의 모든 세포를 빠뜨리지 않고 세어 보았는데도 3가닥을 가진 세포가 하나도 나오지 않을 수 있습니다. 이 상황이 어떻게 벌어지는지 세포가 12개씩 든 작은 뇌 조직 2조각을 만들어 확인해 봅시다. 한쪽 조직에 뇌의 면역을 맡는 미세아교세포(microglia)를 2개 넣었다면 다른 쪽에도 똑같이 2개를 넣습니다. 뉴런도 종류마다 수를 맞추고 뉴런의 긴 돌기를 감싸는 희소돌기세포(oligodendrocyte)까지 양쪽에 같은 수로 배치합니다. 이제 두 조직을 따로 갈아 여러 세포의 RNA를 한데 섞어 읽는 벌크 RNA 시퀀싱(bulk RNA sequencing)을 적용해 봅시다. 어느 쪽에서나 36가닥이 나옵니다. 그런데 조직을 갈기 전으로 돌아가 세포마다 가닥 수를 따로 세어 보면 두 조직의 내부 분포는 전혀 다릅니다.
 
-<iframe src="../assets/animations/same-average.html?v=3" title="조직을 갈아 얻은 평균은 같지만 세포별 RNA 분포가 다른 조직 2개의 모습" loading="lazy" style="display:block;width:100%;height:569px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/same-average.html?v=4" title="조직을 갈아 얻은 평균은 같지만 세포별 RNA 분포가 다른 조직 2개의 모습" loading="lazy" style="display:block;width:100%;height:562px;margin:1.5em 0 1em;border:0">
 
 ![조직을 갈아 얻은 평균은 같지만 세포별 RNA 분포가 다른 조직 2개의 모습](../assets/animations/same-average.png)
 
@@ -20,7 +20,7 @@
 
 핵 8개만 놓고 어느 핵에서 어떤 RNA가 나오는지 따라가 봅시다. 물방울 하나에 핵 1개와 작은 구슬 1개가 함께 들어간다고 합시다. 구슬 표면에는 짧은 DNA 가닥들이 붙어 있고 한 구슬의 가닥들은 모두 똑같은 글자 구간을 지닙니다. 옆 물방울 구슬에는 그 자리에 다른 글자가 적힙니다. 세포는 DNA를 읽어 RNA를 만들었지만 실험 과정에서는 거꾸로 그 RNA를 본떠 DNA를 만듭니다. 이때 구슬의 DNA 가닥을 이어 늘려 가므로 새로 만든 DNA 한쪽 끝에는 구슬마다 다른 글자가 붙습니다([Macosko et al. 2015](https://doi.org/10.1016/j.cell.2015.05.002)). 여러 물방울의 DNA를 섞어 한꺼번에 읽은 뒤에도 이 끝부분 글자를 따라가면 핵별 RNA가 다시 모입니다.
 
-<iframe src="../assets/animations/nucleus-barcode.html?v=3" title="핵 8개마다 다른 꼬리표를 RNA에 붙여 한꺼번에 읽고 다시 나누는 과정" loading="lazy" style="display:block;width:100%;height:562px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/nucleus-barcode.html?v=4" title="핵 8개마다 다른 꼬리표를 RNA에 붙여 한꺼번에 읽고 다시 나누는 과정" loading="lazy" style="display:block;width:100%;height:572px;margin:1.5em 0 1em;border:0">
 
 ![핵 8개마다 다른 꼬리표를 RNA에 붙여 한꺼번에 읽고 다시 나누는 과정](../assets/animations/nucleus-barcode.png)
 
@@ -62,7 +62,7 @@
 
 이제 두 집단의 전두엽 피질을 세포 36개씩으로 줄인 모형으로 비교해 봅시다. 두 쪽 모두에 미세아교세포를 4개씩, 성상세포를 7개씩 같은 수로 놓았습니다. 뉴런의 활동을 돕는 성상세포 역시 주위 조직이 스트레스를 받으면 평소와 다른 유전자를 활발히 읽습니다. 이런 상태의 세포를 반응성 성상세포(reactive astrocyte)라고 합니다. 모형에 담긴 세포 수와 RNA 가닥 수는 논문에서 관찰된 차이의 방향을 보이기 위한 모의 수치입니다.
 
-<iframe src="../assets/animations/cortex-two-groups.html?v=4" title="대조군과 자폐 진단군의 피질에서 교세포의 상태와 2/3층 투사 뉴런의 유전자 발현을 비교하는 과정" loading="lazy" style="display:block;width:100%;height:585px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/cortex-two-groups.html?v=5" title="대조군과 자폐 진단군의 피질에서 교세포의 상태와 2/3층 투사 뉴런의 유전자 발현을 비교하는 과정" loading="lazy" style="display:block;width:100%;height:605px;margin:1.5em 0 1em;border:0">
 
 ![대조군과 자폐 진단군의 피질에서 교세포의 상태와 2/3층 투사 뉴런의 유전자 발현을 비교하는 과정](../assets/animations/cortex-two-groups.png)
 

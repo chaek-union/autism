@@ -10,7 +10,7 @@
 
 뇌 조직 시료 12개에서 유전자 18개를 골라 각각의 전령 RNA(messenger RNA, mRNA) 양을 쟀다고 합시다. 가로줄 1개에 유전자 A의 측정값을 차례로 적고 바로 아랫줄에 같은 순서로 B의 측정값을 적습니다. 그러면 세로로 1줄을 읽을 때마다 시료 1개에서 나온 A와 B의 값이 짝을 이룹니다. 나머지 유전자도 같은 방식으로 채워 넣은 표가 발현량 행렬(expression matrix)입니다. 이제 세 번째 줄의 유전자 C도 함께 비교해 봅시다. 이 모의 자료에서 A, B, C의 mRNA를 시료마다 세어 보면 닮은 짝과 엇갈리는 짝이 갈립니다.
 
-<iframe src="../assets/animations/coexpression-modules.html?v=4" title="시료 12개에서 발현이 함께 오르내리는 유전자 18개가 모듈 2개로 묶이는 과정" loading="lazy" style="display:block;width:100%;height:544px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/coexpression-modules.html?v=5" title="시료 12개에서 발현이 함께 오르내리는 유전자 18개가 모듈 2개로 묶이는 과정" loading="lazy" style="display:block;width:100%;height:535px;margin:1.5em 0 1em;border:0">
 
 ![뇌 조직 시료 12개에서 유전자 18개의 mRNA 양을 비교해 발현이 닮은 유전자끼리 모듈 2개로 묶이는 모습](../assets/animations/coexpression-modules.png)
 
@@ -34,7 +34,7 @@ A와 비슷한 유전자를 찾는 동안에는 줄곧 A를 맨 위에 두면 �
 
 설명을 위해 한 사람에게서 시료를 1개씩만 얻었다고 합시다. 모듈마다 같은 방향으로 오르내리는 유전자만 골라 그 사람의 시료에서 잰 발현량을 단순 평균해 높이로 표시합니다. 한 집단 16명의 평균 높이로 가로줄 1개를 긋고 다른 집단에도 같은 방식으로 가로줄을 긋습니다. 어느 집단의 평균이 더 높은지는 실제 연구 결과를 따랐지만 개인별 값과 두 집단이 겹치는 정도는 모두 모의 자료입니다([Voineagu et al. 2011](https://doi.org/10.1038/nature10110)). 두 집단의 개인 값은 넓게 겹칩니다.
 
-<iframe src="../assets/animations/module-directions.html?v=3" title="자폐 진단군과 대조군 각 16명의 모듈 2개 발현 평균이 반대 방향으로 다르고 분포가 겹치는 모습" loading="lazy" style="display:block;width:100%;height:495px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/module-directions.html?v=4" title="자폐 진단군과 대조군 각 16명의 모듈 2개 발현 평균이 반대 방향으로 다르고 분포가 겹치는 모습" loading="lazy" style="display:block;width:100%;height:501px;margin:1.5em 0 1em;border:0">
 
 ![자폐 진단군과 대조군 각 16명의 뉴런-시냅스 모듈과 면역-교세포 모듈 발현 평균이 반대 방향으로 다르고 개인 값이 겹치는 모습](../assets/animations/module-directions.png)
 
@@ -68,7 +68,7 @@ M12에 동그라미를 친 유전자라도 곁의 변이가 그 사람의 뇌 RN
 
 면역-교세포 모듈의 발현이 높다고 해서 미세아교세포 1개마다 면역 유전자가 더 많이 읽혔다고 단정할 수는 없습니다. 미세아교세포에서만 읽히는 유전자 2개를 A와 B라고 합시다. 뇌 조직 시료 4개씩 2개 묶음을 놓고 시료마다 두 유전자의 mRNA를 셉니다. 첫째 묶음에서 A는 차례로 8가닥, 4가닥, 12가닥, 8가닥이고 B는 매번 A의 절반입니다. 둘째 묶음의 가닥 수도 첫째 묶음과 꼭 같으며 모두 설명을 위해 정한 모의 수치입니다. 총량은 같아도 안의 세포는 다를 수 있습니다.
 
-<iframe src="../assets/animations/same-bulk-two-tissues.html?v=3" title="조직에서 잰 mRNA 양은 같지만 미세아교세포 수와 세포 1개당 발현량이 다른 2가지 모습" loading="lazy" style="display:block;width:100%;height:527px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/same-bulk-two-tissues.html?v=4" title="조직에서 잰 mRNA 양은 같지만 미세아교세포 수와 세포 1개당 발현량이 다른 2가지 모습" loading="lazy" style="display:block;width:100%;height:558px;margin:1.5em 0 1em;border:0">
 
 ![뇌 조직 시료 4개씩 2개 묶음에서 유전자 A와 B의 총량은 같지만 한쪽은 미세아교세포 수가, 다른 쪽은 세포 1개당 mRNA 양이 다른 모습](../assets/animations/same-bulk-two-tissues.png)
 

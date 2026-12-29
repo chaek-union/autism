@@ -10,7 +10,7 @@
 <script src="player.js"></script>
 <script>
 /*
- * 27장. 벌크 조직의 공발현이 생기는 두 까닭.
+ * 27장. 벌크 조직의 공발현이 생기는 두 이유.
  *
  * 두 묶음의 뇌 조직에서 잰 유전자 A와 B의 양은 완전히 같고, 시료마다 함께 오르내린다.
  * 왼쪽은 미세아교세포의 수가 시료마다 다르고 세포 하나의 양은 늘 같다.
@@ -18,14 +18,31 @@
  * 위에 쌓이는 가닥 수는 세포 수와 세포 하나의 양을 곱해 계산한다. 수는 원리를 보이려고 만든 값이다.
  */
 (() => {
-  const { mix, phase } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const MARK = [255, 205, 72]
-  const CORAL = [214, 106, 84]
-  const GLIA = [150, 112, 168]
-  const NEURON = [150, 165, 167]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const { mix, phase, clamp } = motion
+  const TAU = 2 * Math.PI
+
+  // 본문 색상 약속(보라색 미세아교세포, 유전자 A 청록, 유전자 B 코랄, 뉴런 차분한 슬레이트,
+  // 동일한 총량 강조 노랑)을 저채도 파스텔 + 3D 광택 + 조화로운 윤곽선으로 구현한다.
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [26, 86, 76]
+  const CORAL = [220, 114, 92]
+  const CORAL_EDGE = [142, 60, 44]
+  const GLIA = [166, 132, 200]
+  const GLIA_EDGE = [88, 58, 118]
+  const NEURON = [144, 162, 176]
+  const NEURON_EDGE = [76, 94, 108]
+  const TISSUE = [230, 192, 178]
+  const TISSUE_OPEN = [251, 244, 240]
+  const TISSUE_EDGE = [164, 118, 104]
+  const MARK = [255, 206, 76]
+  const GOLD = [242, 184, 48]
+  const GOLD_EDGE = [174, 120, 16]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
 
   // 시료 네 개. cells는 미세아교세포의 수, a와 b는 세포 하나에 든 mRNA
   const LOAD = [4, 2, 6, 4]
@@ -46,273 +63,551 @@
   let P
   function setup({ narrow, font }) {
     P = narrow
-      ? { W: 350, H: 652, half: [{ x: 62, y: 8 }, { x: 62, y: 328 }], label: 6, pitch: 69, first: 34.5, title: 17, base: 116, step: 5.6, tissue: [128, 104], one: 268, r: 24, sw: 20, narrow, font }
-      : { W: 722, H: 452, half: [{ x: 96, y: 14 }, { x: 410, y: 14 }], label: 16, pitch: 74, first: 37, title: 18, base: 152, step: 7.6, tissue: [170, 142], one: 366, r: 26, sw: 23, narrow, font }
+      ? {
+          W: 350, H: 690, r: 10, headerH: 30,
+          card: [{ x: 66, y: 6, w: 278, h: 324 }, { x: 66, y: 338, w: 278, h: 324 }],
+          labelX: 5,
+          well: [36, 86], base: 117, step: 5.2,
+          pitch: 66, first: 40,
+          tissue: [130, 102], one: 282, rCell: 21.5, sw: 19,
+          narrow, font,
+        }
+      : {
+          W: 722, H: 482, r: 12, headerH: 36,
+          card: [{ x: 96, y: 10, w: 304, h: 442 }, { x: 408, y: 10, w: 304, h: 442 }],
+          labelX: 10,
+          well: [44, 114], base: 151, step: 7.2,
+          pitch: 72, first: 44,
+          tissue: [168, 146], one: 386, rCell: 24, sw: 22,
+          narrow, font,
+        }
   }
 
-  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    str.split('\n').forEach((line, i) => pen.fillText(line, x, y + 15 * i))
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function note(c, x, y, str, alpha = 1, { size = 12, weight = 600, align = 'left', color = INK, haloColor = '#e9eeeecc', lineH = 14.5 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 3.8
+    c.strokeStyle = haloColor
+    str.split('\n').forEach((ln, i) => {
+      c.strokeText(ln, x, y + lineH * i)
+      c.fillStyle = rgb(color)
+      c.fillText(ln, x, y + lineH * i)
+    })
+    c.restore()
   }
-  /** mRNA 한 가닥 */
-  function strand(pen, x, y, w, color, alpha) {
-    if (alpha <= 0) return
-    pen.strokeStyle = rgba(color, alpha)
-    pen.lineWidth = 2.3
-    pen.lineCap = 'round'
-    pen.beginPath()
-    for (let i = 0; i <= 10; i++) {
-      const px = x - w / 2 + (w * i) / 10
-      const py = y + 1.5 * Math.sin((i / 10) * Math.PI * 4)
-      i ? pen.lineTo(px, py) : pen.moveTo(px, py)
-    }
-    pen.stroke()
+
+  function card(c, b, revealed) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(b.x, b.y, b.w, b.h, P.r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(b.x, b.y, b.w, b.h, P.r)
+    c.clip()
+    const bg = c.createLinearGradient(0, b.y, 0, b.y + b.h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(b.x, b.y, b.w, b.h)
+
+    const hCol = tint([120, 142, 148], TEAL, revealed)
+    const hg = c.createLinearGradient(0, b.y, 0, b.y + P.headerH)
+    hg.addColorStop(0, rgb(hCol, mix(0.08, 0.13, revealed)))
+    hg.addColorStop(1, rgb(hCol, 0.03))
+    c.fillStyle = hg
+    c.fillRect(b.x, b.y, b.w, P.headerH)
+    c.strokeStyle = rgb(hCol, mix(0.18, 0.25, revealed))
+    c.lineWidth = 1
+    c.beginPath()
+    c.moveTo(b.x, b.y + P.headerH)
+    c.lineTo(b.x + b.w, b.y + P.headerH)
+    c.stroke()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(b.x, b.y, b.w, b.h, P.r)
+    c.stroke()
   }
-  /** 돌기가 갈라진 미세아교세포 */
-  function microglia(pen, x, y, r, alpha, turn = 0, open = false) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.strokeStyle = rgba(GLIA, 1)
-    pen.lineCap = 'round'
-    pen.lineWidth = Math.max(1.4, r * 0.11)
-    const reach = open ? 1.24 : 1.75
-    for (let i = 0; i < 7; i++) {
-      const a = turn + (i / 7) * Math.PI * 2
-      const [ex, ey] = [x + r * reach * Math.cos(a), y + r * reach * Math.sin(a)]
-      pen.beginPath()
-      pen.moveTo(x + r * 0.8 * Math.cos(a), y + r * 0.8 * Math.sin(a))
-      pen.lineTo(ex, ey)
-      const f = r * (open ? 0.17 : 0.45)
-      for (const d of [-0.7, 0.7]) {
-        pen.moveTo(ex, ey)
-        pen.lineTo(ex + f * Math.cos(a + d), ey + f * Math.sin(a + d))
+
+  /** 3중 리본 입체 mRNA 한 가닥 */
+  function strand(c, x, y, w, hue, edge, alpha, slim = false) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    const amp = slim ? 0.85 : 1.45
+    const drawWave = (dy = 0) => {
+      c.beginPath()
+      for (let i = 0; i <= 10; i++) {
+        const px = x - w / 2 + (w * i) / 10
+        const py = y + dy + amp * Math.sin((i / 10) * Math.PI * 4)
+        i ? c.lineTo(px, py) : c.moveTo(px, py)
       }
-      pen.stroke()
+      c.stroke()
     }
-    pen.beginPath()
-    pen.arc(x, y, r, 0, Math.PI * 2)
-    pen.fillStyle = open ? '#fff' : rgba(GLIA, 1)
-    pen.fill()
-    if (open) {
-      pen.fillStyle = rgba(GLIA, 0.16)
-      pen.fill()
-      pen.lineWidth = 2.2
-      pen.stroke()
-    }
-    pen.restore()
+    c.strokeStyle = rgb(edge, 0.85)
+    c.lineWidth = slim ? 2.05 : 3.5
+    drawWave(0)
+    c.strokeStyle = rgb(hue)
+    c.lineWidth = slim ? 1.3 : 2.15
+    drawWave(0)
+    c.strokeStyle = rgb(tint(hue, WHITE, 0.56), 0.78)
+    c.lineWidth = slim ? 0.42 : 0.7
+    drawWave(-0.34)
+    c.restore()
   }
-  /** 삼각형 몸을 가진 뉴런 */
-  function neuron(pen, x, y, s, alpha) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.translate(x, y)
-    pen.scale(s, s)
-    pen.strokeStyle = pen.fillStyle = rgba(NEURON, 1)
-    pen.lineCap = pen.lineJoin = 'round'
-    pen.lineWidth = 1.8
-    pen.beginPath()
-    pen.moveTo(0, -6)
-    pen.lineTo(0, -15)
-    pen.moveTo(0, -11)
-    pen.lineTo(-4, -16)
-    pen.moveTo(0, -11)
-    pen.lineTo(4, -16)
-    pen.moveTo(-6, 5)
-    pen.lineTo(-11, 9)
-    pen.moveTo(6, 5)
-    pen.lineTo(11, 9)
-    pen.moveTo(0, 5)
-    pen.lineTo(0, 13)
-    pen.stroke()
-    pen.beginPath()
-    pen.moveTo(0, -8)
-    pen.lineTo(7, 5.5)
-    pen.lineTo(-7, 5.5)
-    pen.closePath()
-    pen.stroke()
-    pen.fill()
-    pen.restore()
-  }
-  /** 뇌 조직 조각의 윤곽 */
-  function slab(pen, x, y, w, h) {
-    pen.beginPath()
-    pen.moveTo(x - w * 0.3, y + h * 0.02)
-    pen.bezierCurveTo(x - w * 0.12, y - h * 0.015, x + w * 0.05, y + h * 0.045, x + w * 0.3, y + h * 0.005)
-    pen.bezierCurveTo(x + w * 0.46, y - h * 0.01, x + w * 0.51, y + h * 0.09, x + w * 0.49, y + h * 0.3)
-    pen.bezierCurveTo(x + w * 0.46, y + h * 0.55, x + w * 0.52, y + h * 0.7, x + w * 0.48, y + h * 0.88)
-    pen.bezierCurveTo(x + w * 0.45, y + h * 1.02, x + w * 0.2, y + h * 0.99, x, y + h * 0.995)
-    pen.bezierCurveTo(x - w * 0.25, y + h, x - w * 0.46, y + h * 1.02, x - w * 0.48, y + h * 0.86)
-    pen.bezierCurveTo(x - w * 0.52, y + h * 0.6, x - w * 0.45, y + h * 0.4, x - w * 0.49, y + h * 0.2)
-    pen.bezierCurveTo(x - w * 0.5, y + h * 0.07, x - w * 0.42, y + h * 0.03, x - w * 0.3, y + h * 0.02)
-    pen.closePath()
-  }
-  // 조직 안의 자리(가로, 세로 비율). 앞의 둘은 뉴런 자리다.
-  const SEAT = [[-0.24, 0.27], [0.27, 0.52], [0, 0.86], [0.17, 0.2], [-0.27, 0.49], [0.02, 0.65], [-0.31, 0.77], [0.31, 0.78]]
 
-  function side(pen, n, time, L) {
-    const { x: X, y: Y } = P.half[n]
+  /** 입체 돌기가 갈라진 보라색 미세아교세포 */
+  function microglia(c, x, y, r, alpha, turn = 0, open = false) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+
+    if (open) {
+      // 확대된 세포 아래 은은한 그림자
+      const sh = c.createRadialGradient(x, y + r * 0.9, r * 0.1, x, y + r * 0.9, r * 1.15)
+      sh.addColorStop(0, 'rgba(66, 46, 92, 0.14)')
+      sh.addColorStop(1, 'rgba(66, 46, 92, 0)')
+      c.fillStyle = sh
+      c.beginPath()
+      c.ellipse(x, y + r * 0.95, r * 1.05, r * 0.34, 0, 0, TAU)
+      c.fill()
+    }
+
+    const reach = open ? 1.16 : 1.56
+    const fLen = r * (open ? 0.135 : 0.36)
+    const drawBranches = (col, lw) => {
+      c.strokeStyle = col
+      c.lineWidth = lw
+      for (let i = 0; i < 7; i++) {
+        const a = turn + (i / 7) * TAU
+        const [sx0, sy0] = [x + r * 0.76 * Math.cos(a), y + r * 0.76 * Math.sin(a)]
+        const [ex, ey] = [x + r * reach * Math.cos(a), y + r * reach * Math.sin(a)]
+        c.beginPath()
+        c.moveTo(sx0, sy0)
+        c.lineTo(ex, ey)
+        for (const d of [-0.68, 0.68]) {
+          c.moveTo(ex, ey)
+          c.lineTo(ex + fLen * Math.cos(a + d), ey + fLen * Math.sin(a + d))
+        }
+        c.stroke()
+      }
+    }
+
+    const baseW = Math.max(1.35, r * (open ? 0.115 : 0.21))
+    drawBranches(rgb(GLIA_EDGE, 0.92), baseW + 1.2)
+    drawBranches(rgb(GLIA), baseW)
+
+    // 세포체(입체 구형 vs 속이 보이는 반투명 단면)
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    if (open) {
+      const g = c.createRadialGradient(x - r * 0.34, y - r * 0.36, r * 0.08, x, y, r)
+      g.addColorStop(0, '#ffffff')
+      g.addColorStop(0.68, '#f6f0fb')
+      g.addColorStop(1, '#e0cef0')
+      c.fillStyle = g
+      c.fill()
+      // 얇은 안쪽 막 광택
+      c.strokeStyle = 'rgba(255,255,255,0.75)'
+      c.lineWidth = 2.4
+      c.beginPath()
+      c.arc(x, y, Math.max(1, r - 1.8), 0, TAU)
+      c.stroke()
+      // 바깥 세포막 윤곽
+      c.strokeStyle = rgb(GLIA_EDGE)
+      c.lineWidth = 1.85
+      c.beginPath()
+      c.arc(x, y, r, 0, TAU)
+      c.stroke()
+    } else {
+      const g = c.createRadialGradient(x - r * 0.34, y - r * 0.36, r * 0.06, x, y, r)
+      g.addColorStop(0, rgb(tint(GLIA, WHITE, 0.58)))
+      g.addColorStop(0.55, rgb(GLIA))
+      g.addColorStop(1, rgb(tint(GLIA, INK, 0.16)))
+      c.fillStyle = g
+      c.fill()
+      c.strokeStyle = rgb(GLIA_EDGE)
+      c.lineWidth = 1.1
+      c.stroke()
+    }
+    c.restore()
+  }
+
+  /** 입체 삼각형 몸을 가진 피라미드 뉴런 */
+  function neuron(c, x, y, sc, alpha) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.translate(x, y)
+    c.scale(sc, sc)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+
+    const drawTree = (col, lw) => {
+      c.strokeStyle = col
+      c.lineWidth = lw
+      c.beginPath()
+      c.moveTo(0, -6); c.lineTo(0, -15)
+      c.moveTo(0, -10.5); c.lineTo(-4.2, -16)
+      c.moveTo(0, -10.5); c.lineTo(4.2, -16)
+      c.moveTo(-6, 5.2); c.lineTo(-11, 9.2)
+      c.moveTo(6, 5.2); c.lineTo(11, 9.2)
+      c.moveTo(0, 5.2); c.lineTo(0, 13.5)
+      c.stroke()
+    }
+    drawTree(rgb(NEURON_EDGE, 0.9), 2.7)
+    drawTree(rgb(NEURON), 1.45)
+
+    // 둥근 삼각형 피라미드 세포체
+    const soma = new Path2D()
+    soma.moveTo(0, -8.5)
+    soma.quadraticCurveTo(4.2, -1.5, 7.2, 5.5)
+    soma.quadraticCurveTo(0, 7.2, -7.2, 5.5)
+    soma.quadraticCurveTo(-4.2, -1.5, 0, -8.5)
+    soma.closePath()
+    const sg = c.createRadialGradient(-2.2, -1.5, 0.8, 0, 1, 9.5)
+    sg.addColorStop(0, rgb(tint(NEURON, WHITE, 0.6)))
+    sg.addColorStop(0.58, rgb(NEURON))
+    sg.addColorStop(1, rgb(tint(NEURON, INK, 0.16)))
+    c.fillStyle = sg
+    c.fill(soma)
+    c.strokeStyle = rgb(NEURON_EDGE)
+    c.lineWidth = 1.3
+    c.stroke(soma)
+    c.restore()
+  }
+
+  /** 뇌 조직 조각의 유기적 윤곽 */
+  function slabPath(x, y, w, h) {
+    const p = new Path2D()
+    p.moveTo(x - w * 0.3, y + h * 0.02)
+    p.bezierCurveTo(x - w * 0.12, y - h * 0.015, x + w * 0.05, y + h * 0.045, x + w * 0.3, y + h * 0.005)
+    p.bezierCurveTo(x + w * 0.46, y - h * 0.01, x + w * 0.51, y + h * 0.09, x + w * 0.49, y + h * 0.3)
+    p.bezierCurveTo(x + w * 0.46, y + h * 0.55, x + w * 0.52, y + h * 0.7, x + w * 0.48, y + h * 0.88)
+    p.bezierCurveTo(x + w * 0.45, y + h * 1.02, x + w * 0.2, y + h * 0.99, x, y + h * 0.995)
+    p.bezierCurveTo(x - w * 0.25, y + h, x - w * 0.46, y + h * 1.02, x - w * 0.48, y + h * 0.86)
+    p.bezierCurveTo(x - w * 0.52, y + h * 0.6, x - w * 0.45, y + h * 0.4, x - w * 0.49, y + h * 0.2)
+    p.bezierCurveTo(x - w * 0.5, y + h * 0.07, x - w * 0.42, y + h * 0.03, x - w * 0.3, y + h * 0.02)
+    p.closePath()
+    return p
+  }
+
+  // 조직 안의 자리(가로, 세로 비율). 앞의 둘은 뉴런, seat[2]는 아래로 꺼내 확대할 미세아교세포다.
+  const SEAT = [
+    [-0.24, 0.2], [0.24, 0.46],
+    [0.0, 0.86], [0.22, 0.19], [-0.24, 0.47], [0.0, 0.59], [-0.27, 0.74], [0.27, 0.74],
+  ]
+
+  function side(c, n, time, L, ring) {
+    const b = P.card[n]
+    const X = b.x
+    const Y = b.y
     const at = (s) => X + P.first + P.pitch * s
     const base = Y + P.base
     const [ty, th] = [Y + P.tissue[0], P.tissue[1]]
-    const tw = P.pitch - 7
+    const tw = P.pitch - (P.narrow ? 8 : 9)
     const open = phase(time, OPEN[n], OPEN[n] + 1.2)
     const shown = phase(time, 0.1, 0.7)
+    const told = phase(time, ONE[n] + 1.6, ONE[n] + 2.2)
+
+    card(c, b, told)
+
     const name = n ? L('세포 안의 양이 다른 조직', 'Amount per cell differs') : L('세포의 수가 다른 조직', 'Number of cells differs')
     const plain = n ? L('조직 묶음 2', 'Tissue set 2') : L('조직 묶음 1', 'Tissue set 1')
-    const told = phase(time, ONE[n] + 1.6, ONE[n] + 2.2)
-    text(pen, X + 2, Y + P.title, plain, shown * (1 - told), { size: 14.5 })
-    text(pen, X + 2, Y + P.title, name, told, { size: 14.5, color: TEAL })
+    note(c, X + 14, Y + P.headerH / 2 + 0.5, plain, shown * (1 - told), { size: P.narrow ? 13 : 14, weight: 700, color: INK, haloColor: 'rgba(255,255,255,0.6)' })
+    note(c, X + 14, Y + P.headerH / 2 + 0.5, name, told, { size: P.narrow ? 13 : 14, weight: 700, color: TEAL_EDGE, haloColor: 'rgba(255,255,255,0.6)' })
 
-    // 조직에서 잰 양
-    pen.strokeStyle = rgba(INK, 0.35 * shown)
-    pen.lineWidth = 1.1
-    pen.beginPath()
-    pen.moveTo(X, base + 4)
-    pen.lineTo(X + P.pitch * 4, base + 4)
-    pen.stroke()
-    const dx = P.sw * 0.6
+    // 1) 상단 벌크 측정 차트 영역(잘록한 내부 웰 + 동일 총량 황금 하이라이트)
+    const wx = X + 8
+    const wy = Y + P.well[0]
+    const ww = b.w - 16
+    const wh = P.well[1]
+    c.save()
+    c.globalAlpha *= shown
+    if (ring > 0.01) {
+      c.shadowColor = rgb(GOLD, 0.32 * ring)
+      c.shadowBlur = 10
+    }
+    const wg = c.createLinearGradient(0, wy, 0, wy + wh)
+    wg.addColorStop(0, ring > 0.01 ? rgb(tint([247, 250, 251], [255, 249, 224], ring)) : '#f7fafb')
+    wg.addColorStop(1, ring > 0.01 ? rgb(tint([240, 245, 247], [255, 243, 198], ring)) : '#f0f5f7')
+    c.fillStyle = wg
+    c.beginPath()
+    c.roundRect(wx, wy, ww, wh, 8)
+    c.fill()
+    c.restore()
+
+    // 웰 내부 미세 안내선과 기준선
+    c.save()
+    c.globalAlpha *= shown
+    c.strokeStyle = '#e3ebee'
+    c.lineWidth = 1
+    for (const k of [4, 8, 12]) {
+      const gy = base - P.step * k
+      if (gy > wy + 6) {
+        c.beginPath()
+        c.moveTo(wx + 8, gy)
+        c.lineTo(wx + ww - 8, gy)
+        c.stroke()
+      }
+    }
+    c.strokeStyle = '#9bb0b6'
+    c.lineWidth = 1.15
+    c.beginPath()
+    c.moveTo(wx + 8, base + 3)
+    c.lineTo(wx + ww - 8, base + 3)
+    c.stroke()
+    c.restore()
+
+    // 조직에서 잰 mRNA 쌓기
+    const dx = P.sw * 0.58
     const top = (s, k) => [at(s) + (k ? dx : -dx), base - P.step * (TOTAL[n][s][k] - 0.5)]
     LOAD.forEach((_, s) =>
       [0, 1].forEach((k) => {
         for (let i = 0; i < TOTAL[n][s][k]; i++) {
           const t = BULK + 0.45 * s + 0.09 * i
           const go = phase(time, t, t + 0.8)
-          const y = mix(ty + th * 0.4, base - P.step * (i + 0.5), go)
-          strand(pen, at(s) + (k ? dx : -dx) * mix(0.3, 1, go), y, P.sw * 0.86, k ? CORAL : TEAL, Math.min(1, go * 2.5))
+          const y = mix(ty + th * 0.36, base - P.step * (i + 0.5), go)
+          strand(c, at(s) + (k ? dx : -dx) * mix(0.28, 1, go), y, P.sw * 0.82, k ? CORAL : TEAL, k ? CORAL_EDGE : TEAL_EDGE, Math.min(1, go * 2.5))
         }
       })
     )
+
+    // 꼭대기 연결 선
     const link = phase(time, LINK, LINK + 1.4)
-    if (link > 0)
+    if (link > 0.004) {
       [0, 1].forEach((k) => {
-        pen.strokeStyle = rgba(k ? CORAL : TEAL, 0.55)
-        pen.lineWidth = 2
-        pen.lineJoin = 'round'
-        pen.beginPath()
+        const hue = k ? CORAL : TEAL
+        const edge = k ? CORAL_EDGE : TEAL_EDGE
+        const pts = []
         const last = 3 * link
         for (let s = 0; s < 4; s++) {
-          const [x, y] = top(s, k)
-          if (!s) pen.moveTo(x, y - 6)
-          else if (s <= last) pen.lineTo(x, y - 6)
+          const [px, py] = top(s, k)
+          if (s <= last) pts.push([px, py - 6.5])
           else {
-            const f = last - s + 1
-            const [px, py] = top(s - 1, k)
-            if (f > 0) pen.lineTo(mix(px, x, f), mix(py, y, f) - 6)
+            const f = last - (s - 1)
+            if (f > 0) {
+              const [ox, oy] = top(s - 1, k)
+              pts.push([mix(ox, px, f), mix(oy, py, f) - 6.5])
+            }
+            break
           }
         }
-        pen.stroke()
+        if (pts.length < 2) return
+        c.save()
+        c.lineJoin = 'round'
+        c.lineCap = 'round'
+        c.strokeStyle = 'rgba(255,255,255,0.78)'
+        c.lineWidth = 3.8
+        c.beginPath()
+        pts.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)))
+        c.stroke()
+        c.strokeStyle = rgb(hue, 0.82)
+        c.lineWidth = 2.1
+        c.stroke()
+        // 꼭대기 점
+        for (let s = 0; s <= Math.floor(last); s++) {
+          const [px, py] = top(s, k)
+          c.fillStyle = '#ffffff'
+          c.beginPath()
+          c.arc(px, py - 6.5, 3.2, 0, TAU)
+          c.fill()
+          c.fillStyle = rgb(hue)
+          c.beginPath()
+          c.arc(px, py - 6.5, 2.2, 0, TAU)
+          c.fill()
+          c.strokeStyle = rgb(edge, 0.8)
+          c.lineWidth = 0.8
+          c.stroke()
+        }
+        c.restore()
       })
+    }
 
-    // 조직과 그 안의 세포
-    CASES[n].forEach(({ cells, a, b }, s) => {
+    // 웰 테두리(평소 은은한 회색 -> 동일 총량 강조 시 황금 테두리)
+    c.save()
+    c.globalAlpha *= shown
+    c.strokeStyle = ring > 0.01 ? rgb(tint([222, 232, 235], GOLD, ring)) : '#dee8eb'
+    c.lineWidth = mix(1, 2.8, ring)
+    c.beginPath()
+    c.roundRect(wx, wy, ww, wh, 8)
+    c.stroke()
+    c.restore()
+
+    // 2) 조직 조각과 그 안의 세포
+    CASES[n].forEach(({ cells, a, b: bCount }, s) => {
       const x = at(s)
-      pen.save()
-      pen.shadowColor = 'rgba(28,52,56,0.2)'
-      pen.shadowBlur = 7
-      pen.shadowOffsetY = 2
-      slab(pen, x, ty, tw, th)
-      pen.fillStyle = `rgba(${[222, 184, 172].map((v, i) => Math.round(mix(v, [250, 243, 240][i], open))).join()},${shown})`
-      pen.fill()
-      pen.restore()
-      pen.strokeStyle = rgba([190, 146, 134], shown)
-      pen.lineWidth = 1.3
-      pen.stroke()
+      const sp = slabPath(x, ty, tw, th)
+      c.save()
+      c.globalAlpha *= shown
+      c.shadowColor = 'rgba(46, 52, 54, 0.14)'
+      c.shadowBlur = 7
+      c.shadowOffsetY = 2.5
+      const topTone = tint(tint(TISSUE, WHITE, 0.32), WHITE, open * 0.78)
+      const botTone = tint(tint(TISSUE, INK, 0.08), TISSUE_OPEN, open * 0.88)
+      const sg = c.createLinearGradient(x - tw * 0.3, ty, x + tw * 0.3, ty + th)
+      sg.addColorStop(0, rgb(topTone))
+      sg.addColorStop(1, rgb(botTone))
+      c.fillStyle = sg
+      c.fill(sp)
+      c.restore()
+
+      // 안쪽 밝은 광택 테두리와 바깥 윤곽
+      c.save()
+      c.globalAlpha *= shown
+      c.clip(sp)
+      c.strokeStyle = 'rgba(255,255,255,0.55)'
+      c.lineWidth = 2.2
+      c.stroke(sp)
+      c.restore()
+
+      c.save()
+      c.globalAlpha *= shown
+      c.strokeStyle = rgb(TISSUE_EDGE, mix(0.88, 0.72, open))
+      c.lineWidth = 1.25
+      c.stroke(sp)
+      c.restore()
+
       const spot = (i) => [x + SEAT[i][0] * tw, ty + SEAT[i][1] * th]
-      const small = P.narrow ? 5.2 : 6
-      neuron(pen, ...spot(0), P.narrow ? 0.7 : 0.88, open)
-      neuron(pen, ...spot(1), P.narrow ? 0.7 : 0.88, open)
+      const small = P.narrow ? 4.2 : 5.0
+      neuron(c, ...spot(0), P.narrow ? 0.64 : 0.8, open)
+      neuron(c, ...spot(1), P.narrow ? 0.64 : 0.8, open)
       for (let i = 0; i < cells; i++) {
         const come = phase(time, OPEN[n] + 0.7 + 0.14 * i, OPEN[n] + 1.1 + 0.14 * i)
-        microglia(pen, ...spot(2 + i), small, come, i * 1.3 + s)
+        microglia(c, ...spot(2 + i), small, come, i * 1.3 + s)
       }
 
-      // 세포 하나를 꺼내 크게 본다.
+      // 3) 세포 하나를 꺼내 크게 본다.
       const go = phase(time, ONE[n] + 0.3 * s, ONE[n] + 0.3 * s + 1)
-      if (go <= 0) return
+      if (go <= 0.004) return
       const [cx, cy] = spot(2)
-      const r = mix(small, P.r, go)
+      const r = mix(small, P.rCell, go)
       const [ox, oy] = [mix(cx, x, go), mix(cy, Y + P.one, go)]
-      if (go >= 0.98) {
-        pen.strokeStyle = rgba(GLIA, 0.5)
-        pen.lineWidth = 1.1
-        pen.setLineDash([3, 3])
-        pen.beginPath()
-        pen.moveTo(cx, cy + small + 5)
-        pen.lineTo(x, oy - P.r * 1.05)
-        pen.globalCompositeOperation = 'multiply'
-        pen.stroke()
-        pen.globalCompositeOperation = 'source-over'
-        pen.setLineDash([])
+      if (go >= 0.92) {
+        const coneAlpha = phase(go, 0.92, 1)
+        c.save()
+        c.globalAlpha *= coneAlpha
+        c.fillStyle = rgb(GLIA, 0.08)
+        c.beginPath()
+        c.moveTo(cx - small * 0.7, cy + small * 0.8)
+        c.lineTo(cx + small * 0.7, cy + small * 0.8)
+        c.lineTo(x + P.rCell * 0.72, oy - P.rCell * 0.65)
+        c.lineTo(x - P.rCell * 0.72, oy - P.rCell * 0.65)
+        c.closePath()
+        c.fill()
+        c.strokeStyle = rgb(GLIA_EDGE, 0.48)
+        c.lineWidth = 1.15
+        c.setLineDash([3.5, 3])
+        c.beginPath()
+        c.moveTo(cx, cy + small + 3)
+        c.lineTo(x, oy - P.rCell * 1.08)
+        c.stroke()
+        c.setLineDash([])
+        c.restore()
       }
-      microglia(pen, ox, oy, r, 1, 0.22, true)
+      microglia(c, ox, oy, r, 1, 0.22, true)
+
       const lit = phase(time, ONE[n] + 1.4 + 0.3 * s, ONE[n] + 1.7 + 0.3 * s)
       // 세포 속 mRNA. A는 왼쪽 두 줄, B는 오른쪽 한 줄에 놓는다.
-      const w = P.r * 0.47
-      const gap = P.r * 0.235
-      const col = (list, cx2, color) => list.forEach((_, i) => strand(pen, ox + cx2, oy + (i - (list.length - 1) / 2) * gap, w, color, lit))
+      const w = P.rCell * 0.32
+      const gap = P.rCell * 0.255
+      const col = (cnt, cx2, hue, edge) => {
+        for (let i = 0; i < cnt; i++) {
+          strand(c, ox + cx2, oy + (i - (cnt - 1) / 2) * gap, w, hue, edge, lit, true)
+        }
+      }
       const half = Math.ceil(a / 2)
-      col(Array(half).fill(0), -P.r * 0.58, TEAL)
-      col(Array(a - half).fill(0), 0, TEAL)
-      col(Array(b).fill(0), P.r * 0.58, CORAL)
+      col(half, -P.rCell * 0.54, TEAL, TEAL_EDGE)
+      col(a - half, 0, TEAL, TEAL_EDGE)
+      col(bCount, P.rCell * 0.54, CORAL, CORAL_EDGE)
     })
   }
 
-  function paint(pen, time, { L }) {
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
-    side(pen, 0, time, L)
-    side(pen, 1, time, L)
+  function paint(c, time, { L }) {
+    c.globalAlpha = 1
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
 
-    // 왼쪽 이름표
-    const rows = P.narrow ? P.half : P.half.slice(0, 1)
-    rows.forEach(({ y }, n) => {
-      const [bulk, inside, one] = P.narrow
-        ? [L('조직에서\n잰 양', 'Whole\ntissue'), L('조직 속', 'Inside'), L('세포\n1개', 'One\ncell')]
-        : [L('조직에서\n잰 양', 'Whole\ntissue'), L('조직 속\n세포', 'Cells\ninside'), L('미세아교세포\n1개', 'One\nmicroglia')]
-      const x = P.label
-      const show = phase(time, 0.1, 0.7)
-      const mid = y + P.base - (P.narrow ? 56 : 74)
-      text(pen, x, mid, bulk, show)
-      strand(pen, x + 9, mid + 32, 18, TEAL, show)
-      text(pen, x + 23, mid + 36, L('A', 'A'), show, { color: TEAL })
-      strand(pen, x + 9, mid + 48, 18, CORAL, show)
-      text(pen, x + 23, mid + 52, L('B', 'B'), show, { color: [176, 78, 58] })
-      const open = P.narrow ? phase(time, OPEN[n], OPEN[n] + 1.2) : phase(time, OPEN[0], OPEN[0] + 1.2)
-      const ty = y + P.tissue[0] + (P.narrow ? 14 : 24)
-      text(pen, x, ty, L('뇌 조직', 'Brain\ntissue'), show * (1 - open))
-      text(pen, x, ty, inside, open)
-      const step = P.narrow ? 0 : 15 // 넓은 배치는 이름표가 두 줄이다
-      const small = { size: 11 }
-      microglia(pen, x + 9, ty + 21 + step, 4.6, open, 0.4)
-      text(pen, x, ty + 45 + step, P.narrow ? L('미세아교\n세포', 'Microglia') : L('미세아교세포', 'Microglia'), open, { ...small, color: [118, 80, 138] })
-      neuron(pen, x + 8, ty + 77 + step, 0.62, open)
-      text(pen, x + 18, ty + 81 + step, L('뉴런', 'Neuron'), open, { ...small, color: [92, 108, 110] })
-      text(pen, x, y + P.one - 3, one, phase(time, ONE[P.narrow ? n : 0], ONE[P.narrow ? n : 0] + 0.8), { size: P.narrow ? 12.5 : 12 })
-    })
     // 두 묶음의 잰 양이 같다는 표시
     const same = phase(time, LINK + 1.8, LINK + 2.3) * (1 - phase(time, OPEN[0] - 0.6, OPEN[0]))
     const again = phase(time, 25.4, 26)
     const ring = Math.max(same, again)
-    if (ring > 0)
-      P.half.forEach(({ x, y }) => {
-        pen.strokeStyle = rgba(MARK, ring)
-        pen.lineWidth = 4
-        pen.beginPath()
-        pen.roundRect(x - 5, y + P.title + 8, P.pitch * 4 + 10, P.base - P.title + 1, 5)
-        pen.stroke()
+
+    side(c, 0, time, L, ring)
+    side(c, 1, time, L, ring)
+
+    // 왼쪽 이름표와 범례
+    const rows = P.narrow ? P.card : P.card.slice(0, 1)
+    rows.forEach(({ y }, n) => {
+      const [bulk, inside, one] = P.narrow
+        ? [L('조직에서\n잰 양', 'Whole\ntissue'), L('조직 속', 'Inside'), L('세포\n1개', 'One\ncell')]
+        : [L('조직에서\n잰 양', 'Whole\ntissue'), L('조직 속\n세포', 'Cells\ninside'), L('미세아교세포\n1개', 'One\nmicroglia')]
+      const x = P.labelX
+      const show = phase(time, 0.1, 0.7)
+      const mid = y + P.well[0] + (P.narrow ? 14 : 26)
+      note(c, x, mid, bulk, show, { size: P.narrow ? 11.5 : 12.5, weight: 700, color: INK })
+      strand(c, x + 10, mid + (P.narrow ? 34 : 38), 16, TEAL, TEAL_EDGE, show)
+      note(c, x + 23, mid + (P.narrow ? 34 : 38), L('A', 'A'), show, { size: 12, weight: 700, color: TEAL_EDGE })
+      strand(c, x + 10, mid + (P.narrow ? 50 : 54), 16, CORAL, CORAL_EDGE, show)
+      note(c, x + 23, mid + (P.narrow ? 50 : 54), L('B', 'B'), show, { size: 12, weight: 700, color: CORAL_EDGE })
+
+      const open = P.narrow ? phase(time, OPEN[n], OPEN[n] + 1.2) : phase(time, OPEN[0], OPEN[0] + 1.2)
+      const ty = y + P.tissue[0] + (P.narrow ? 14 : 20)
+      note(c, x, ty, L('뇌 조직', 'Brain\ntissue'), show * (1 - open), { size: P.narrow ? 11.5 : 12.5, weight: 700, color: INK })
+      note(c, x, ty, inside, open, { size: P.narrow ? 11.5 : 12.5, weight: 700, color: INK })
+
+      const step = P.narrow ? 0 : 15
+      microglia(c, x + 10, ty + 23 + step, 4.4, open, 0.4)
+      note(c, x, ty + 42 + step, P.narrow ? L('미세아교\n세포', 'Microglia') : L('미세아교세포', 'Microglia'), open, {
+        size: 11,
+        weight: 600,
+        color: GLIA_EDGE,
+        lineH: 13,
       })
-    text(pen, P.W - (P.narrow ? 8 : 14), P.H - 9, L('모의 데이터', 'Simulated data'), 1, { size: 11.5, weight: 400, align: 'right' })
+      neuron(c, x + 9, ty + (P.narrow ? 76 : 75) + step, 0.58, open)
+      note(c, x + 20, ty + (P.narrow ? 76 : 75) + step, L('뉴런', 'Neuron'), open, { size: 11, weight: 600, color: NEURON_EDGE })
+
+      note(c, x, y + P.one - (P.narrow ? 6 : 7), one, phase(time, ONE[P.narrow ? n : 0], ONE[P.narrow ? n : 0] + 0.8), {
+        size: P.narrow ? 11.5 : 12,
+        weight: 700,
+        color: INK,
+      })
+    })
+
+    note(c, P.W - (P.narrow ? 6 : 10), P.H - 12, L('모의 데이터', 'Simulated data'), 1, {
+      size: 11.5,
+      weight: 400,
+      align: 'right',
+      color: MUTED,
+      haloColor: '#e9eeeecc',
+    })
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 652] : [722, 452]),
+    size: ({ narrow }) => (narrow ? [350, 690] : [722, 482]),
     setup,
     paint,
     caption(time, { L }) {

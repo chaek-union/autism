@@ -32,7 +32,7 @@
 
 태아 중기의 피질 시료 1조각에는 표면에서 가까운 세포와 깊숙이 들어앉은 세포가 섞여 있습니다. 어느 깊이에서 두 목록의 유전자들이 나란히 읽히는지 알려면 층별로 잘라 살펴야 합니다. 마침 태아 4명의 이마 쪽 피질을 깊이에 따라 레이저로 얇게 나누어 각 부분의 RNA 양을 잰 자료가 있었습니다. 수정 뒤 10~19주 목록의 유전자들이 유난히 나란히 읽힌 곳은 뉴런이 모여 층을 이루기 시작한 부분, 곧 피질판(cortical plate)의 안쪽이었습니다. 반면 13~24주 목록으로 같은 분석을 했을 때는 어느 한 깊이가 두드러지지 않았습니다. 이마 쪽 대뇌 피질에서는 뇌 표면에서 안쪽으로 들어가며 1층부터 6층까지 번호를 매깁니다. 6층 뉴런은 표면에서 가장 먼 곳에 있습니다. 그런데 6층 뉴런이 자리를 잡을 무렵에는 그 위의 5층도 4층도 아직 생기지 않았습니다([Greig et al. 2013](https://doi.org/10.1038/nrn3586)). 뒤늦게 태어난 뉴런이 먼저 온 뉴런을 지나 바깥쪽에 자리 잡으며 층이 쌓입니다.
 
-<iframe src="../assets/animations/cortex-inside-out.html?v=3" title="태아 대뇌 피질의 5층과 6층이 먼저 채워지고 깊은 층 투사 뉴런이 축삭을 뻗는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/cortex-inside-out.html?v=4" title="태아 대뇌 피질의 5층과 6층이 먼저 채워지고 깊은 층 투사 뉴런이 축삭을 뻗는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
 
 ![태아 대뇌 피질에서 먼저 생긴 뉴런이 5층과 6층에, 나중에 생긴 뉴런이 2~4층에 자리 잡고 깊은 층 투사 뉴런이 시상, 뇌간, 척수로 축삭을 뻗는 모습](../assets/animations/cortex-inside-out.png)
 
@@ -62,7 +62,7 @@
 
 이번에는 나이가 서로 다른 뉴런에서 이 두 목록을 살폈습니다. 수정 뒤 6~27주 사람의 대뇌 피질에서 세포를 하나씩 떼어 RNA를 읽은 두 연구의 자료를 합쳤습니다. 분석한 세포가 37,000개를 넘어 같은 종류의 세포끼리 묶어 유전자마다 몇 개의 세포에서 읽혔는지 셀 수 있었습니다. 한 무리에서 세포 4개 중 적어도 1개꼴로 정해진 기준 이상의 RNA가 나온 유전자만 그 무리에서 읽힌 것으로 쳤습니다. 이 기준을 어느 한 무리에서라도 넘긴 유전자는 자폐 우세 36개 가운데 22개, 발달 지연 우세 82개 가운데 59개였습니다. 한 무리에서 읽힌 유전자 전체를 펼쳐 놓으면 이 22개나 59개가 우연 기대치보다 얼마나 자주 보이는지 계산할 수 있습니다. 먼저 뉴런을 전구세포나 뉴런의 활동을 돕는 교세포(glia)와 비교하자 두 목록 모두 뉴런에서 더 자주 보였습니다. 두 목록을 서로 비교해 보면 전구세포와 갓 생긴 뉴런 쪽으로는 발달 지연 우세 유전자들이 상대적으로 더 기울었습니다. 반면 자폐 우세 유전자는 이웃 뉴런이 전기 신호를 낼 가능성을 높이는 흥분성 뉴런(excitatory neuron)에서 두드러졌습니다. 흥분성 뉴런이 한창 자라는 늦은 단계였습니다.
 
-<iframe src="../assets/animations/early-and-late-genes.html?v=5" title="뇌 발달 3단계에서 발달 지연 우세 유전자 82개와 자폐 우세 유전자 36개가 쓰이는 모습" loading="lazy" style="display:block;width:100%;height:538px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/early-and-late-genes.html?v=6" title="뇌 발달 3단계에서 발달 지연 우세 유전자 82개와 자폐 우세 유전자 36개가 쓰이는 모습" loading="lazy" style="display:block;width:100%;height:550px;margin:1.5em 0 1em;border:0">
 
 ![전구세포 1개가 8개로 늘고 뉴런이 되어 시냅스로 이어지는 3단계에서 발달 지연 우세 유전자와 자폐 우세 유전자의 활성을 비교하는 모습](../assets/animations/early-and-late-genes.png)
 

@@ -40,7 +40,7 @@ DNA 두 가닥은 꼬여 이중 나선을 이룹니다. 이 나선을 따라가�
 
 사람의 뇌가 자라는 동안에는 같은 유전자라도 언제 어느 부위에서 조사하느냐에 따라 RNA 양이 다릅니다. 태아기 대뇌 피질에서 시기별로 RNA의 양을 비교했을 때 수천 개 유전자에서 차이가 나타났습니다([Kang et al. 2011](https://doi.org/10.1038/nature10523)). 필요한 인자가 빠지면 세포 발달 방향이 바뀝니다. 생쥐에서 Tbr1이라는 전사 조절 인자가 만들어지지 않게 하고 대뇌 피질을 조사해 보면 그 변화가 뚜렷합니다. Tbr1이 정상인 생쥐와 비교했을 때 피질 깊은 층의 신경세포가 주로 읽는 유전자들의 RNA는 줄었습니다. 오히려 그 이웃 층의 신경세포가 주로 읽는 유전자들의 RNA는 늘었습니다([Bedogni et al. 2010](https://doi.org/10.1073/pnas.1002285107)). 이제 신경세포 1개의 핵 안에서 뼈대 단백질 유전자가 읽히는 과정을 따라가 봅시다.
 
-<iframe src="../assets/animations/chromatin-to-synapse.html?v=3" title="신경세포 1개 안에서 크로마틴이 열리고 유전자가 읽혀 시냅스 단백질이 만들어지는 과정" loading="lazy" style="display:block;width:100%;height:579px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/chromatin-to-synapse.html?v=4" title="신경세포 1개 안에서 크로마틴이 열리고 유전자가 읽혀 시냅스 단백질이 만들어지는 과정" loading="lazy" style="display:block;width:100%;height:556px;margin:1.5em 0 1em;border:0">
 
 ![신경세포 1개의 핵에서 크로마틴이 열리고 유전자가 읽혀 만들어진 단백질이 시냅스에 놓인 모습](../assets/animations/chromatin-to-synapse.png)
 
@@ -74,7 +74,7 @@ DNA 두 가닥은 꼬여 이중 나선을 이룹니다. 이 나선을 따라가�
 
 신경세포 4개를 나란히 놓고 각 세포에서 수용체 밑에 도착한 뼈대 단백질을 세어 본다고 합시다. 각 세포에는 뼈대 유전자 카피가 2개씩 있습니다. 변이가 없는 기준 세포에서는 카피마다 단백질이 4개씩 만들어져 8자리가 모두 찬다고 가정해 봅시다. 나머지 3개 세포에서는 저마다 유전자 1곳의 카피 1개가 제 기능을 하지 못한다고 합시다. 이런 기능 상실(loss-of-function) 변이가 뼈대 단백질 유전자 자체에 있는 경우는 그중 1개 세포뿐입니다. 다른 2개 세포에서는 뼈대 유전자가 온전하고 변이는 각각 리모델러와 전사 조절 인자 유전자에 있습니다.
 
-<iframe src="../assets/animations/three-starts-one-synapse.html?v=4" title="크로마틴 유전자, 전사 조절 유전자, 시냅스 유전자의 변이가 같은 시냅스 변화로 이어지는 과정" loading="lazy" style="display:block;width:100%;height:695px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/three-starts-one-synapse.html?v=5" title="크로마틴 유전자, 전사 조절 유전자, 시냅스 유전자의 변이가 같은 시냅스 변화로 이어지는 과정" loading="lazy" style="display:block;width:100%;height:705px;margin:1.5em 0 1em;border:0">
 
 ![서로 다른 유전자에 변이가 있는 신경세포 3개에서 달라진 단계는 다르지만 모두 시냅스 단백질의 양이 달라진 모습](../assets/animations/three-starts-one-synapse.png)
 
