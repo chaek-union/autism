@@ -14,18 +14,41 @@
  *
  * 짧은 유전자 A와 다섯 배 긴 유전자 B를 견준다. 변이의 수는 모의 데이터다.
  * 증거의 길이는 아래 score()가 로그 우도비로 계산한다. 실제 TADA는 효과 크기의 사전 분포를 둔 베이즈
- * 인자를 쓰지만, 유전자의 크기로 기대값을 정하고 증거를 곱해서(로그로는 더해서) 합치는 점은 같다.
+ * 인자를 쓰지만 유전자의 크기로 기대값을 정하고 증거를 곱해서(로그로는 더해서) 합치는 점은 같다.
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const TEAL = [45, 106, 106]
-  const PLUM = [150, 112, 168] // 자폐 진단을 받은 사람
-  const GREY = [150, 164, 166]
-  const HUE = [[58, 142, 128], [92, 126, 178]] // 유전자 A, B
+  const TAU = 2 * Math.PI
+
+  // 저채도 파스텔 + 조화로운 진한 윤곽선 팔레트 (유전자 A 청록, 유전자 B 파랑, 진단군 보라)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const MARK = [255, 206, 76]
+  const GOLD = [242, 186, 56]
+  const GOLD_EDGE = [148, 98, 14]
+  const PLUM = [174, 142, 206]
+  const PLUM_EDGE = [92, 62, 122]
+  const SLATE = [158, 174, 184]
+  const SLATE_EDGE = [82, 98, 110]
+  const DNA_A = [116, 138, 152]
+  const DNA_B = [166, 182, 194]
+  const HUE = [
+    [46, 138, 120],
+    [76, 118, 178],
+  ]
+  const HUE_LIGHT = [
+    [104, 186, 164],
+    [130, 166, 218],
+  ]
+  const HUE_EDGE = [
+    [30, 92, 80],
+    [46, 74, 120],
+  ]
   const NAME = ['A', 'B']
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
 
   /* ---- 모의 데이터와 계산 ---- */
   const EXPECT = [0.6, 3] // 우연만으로 기대되는 신생 변이 수. 유전자의 길이에 비례한다
@@ -51,34 +74,94 @@
   let P
 
   function setup(view) {
-    const { narrow } = view
+    const { narrow, font } = view
     const W = narrow ? 350 : 722
-    const H = narrow ? 740 : 494
-    const dna = narrow ? { x: 16, w: 318, y: 56 } : { x: 16, w: 690, y: 58 }
+    const H = narrow ? 780 : 532
+
+    // 상단 DNA 카드(처음에는 화면 중앙에 있다가 참여자가 나올 때 위로 올라간다)
+    const dnaCard = narrow
+      ? { x: 6, y: 6, w: 338, h: 134, startY: 250, restY: 6 }
+      : { x: 10, y: 10, w: 702, h: 128, startY: 186, restY: 10 }
+    const dna = narrow
+      ? { x: 16, w: 318, offsetY: 74 }
+      : { x: 28, w: 666, offsetY: 66 }
+    dna.y = dnaCard.restY + dna.offsetY
     const unit = dna.w / 100
-    const genes = [[16, 9], [42, 45]].map(([a, w]) => [dna.x + a * unit, w * unit])
-    const cell = narrow ? [47, 46] : [54, 48]
+    // 유전자 A와 B는 정확한 1:5 길이 비율을 유지한다
+    const genes = narrow
+      ? [[10, 12], [32, 60]].map(([a, w]) => [dna.x + a * unit, w * unit])
+      : [[14, 10], [38, 50]].map(([a, w]) => [dna.x + a * unit, w * unit])
+
+    // 세 가지 증거 카드
     const groups = [0, 1, 2].map((i) =>
-      narrow ? { x: 14, y: 138 + 160 * i, w: 188, h: 138, tx: 216, ty: 138 + 160 * i + 40 } : { x: 16 + 236 * i, y: 132, w: 218, h: 144, tx: 16 + 236 * i, ty: 321 }
+      narrow
+        ? {
+            cx: 6,
+            cy: 148 + i * 162,
+            cw: 338,
+            ch: 154,
+            px: 14,
+            py: 148 + i * 162 + 30,
+            pw: 188,
+            ph: 114,
+            trayX: 208,
+            trayY: 148 + i * 162 + 30,
+            trayW: 128,
+            trayH: 115,
+          }
+        : {
+            cx: 10 + i * 237.5,
+            cy: 148,
+            cw: 227,
+            ch: 228,
+            px: 10 + i * 237.5 + 8,
+            py: 148 + 30,
+            pw: 211,
+            ph: 132,
+            trayX: 10 + i * 237.5 + 8,
+            trayY: 148 + 166,
+            trayW: 211,
+            trayH: 54,
+          }
     )
+
+    const cell = narrow ? [47, 38] : [52.75, 43]
     const random = seeded(21)
+
     // 우연히 떨어지는 변이의 자리. 유전자 밖에도 같은 밀도로 떨어진다.
-    const drops = [3, 10, 31, 37, 91].map((v) => ({ x: dna.x + v * unit, gene: -1 }))
+    const outSpots = narrow ? [3, 7, 25, 29, 95] : [4, 10, 28, 33, 94]
+    const drops = outSpots.map((v) => ({ x: dna.x + v * unit, gene: -1 }))
     ;[0.2, 0.52, 0.83].forEach((v) => drops.push({ x: genes[1][0] + v * genes[1][1], gene: 1 }))
     const order = [5, 0, 3, 6, 1, 4, 7, 2]
     drops.forEach((d, i) => (d.at = mix(RAIN[0], RAIN[1], order[i] / 7)))
 
     // 가족 열두 집의 자리와 그 집에서 나온 변이의 유전자
-    const homes = [...Array(12)].map((_, i) => [cell[0] * ((i % 4) + 0.5), cell[1] * (Math.floor(i / 4) + 1) - 3])
+    const homes = [...Array(12)].map((_, i) => [
+      cell[0] * ((i % 4) + 0.5),
+      cell[1] * (Math.floor(i / 4) + 1) - (narrow ? 2 : 3),
+    ])
     const newborn = [1, 0, -1, 1, 0, -1, 1, 0, 0, 1, -1, -1].map((gene, i) => ({ gene, home: homes[i] }))
     const seen = [0, 0]
-    const spots = [[0.16, 0.4, 0.62, 0.86], [0.1, 0.36, 0.66, 0.92]]
+    const spots = narrow
+      ? [[0.05, 0.35, 0.65, 0.95], [0.1, 0.36, 0.66, 0.92]]
+      : [[0.14, 0.38, 0.62, 0.86], [0.1, 0.36, 0.66, 0.92]]
     newborn.filter((f) => f.gene >= 0).forEach((f, i) => {
       f.k = seen[f.gene]++
       f.at = S1 + 1.3 + 0.4 * i
       f.to = genes[f.gene][0] + spots[f.gene][f.k] * genes[f.gene][1]
     })
-    const passing = [[0, 1], [1, 1], [0, 1], [1, 0], [1, 1], [0, 0], [0, 1], [1, 0], [0, 1], [1, 1], [1, 0], [0, 1]].map(([gene, go], i) => ({ gene, go, home: homes[i], side: random() < 0.5 ? -1 : 1, at: S2 + 1.7 + 0.18 * i }))
+
+    const passing = [
+      [0, 1], [1, 1], [0, 1], [1, 0], [1, 1], [0, 0],
+      [0, 1], [1, 0], [0, 1], [1, 1], [1, 0], [0, 1],
+    ].map(([gene, go], i) => ({
+      gene,
+      go,
+      home: homes[i],
+      side: random() < 0.5 ? -1 : 1,
+      at: S2 + 1.7 + 0.18 * i,
+    }))
+
     // 진단군과 비교군 60명씩
     const crowd = [0, 1].map((side) => {
       const who = Array(60).fill(-1)
@@ -86,309 +169,875 @@
       seat.forEach((list, g) => list.forEach((n) => (who[n] = g)))
       return who
     })
-    const bars = narrow ? { x: 40, y: 660, w: 294, h: 22, gap: 31 } : { x: 92, y: 396, w: 614, h: 26, gap: 36 }
-    bars.unit = bars.w / 3.4
-    P = { W, H, rest: dna.y, start: narrow ? 260 : 210, dna, genes, groups, cell, drops, newborn, passing, crowd, bars, narrow }
+
+    // 하단 증거의 합 카드
+    const barCard = narrow
+      ? { x: 6, y: 634, w: 338, h: 140 }
+      : { x: 10, y: 386, w: 702, h: 136 }
+    const bars = narrow
+      ? { x: 34, y: 680, w: 298, h: 25, gap: 34 }
+      : { x: 96, y: 428, w: 596, h: 28, gap: 38 }
+    bars.unit = bars.w / 3.26
+
+    P = {
+      W, H, font, narrow, dnaCard, dna, genes, groups, cell,
+      drops, newborn, passing, crowd, barCard, bars,
+    }
   }
 
-  /* ---- 그리는 도구 ---- */
-  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.34), 0.85))
+    g.addColorStop(0.58, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
-  /** 발끝이 (x, y)에 닿는 사람. 모두 같은 모양이다 */
-  function person(pen, x, y, h, color, alpha = 1) {
-    if (alpha <= 0) return
-    const r = 0.17 * h
-    pen.fillStyle = rgba(color, alpha)
-    pen.beginPath()
-    pen.arc(x, y - h + r, r, 0, Math.PI * 2)
-    pen.fill()
-    pen.beginPath()
-    pen.roundRect(x - 0.23 * h, y - 0.61 * h, 0.46 * h, 0.61 * h, [0.2 * h, 0.2 * h, 0.06 * h, 0.06 * h])
-    pen.fill()
-  }
-  /** 변이 하나. 속이 빈 것은 우연히 생긴 예다 */
-  function variant(pen, x, y, r, color, alpha = 1, { hollow = false, glow = 0 } = {}) {
-    if (alpha <= 0) return
-    if (glow > 0) {
-      pen.fillStyle = rgba(MARK, 0.9 * glow * alpha)
-      pen.beginPath()
-      pen.arc(x, y, r * 2.1, 0, Math.PI * 2)
-      pen.fill()
+
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    if (haloColor) {
+      c.lineJoin = 'round'
+      c.lineWidth = 3.8
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
     }
-    pen.beginPath()
-    pen.moveTo(x, y - r * 1.25)
-    pen.lineTo(x + r, y)
-    pen.lineTo(x, y + r * 1.25)
-    pen.lineTo(x - r, y)
-    pen.closePath()
-    pen.fillStyle = hollow ? rgba([255, 255, 255], alpha) : rgba(color, alpha)
-    pen.fill()
-    pen.strokeStyle = hollow ? rgba(color, alpha) : rgba([255, 255, 255], alpha)
-    pen.lineWidth = hollow ? 1.5 : 1.1
-    pen.stroke()
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
   }
+
+  function card(c, x, y, w, h, fn, { r = P.narrow ? 10 : 12, alpha = 1, border = '#d4dfe1' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    if (fn) fn(c)
+    c.restore()
+
+    c.strokeStyle = border
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function tray(c, x, y, w, h, { r = 8, fillTop = '#f6f9fa', fillBot = '#eef3f5', border = '#dce6e9', alpha = 1 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const g = c.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, fillTop)
+    g.addColorStop(1, fillBot)
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.strokeStyle = border
+    c.lineWidth = 1
+    c.stroke()
+    c.restore()
+  }
+
+  /** 발끝이 (x, y)에 닿는 단정한 입체 파스텔 사람 아이콘 */
+  function person(c, x, y, h, body, edge, alpha = 1, { knockout = false, shadow = false } = {}) {
+    if (alpha <= 0.004) return
+    const r = 0.175 * h
+    const bw = 0.47 * h
+    const bh = 0.60 * h
+    const headY = y - h + r
+    const bodyY = y - bh
+    const lw = h > 20 ? 1.15 : 0.78
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    if (shadow && h > 19) {
+      c.fillStyle = 'rgba(36, 58, 57, 0.09)'
+      c.beginPath()
+      c.ellipse(x, y + 0.5, bw * 0.56, Math.max(1.5, h * 0.06), 0, 0, TAU)
+      c.fill()
+    }
+
+    const headPath = new Path2D()
+    headPath.arc(x, headY, r, 0, TAU)
+    const bodyPath = new Path2D()
+    bodyPath.roundRect(x - bw / 2, bodyY, bw, bh, [0.22 * h, 0.22 * h, 0.07 * h, 0.07 * h])
+
+    if (knockout) {
+      c.strokeStyle = '#f6f9fa'
+      c.lineWidth = 2.8
+      c.lineJoin = 'round'
+      c.stroke(headPath)
+      c.stroke(bodyPath)
+    }
+
+    // 몸통 입체 2톤 그라데이션
+    const bg = c.createRadialGradient(x - bw * 0.25, bodyY + bh * 0.2, bw * 0.08, x, bodyY + bh * 0.5, bh * 0.85)
+    bg.addColorStop(0, rgb(tint(body, WHITE, 0.5)))
+    bg.addColorStop(0.55, rgb(tint(body, WHITE, 0.1)))
+    bg.addColorStop(1, rgb(tint(body, INK, 0.14)))
+    c.fillStyle = bg
+    c.fill(bodyPath)
+    c.strokeStyle = rgb(edge, 0.9)
+    c.lineWidth = lw
+    c.stroke(bodyPath)
+
+    // 머리 입체 방사형 그라데이션
+    const hg = c.createRadialGradient(x - r * 0.35, headY - r * 0.38, r * 0.1, x, headY, r * 1.15)
+    hg.addColorStop(0, rgb(tint(body, WHITE, 0.58)))
+    hg.addColorStop(0.58, rgb(tint(body, WHITE, 0.14)))
+    hg.addColorStop(1, rgb(tint(body, INK, 0.14)))
+    c.fillStyle = hg
+    c.fill(headPath)
+    c.strokeStyle = rgb(edge, 0.9)
+    c.lineWidth = lw
+    c.stroke(headPath)
+
+    c.restore()
+  }
+
+  /** 3D 입체 마름모 변이 표식. hollow이면 우연히 생긴 예 */
+  function variant(c, x, y, r, color, alpha = 1, { hollow = false, glow = 0, rim = false } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    if (glow > 0.004) {
+      halo(c, x, y, r * 2.9, MARK, 0.9 * glow)
+    }
+
+    const p = new Path2D()
+    p.moveTo(x, y - r * 1.24)
+    p.lineTo(x + r, y)
+    p.lineTo(x, y + r * 1.24)
+    p.lineTo(x - r, y)
+    p.closePath()
+
+    if (hollow) {
+      const hg = c.createRadialGradient(x - r * 0.25, y - r * 0.3, 0, x, y, r * 1.3)
+      hg.addColorStop(0, '#ffffff')
+      hg.addColorStop(1, rgb(tint(color, WHITE, 0.84)))
+      c.fillStyle = hg
+      c.fill(p)
+      c.strokeStyle = rgb(tint(color, INK, 0.22))
+      c.lineWidth = 1.65
+      c.lineJoin = 'round'
+      c.stroke(p)
+    } else {
+      if (rim) {
+        c.strokeStyle = 'rgba(255,255,255,0.9)'
+        c.lineWidth = 2.6
+        c.lineJoin = 'round'
+        c.stroke(p)
+      }
+      const g = c.createRadialGradient(x - r * 0.32, y - r * 0.38, r * 0.05, x, y, r * 1.45)
+      g.addColorStop(0, rgb(tint(color, WHITE, 0.56)))
+      g.addColorStop(0.5, rgb(color))
+      g.addColorStop(1, rgb(tint(color, INK, 0.28)))
+      c.fillStyle = g
+      c.fill(p)
+
+      // 상단 좌측 미세 광택 면
+      c.fillStyle = 'rgba(255,255,255,0.34)'
+      c.beginPath()
+      c.moveTo(x, y - r * 1.05)
+      c.lineTo(x - r * 0.72, y)
+      c.lineTo(x, y - r * 0.12)
+      c.closePath()
+      c.fill()
+
+      c.strokeStyle = rgb(tint(color, INK, 0.45))
+      c.lineWidth = 1.05
+      c.lineJoin = 'round'
+      c.stroke(p)
+    }
+    c.restore()
+  }
+
   const lit = (time, from, to) => phase(time, from, from + 0.25) * (1 - phase(time, to, to + 0.45))
 
-  /** 두 가닥이 감긴 DNA. 유전자가 있는 구간은 그 유전자의 색이다 */
-  function helix(pen, alpha, view) {
-    const { dna, genes, narrow } = P
-    const turn = narrow ? 17 : 23
-    const amp = 8
-    const tint = (x) => genes.findIndex(([a, w]) => x >= a && x <= a + w)
-    pen.save()
-    pen.globalAlpha = alpha
-    genes.forEach(([a, w], g) => {
-      pen.fillStyle = rgba(HUE[g], 0.17)
-      pen.beginPath()
-      pen.roundRect(a, dna.y - 13, w, 26, 5)
-      pen.fill()
-    })
-    const step = narrow ? 4.25 : 4.6
-    for (let x = dna.x + 2; x < dna.x + dna.w; x += step) {
-      const s = Math.sin((Math.PI * 2 * (x - dna.x)) / turn)
-      const g = tint(x)
-      pen.strokeStyle = rgba(g < 0 ? GREY : HUE[g], 0.55)
-      pen.lineWidth = 1.1
-      pen.beginPath()
-      pen.moveTo(x, dna.y - amp * s)
-      pen.lineTo(x, dna.y + amp * s)
-      pen.stroke()
-    }
-    for (const side of [1, -1])
-      for (let x = dna.x; x < dna.x + dna.w; x += 2) {
-        const g = tint(x)
-        pen.strokeStyle = rgba(g < 0 ? GREY : HUE[g], side > 0 ? 1 : 0.75)
-        pen.lineWidth = 2.1
-        pen.beginPath()
-        for (const u of [x, x + 2.3]) pen[u === x ? 'moveTo' : 'lineTo'](u, dna.y - side * amp * Math.sin((Math.PI * 2 * (u - dna.x)) / turn))
-        pen.stroke()
-      }
-    pen.restore()
-    genes.forEach(([a, w], g) => text(pen, a + w / 2, dna.y + 43, view.L(`유전자 ${NAME[g]}`, `Gene ${NAME[g]}`), alpha, { size: 13, weight: 600, align: 'center', color: HUE[g] }))
-  }
+  /* ---- 3중 리본 DNA 이중나선 ---- */
 
-  /** 무리마다 두 줄로 센 결과. rows = [[이름, [A, B], 빈 표시인가], ...] */
-  function tally(pen, group, rows, alphaOf) {
-    const { narrow } = P
-    const left = group.tx
-    const room = narrow ? 0 : 62
-    const slot = narrow ? 11.4 : 13
-    const col = (g) => left + room + (narrow ? 5 : 8) + g * (narrow ? 64 : 84)
-    NAME.forEach((name, g) => text(pen, col(g) - 4, group.ty - (narrow ? 14 : 15), name, alphaOf(0, 0, -1), { size: 12, weight: 600, color: HUE[g] }))
-    rows.forEach(([name, counts, hollow], r) => {
-      const y = group.ty + (narrow ? 42 * r + 21 : 21 * r)
-      const shown = alphaOf(r, 0, -1)
-      if (narrow) text(pen, left, y - 13, name, shown, { size: 11.5, color: INK })
-      else text(pen, left, y + 4, name, shown, { size: 11.5 })
-      counts.forEach((n, g) => {
-        for (let k = 0; k < n; k++) variant(pen, col(g) + slot * k, y, 4.6, HUE[g], alphaOf(r, g, k), { hollow })
-        if (!n) text(pen, col(g) - 4, y + 4, '0', shown, { size: 12, weight: 600, color: HUE[g] })
+  function helix(c, alpha, view) {
+    if (alpha <= 0.004) return
+    const { dna, genes, narrow } = P
+    const turn = narrow ? 20 : 28
+    const amp = narrow ? 7.8 : 9.4
+    const thick = narrow ? 2.4 : 2.9
+    const geneAt = (x) => genes.findIndex(([a, w]) => x >= a && x <= a + w)
+    const colorsAt = (x) => {
+      const g = geneAt(x)
+      return g < 0 ? [DNA_A, DNA_B] : [HUE[g], HUE_LIGHT[g]]
+    }
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    // 유전자 구간 파스텔 라운드 하이라이트 밴드
+    genes.forEach(([a, w], g) => {
+      const bandG = c.createLinearGradient(0, dna.y - 15, 0, dna.y + 15)
+      bandG.addColorStop(0, rgb(tint(HUE[g], WHITE, 0.78), 0.78))
+      bandG.addColorStop(1, rgb(tint(HUE[g], WHITE, 0.88), 0.56))
+      c.fillStyle = bandG
+      c.beginPath()
+      c.roundRect(a - 2, dna.y - 14.5, w + 4, 29, 8)
+      c.fill()
+      c.strokeStyle = rgb(HUE[g], 0.34)
+      c.lineWidth = 1.1
+      c.stroke()
+    })
+
+    // 앞뒤 깊이 분리된 3중 리본 세그먼트 수집
+    const step = 2.2
+    const behind = []
+    const ahead = []
+    const phaseOffsets = [[0, 0], [Math.PI, 1]]
+    for (const [off, idx] of phaseOffsets) {
+      for (let x = dna.x; x < dna.x + dna.w - 0.5; x += step) {
+        const x2 = Math.min(dna.x + dna.w, x + step)
+        const w1 = (TAU * (x - dna.x)) / turn + off
+        const w2 = (TAU * (x2 - dna.x)) / turn + off
+        const y1 = dna.y - amp * Math.sin(w1)
+        const y2 = dna.y - amp * Math.sin(w2)
+        const z = Math.cos((w1 + w2) / 2)
+        const hue = colorsAt((x + x2) / 2)[idx]
+        ;(z < 0 ? behind : ahead).push({ x1: x, y1, x2, y2, hue })
+      }
+    }
+
+    const paintRibbons = (list, isBack) => {
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      for (const s of list) {
+        c.strokeStyle = rgb(tint(s.hue, INK, 0.56))
+        c.lineWidth = thick * 1.48
+        c.beginPath()
+        c.moveTo(s.x1, s.y1)
+        c.lineTo(s.x2, s.y2)
+        c.stroke()
+      }
+      for (const s of list) {
+        c.strokeStyle = rgb(isBack ? tint(s.hue, INK, 0.16) : s.hue)
+        c.lineWidth = thick
+        c.beginPath()
+        c.moveTo(s.x1, s.y1)
+        c.lineTo(s.x2, s.y2)
+        c.stroke()
+      }
+      if (!isBack) {
+        for (const s of list) {
+          c.strokeStyle = rgb(tint(s.hue, WHITE, 0.56), 0.72)
+          c.lineWidth = thick * 0.28
+          c.beginPath()
+          c.moveTo(s.x1, s.y1 - thick * 0.24)
+          c.lineTo(s.x2, s.y2 - thick * 0.24)
+          c.stroke()
+        }
+      }
+    }
+
+    // 1) 뒤쪽 가닥
+    paintRibbons(behind, true)
+
+    // 2) 투톤 염기쌍 가로대
+    c.lineCap = 'butt'
+    const rungStep = narrow ? 5.2 : 5.8
+    for (let x = dna.x + 3; x < dna.x + dna.w - 2; x += rungStep) {
+      const s = Math.sin((TAU * (x - dna.x)) / turn)
+      if (Math.abs(s) < 0.22) continue
+      const [c1, c2] = colorsAt(x)
+      const yTop = dna.y - amp * s
+      const yBot = dna.y + amp * s
+      c.lineWidth = narrow ? 1.25 : 1.45
+      c.strokeStyle = rgb(tint(c1, WHITE, 0.28))
+      c.beginPath()
+      c.moveTo(x, yTop)
+      c.lineTo(x, dna.y)
+      c.stroke()
+      c.strokeStyle = rgb(tint(c2, WHITE, 0.28))
+      c.beginPath()
+      c.moveTo(x, dna.y)
+      c.lineTo(x, yBot)
+      c.stroke()
+    }
+
+    // 3) 앞쪽 가닥
+    paintRibbons(ahead, false)
+    c.restore()
+
+    // 유전자 A / B 라벨
+    genes.forEach(([a, w], g) => {
+      note(c, a + w / 2, dna.y + (narrow ? 45 : 46), view.L(`유전자 ${NAME[g]}`, `Gene ${NAME[g]}`), alpha, {
+        size: narrow ? 12 : 13,
+        weight: 700,
+        align: 'center',
+        color: HUE_EDGE[g],
       })
     })
   }
-  function heading(pen, group, str, alpha) {
-    text(pen, group.x, group.y - 9, str, alpha, { size: 13, weight: 600 })
+
+  /* ---- 무리별 집계 트레이 ---- */
+
+  function tally(c, group, rows, alphaOf) {
+    const { narrow } = P
+    const { trayX, trayY, trayW, trayH } = group
+    const baseAlpha = alphaOf(0, 0, -1)
+    tray(c, trayX, trayY, trayW, trayH, { r: 8, alpha: Math.max(0.35, baseAlpha) })
+
+    if (narrow) {
+      const colA = trayX + 14
+      const colB = trayX + 74
+      const cols = [colA, colB]
+      const slot = 11
+      NAME.forEach((name, g) => {
+        note(c, cols[g] - 2, trayY + 13, name, baseAlpha, {
+          size: 11.5,
+          weight: 700,
+          align: 'left',
+          color: HUE_EDGE[g],
+          haloColor: null,
+        })
+      })
+      rows.forEach(([label, counts, hollow], r) => {
+        const ly = trayY + 32 + r * 43
+        const dy = ly + 17
+        const shown = alphaOf(r, 0, -1)
+        note(c, trayX + 10, ly, label, shown, {
+          size: 11,
+          weight: 600,
+          align: 'left',
+          color: INK,
+          haloColor: null,
+        })
+        counts.forEach((n, g) => {
+          for (let k = 0; k < n; k++) {
+            variant(c, cols[g] + slot * k, dy, 4.2, HUE[g], alphaOf(r, g, k), { hollow })
+          }
+          if (!n) {
+            note(c, cols[g] - 2, dy, '0', shown, {
+              size: 11.5,
+              weight: 700,
+              align: 'left',
+              color: HUE_EDGE[g],
+              haloColor: null,
+            })
+          }
+        })
+      })
+    } else {
+      const colA = trayX + 82
+      const colB = trayX + 148
+      const cols = [colA, colB]
+      const slot = 11.5
+      NAME.forEach((name, g) => {
+        note(c, cols[g] - 4, trayY + 11.5, name, baseAlpha, {
+          size: 11.5,
+          weight: 700,
+          align: 'left',
+          color: HUE_EDGE[g],
+          haloColor: null,
+        })
+      })
+      rows.forEach(([label, counts, hollow], r) => {
+        const y = trayY + 28 + r * 17.5
+        const shown = alphaOf(r, 0, -1)
+        note(c, trayX + 9, y, label, shown, {
+          size: 11,
+          weight: 600,
+          align: 'left',
+          color: INK,
+          haloColor: null,
+        })
+        counts.forEach((n, g) => {
+          for (let k = 0; k < n; k++) {
+            variant(c, cols[g] + slot * k, y, 4.3, HUE[g], alphaOf(r, g, k), { hollow })
+          }
+          if (!n) {
+            note(c, cols[g] - 4, y, '0', shown, {
+              size: 11.5,
+              weight: 700,
+              align: 'left',
+              color: HUE_EDGE[g],
+              haloColor: null,
+            })
+          }
+        })
+      })
+    }
   }
 
-  /* ---- 세 가지 증거 ---- */
-  function family(pen, group, home, alpha, child = 1) {
-    const s = P.narrow ? 0.94 : 1
-    const [x, y] = [group.x + home[0], group.y + home[1]]
-    person(pen, x - 14 * s, y - 5, 33 * s, GREY, alpha)
-    person(pen, x + 14 * s, y - 5, 33 * s, GREY, alpha)
-    pen.save()
-    pen.globalAlpha = alpha * child
-    pen.strokeStyle = '#e9eeee'
-    pen.lineWidth = 2.4
-    pen.beginPath()
-    pen.roundRect(x - 0.23 * 23 * s, y - 0.61 * 23 * s, 0.46 * 23 * s, 0.61 * 23 * s, 4)
-    pen.stroke()
-    pen.restore()
-    person(pen, x, y, 23 * s, PLUM, alpha * child)
+  function cardHeading(c, group, str, alpha) {
+    note(c, group.cx + 12, group.cy + 17, str, alpha, {
+      size: P.narrow ? 12.5 : 12.5,
+      weight: 700,
+      align: 'left',
+      color: INK,
+      haloColor: null,
+    })
   }
 
-  function newVariants(pen, time, view) {
+  /* ---- 세 가지 증거 카드 ---- */
+
+  function family(c, group, home, alpha, child = 1) {
+    const s = P.narrow ? 0.84 : 0.94
+    const x = group.px + home[0]
+    const y = group.py + home[1]
+    person(c, x - 13.5 * s, y - 4, 31 * s, SLATE, SLATE_EDGE, alpha, { shadow: true })
+    person(c, x + 13.5 * s, y - 4, 31 * s, SLATE, SLATE_EDGE, alpha, { shadow: true })
+    person(c, x, y, 22.5 * s, PLUM, PLUM_EDGE, alpha * child, { knockout: true, shadow: true })
+  }
+
+  function newVariantsCard(c, time, view) {
     const group = P.groups[0]
     const come = phase(time, S1, S1 + 0.9)
-    if (come <= 0) return
-    const { dna } = P
-    heading(pen, group, view.L('자녀에게 새로 생긴 변이', 'New in the child'), come)
-    for (const f of P.newborn) {
-      family(pen, group, f.home, come)
-      if (f.gene < 0) continue
-      const [x, y] = [group.x + f.home[0], group.y + f.home[1] - 6]
-      variant(pen, x, y, 4.4, HUE[f.gene], phase(time, f.at, f.at + 0.25), { glow: lit(time, f.at, f.at + 0.6) })
-    }
-    for (const f of P.newborn) {
-      if (f.gene < 0) continue
-      const [x, y] = [group.x + f.home[0], group.y + f.home[1] - 6]
-      const t = phase(time, f.at + 0.35, f.at + 1.25)
-      if (t > 0) variant(pen, mix(x, f.to, t), mix(y, dna.y - 21, t) - 16 * Math.sin(Math.PI * t), 5.4, HUE[f.gene], 1, { glow: lit(time, f.at + 0.35, f.at + 1.3) })
-    }
-    const at = S1 + 4.7
-    tally(pen, group, [[view.L('실제', 'Seen'), NEW], [view.L('우연', 'By chance'), CHANCE, true]], (r) => phase(time, at + 0.3 * r, at + 0.5 + 0.3 * r))
+    if (come <= 0.004) return
+    card(c, group.cx, group.cy, group.cw, group.ch, () => {
+      cardHeading(c, group, view.L('자녀에게 새로 생긴 변이', 'New in the child'), come)
+      for (const f of P.newborn) {
+        family(c, group, f.home, come)
+        if (f.gene < 0) continue
+        const x = group.px + f.home[0]
+        const y = group.py + f.home[1] - 5.5
+        variant(c, x, y, P.narrow ? 4.0 : 4.3, HUE[f.gene], phase(time, f.at, f.at + 0.25), {
+          glow: lit(time, f.at, f.at + 0.6),
+          rim: true,
+        })
+      }
+      const at = S1 + 4.7
+      tally(
+        c,
+        group,
+        [[view.L('실제', 'Seen'), NEW], [view.L('우연', 'By chance'), CHANCE, true]],
+        (r) => phase(time, at + 0.3 * r, at + 0.5 + 0.3 * r)
+      )
+    }, { alpha: come })
   }
 
-  function passed(pen, time, view) {
+  function flyingNewVariants(c, time) {
+    const group = P.groups[0]
+    const { dna, narrow } = P
+    for (const f of P.newborn) {
+      if (f.gene < 0) continue
+      const t = phase(time, f.at + 0.35, f.at + 1.25)
+      if (t <= 0.004) continue
+      const sx = group.px + f.home[0]
+      const sy = group.py + f.home[1] - 5.5
+      const tx = f.to
+      const ty = dna.y - (narrow ? 21 : 22)
+      const px = mix(sx, tx, t)
+      const py = mix(sy, ty, t) - (narrow ? 14 : 20) * Math.sin(Math.PI * t)
+      const r = mix(narrow ? 3.8 : 4.6, narrow ? 3.7 : 5.3, t)
+      variant(c, px, py, r, HUE[f.gene], 1, {
+        glow: lit(time, f.at + 0.35, f.at + 1.3),
+        rim: t < 0.85,
+      })
+    }
+  }
+
+  function passedCard(c, time, view) {
     const group = P.groups[1]
     const come = phase(time, S2, S2 + 0.9)
-    if (come <= 0) return
-    heading(pen, group, view.L('부모에게서 전달된 변이', 'Passed on by a parent'), come)
-    const s = P.narrow ? 0.94 : 1
-    for (const f of P.passing) {
-      family(pen, group, f.home, come)
-      const from = [group.x + f.home[0] + 14 * s * f.side, group.y + f.home[1] - 17]
-      const to = [group.x + f.home[0], group.y + f.home[1] - 6]
-      variant(pen, ...from, 4.2, HUE[f.gene], phase(time, S2 + 0.8, S2 + 1.3))
-      if (!f.go) continue
-      const t = phase(time, f.at, f.at + 0.6)
-      if (t > 0) variant(pen, mix(from[0], to[0], t), mix(from[1], to[1], t), 4.2, HUE[f.gene], 1, { glow: lit(time, f.at, f.at + 0.7) })
-    }
-    const at = S2 + 3.9
-    tally(pen, group, [[view.L('전달됨', 'Passed'), PASS.map((v) => v[0])], [view.L('전달 안 됨', 'Not passed'), PASS.map((v) => v[1])]], (r) => phase(time, at + 0.3 * r, at + 0.5 + 0.3 * r))
+    if (come <= 0.004) return
+    const s = P.narrow ? 0.84 : 0.94
+    card(c, group.cx, group.cy, group.cw, group.ch, () => {
+      cardHeading(c, group, view.L('부모에게서 전달된 변이', 'Passed on by a parent'), come)
+      for (const f of P.passing) {
+        family(c, group, f.home, come)
+        const fx = group.px + f.home[0] + 13.5 * s * f.side
+        const fy = group.py + f.home[1] - 15.5 * s
+        const tx = group.px + f.home[0]
+        const ty = group.py + f.home[1] - 5.5
+        variant(c, fx, fy, P.narrow ? 3.8 : 4.1, HUE[f.gene], phase(time, S2 + 0.8, S2 + 1.3), { rim: true })
+        if (!f.go) continue
+        const t = phase(time, f.at, f.at + 0.6)
+        if (t > 0.004) {
+          variant(c, mix(fx, tx, t), mix(fy, ty, t), P.narrow ? 3.8 : 4.1, HUE[f.gene], 1, {
+            glow: lit(time, f.at, f.at + 0.7),
+            rim: true,
+          })
+        }
+      }
+      const at = S2 + 3.9
+      tally(
+        c,
+        group,
+        [[view.L('전달됨', 'Passed'), PASS.map((v) => v[0])], [view.L('전달 안 됨', 'Not passed'), PASS.map((v) => v[1])]],
+        (r) => phase(time, at + 0.3 * r, at + 0.5 + 0.3 * r)
+      )
+    }, { alpha: come })
   }
 
-  function compared(pen, time, view) {
+  function comparedCard(c, time, view) {
     const group = P.groups[2]
     const come = phase(time, S3, S3 + 0.9)
-    if (come <= 0) return
+    if (come <= 0.004) return
     const { narrow } = P
-    heading(pen, group, view.L('진단군과 비교군의 변이', 'With and without a diagnosis'), come)
-    const wide = narrow ? 88 : 102
-    const step = [wide / 10, narrow ? 19 : 20.5]
-    P.crowd.forEach((who, side) => {
-      const x0 = group.x + side * (group.w - wide)
-      who.forEach((gene, i) => {
-        const x = x0 + step[0] * ((i % 10) + 0.5)
-        const y = group.y + step[1] * (Math.floor(i / 10) + 1) + 2
-        person(pen, x, y, narrow ? 16.5 : 18, side ? GREY : PLUM, come * (gene < 0 ? 0.62 : 1))
+    const wide = narrow ? 89 : 101
+    const stepX = wide / 10
+    const stepY = narrow ? 15.8 : 18.2
+    const pH = narrow ? 13.8 : 15.6
+
+    card(c, group.cx, group.cy, group.cw, group.ch, () => {
+      cardHeading(c, group, view.L('진단군과 비교군의 변이', 'With and without a diagnosis'), come)
+      P.crowd.forEach((who, side) => {
+        const x0 = group.px + side * (group.pw - wide)
+        const y0 = group.py + 2
+        // 두 집단의 부드러운 배경 영역
+        tray(c, x0 - 2, y0 - 2, wide + 4, stepY * 6 + 6, {
+          r: 6,
+          fillTop: side ? '#f4f7f8' : '#f8f5fb',
+          fillBot: side ? '#eef3f5' : '#f3edf8',
+          border: side ? '#dee7ea' : '#e4daee',
+          alpha: come,
+        })
+        who.forEach((gene, i) => {
+          const x = x0 + stepX * ((i % 10) + 0.5)
+          const y = y0 + stepY * (Math.floor(i / 10) + 1) + 1
+          person(
+            c,
+            x,
+            y,
+            pH,
+            side ? SLATE : PLUM,
+            side ? SLATE_EDGE : PLUM_EDGE,
+            come * (gene < 0 ? 0.64 : 1)
+          )
+        })
+        who.forEach((gene, i) => {
+          if (gene < 0) return
+          const x = x0 + stepX * ((i % 10) + 0.5)
+          const y = y0 + stepY * (Math.floor(i / 10) + 1) + 1
+          const at = S3 + 1.2 + 0.03 * i
+          variant(c, x, y - 5, narrow ? 3.8 : 4.2, HUE[gene], phase(time, at, at + 0.25), {
+            glow: lit(time, at, at + 0.7),
+            rim: true,
+          })
+        })
+        const name = side ? view.L('비교군', 'Comparison') : view.L('자폐 진단군', 'Autism')
+        note(c, x0 + wide / 2, y0 + stepY * 6 + (narrow ? 12.5 : 14), name, come, {
+          size: 11.2,
+          weight: 700,
+          align: 'center',
+          color: side ? MUTED : PLUM_EDGE,
+          haloColor: null,
+        })
       })
-      who.forEach((gene, i) => {
-        if (gene < 0) return
-        const x = x0 + step[0] * ((i % 10) + 0.5)
-        const y = group.y + step[1] * (Math.floor(i / 10) + 1) + 2
-        const at = S3 + 1.2 + 0.03 * i
-        variant(pen, x, y - 6, 4.4, HUE[gene], phase(time, at, at + 0.25), { glow: lit(time, at, at + 0.7) })
-      })
-      const name = side ? view.L('비교군', 'Comparison') : view.L('자폐 진단군', 'Autism')
-      text(pen, x0 + wide / 2, group.y + step[1] * 6 + 16, name, come, { size: 11.5, weight: 600, align: 'center', color: side ? [98, 114, 116] : [122, 84, 142] })
-    })
-    const at = S3 + 3.3
-    tally(pen, group, [[view.L('진단군', 'Autism'), GROUP.map((v) => v[0])], [view.L('비교군', 'Compared'), GROUP.map((v) => v[1])]], (r) => phase(time, at + 0.3 * r, at + 0.5 + 0.3 * r))
+      const at = S3 + 3.3
+      tally(
+        c,
+        group,
+        [[view.L('진단군', 'Autism'), GROUP.map((v) => v[0])], [view.L('비교군', 'Compared'), GROUP.map((v) => v[1])]],
+        (r) => phase(time, at + 0.3 * r, at + 0.5 + 0.3 * r)
+      )
+    }, { alpha: come })
   }
 
-  /* ---- 증거의 합 ---- */
-  function evidence(pen, time, view) {
-    const { bars, narrow } = P
+  /* ---- 하단 증거의 합 막대 차트 카드 ---- */
+
+  function evidenceCard(c, time, view) {
+    const { barCard, bars, narrow } = P
     const come = phase(time, SUM[0] - 0.7, SUM[0])
-    if (come <= 0) return
+    if (come <= 0.004) return
+
     const names = narrow
       ? [view.L('신생 변이', 'New'), view.L('전달', 'Passed'), view.L('비교', 'Groups')]
       : [view.L('새로 생긴 변이', 'New variants'), view.L('전달된 변이', 'Passed on'), view.L('집단 비교', 'Groups')]
     const limit = bars.x + BAR * bars.unit
     const bottom = bars.y + bars.gap + bars.h
-    text(pen, narrow ? 14 : 16, bars.y - 14, view.L('증거의 합', 'Total evidence'), come, { size: 13, weight: 600 })
-    let over = 0
-    ;[0, 1].forEach((g) => {
-      const y = bars.y + bars.gap * g
-      text(pen, bars.x - 10, y + bars.h / 2 + 4.5, narrow ? NAME[g] : view.L(`유전자 ${NAME[g]}`, `Gene ${NAME[g]}`), come, { size: 13, weight: 600, align: 'right', color: HUE[g] })
-      pen.fillStyle = `rgba(255,255,255,${0.75 * come})`
-      pen.fillRect(bars.x, y, bars.w, bars.h)
-      let x = bars.x
-      let total = 0
-      score[g].forEach((v, i) => {
-        const grown = phase(time, SUM[i], SUM[i] + 1.3)
-        const w = v * bars.unit * grown
-        total += v * grown
-        if (w <= 0.01) return
-        pen.fillStyle = rgba(HUE[g], [1, 0.86, 0.74][i])
-        pen.fillRect(x, y, w, bars.h)
-        if (i) {
-          pen.fillStyle = '#fff'
-          pen.fillRect(x - 0.75, y, 1.5, bars.h)
-        }
-        const glow = lit(time, SUM[i], SUM[i] + 1.3)
-        if (glow > 0) {
-          pen.fillStyle = rgba(MARK, glow)
-          pen.fillRect(x + w - 1.5, y - 3, 4, bars.h + 6)
-        }
-        // 기준선이 지나는 칸의 이름은 선의 오른쪽에 둔다.
-        const from = x < limit - 1 && x + w > limit ? limit : x
-        if (w > 44) text(pen, (from + x + w) / 2, y + bars.h / 2 + 4, names[i], phase(grown, 0.8, 1), { size: narrow ? 11 : 12, weight: 600, align: 'center', color: [255, 255, 255] })
-        x += w
+
+    card(c, barCard.x, barCard.y, barCard.w, barCard.h, () => {
+      note(c, barCard.x + 14, barCard.y + 19, view.L('증거의 합', 'Total evidence'), come, {
+        size: narrow ? 12.5 : 13.5,
+        weight: 700,
+        align: 'left',
+        color: INK,
+        haloColor: null,
       })
-      if (total > BAR) over = phase(time, SUM[2] + 1.2, SUM[2] + 1.9)
-    })
-    pen.strokeStyle = rgba(INK, 0.85 * come)
-    pen.lineWidth = 1.6
-    pen.setLineDash([5, 3.5])
-    pen.beginPath()
-    pen.moveTo(limit, bars.y - 8)
-    pen.lineTo(limit, bottom + 6)
-    pen.stroke()
-    pen.setLineDash([])
-    text(pen, limit, bars.y - 14, view.L('위험 유전자로 보는 기준', 'Risk gene threshold'), come, { size: 12, weight: 600, align: 'center' })
-    if (over > 0) {
-      pen.strokeStyle = rgba(MARK, over)
-      pen.lineWidth = 3
-      pen.strokeRect(bars.x - 2, bars.y - 2, score[0].reduce((a, b) => a + b) * bars.unit + 4, bars.h + 4)
-    }
-    text(pen, P.W - (narrow ? 16 : 16), P.H - 10, view.L('모의 데이터', 'Simulated data'), 0.7 * come, { size: 11, align: 'right' })
+
+      let over = 0
+      const segShades = [0, 0.16, 0.32]
+      const aTotal = score[0].reduce((acc, v, i) => acc + v * phase(time, SUM[i], SUM[i] + 1.3), 0)
+      if (aTotal > BAR) over = phase(time, SUM[2] + 1.2, SUM[2] + 1.9)
+
+      // 기준선 통과 시 막대 뒤쪽으로 은은한 황금 광채를 깔아 글자 가독성을 유지한다
+      if (over > 0.004) {
+        halo(c, limit, bars.y + bars.h / 2, narrow ? 30 : 40, MARK, 0.58 * over)
+      }
+
+      ;[0, 1].forEach((g) => {
+        const y = bars.y + bars.gap * g
+        note(
+          c,
+          bars.x - (narrow ? 8 : 11),
+          y + bars.h / 2,
+          narrow ? NAME[g] : view.L(`유전자 ${NAME[g]}`, `Gene ${NAME[g]}`),
+          come,
+          { size: narrow ? 12.5 : 13, weight: 700, align: 'right', color: HUE_EDGE[g], haloColor: null }
+        )
+
+        // 오목한 배경 트랙
+        tray(c, bars.x, y, bars.w, bars.h, {
+          r: 6,
+          fillTop: '#eaf0f2',
+          fillBot: '#f5f8f9',
+          border: '#d6e2e5',
+          alpha: come,
+        })
+
+        // 각 구간 너비 계산
+        const segs = []
+        let totalW = 0
+        score[g].forEach((v, i) => {
+          const grown = phase(time, SUM[i], SUM[i] + 1.3)
+          const w = v * bars.unit * grown
+          if (w > 0.01) {
+            segs.push({ i, x: bars.x + totalW, w, grown })
+            totalW += w
+          }
+        })
+
+        if (totalW > 0.5) {
+          // 둥근 막대 클립 내부에 3D 2톤 그라데이션 구간 그리기
+          c.save()
+          c.beginPath()
+          c.roundRect(bars.x, y, totalW, bars.h, 6)
+          c.clip()
+
+          for (const seg of segs) {
+            const baseCol = tint(HUE[g], WHITE, segShades[seg.i])
+            const sg = c.createLinearGradient(0, y, 0, y + bars.h)
+            sg.addColorStop(0, rgb(tint(baseCol, WHITE, 0.24)))
+            sg.addColorStop(0.45, rgb(baseCol))
+            sg.addColorStop(1, rgb(tint(baseCol, INK, 0.15)))
+            c.fillStyle = sg
+            c.fillRect(seg.x, y, seg.w + 0.6, bars.h)
+
+            // 상단 유리 광택 띠
+            c.fillStyle = 'rgba(255,255,255,0.28)'
+            c.fillRect(seg.x, y + 1, seg.w + 0.6, 4.5)
+
+            // 구간 흰색 경계선
+            if (seg.i > 0) {
+              c.fillStyle = 'rgba(255,255,255,0.92)'
+              c.fillRect(seg.x - 0.8, y, 1.6, bars.h)
+            }
+          }
+          c.restore()
+
+          // 막대 전체 조화로운 진한 외곽선
+          c.strokeStyle = rgb(HUE_EDGE[g], 0.85)
+          c.lineWidth = 1.25
+          c.beginPath()
+          c.roundRect(bars.x, y, totalW, bars.h, 6)
+          c.stroke()
+
+          // 성장 중 끝단 광채 및 구간 이름표
+          for (const seg of segs) {
+            const glow = lit(time, SUM[seg.i], SUM[seg.i] + 1.3)
+            if (glow > 0.004) {
+              halo(c, seg.x + seg.w, y + bars.h / 2, 22, MARK, 0.85 * glow)
+              c.fillStyle = rgb(MARK, glow)
+              c.beginPath()
+              c.roundRect(seg.x + seg.w - 2, y - 3, 4, bars.h + 6, 2)
+              c.fill()
+            }
+            const labelAlpha = phase(seg.grown, 0.78, 1)
+            const crosses = seg.x < limit - 1 && seg.x + seg.w > limit
+            const from = crosses ? limit + (narrow ? 3.5 : 3) : seg.x
+            const to = crosses ? seg.x + seg.w - (narrow ? 2 : 2) : seg.x + seg.w
+            const avail = to - from
+            if (avail > (narrow ? 32 : 44)) {
+              note(c, (from + to) / 2, y + bars.h / 2, names[seg.i], labelAlpha, {
+                size: narrow ? 11 : 11.8,
+                weight: narrow && crosses ? 600 : 700,
+                align: 'center',
+                color: WHITE,
+                haloColor: rgb(HUE_EDGE[g], 0.55),
+              })
+            }
+          }
+        }
+      })
+
+      // 기준선 통과 시 황금 외곽 강조
+      if (over > 0.004) {
+        const fullW = score[0].reduce((a, b) => a + b) * bars.unit
+        c.save()
+        c.globalAlpha *= over
+        c.shadowColor = rgb(GOLD, 0.65)
+        c.shadowBlur = 8
+        c.strokeStyle = rgb(GOLD)
+        c.lineWidth = 2.6
+        c.beginPath()
+        c.roundRect(bars.x - 2, bars.y - 2, fullW + 4, bars.h + 4, 7.5)
+        c.stroke()
+        c.restore()
+      }
+
+      // 기준선 (점선)
+      c.save()
+      c.globalAlpha *= come
+      c.strokeStyle = rgb(INK, 0.82)
+      c.lineWidth = 1.6
+      c.setLineDash([5, 3.5])
+      c.beginPath()
+      c.moveTo(limit, bars.y - 10)
+      c.lineTo(limit, bottom + 6)
+      c.stroke()
+      c.setLineDash([])
+      c.restore()
+
+      // 기준선 상단 라운드 태그 배지
+      const tagStr = view.L('위험 유전자로 보는 기준', 'Risk gene threshold')
+      c.save()
+      c.font = `700 ${narrow ? 11 : 11.5}px ${P.font}`
+      const tw = c.measureText(tagStr).width
+      const pw = tw + 16
+      const ph = 20
+      const px = Math.min(barCard.x + barCard.w - pw - 8, Math.max(barCard.x + 110, limit - pw / 2))
+      const py = bars.y - 31
+      c.globalAlpha *= come
+      const pg = c.createLinearGradient(0, py, 0, py + ph)
+      pg.addColorStop(0, over > 0.2 ? '#fff8df' : '#f6f9fa')
+      pg.addColorStop(1, over > 0.2 ? '#fcebc0' : '#eaf1f3')
+      c.fillStyle = pg
+      c.beginPath()
+      c.roundRect(px, py, pw, ph, 10)
+      c.fill()
+      c.strokeStyle = over > 0.2 ? rgb(GOLD_EDGE, 0.65) : '#b8cad0'
+      c.lineWidth = 1
+      c.stroke()
+      c.restore()
+      note(c, px + pw / 2, py + ph / 2, tagStr, come, {
+        size: narrow ? 11 : 11.5,
+        weight: 700,
+        align: 'center',
+        color: over > 0.2 ? [116, 74, 8] : INK,
+        haloColor: null,
+      })
+
+      note(c, barCard.x + barCard.w - 12, barCard.y + barCard.h - 13, view.L('모의 데이터', 'Simulated data'), 0.78 * come, {
+        size: 11,
+        weight: 500,
+        align: 'right',
+        color: MUTED,
+        haloColor: null,
+      })
+    }, { alpha: come })
   }
 
-  function paint(pen, time, view) {
-    const { W, H, dna, drops, narrow } = P
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    // 처음에는 가운데에 있다가 참여자가 나올 때 위로 올라간다.
-    dna.y = mix(P.start, P.rest, phase(time, RAIN[1] + 0.9, S1 + 0.3))
-    helix(pen, phase(time, 0.1, 0.9), view)
+  /* ---- 메인 페인트 ---- */
 
-    // 우연히 떨어지는 변이. DNA의 아래쪽에 남는다.
-    const under = dna.y + 21
-    for (const d of drops) {
-      const t = clamp((time - d.at) / 0.9)
-      if (t <= 0) continue
-      const fall = t * t
-      const quiet = d.gene < 0 ? 1 - 0.55 * phase(time, RAIN[1] + 1, S1) : 1
-      variant(pen, d.x, mix(under + 150, under, 1 - (1 - t) * (1 - t)), 5, d.gene < 0 ? GREY : HUE[d.gene], quiet * phase(fall, 0, 0.2), { hollow: true, glow: lit(time, d.at + 0.7, d.at + 1.1) })
-    }
-    // 표시의 뜻
-    const key = phase(time, RAIN[0], RAIN[0] + 0.6)
-    const solid = phase(time, S1 + 1.3, S1 + 1.8)
-    const words = [view.L('우연히 생긴 변이의 예', 'Variants by chance'), view.L('참여자에게서 찾은 변이', 'Variants found in participants')]
-    variant(pen, dna.x + 6, 15, 4.6, INK, key, { hollow: true })
-    text(pen, dna.x + 16, 19, words[0], key, { size: 11.5 })
-    const next = dna.x + (narrow ? 142 : 158)
-    variant(pen, next, 15, 4.8, INK, solid)
-    text(pen, next + 10, 19, words[1], solid, { size: 11.5 })
+  function paint(c, time, view) {
+    const { W, H, dnaCard, dna, drops, narrow } = P
+    c.globalAlpha = 1
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
 
-    compared(pen, time, view)
-    passed(pen, time, view)
-    newVariants(pen, time, view)
-    evidence(pen, time, view)
+    // 상단 DNA 카드가 초반에는 화면 중앙에 있다가 참여자 등장 직전에 위로 부드럽게 올라간다
+    const lift = phase(time, RAIN[1] + 0.9, S1 + 0.3)
+    const cy = mix(dnaCard.startY, dnaCard.restY, lift)
+    dna.y = cy + dna.offsetY
+
+    const dnaCome = phase(time, 0.1, 0.85)
+    card(c, dnaCard.x, cy, dnaCard.w, dnaCard.h, () => {
+      // 범례
+      const key = phase(time, RAIN[0], RAIN[0] + 0.6)
+      const solid = phase(time, S1 + 1.3, S1 + 1.8)
+      const w0 = view.L('우연히 생긴 변이의 예', 'Variants by chance')
+      const w1 = view.L('참여자에게서 찾은 변이', 'Variants found in participants')
+      const legSize = narrow ? 11 : 11.5
+
+      c.save()
+      c.font = `600 ${legSize}px ${P.font}`
+      const m0 = c.measureText(w0).width
+      const m1 = c.measureText(w1).width
+      c.restore()
+
+      const lx0 = dnaCard.x + (narrow ? 14 : 18)
+      const twoLine = narrow && m0 + m1 + 48 > dnaCard.w - 20
+      const ly0 = cy + (twoLine ? 14 : 17)
+      variant(c, lx0 + 4, ly0, 4.3, INK, key, { hollow: true })
+      note(c, lx0 + 14, ly0, w0, key, { size: legSize, weight: 600, align: 'left', color: INK, haloColor: null })
+
+      const lx1 = twoLine ? lx0 : lx0 + 28 + m0
+      const ly1 = twoLine ? cy + 30 : ly0
+      variant(c, lx1 + 4, ly1, 4.5, INK, solid)
+      note(c, lx1 + 14, ly1, w1, solid, { size: legSize, weight: 600, align: 'left', color: INK, haloColor: null })
+
+      helix(c, dnaCome, view)
+
+      // 우연히 생기는 변이(DNA 카드 내부에서 헬릭스 바로 아래로 짧게 내려와 자리 잡는다)
+      const under = dna.y + (narrow ? 21 : 22)
+      for (const d of drops) {
+        const t = phase(time, d.at, d.at + 0.65)
+        if (t <= 0.004) continue
+        const quiet = d.gene < 0 ? 1 - 0.52 * phase(time, RAIN[1] + 1, S1) : 1
+        const dy = mix(dna.y + 8, under, t)
+        variant(c, d.x, dy, narrow ? 4.2 : 4.9, d.gene < 0 ? SLATE_EDGE : HUE[d.gene], quiet * phase(t, 0, 0.35), {
+          hollow: true,
+          glow: lit(time, d.at + 0.25, d.at + 0.85),
+        })
+      }
+    }, { alpha: dnaCome })
+
+    // 세 가지 증거 카드와 하단 증거의 합 카드
+    comparedCard(c, time, view)
+    passedCard(c, time, view)
+    newVariantsCard(c, time, view)
+    evidenceCard(c, time, view)
+
+    // 자녀 카드에서 DNA 유전자 위로 날아오르는 신생 변이
+    flyingNewVariants(c, time)
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 740] : [722, 494]),
-    setup(view) {
-      setup(view)
-      P.font = view.font
-    },
+    size: ({ narrow }) => (narrow ? [350, 780] : [722, 532]),
+    setup,
     paint,
     caption(time, { L }) {
       if (time < S1) return L('변이는 DNA 어디에나 우연히 생깁니다. 그래서 긴 유전자 B에는 우연만으로도 짧은 유전자 A보다 많은 변이가 생깁니다.', 'New variants arise by chance anywhere in DNA. A long gene such as B collects more of them than a short gene such as A.')
       if (time < SUM[0] - 0.4) return L('짧은 유전자 A와 긴 유전자 B를 비교해 봅시다. 자폐 진단을 받은 자녀들에게서 부모에게 없던 신생 변이가 양쪽 유전자에 4개씩 나왔다고 해 봅시다.', 'Compare short gene A and long gene B. Suppose four de novo variants turn up in each gene among children diagnosed with autism.')
       if (time < S2) return L('B의 4개는 우연히 생길 만한 수와 비슷합니다. 짧은 A에서 나온 4개는 우연으로 보기 어려워 증거가 크게 쌓입니다.', 'Four in gene B is close to what chance gives. Four in the short gene A is hard to put down to chance, so its evidence grows.')
-      if (time < S3) return L('부모가 가진 드문 변이는 보통 절반쯤 자녀에게 전달됩니다. A의 변이는 6번 가운데 5번 전달되었고 B의 변이는 6번 가운데 3번 전달되었다고 해 봅시다.', 'A rare variant in a parent is normally passed on about half the time. Variants in A were passed on five times out of six, those in B three out of six.')
-      if (time < SUM[2] + 1.2) return L('자폐 진단을 받은 사람과 받지 않은 사람을 같은 수로 모아 드문 변이를 세었을 때 A의 변이는 진단군에 많고 B의 변이는 2개 집단에 똑같이 있다고 해 봅시다.', 'Count rare variants in equal numbers of people with and without a diagnosis. Variants in A are more common in the autism group; those in B are equal.')
+      if (time < S3) return L('부모가 가진 희귀변이는 보통 절반쯤 자녀에게 전달됩니다. A의 변이는 6번 가운데 5번 전달되었고 B의 변이는 6번 가운데 3번 전달되었다고 해 봅시다.', 'A rare variant in a parent is normally passed on about half the time. Variants in A were passed on five times out of six, those in B three out of six.')
+      if (time < SUM[2] + 1.2) return L('자폐 진단을 받은 사람과 받지 않은 사람을 같은 수로 모아 희귀변이를 세었을 때 A의 변이는 진단군에 많고 B의 변이는 2개 집단에 똑같이 있다고 해 봅시다.', 'Count rare variants in equal numbers of people with and without a diagnosis. Variants in A are more common in the autism group; those in B are equal.')
       return L('유전자 A도 증거 1가지만으로는 기준에 못 미칩니다. 여러 유전 증거를 하나로 합치는 통계 방법인 TADA를 적용하자 그제야 기준을 넘습니다.', 'No single line of evidence takes gene A past the cutoff. Only when TADA, a statistical method that combines all three, puts them together does it pass.')
     },
     alt: ({ L }) =>

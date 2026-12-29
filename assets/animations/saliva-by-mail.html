@@ -19,27 +19,44 @@
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const TEAL = [45, 106, 106]
-  const BLUE = [92, 126, 178]
-  const GREY = [150, 164, 166]
-  const SKIN = [226, 178, 160]
+  const TAU = 2 * Math.PI
+
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [148, 98, 14]
+  const TEAL = [46, 138, 120]
+  const TEAL_LIGHT = [104, 186, 164]
+  const TEAL_EDGE = [30, 92, 82]
+  const BLUE = [108, 144, 198]
+  const BLUE_EDGE = [50, 78, 126]
+  const SLATE = [132, 154, 174]
+  const SLATE_EDGE = [54, 72, 92]
+  const SAND = [228, 206, 162]
+  const SAND_EDGE = [122, 95, 48]
+  const SKIN = [234, 188, 170]
+  const SKIN_EDGE = [164, 102, 86]
+  const PLUM = [162, 128, 196]
+  const PLUM_EDGE = [90, 62, 120]
   const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
   const PAIR = { A: 'T', T: 'A', C: 'G', G: 'C' }
   const SEQ = 'GATTACCGTAGCTGACATGCAAGTCCTGAG' // 앞의 스무 글자를 읽는다
   const READ = 20
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
   const lit = (t, a, b, f = 0.5) => phase(t, a, a + f) * (1 - phase(t, b, b + f))
 
   // 시각(초)
-  const VISIT = 1 // 가족이 기관으로 간다
+  const VISIT = 1
   const SWITCH = 7
   const JOIN = 8
-  const SHIP = 11.6 // 키트가 집으로 간다
+  const SHIP = 11.6
   const SPIT = 13.4
   const PACK = 17.4
-  const SEND = 18.4 // 봉투가 기관으로 간다
+  const SEND = 18.4
   const TUBE = 21.6
   const CELL = 23.8
   const DNA = 27
@@ -47,21 +64,23 @@
 
   let P
   function setup(view) {
-    const { narrow } = view
+    const { narrow, font } = view
     const W = narrow ? 350 : 722
-    const H = narrow ? 612 : 424
-    const map = narrow ? { x: 8, y: 8, w: 334, h: 244 } : { x: 14, y: 14, w: 372, h: 396 }
-    const lens = narrow ? { x: 175, y: 422, r: 136 } : { x: 558, y: 196, r: 150 }
+    const H = narrow ? 608 : 424
+    const map = narrow ? { x: 6, y: 6, w: 338, h: 250 } : { x: 10, y: 10, w: 376, h: 404 }
+    const lens = narrow ? { x: 175, y: 424, r: 136 } : { x: 556, y: 194, r: 148 }
     const random = seeded(21)
-    const lab = [map.x + map.w - 40, map.y + map.h * (narrow ? 0.52 : 0.5)]
-    const taken = [[...lab, 50]]
+    const lab = [map.x + map.w - (narrow ? 48 : 42), map.y + map.h * 0.48]
+    const famDy = narrow ? 14.8 : 17.2
+    const yPadBot = narrow ? 64 : 76
+    const taken = [[...lab, 52]]
     const spread = (n, gap) => {
       const out = []
       for (let i = 0; i < n; i++) {
         let best = -1e9
         let at
-        for (let c = 0; c < 80; c++) {
-          const p = [map.x + 18 + random() * (map.w - 36), map.y + 20 + random() * (map.h - 72)]
+        for (let c = 0; c < 100; c++) {
+          const p = [map.x + 18 + random() * (map.w - 36), map.y + 18 + random() * (map.h - yPadBot)]
           const d = Math.min(...taken.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) - q[2]))
           if (d > best) [best, at] = [d, p]
         }
@@ -70,430 +89,1398 @@
       }
       return out
     }
-    const hospitals = spread(13, 5)
-    const near = narrow ? 31 : 41
-    const homes = spread(narrow ? 46 : 62, 0).map((p, i) => {
+    const hospitals = spread(13, 6)
+    // 기관 아래 가족 도착 지점의 여유 공간을 미리 확보한다
+    for (const h of hospitals) taken.push([h[0], h[1] + famDy, narrow ? 10 : 9])
+    const near = narrow ? 36 : 44
+    const homes = spread(narrow ? 40 : 62, 2).map((p, i) => {
       let h = hospitals[0]
-      for (const q of hospitals) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < Math.hypot(p[0] - h[0], p[1] - h[1])) h = q
+      for (const q of hospitals) {
+        if (Math.hypot(p[0] - q[0], p[1] - q[1]) < Math.hypot(p[0] - h[0], p[1] - h[1])) h = q
+      }
       const d = Math.hypot(p[0] - h[0], p[1] - h[1])
       return { p, h, d, i, visit: false, joins: i % 9 !== 4, a: random(), b: random() }
     })
     ;[...homes].sort((a, b) => a.d - b.d).filter((o) => o.d < near).slice(0, narrow ? 11 : 14).forEach((o) => (o.visit = true))
-    // 크게 보는 집은 어느 기관에서나 먼 집이다.
     const hero = [...homes].filter((o) => o.p[0] < map.x + map.w * 0.7 && o.p[1] > map.y + map.h * 0.25).sort((a, b) => b.d - a.d)[0]
     hero.joins = true
     const seen = homes.find((o) => o.visit && o.h[0] > map.x + map.w * 0.35) || homes.find((o) => o.visit)
-    P = { W, H, map, lens, lab, hospitals, homes, hero, seen, narrow, r0: 150 }
+    P = { W, H, map, lens, lab, hospitals, homes, hero, seen, narrow, font, famDy, near, r0: 150 }
   }
 
-  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
+  /* ---- 공통 입체 작도 도구 ---- */
+
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
   }
-  function shape(pen, fill, stroke, width, path) {
-    pen.beginPath()
-    path()
-    if (fill) (pen.fillStyle = fill), pen.fill()
-    if (stroke) (pen.strokeStyle = stroke), (pen.lineWidth = width), pen.stroke()
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.84)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.88))
+    g.addColorStop(0.56, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function label(c, x, y, str, alpha = 1, { size = 12, weight = 600, align = 'center', color = INK } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.4) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.58)))
+    g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.15)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function card(c, x, y, w, h, fn, { r = 12 } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
   }
 
   /* ---- 왼쪽: 집과 기관 ---- */
 
-  function house(pen, [x, y], on, hue, big = 1) {
-    const s = (P.narrow ? 0.88 : 1) * big
-    const fill = on > 0 ? rgba(hue.map((v, i) => mix(255, v, on))) : '#fff'
-    pen.save()
-    pen.translate(x, y)
-    pen.scale(s, s)
-    shape(pen, fill, rgba(INK, 0.6), 1, () => {
-      pen.moveTo(-8, 0); pen.lineTo(0, -8); pen.lineTo(8, 0); pen.lineTo(6, 0); pen.lineTo(6, 8); pen.lineTo(-6, 8); pen.lineTo(-6, 0); pen.closePath()
-    })
-    pen.fillStyle = on > 0.5 ? 'rgba(255,255,255,.85)' : rgba(INK, 0.4)
-    pen.fillRect(-1.8, 3, 3.6, 5)
-    pen.restore()
+  function house(c, [x, y], on, hue, edge, big = 1) {
+    const s = (P.narrow ? 0.82 : 1) * big
+    const bodyCol = on > 0 ? tint(WHITE, tint(hue, WHITE, 0.25), on) : [252, 254, 254]
+    const roofCol = on > 0 ? tint([154, 172, 178], hue, on) : [154, 172, 178]
+    const strokeCol = on > 0 ? tint([106, 126, 132], edge, on) : [106, 126, 132]
+
+    c.save()
+    c.translate(x, y)
+    c.scale(s, s)
+
+    // 바닥 그림자
+    c.fillStyle = 'rgba(36, 58, 57, 0.11)'
+    c.beginPath()
+    c.ellipse(0, 8.2, 6.8, 2.2, 0, 0, TAU)
+    c.fill()
+
+    // 집 벽체
+    const g = c.createLinearGradient(0, -1, 0, 8)
+    g.addColorStop(0, rgb(tint(bodyCol, WHITE, 0.3)))
+    g.addColorStop(1, rgb(tint(bodyCol, INK, 0.06)))
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(-6, -0.5, 12, 8.5, [0, 0, 1.5, 1.5])
+    c.fill()
+    c.strokeStyle = rgb(strokeCol)
+    c.lineWidth = 1.0
+    c.stroke()
+
+    // 출입문
+    c.fillStyle = on > 0.45 ? 'rgba(255, 255, 255, 0.9)' : rgb(SLATE, 0.55)
+    c.beginPath()
+    c.roundRect(-1.8, 3, 3.6, 5, [1, 1, 0, 0])
+    c.fill()
+
+    // 지붕
+    const rg = c.createLinearGradient(0, -8.5, 0, 0.5)
+    rg.addColorStop(0, rgb(tint(roofCol, WHITE, 0.25)))
+    rg.addColorStop(1, rgb(tint(roofCol, INK, 0.15)))
+    c.fillStyle = rg
+    c.beginPath()
+    c.moveTo(-8.5, 0.5)
+    c.lineTo(0, -8.2)
+    c.lineTo(8.5, 0.5)
+    c.closePath()
+    c.fill()
+    c.strokeStyle = rgb(strokeCol)
+    c.lineWidth = 1.0
+    c.lineJoin = 'round'
+    c.stroke()
+
+    c.restore()
   }
-  function hospital(pen, [x, y], alpha) {
-    pen.save()
-    pen.globalAlpha = alpha
-    pen.translate(x, y)
-    shape(pen, rgba(BLUE), null, 0, () => pen.roundRect(-9, -11, 18, 21, 2))
-    pen.fillStyle = '#fff'
-    pen.fillRect(-1.5, -8.5, 3, 9)
-    pen.fillRect(-4.5, -5.5, 9, 3)
-    pen.fillRect(-2, 5, 4, 5)
-    pen.restore()
+
+  function hospital(c, [x, y], alpha, s = 1) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= alpha
+    c.translate(x, y)
+    c.scale(s, s)
+
+    c.fillStyle = 'rgba(36, 58, 57, 0.13)'
+    c.beginPath()
+    c.ellipse(0, 10.6, 10, 2.8, 0, 0, TAU)
+    c.fill()
+
+    const g = c.createLinearGradient(0, -11, 0, 10)
+    g.addColorStop(0, rgb(tint(BLUE, WHITE, 0.22)))
+    g.addColorStop(1, rgb(tint(BLUE, INK, 0.1)))
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(-9.2, -11, 18.4, 21, 3)
+    c.fill()
+    c.strokeStyle = rgb(BLUE_EDGE)
+    c.lineWidth = 1.15
+    c.stroke()
+
+    // 옥상 띠
+    c.fillStyle = rgb(BLUE_EDGE, 0.45)
+    c.fillRect(-9, -11, 18, 2.5)
+
+    // 십자 표식과 출입구
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(-1.6, -7.8, 3.2, 9.2, 0.8)
+    c.roundRect(-4.6, -4.8, 9.2, 3.2, 0.8)
+    c.fill()
+    c.fillStyle = 'rgba(255, 255, 255, 0.88)'
+    c.beginPath()
+    c.roundRect(-2.2, 4.6, 4.4, 5.4, [1.2, 1.2, 0, 0])
+    c.fill()
+
+    c.restore()
   }
-  function labSite(pen, [x, y], alpha, view) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha = alpha
-    pen.translate(x, y)
-    shape(pen, rgba(TEAL), null, 0, () => pen.roundRect(-21, -20, 42, 36, 3))
-    pen.fillStyle = 'rgba(255,255,255,.88)'
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) pen.fillRect(-16.5 + 9 * c, -14 + 10 * r, 6, 6)
-    pen.fillRect(-4, 7, 8, 9)
-    text(pen, 0, 30, view.L('연구 기관', 'Research lab'), 1, { size: 12, weight: 600 })
-    pen.restore()
-  }
-  function family(pen, x, y, alpha) {
-    pen.fillStyle = rgba(INK, alpha)
-    for (const dx of [-6.6, -2.2, 2.2, 6.6]) {
-      pen.beginPath(); pen.arc(x + dx, y - 3.4, 1.7, 0, 7); pen.fill()
-      pen.beginPath(); pen.roundRect(x + dx - 1.8, y - 1.3, 3.6, 5.4, 1.6); pen.fill()
+
+  function labSite(c, [x, y], alpha, view) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= alpha
+    c.translate(x, y)
+
+    c.fillStyle = 'rgba(36, 58, 57, 0.16)'
+    c.beginPath()
+    c.ellipse(0, 17, 23, 4.5, 0, 0, TAU)
+    c.fill()
+
+    const g = c.createLinearGradient(0, -21, 0, 16)
+    g.addColorStop(0, rgb(tint(TEAL, WHITE, 0.24)))
+    g.addColorStop(0.55, rgb(TEAL))
+    g.addColorStop(1, rgb(tint(TEAL, INK, 0.18)))
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(-22, -20, 44, 36, 4.5)
+    c.fill()
+    c.strokeStyle = rgb(TEAL_EDGE)
+    c.lineWidth = 1.35
+    c.stroke()
+
+    // 지붕 처마
+    c.fillStyle = rgb(TEAL_EDGE, 0.5)
+    c.beginPath()
+    c.roundRect(-23.5, -22, 47, 4.5, 2)
+    c.fill()
+
+    // 창문
+    for (let r = 0; r < 2; r++) {
+      for (let col = 0; col < 4; col++) {
+        const wx = -17 + 9.2 * col
+        const wy = -13.5 + 9.5 * r
+        const wg = c.createLinearGradient(wx, wy, wx, wy + 6)
+        wg.addColorStop(0, '#ffffff')
+        wg.addColorStop(1, '#d9f0ea')
+        c.fillStyle = wg
+        c.beginPath()
+        c.roundRect(wx, wy, 6.2, 6, 1.2)
+        c.fill()
+      }
     }
+    // 입구
+    c.fillStyle = '#edf8f5'
+    c.beginPath()
+    c.roundRect(-4.5, 6.5, 9, 9.5, [2, 2, 0, 0])
+    c.fill()
+    c.strokeStyle = rgb(TEAL_EDGE, 0.6)
+    c.lineWidth = 0.8
+    c.stroke()
+
+    note(c, 0, 29, view.L('연구 기관', 'Research lab'), 1, { size: 12, weight: 700, color: TEAL_EDGE })
+    c.restore()
   }
-  function letter(pen, x, y, s, alpha) {
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.translate(x, y)
-    pen.scale(s, s)
-    shape(pen, '#fff', rgba(INK, 0.75), 0.9, () => pen.rect(-6.5, -4.5, 13, 9))
-    shape(pen, null, rgba(INK, 0.75), 0.9, () => { pen.moveTo(-6.5, -4.5); pen.lineTo(0, 1); pen.lineTo(6.5, -4.5) })
-    pen.restore()
+
+  function family(c, x, y, alpha) {
+    const s = P.narrow ? 0.78 : 0.96
+    c.save()
+    c.globalAlpha *= alpha
+    c.translate(x, y)
+    c.scale(s, s)
+    for (const dx of [-6.4, -2.1, 2.1, 6.4]) {
+      c.fillStyle = rgb(INK, 0.88)
+      c.beginPath()
+      c.arc(dx, -3.4, 1.7, 0, TAU)
+      c.fill()
+      c.beginPath()
+      c.roundRect(dx - 1.75, -1.2, 3.5, 5.2, 1.5)
+      c.fill()
+    }
+    c.restore()
   }
-  function parcel(pen, x, y, alpha) {
-    pen.save()
-    pen.globalAlpha = alpha
-    shape(pen, 'rgb(222,196,152)', rgba(INK, 0.6), 0.8, () => pen.rect(x - 4.5, y - 4, 9, 8))
-    pen.fillStyle = rgba(INK, 0.45)
-    pen.fillRect(x - 0.7, y - 4, 1.4, 8)
-    pen.restore()
+
+  function letter(c, x, y, s, alpha) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= alpha
+    c.translate(x, y)
+    c.scale(s, s)
+
+    c.shadowColor = 'rgba(36, 58, 57, 0.18)'
+    c.shadowBlur = 4
+    c.shadowOffsetY = 1.5
+    const g = c.createLinearGradient(0, -4.8, 0, 4.8)
+    g.addColorStop(0, '#ffffff')
+    g.addColorStop(1, '#eaf1f3')
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(-7, -4.8, 14, 9.6, 1.5)
+    c.fill()
+    c.shadowColor = 'transparent'
+    c.strokeStyle = rgb(SLATE_EDGE, 0.85)
+    c.lineWidth = 0.95
+    c.stroke()
+
+    // 봉투 뚜껑 접선과 우표 점
+    c.beginPath()
+    c.moveTo(-6.8, -4.5)
+    c.lineTo(0, 1.2)
+    c.lineTo(6.8, -4.5)
+    c.stroke()
+    c.fillStyle = rgb(TEAL, 0.85)
+    c.fillRect(3.2, -3.2, 2.2, 2.2)
+
+    c.restore()
   }
+
+  function parcel(c, x, y, alpha) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= alpha
+    c.translate(x, y)
+
+    c.shadowColor = 'rgba(36, 58, 57, 0.18)'
+    c.shadowBlur = 4
+    c.shadowOffsetY = 1.5
+    const g = c.createLinearGradient(0, -4.5, 0, 4.5)
+    g.addColorStop(0, rgb(tint(SAND, WHITE, 0.28)))
+    g.addColorStop(1, rgb(shade(SAND, 0.88)))
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(-5.2, -4.5, 10.4, 9, 1.5)
+    c.fill()
+    c.shadowColor = 'transparent'
+    c.strokeStyle = rgb(SAND_EDGE, 0.88)
+    c.lineWidth = 0.95
+    c.stroke()
+
+    c.fillStyle = rgb(SAND_EDGE, 0.42)
+    c.fillRect(-1, -4.5, 2, 9)
+    c.restore()
+  }
+
   const arc = (a, b, t, up) => [mix(a[0], b[0], t), mix(a[1], b[1], t) - up * Math.sin(Math.PI * t)]
 
-  function drawMap(pen, time, view) {
-    const { map, homes, hospitals, lab, hero } = P
-    /** 기관의 이름표에 가까워진 우편물은 옅어져 글자를 가리지 않는다. */
+  function drawMap(c, time, view) {
+    const { map, homes, hospitals, lab, hero, narrow } = P
     const clear = ([x, y]) => {
-      const dx = Math.max(0, Math.abs(x - lab[0]) - (view.lang === 'ko' ? 25 : 37) - 7)
-      const dy = Math.max(0, Math.abs(y - lab[1] - 26) - 7 - 5)
+      const dx = Math.max(0, Math.abs(x - lab[0]) - (view.lang === 'ko' ? 28 : 40) - 8)
+      const dy = Math.max(0, Math.abs(y - lab[1] - 28) - 8 - 5)
       return clamp(Math.hypot(dx, dy) / 6)
     }
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,.16)'
-    pen.shadowBlur = 12
-    pen.shadowOffsetY = 3
-    shape(pen, '#fbfcfb', null, 0, () => pen.roundRect(map.x, map.y, map.w, map.h, 8))
-    pen.restore()
-    const ssc = 1 - phase(time, SWITCH - 0.4, SWITCH + 0.5)
-    // 가족이 찾아올 수 있는 범위
-    pen.save()
-    pen.beginPath(); pen.roundRect(map.x, map.y, map.w, map.h, 8); pen.clip()
-    for (const h of hospitals) shape(pen, rgba(BLUE, 0.1 * ssc + 0.05), null, 0, () => pen.arc(h[0], h[1], P.narrow ? 31 : 41, 0, 7))
-    pen.restore()
-    for (const h of hospitals) hospital(pen, h, mix(0.3, 1, ssc))
-    for (const o of homes) {
-      const go = VISIT + 0.4 + 1.8 * o.a
-      const old = o.visit ? phase(time, go, go + 0.4) * ssc : 0
-      const join = JOIN + 0.5 + 3 * o.b
-      const now = o.joins ? phase(time, o === hero ? JOIN + 2 : join, (o === hero ? JOIN + 2 : join) + 0.4) : 0
-      if (o === hero) {
-        const ring = lit(time, SWITCH + 0.4, TUBE - 0.5)
-        if (ring > 0) shape(pen, rgba(MARK, 0.9 * ring), null, 0, () => pen.arc(...o.p, 14, 0, 7))
+
+    card(c, map.x, map.y, map.w, map.h, () => {
+      // 추상적 지역 배경 격자(실제 지도가 아님을 유지하면서 차분한 공간감 부여)
+      c.save()
+      c.strokeStyle = 'rgba(202, 218, 223, 0.34)'
+      c.lineWidth = 1
+      const step = narrow ? 36 : 42
+      for (let gx = map.x + step; gx < map.x + map.w; gx += step) {
+        c.beginPath(); c.moveTo(gx, map.y); c.lineTo(gx, map.y + map.h - 26); c.stroke()
       }
-      house(pen, o.p, Math.max(old, now), now > 0 ? TEAL : BLUE)
-      if (o.visit) {
-        const t = phase(time, go, go + 1.5)
-        const alpha = phase(time, go - 0.2, go) * ssc
-        if (alpha > 0) family(pen, mix(o.p[0], o.h[0] + 2, t), mix(o.p[1] - 1, o.h[1] + 16, t), alpha)
+      for (let gy = map.y + step; gy < map.y + map.h - 26; gy += step) {
+        c.beginPath(); c.moveTo(map.x, gy); c.lineTo(map.x + map.w, gy); c.stroke()
       }
-    }
-    for (const o of homes) {
-      if (!o.joins) continue
-      const ship = SHIP + (o === hero ? 0 : 1.7 * o.a)
-      const s = (time - ship) / 1.6
-      if (s > 0 && s < 1) {
-        const at = arc(lab, o.p, phase(s, 0, 1), 12)
-        parcel(pen, ...at, clear(at) * Math.min(1, 6 * s, 6 * (1 - s)))
+      c.restore()
+
+      const ssc = 1 - phase(time, SWITCH - 0.4, SWITCH + 0.5)
+      const reach = P.near
+
+      // 대학 의료 기관 접근 권역
+      for (const h of hospitals) {
+        const rg = c.createRadialGradient(h[0], h[1], 4, h[0], h[1], reach)
+        rg.addColorStop(0, rgb(BLUE, 0.16 * ssc + 0.05))
+        rg.addColorStop(1, rgb(BLUE, 0.05 * ssc + 0.015))
+        c.fillStyle = rg
+        c.beginPath()
+        c.arc(h[0], h[1], reach, 0, TAU)
+        c.fill()
+        if (ssc > 0.05) {
+          c.strokeStyle = rgb(BLUE, 0.25 * ssc)
+          c.lineWidth = 1
+          c.setLineDash([3, 3])
+          c.stroke()
+          c.setLineDash([])
+        }
       }
-    }
-    // 여러 가족의 봉투는 계속 이어진다.
-    for (const o of homes) {
-      if (!o.joins) continue
-      const first = SEND + (o === hero ? 0 : 4 * o.b)
-      for (let k = 0; k < 4; k++) {
-        const s = (time - first - k * 5.2) / 2.4
-        if (s <= 0 || s >= 1) continue
-        const at = arc(o.p, lab, phase(s, 0, 1), 16)
-        letter(pen, ...at, 0.95, clear(at) * Math.min(1, 6 * s, 6 * (1 - s)))
+
+      const hospScale = narrow ? 0.84 : 1
+      for (const h of hospitals) hospital(c, h, mix(0.32, 1, ssc), hospScale)
+
+      for (const o of homes) {
+        const go = VISIT + 0.4 + 1.8 * o.a
+        const old = o.visit ? phase(time, go, go + 0.4) * ssc : 0
+        const join = JOIN + 0.5 + 3 * o.b
+        const now = o.joins ? phase(time, o === hero ? JOIN + 2 : join, (o === hero ? JOIN + 2 : join) + 0.4) : 0
+        if (o === hero) {
+          const ring = lit(time, SWITCH + 0.4, TUBE - 0.5)
+          if (ring > 0) {
+            halo(c, o.p[0], o.p[1], 22, MARK, 0.78 * ring)
+            c.strokeStyle = rgb(GOLD_EDGE, 0.7 * ring)
+            c.lineWidth = 1.4
+            c.beginPath()
+            c.arc(o.p[0], o.p[1], 13, 0, TAU)
+            c.stroke()
+          }
+        }
+        house(c, o.p, Math.max(old, now), now > 0 ? TEAL : BLUE, now > 0 ? TEAL_EDGE : BLUE_EDGE)
+        if (o.visit) {
+          const t = phase(time, go, go + 1.5)
+          const alpha = phase(time, go - 0.2, go) * ssc
+          if (alpha > 0) family(c, mix(o.p[0], o.h[0], t), mix(o.p[1] - 1, o.h[1] + P.famDy, t), alpha)
+        }
       }
-    }
-    // 봉투는 건물 안으로 들어간다.
-    labSite(pen, lab, phase(time, SWITCH, SWITCH + 0.8), view)
-    // 범례
-    const y = map.y + map.h - 11
-    const legend = 1 - ssc
-    pen.fillStyle = 'rgba(251,252,251,.92)'
-    pen.fillRect(map.x + 4, y - 15, map.w - 8, 22)
-    pen.save()
-    pen.translate(map.x + 16, y - 4)
-    pen.scale(0.75, 0.75)
-    house(pen, [0, 0], 1, ssc > 0.5 ? BLUE : TEAL)
-    pen.restore()
-    text(pen, map.x + 27, y, view.L('참여한 가족의 집', 'Home of a family taking part'), 0.9, { size: 11.5, align: 'left' })
-    pen.save()
-    pen.translate(map.x + (view.lang === 'ko' ? 138 : 194), y - 4)
-    pen.scale(0.72, 0.72)
-    hospital(pen, [0, 0], mix(1, 0.45, legend))
-    pen.restore()
-    text(pen, map.x + (view.lang === 'ko' ? 149 : 205), y, view.L('대학 의료 기관 13곳', '13 university clinics'), mix(0.9, 0.55, legend), { size: 11.5, align: 'left' })
+
+      for (const o of homes) {
+        if (!o.joins) continue
+        const ship = SHIP + (o === hero ? 0 : 1.7 * o.a)
+        const s = (time - ship) / 1.6
+        if (s > 0 && s < 1) {
+          const at = arc(lab, o.p, phase(s, 0, 1), 13)
+          parcel(c, at[0], at[1], clear(at) * Math.min(1, 6 * s, 6 * (1 - s)))
+        }
+      }
+
+      for (const o of homes) {
+        if (!o.joins) continue
+        const first = SEND + (o === hero ? 0 : 4 * o.b)
+        for (let k = 0; k < 4; k++) {
+          const s = (time - first - k * 5.2) / 2.4
+          if (s <= 0 || s >= 1) continue
+          const at = arc(o.p, lab, phase(s, 0, 1), 17)
+          letter(c, at[0], at[1], 0.96, clear(at) * Math.min(1, 6 * s, 6 * (1 - s)))
+        }
+      }
+
+      labSite(c, lab, phase(time, SWITCH, SWITCH + 0.8), view)
+
+      // 하단 범례 바
+      const barH = 27
+      const barY = map.y + map.h - barH
+      c.fillStyle = 'rgba(255, 255, 255, 0.94)'
+      c.fillRect(map.x, barY, map.w, barH)
+      c.strokeStyle = '#dde6e9'
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(map.x, barY)
+      c.lineTo(map.x + map.w, barY)
+      c.stroke()
+
+      const ly = barY + barH / 2
+      const legend = 1 - ssc
+      const fSize = narrow && view.lang === 'en' ? 11 : 11.5
+      const homeText = view.L('참여한 가족의 집', 'Home of a family taking part')
+      const hospText = view.L('대학 의료 기관 13곳', '13 university clinics')
+
+      c.save()
+      c.translate(map.x + 16, ly)
+      c.scale(0.74, 0.74)
+      house(c, [0, 0], 1, ssc > 0.5 ? BLUE : TEAL, ssc > 0.5 ? BLUE_EDGE : TEAL_EDGE)
+      c.restore()
+      label(c, map.x + 28, ly, homeText, 0.95, { size: fSize, weight: 600, align: 'left', color: INK })
+
+      c.font = `600 ${fSize}px ${P.font}`
+      const x2 = map.x + 28 + c.measureText(homeText).width + (narrow ? 14 : 18)
+      c.save()
+      c.translate(x2 + 6, ly)
+      c.scale(0.66, 0.66)
+      hospital(c, [0, 0], mix(1, 0.48, legend))
+      c.restore()
+      label(c, x2 + 18, ly, hospText, mix(0.95, 0.6, legend), { size: fSize, weight: 600, align: 'left', color: INK })
+    }, { r: narrow ? 10 : 12 })
   }
 
-  /* ---- 오른쪽: 크게 본 모습. 원점이 창의 가운데, 반지름은 150 ---- */
+  /* ---- 오른쪽 확대 창 내부(원점 = 중심, 반지름 기준 150) ---- */
 
-  function person(pen, x, y, s, color = GREY) {
-    pen.save()
-    pen.translate(x, y)
-    pen.scale(s, s)
-    shape(pen, rgba(color), null, 0, () => pen.arc(0, -26, 12, 0, 7))
-    shape(pen, rgba(color), null, 0, () => pen.roundRect(-16, -11, 32, 46, 14))
-    pen.restore()
+  function lensPerson(c, x, y, s, hue, edge) {
+    c.save()
+    c.translate(x, y)
+    c.scale(s, s)
+    const lw = 1.4 / Math.max(s, 0.7)
+
+    const head = new Path2D()
+    head.arc(0, -26, 12.2, 0, TAU)
+    fillLobe(c, head, hue, edge, 0, -26, 14, lw)
+
+    const torso = new Path2D()
+    torso.roundRect(-16.5, -11, 33, 46, [15, 15, 8, 8])
+    fillLobe(c, torso, hue, edge, 0, 12, 26, lw)
+    c.restore()
   }
-  function check(pen, x, y, t, color = TEAL, s = 1) {
+
+  function checkMark(c, x, y, t, color = TEAL, s = 1) {
     if (t <= 0) return
-    pen.save()
-    pen.lineCap = 'round'
-    shape(pen, null, rgba(color, t), 2.4 * s, () => { pen.moveTo(x - 5 * s, y); pen.lineTo(x - 1.4 * s, y + 4 * s); pen.lineTo(x + 5.6 * s, y - 5 * s) })
-    pen.restore()
+    c.save()
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.strokeStyle = rgb(color, t)
+    c.lineWidth = 2.5 * s
+    c.beginPath()
+    c.moveTo(x - 5 * s, y)
+    c.lineTo(x - 1.4 * s, y + 4 * s)
+    c.lineTo(x + 5.6 * s, y - 5 * s)
+    c.stroke()
+    c.restore()
   }
 
-  function visitView(pen, time) {
-    // 평가하는 사람과 참여자가 탁자를 사이에 두고 만난다.
-    person(pen, -68, 2, 1.5, GREY)
-    person(pen, 68, 2, 1.5, BLUE)
-    shape(pen, 'rgb(232,220,200)', rgba(INK, 0.35), 1, () => pen.roundRect(-112, 40, 224, 15, 5))
-    pen.fillStyle = 'rgb(210,196,172)'
-    pen.fillRect(-92, 55, 9, 62)
-    pen.fillRect(83, 55, 9, 62)
-    // 탁자 위의 놀잇감과 기록지
-    const lift = 7 * Math.max(0, Math.sin(2.1 * time))
-    ;[[34, BASE.T], [54, BASE.G], [44, BASE.A]].forEach(([x, c], i) => shape(pen, rgba(c), null, 0, () => pen.roundRect(x - 8, (i === 2 ? 9 - lift : 24), 16, 16, 2)))
-    pen.save()
-    pen.translate(-34, 14)
-    shape(pen, '#fff', rgba(INK, 0.5), 1, () => pen.roundRect(-16, -21, 34, 46, 2))
+  function visitView(c, time) {
+    // 밝은 진료실 배경
+    const bg = c.createLinearGradient(0, -150, 0, 150)
+    bg.addColorStop(0, '#f8fbfb')
+    bg.addColorStop(1, '#e6eff1')
+    c.fillStyle = bg
+    c.fillRect(-155, -155, 310, 310)
+
+    // 평가자와 참여자(표정과 몸짓 없는 단정한 입체 실루엣)
+    lensPerson(c, -68, 2, 1.48, SLATE, SLATE_EDGE)
+    lensPerson(c, 68, 2, 1.48, BLUE, BLUE_EDGE)
+
+    // 탁자 다리
+    const legG = c.createLinearGradient(0, 52, 0, 120)
+    legG.addColorStop(0, '#c3ac88')
+    legG.addColorStop(1, '#a9916d')
+    c.fillStyle = legG
+    c.fillRect(-92, 54, 10, 66)
+    c.fillRect(82, 54, 10, 66)
+    c.strokeStyle = rgb(SAND_EDGE, 0.75)
+    c.lineWidth = 1.2
+    c.strokeRect(-92, 54, 10, 66)
+    c.strokeRect(82, 54, 10, 66)
+
+    // 탁자 상판
+    const tabG = c.createLinearGradient(0, 38, 0, 56)
+    tabG.addColorStop(0, '#f2e4cc')
+    tabG.addColorStop(1, '#d9c29c')
+    c.fillStyle = tabG
+    c.beginPath()
+    c.roundRect(-114, 39, 228, 16, 6)
+    c.fill()
+    c.strokeStyle = rgb(SAND_EDGE, 0.85)
+    c.lineWidth = 1.35
+    c.stroke()
+
+    // 입체 나무 블록
+    const lift = 8 * Math.max(0, Math.sin(2.1 * time))
+    const blocks = [[34, BASE.T, [148, 66, 48], 22], [55, BASE.G, GOLD_EDGE, 22], [44.5, BASE.A, TEAL_EDGE, 6 - lift]]
+    blocks.forEach(([bx, hue, edge, by]) => {
+      c.save()
+      const p = new Path2D()
+      p.roundRect(bx - 8.5, by, 17, 17, 3)
+      fillLobe(c, p, hue, edge, bx, by + 8.5, 13, 1.2)
+      c.restore()
+    })
+
+    // 평가 기록판(클립보드)
+    c.save()
+    c.translate(-34, 13)
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 6
+    c.shadowOffsetY = 2
+    const boardG = c.createLinearGradient(0, -24, 0, 26)
+    boardG.addColorStop(0, '#ffffff')
+    boardG.addColorStop(1, '#eef3f5')
+    c.fillStyle = boardG
+    c.beginPath()
+    c.roundRect(-18, -22, 38, 48, 4)
+    c.fill()
+    c.shadowColor = 'transparent'
+    c.strokeStyle = rgb(SLATE_EDGE, 0.72)
+    c.lineWidth = 1.25
+    c.stroke()
+
+    // 금속 클립
+    c.fillStyle = '#9db0b7'
+    c.beginPath()
+    c.roundRect(-7, -25, 16, 6, 2)
+    c.fill()
+    c.strokeStyle = rgb(SLATE_EDGE, 0.8)
+    c.lineWidth = 1
+    c.stroke()
+
     for (let i = 0; i < 4; i++) {
-      pen.fillStyle = rgba(INK, 0.35)
-      pen.fillRect(-1, -14 + 10 * i, 14, 2)
-      check(pen, -8, -13 + 10 * i, phase(time, VISIT + 1.6 + 0.8 * i, VISIT + 1.9 + 0.8 * i), BLUE, 0.6)
+      c.fillStyle = rgb(SLATE, 0.55)
+      c.beginPath()
+      c.roundRect(-1, -13.5 + 10 * i, 15, 2.4, 1.2)
+      c.fill()
+      checkMark(c, -8.5, -12.3 + 10 * i, phase(time, VISIT + 1.6 + 0.8 * i, VISIT + 1.9 + 0.8 * i), BLUE_EDGE, 0.62)
     }
-    pen.restore()
+    c.restore()
   }
 
-  function laptopView(pen, time, view) {
-    pen.save()
-    pen.translate(0, -8)
-    shape(pen, rgba(INK), null, 0, () => pen.roundRect(-104, -78, 208, 140, 8))
-    shape(pen, '#fff', null, 0, () => pen.rect(-96, -70, 192, 124))
-    shape(pen, 'rgb(176,188,190)', null, 0, () => { pen.moveTo(-104, 62); pen.lineTo(104, 62); pen.lineTo(126, 78); pen.lineTo(-126, 78); pen.closePath() })
-    text(pen, -84, -50, view.L('참여 신청', 'Sign up'), 1, { size: 14, weight: 600, align: 'left' })
+  function laptopView(c, time, view) {
+    const bg = c.createLinearGradient(0, -150, 0, 150)
+    bg.addColorStop(0, '#f7fafb')
+    bg.addColorStop(1, '#e4ecef')
+    c.fillStyle = bg
+    c.fillRect(-155, -155, 310, 310)
+
+    c.save()
+    c.translate(0, -6)
+
+    // 노트북 바닥 그림자
+    c.fillStyle = 'rgba(36, 58, 57, 0.14)'
+    c.beginPath()
+    c.ellipse(0, 82, 118, 10, 0, 0, TAU)
+    c.fill()
+
+    // 화면 덮개 외곽
+    const bezelG = c.createLinearGradient(0, -80, 0, 62)
+    bezelG.addColorStop(0, '#3a5056')
+    bezelG.addColorStop(1, '#223236')
+    c.fillStyle = bezelG
+    c.beginPath()
+    c.roundRect(-106, -80, 212, 142, [10, 10, 2, 2])
+    c.fill()
+    c.strokeStyle = '#182428'
+    c.lineWidth = 1.4
+    c.stroke()
+
+    // 웹캠 점
+    c.fillStyle = '#6f878e'
+    c.beginPath()
+    c.arc(0, -75, 1.6, 0, TAU)
+    c.fill()
+
+    // 화면 내부
+    const scrG = c.createLinearGradient(0, -70, 0, 54)
+    scrG.addColorStop(0, '#ffffff')
+    scrG.addColorStop(1, '#f3f7f9')
+    c.fillStyle = scrG
+    c.beginPath()
+    c.roundRect(-97, -70, 194, 124, 3)
+    c.fill()
+
+    // 상단 청록 포인트 바
+    c.fillStyle = rgb(TEAL, 0.14)
+    c.fillRect(-97, -70, 194, 24)
+    c.fillStyle = rgb(TEAL)
+    c.fillRect(-97, -70, 194, 3)
+
+    label(c, -85, -56, view.L('참여 신청', 'Sign up'), 1, { size: 13.5, weight: 700, align: 'left', color: TEAL_EDGE })
+
+    // 입력 칸
     for (let i = 0; i < 2; i++) {
-      shape(pen, '#f3f6f6', rgba(INK, 0.3), 0.8, () => pen.rect(-84, -40 + 18 * i, 116, 12))
+      const fy = -39 + 19 * i
+      c.fillStyle = '#f2f6f8'
+      c.beginPath()
+      c.roundRect(-85, fy, 124, 13, 3.5)
+      c.fill()
+      c.strokeStyle = '#c5d4d9'
+      c.lineWidth = 1
+      c.stroke()
+
       const t = clamp((time - JOIN - 0.3 - 0.6 * i) / 0.55)
-      pen.fillStyle = rgba(INK, 0.55)
-      pen.fillRect(-80, -36 + 18 * i, [74, 92][i] * t, 4)
+      c.fillStyle = rgb(INK, 0.6)
+      c.beginPath()
+      c.roundRect(-80, fy + 4.3, Math.max(0, [78, 96][i] * t), 4.4, 2)
+      c.fill()
     }
-    text(pen, -84, 10, view.L('설문', 'Questionnaire'), 1, { size: 12.5, weight: 600, align: 'left' })
+
+    label(c, -85, 8, view.L('설문', 'Questionnaire'), 1, { size: 12.5, weight: 700, align: 'left', color: INK })
     for (let i = 0; i < 3; i++) {
-      const y = 21 + 12 * i
-      pen.fillStyle = rgba(INK, 0.35)
-      pen.fillRect(-84, y - 1.5, [96, 78, 88][i], 3)
-      for (let k = 0; k < 4; k++) shape(pen, '#fff', rgba(INK, 0.45), 0.9, () => pen.arc(32 + 16 * k, y, 4, 0, 7))
+      const ry = 21 + 12.5 * i
+      c.fillStyle = rgb(SLATE, 0.62)
+      c.beginPath()
+      c.roundRect(-85, ry - 1.6, [94, 76, 86][i], 3.2, 1.5)
+      c.fill()
+      for (let k = 0; k < 4; k++) {
+        c.fillStyle = '#ffffff'
+        c.beginPath()
+        c.arc(32 + 16 * k, ry, 4.3, 0, TAU)
+        c.fill()
+        c.strokeStyle = '#9bb0b6'
+        c.lineWidth = 1.05
+        c.stroke()
+      }
       const t = phase(time, JOIN + 1.6 + 0.45 * i, JOIN + 1.8 + 0.45 * i)
-      if (t > 0) shape(pen, rgba(TEAL, t), null, 0, () => pen.arc(32 + 16 * [1, 3, 2][i], y, 4 * t, 0, 7))
+      if (t > 0) {
+        const ax = 32 + 16 * [1, 3, 2][i]
+        halo(c, ax, ry, 10, TEAL_LIGHT, 0.5 * t)
+        c.fillStyle = rgb(TEAL, t)
+        c.beginPath()
+        c.arc(ax, ry, 3.2 * t, 0, TAU)
+        c.fill()
+      }
     }
-    pen.restore()
+
+    // 키보드 하판(알루미늄 그라데이션)
+    const baseG = c.createLinearGradient(0, 62, 0, 80)
+    baseG.addColorStop(0, '#dde5e8')
+    baseG.addColorStop(0.55, '#bac8ce')
+    baseG.addColorStop(1, '#93a6ae')
+    c.fillStyle = baseG
+    c.beginPath()
+    c.moveTo(-106, 62)
+    c.lineTo(106, 62)
+    c.lineTo(126, 78)
+    c.lineTo(-126, 78)
+    c.closePath()
+    c.fill()
+    c.strokeStyle = '#5a7077'
+    c.lineWidth = 1.25
+    c.stroke()
+
+    // 트랙패드 홈
+    c.fillStyle = '#8fa3ab'
+    c.beginPath()
+    c.roundRect(-20, 62, 40, 4.5, [0, 0, 3, 3])
+    c.fill()
+
+    c.restore()
   }
 
-  /** 침을 담는 용기. 가운데가 원점이고 full은 채운 정도, cap은 뚜껑을 닫은 정도 */
-  function tube(pen, full, cap, cells = false) {
-    const outline = () => { pen.moveTo(-23, -52); pen.lineTo(-23, 48); pen.quadraticCurveTo(-23, 74, 0, 74); pen.quadraticCurveTo(23, 74, 23, 48); pen.lineTo(23, -52); pen.closePath() }
-    shape(pen, 'rgba(255,255,255,.92)', null, 0, outline)
-    pen.save()
-    pen.beginPath(); outline(); pen.clip()
+  /** 입체 유리 타액 수집 튜브(가운데가 원점, full은 채움 비율, cap은 뚜껑 닫힘 비율) */
+  function tube(c, full, cap) {
+    const body = new Path2D()
+    body.moveTo(-23, -52)
+    body.lineTo(-23, 48)
+    body.quadraticCurveTo(-23, 74, 0, 74)
+    body.quadraticCurveTo(23, 74, 23, 48)
+    body.lineTo(23, -52)
+    body.closePath()
+
+    // 튜브 본체 유리 채움
+    const glassG = c.createLinearGradient(-23, 0, 23, 0)
+    glassG.addColorStop(0, '#e5f1f5')
+    glassG.addColorStop(0.35, '#ffffff')
+    glassG.addColorStop(0.75, '#f0f7fa')
+    glassG.addColorStop(1, '#d7e7ed')
+    c.fillStyle = glassG
+    c.fill(body)
+
+    // 내부 침과 구강 세포
+    c.save()
+    c.clip(body)
     const top = mix(76, -4, full)
-    pen.fillStyle = 'rgb(200,224,230)'
-    pen.fillRect(-24, top, 48, 90)
-    pen.fillStyle = 'rgba(255,255,255,.7)'
-    pen.fillRect(-24, top, 48, 2)
+    const liqG = c.createLinearGradient(-23, 0, 23, 0)
+    liqG.addColorStop(0, 'rgba(156, 206, 218, 0.85)')
+    liqG.addColorStop(0.42, 'rgba(214, 240, 246, 0.88)')
+    liqG.addColorStop(1, 'rgba(146, 198, 210, 0.85)')
+    c.fillStyle = liqG
+    c.fillRect(-25, top, 50, 92)
+
+    // 액체 표면 메니스커스
+    c.beginPath()
+    c.ellipse(0, top, 22, 3.8, 0, 0, TAU)
+    c.fillStyle = 'rgba(255, 255, 255, 0.82)'
+    c.fill()
+    c.strokeStyle = 'rgba(104, 162, 176, 0.5)'
+    c.lineWidth = 1
+    c.stroke()
+
     if (full > 0.1) {
       const random = seeded(4)
-      for (let i = 0; i < 12; i++) {
-        const x = -18 + 36 * random()
-        const y = 4 + 62 * random()
-        if (y > top + 5) shape(pen, rgba(SKIN), null, 0, () => pen.arc(x, y, 2.6, 0, 7))
+      for (let i = 0; i < 13; i++) {
+        const cx = -16 + 32 * random()
+        const cy = 6 + 58 * random()
+        if (cy > top + 6) {
+          const cg = c.createRadialGradient(cx - 1, cy - 1, 0.2, cx, cy, 3.4)
+          cg.addColorStop(0, '#fff2ec')
+          cg.addColorStop(0.6, rgb(SKIN))
+          cg.addColorStop(1, rgb(SKIN_EDGE, 0.85))
+          c.fillStyle = cg
+          c.beginPath()
+          c.arc(cx, cy, 3.0, 0, TAU)
+          c.fill()
+        }
       }
     }
-    pen.restore()
-    shape(pen, null, rgba(INK, 0.65), 1.6, outline)
-    pen.fillStyle = rgba(INK, 0.4)
-    for (let i = 0; i < 4; i++) pen.fillRect(13, 4 + 15 * i, 8, 1.2)
-    if (cap > 0) shape(pen, rgba(TEAL, Math.min(1, cap * 3)), null, 0, () => pen.roundRect(-27, mix(-120, -70, cap), 54, 22, 4))
+    c.restore()
+
+    // 유리 튜브 좌측 반사 광택 띠
+    c.strokeStyle = 'rgba(255, 255, 255, 0.82)'
+    c.lineWidth = 4
+    c.lineCap = 'round'
+    c.beginPath()
+    c.moveTo(-14.5, -42)
+    c.lineTo(-14.5, 45)
+    c.stroke()
+
+    // 튜브 외곽 테두리와 입구 림
+    c.strokeStyle = '#4e6c75'
+    c.lineWidth = 1.65
+    c.stroke(body)
+
+    c.fillStyle = '#dce9ee'
+    c.beginPath()
+    c.roundRect(-25.5, -55, 51, 5.5, 2.5)
+    c.fill()
+    c.strokeStyle = '#4e6c75'
+    c.lineWidth = 1.35
+    c.stroke()
+
+    // 눈금
+    c.strokeStyle = 'rgba(78, 108, 117, 0.55)'
+    c.lineWidth = 1.2
+    for (let i = 0; i < 4; i++) {
+      c.beginPath()
+      c.moveTo(12, 4 + 15 * i)
+      c.lineTo(20, 4 + 15 * i)
+      c.stroke()
+    }
+
+    // 입체 청록 나사 뚜껑
+    if (cap > 0) {
+      const cy = mix(-122, -73, cap)
+      c.save()
+      c.globalAlpha *= Math.min(1, cap * 3)
+      const capG = c.createLinearGradient(-27, 0, 27, 0)
+      capG.addColorStop(0, rgb(shade(TEAL, 0.84)))
+      capG.addColorStop(0.32, rgb(tint(TEAL, WHITE, 0.36)))
+      capG.addColorStop(0.7, rgb(TEAL))
+      capG.addColorStop(1, rgb(shade(TEAL, 0.78)))
+      c.fillStyle = capG
+      c.beginPath()
+      c.roundRect(-27, cy, 54, 21, 5)
+      c.fill()
+      c.strokeStyle = rgb(TEAL_EDGE)
+      c.lineWidth = 1.5
+      c.stroke()
+
+      // 뚜껑 세로 홈
+      c.strokeStyle = 'rgba(255, 255, 255, 0.25)'
+      c.lineWidth = 1.2
+      for (let gx = -18; gx <= 18; gx += 6) {
+        c.beginPath()
+        c.moveTo(gx, cy + 3)
+        c.lineTo(gx, cy + 18)
+        c.stroke()
+      }
+      c.restore()
+    }
   }
 
-  function kitView(pen, time) {
+  function kitView(c, time) {
+    const bg = c.createLinearGradient(0, -150, 0, 150)
+    bg.addColorStop(0, '#f8fafb')
+    bg.addColorStop(1, '#e8eef0')
+    c.fillStyle = bg
+    c.fillRect(-155, -155, 310, 310)
+
     const open = phase(time, SPIT - 1, SPIT - 0.3)
-    // 상자에서 용기가 나온다.
-    pen.save()
-    pen.translate(0, 34 + 130 * phase(time, SPIT - 0.3, SPIT + 0.4))
+
+    // 상자에서 용기가 나온다
+    c.save()
+    c.translate(0, 34 + 130 * phase(time, SPIT - 0.3, SPIT + 0.4))
+    // 상자 안쪽 어두운 공간
+    c.fillStyle = '#a48353'
+    c.fillRect(-68, 0, 136, 14)
+
     if (time < SPIT + 0.4) {
-      pen.save()
-      pen.beginPath(); pen.rect(-160, -300, 320, 300 + 4); pen.clip()
-      pen.translate(0, mix(66, -44, open))
-      tube(pen, 0, 0)
-      pen.restore()
+      c.save()
+      c.beginPath(); c.rect(-160, -300, 320, 304); c.clip()
+      c.translate(0, mix(66, -44, open))
+      tube(c, 0, 0)
+      c.restore()
     }
-    shape(pen, 'rgb(222,196,152)', rgba(INK, 0.5), 1.2, () => pen.rect(-68, 0, 136, 76))
-    shape(pen, 'rgb(208,180,134)', rgba(INK, 0.5), 1.2, () => { pen.moveTo(-68, 0); pen.lineTo(mix(0, -98, open), mix(0, -26, open)); pen.lineTo(mix(0, -92, open), mix(3, -20, open)); pen.lineTo(-68, 5); pen.closePath() })
-    shape(pen, 'rgb(208,180,134)', rgba(INK, 0.5), 1.2, () => { pen.moveTo(68, 0); pen.lineTo(mix(0, 98, open), mix(0, -26, open)); pen.lineTo(mix(0, 92, open), mix(3, -20, open)); pen.lineTo(68, 5); pen.closePath() })
-    pen.restore()
+
+    const boxG = c.createLinearGradient(0, 0, 0, 76)
+    boxG.addColorStop(0, rgb(tint(SAND, WHITE, 0.22)))
+    boxG.addColorStop(1, rgb(shade(SAND, 0.86)))
+    c.fillStyle = boxG
+    c.beginPath()
+    c.roundRect(-68, 0, 136, 76, 3)
+    c.fill()
+    c.strokeStyle = rgb(SAND_EDGE)
+    c.lineWidth = 1.4
+    c.stroke()
+
+    // 좌우 덮개 날개
+    const drawFlap = (dir) => {
+      c.fillStyle = rgb(shade(SAND, 0.92))
+      c.beginPath()
+      c.moveTo(dir * 68, 0)
+      c.lineTo(dir * mix(0, 98, open), mix(0, -26, open))
+      c.lineTo(dir * mix(0, 92, open), mix(4, -20, open))
+      c.lineTo(dir * 68, 5)
+      c.closePath()
+      c.fill()
+      c.strokeStyle = rgb(SAND_EDGE)
+      c.lineWidth = 1.3
+      c.stroke()
+    }
+    drawFlap(-1)
+    drawFlap(1)
+    c.restore()
+
     if (time >= SPIT + 0.4) {
       const at = phase(time, SPIT + 0.4, SPIT + 0.8)
-      pen.save()
-      pen.translate(0, mix(-10, 28, at))
+      c.save()
+      c.translate(0, mix(-10, 28, at))
       const full = clamp((time - SPIT - 1) / 2)
-      tube(pen, full, phase(time, SPIT + 3.1, SPIT + 3.7))
-      // 입을 대는 곳과 떨어지는 침
+      tube(c, full, phase(time, SPIT + 3.1, SPIT + 3.7))
+
+      // 반투명 깔때기와 떨어지는 침 방울
       const funnel = at * (1 - phase(time, SPIT + 2.9, SPIT + 3.2))
       if (funnel > 0) {
-        pen.globalAlpha = funnel
-        shape(pen, 'rgba(255,255,255,.85)', rgba(INK, 0.6), 1.4, () => { pen.moveTo(-46, -92); pen.lineTo(46, -92); pen.lineTo(21, -52); pen.lineTo(-21, -52); pen.closePath() })
+        c.save()
+        c.globalAlpha *= funnel
+        const fg = c.createLinearGradient(-46, 0, 46, 0)
+        fg.addColorStop(0, 'rgba(222, 236, 241, 0.86)')
+        fg.addColorStop(0.4, 'rgba(255, 255, 255, 0.94)')
+        fg.addColorStop(1, 'rgba(208, 226, 232, 0.86)')
+        c.fillStyle = fg
+        c.beginPath()
+        c.moveTo(-46, -93)
+        c.lineTo(46, -93)
+        c.lineTo(22, -54)
+        c.lineTo(-22, -54)
+        c.closePath()
+        c.fill()
+        c.strokeStyle = '#52707a'
+        c.lineWidth = 1.45
+        c.stroke()
+
         for (let i = 0; i < 6; i++) {
           const s = (time - SPIT - 0.85 - 0.34 * i) / 0.55
           if (s <= 0 || s >= 1) continue
-          const y = mix(-136, mix(70, 0, full), s * s)
-          shape(pen, 'rgb(168,206,216)', rgba(INK, 0.35), 0.8, () => { pen.moveTo(0, y - 10); pen.quadraticCurveTo(7, y, 0, y + 6); pen.quadraticCurveTo(-7, y, 0, y - 10) })
+          const dy = mix(-134, mix(68, 0, full), s * s)
+          const dg = c.createRadialGradient(-2, dy - 1, 0.5, 0, dy, 8)
+          dg.addColorStop(0, '#eef9fc')
+          dg.addColorStop(0.6, '#9fd0dc')
+          dg.addColorStop(1, '#6fa9b8')
+          c.fillStyle = dg
+          c.beginPath()
+          c.moveTo(0, dy - 10)
+          c.quadraticCurveTo(7, dy, 0, dy + 6)
+          c.quadraticCurveTo(-7, dy, 0, dy - 10)
+          c.fill()
+          c.strokeStyle = '#4f8391'
+          c.lineWidth = 0.9
+          c.stroke()
         }
-        pen.globalAlpha = 1
+        c.restore()
       }
-      pen.restore()
+      c.restore()
     }
   }
 
-  function packView(pen, time) {
+  function packView(c, time) {
+    const bg = c.createLinearGradient(0, -150, 0, 150)
+    bg.addColorStop(0, '#f8fafb')
+    bg.addColorStop(1, '#e6eef0')
+    c.fillStyle = bg
+    c.fillRect(-155, -155, 310, 310)
+
     const into = phase(time, PACK + 0.3, PACK + 1.4)
     const shut = phase(time, PACK + 1.5, PACK + 2)
-    pen.save()
-    pen.translate(0, 20)
-    if (shut < 1) shape(pen, 'rgb(240,238,230)', rgba(INK, 0.5), 1.2, () => { pen.moveTo(-96, -34); pen.lineTo(0, mix(-108, 26, shut)); pen.lineTo(96, -34); pen.closePath() })
+    c.save()
+    c.translate(0, 20)
+
+    // 봉투 안쪽 면과 열린 뚜껑
+    if (shut < 1) {
+      const flapG = c.createLinearGradient(0, -108, 0, 26)
+      flapG.addColorStop(0, '#ebe7db')
+      flapG.addColorStop(1, '#dcd7c9')
+      c.fillStyle = flapG
+      c.beginPath()
+      c.moveTo(-96, -34)
+      c.lineTo(0, mix(-108, 26, shut))
+      c.lineTo(96, -34)
+      c.closePath()
+      c.fill()
+      c.strokeStyle = rgb(SLATE_EDGE, 0.72)
+      c.lineWidth = 1.35
+      c.stroke()
+    }
+
+    // 튜브가 봉투 안으로 들어간다
     if (into < 1) {
-      pen.save()
-      pen.beginPath(); pen.rect(-160, -260, 320, 240); pen.clip()
-      pen.translate(0, mix(-52, 60, into))
-      pen.scale(0.72, 0.72)
-      tube(pen, 1, 1)
-      pen.restore()
+      c.save()
+      c.beginPath(); c.rect(-160, -260, 320, 226); c.clip()
+      c.translate(0, mix(-52, 62, into))
+      c.scale(0.72, 0.72)
+      tube(c, 1, 1)
+      c.restore()
     }
-    shape(pen, '#fff', rgba(INK, 0.6), 1.4, () => pen.rect(-96, -34, 192, 104))
-    if (shut > 0.4) shape(pen, null, rgba(INK, 0.6 * shut), 1.4, () => { pen.moveTo(-96, -34); pen.lineTo(0, mix(-34, 26, shut)); pen.lineTo(96, -34) })
-    else {
-      pen.fillStyle = rgba(INK, 0.35)
-      for (let i = 0; i < 3; i++) pen.fillRect(-26, 12 + 13 * i, [78, 64, 70][i], 3)
+
+    // 봉투 앞면
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    const envG = c.createLinearGradient(0, -34, 0, 70)
+    envG.addColorStop(0, '#ffffff')
+    envG.addColorStop(1, '#edf2f4')
+    c.fillStyle = envG
+    c.beginPath()
+    c.roundRect(-96, -34, 192, 104, 4)
+    c.fill()
+    c.restore()
+    c.strokeStyle = rgb(SLATE_EDGE, 0.78)
+    c.lineWidth = 1.45
+    c.beginPath()
+    c.roundRect(-96, -34, 192, 104, 4)
+    c.stroke()
+
+    const addrFade = 1 - phase(shut, 0.35, 0.72)
+    if (addrFade > 0.004) {
+      c.save()
+      c.globalAlpha *= addrFade
+      // 우표와 수신 주소 줄
+      c.fillStyle = rgb(TEAL, 0.22)
+      c.beginPath()
+      c.roundRect(62, -22, 22, 25, 2.5)
+      c.fill()
+      c.strokeStyle = rgb(TEAL_EDGE, 0.7)
+      c.lineWidth = 1
+      c.stroke()
+
+      c.fillStyle = rgb(SLATE, 0.55)
+      for (let i = 0; i < 3; i++) {
+        c.beginPath()
+        c.roundRect(-28, 12 + 13 * i, [78, 64, 70][i], 3.2, 1.5)
+        c.fill()
+      }
+      c.restore()
     }
-    pen.restore()
+    if (shut > 0.35) {
+      const closedG = c.createLinearGradient(0, -34, 0, 26)
+      closedG.addColorStop(0, '#fafbfc')
+      closedG.addColorStop(1, '#e6edf0')
+      c.save()
+      c.globalAlpha *= phase(shut, 0.35, 0.85)
+      c.fillStyle = closedG
+      c.beginPath()
+      c.moveTo(-96, -34)
+      c.lineTo(0, mix(-34, 26, shut))
+      c.lineTo(96, -34)
+      c.closePath()
+      c.fill()
+      c.strokeStyle = rgb(SLATE_EDGE, 0.78)
+      c.lineWidth = 1.4
+      c.stroke()
+      c.restore()
+    }
+    c.restore()
   }
 
-  /** 구강 세포. 납작하고 가장자리가 고르지 않으며 가운데에 작은 핵이 있다. */
-  function cell(pen, x, y, r, seed, nucleus = 1) {
+  /** 입체 구강 상피세포(유기적 blob + 방사형 반투명 세포질 + 입체 핵) */
+  function cheekCell(c, x, y, r, seed) {
     const random = seeded(seed)
-    const pts = Array.from({ length: 9 }, (_, i) => {
-      const a = (i / 9) * Math.PI * 2 + 0.25 * random()
-      const d = r * (0.84 + 0.26 * random())
+    const pts = Array.from({ length: 10 }, (_, i) => {
+      const a = (i / 10) * TAU + 0.22 * random()
+      const d = r * (0.82 + 0.28 * random())
       return [x + d * Math.cos(a), y + d * Math.sin(a)]
     })
-    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-    shape(pen, rgba(SKIN, 0.78), rgba([176, 118, 100], 0.9), Math.max(1, r * 0.02), () => {
-      pen.moveTo(...mid(pts[8], pts[0]))
-      pts.forEach((p, i) => pen.quadraticCurveTo(...p, ...mid(p, pts[(i + 1) % 9])))
-      pen.closePath()
-    })
-    if (nucleus) shape(pen, rgba([150, 112, 168], 0.9), null, 0, () => pen.ellipse(x, y, r * 0.24, r * 0.2, 0.3, 0, 7))
+    const membrane = blob(pts)
+
+    // 세포질(좌상단 광원 반투명 방사형 그라데이션)
+    const cg = c.createRadialGradient(x - r * 0.28, y - r * 0.34, r * 0.08, x, y, r * 1.15)
+    cg.addColorStop(0, rgb(tint(SKIN, WHITE, 0.58), 0.9))
+    cg.addColorStop(0.58, rgb(SKIN, 0.76))
+    cg.addColorStop(1, rgb(tint(SKIN, SKIN_EDGE, 0.28), 0.84))
+    c.fillStyle = cg
+    c.fill(membrane)
+    c.strokeStyle = rgb(SKIN_EDGE, 0.88)
+    c.lineWidth = Math.max(1.15, r * 0.025)
+    c.stroke(membrane)
+
+    // 세포질 안의 미세 입자
+    c.fillStyle = rgb(SKIN_EDGE, 0.16)
+    for (let i = 0; i < 6; i++) {
+      const a = random() * TAU
+      const d = r * (0.38 + 0.32 * random())
+      c.beginPath()
+      c.arc(x + d * Math.cos(a), y + d * Math.sin(a), Math.max(1.2, r * 0.03), 0, TAU)
+      c.fill()
+    }
+
+    // 입체 핵
+    const nx = x + r * 0.04
+    const ny = y - r * 0.02
+    const nrx = r * 0.25
+    const nry = r * 0.21
+    const nuc = new Path2D()
+    nuc.ellipse(nx, ny, nrx, nry, 0.28, 0, TAU)
+    fillLobe(c, nuc, PLUM, PLUM_EDGE, nx, ny, nrx * 1.3, Math.max(1.0, r * 0.022))
+
+    // 인(nucleolus) 광택 점
+    c.fillStyle = rgb(tint(PLUM, WHITE, 0.72), 0.8)
+    c.beginPath()
+    c.arc(nx - nrx * 0.26, ny - nry * 0.26, Math.max(1.2, nrx * 0.22), 0, TAU)
+    c.fill()
   }
-  function salivaView(pen, time) {
+
+  function salivaView(c, time) {
+    const bg = c.createLinearGradient(0, -150, 0, 150)
+    bg.addColorStop(0, '#f4f9fb')
+    bg.addColorStop(1, '#e1edf1')
+    c.fillStyle = bg
+    c.fillRect(-155, -155, 310, 310)
+
     const into = phase(time, TUBE + 0.7, CELL)
     if (into < 1) {
-      pen.save()
-      pen.globalAlpha *= 1 - phase(into, 0.45, 0.95)
+      c.save()
+      c.globalAlpha *= 1 - phase(into, 0.45, 0.95)
       const s = mix(1.35, 9, into ** 2)
-      pen.scale(s, s)
-      pen.translate(0, mix(0, -30, phase(into, 0, 0.6)))
-      tube(pen, 1, 1)
-      pen.restore()
+      c.scale(s, s)
+      c.translate(0, mix(0, -30, phase(into, 0, 0.6)))
+      tube(c, 1, 1)
+      c.restore()
     }
     const show = phase(into, 0.4, 0.95)
     if (show <= 0) return
-    pen.save()
-    pen.globalAlpha *= show
-    pen.fillStyle = 'rgb(212,231,236)'
-    pen.fillRect(-160, -160, 320, 320)
+
+    c.save()
+    c.globalAlpha *= show
+    const field = c.createRadialGradient(-20, -24, 15, 0, 0, 165)
+    field.addColorStop(0, '#e3f3f7')
+    field.addColorStop(0.7, '#c7e3ec')
+    field.addColorStop(1, '#aed2de')
+    c.fillStyle = field
+    c.fillRect(-160, -160, 320, 320)
+
     const deep = phase(time, DNA - 1.2, DNA + 0.3)
     const z = mix(0.6, 1, show) * mix(1, 9, deep ** 2)
-    pen.scale(z, z)
+    c.scale(z, z)
     const sway = (i) => 3 * Math.sin(0.9 * time + i)
-    ;[[-96, -62, 40, 2], [88, -88, 34, 3], [104, 40, 42, 5], [-88, 82, 38, 6], [34, 112, 30, 8]].forEach(([x, y, r, k], i) => cell(pen, x + sway(i), y + sway(i + 2), r, k))
-    cell(pen, 0, 0, 62, 11)
-    pen.restore()
+    const around = [[-96, -62, 40, 2], [88, -88, 34, 3], [104, 40, 42, 5], [-88, 82, 38, 6], [34, 112, 30, 8]]
+    around.forEach(([cx, cy, r, k], i) => cheekCell(c, cx + sway(i), cy + sway(i + 2), r, k))
+    cheekCell(c, 0, 0, 62, 11)
+    c.restore()
   }
 
-  function dnaView(pen, time, view) {
+  /** DNA 염기 조각(파스텔 수직 그라데이션 + 진한 조화 윤곽선 + 상보적 맞물림 끝단) */
+  function basePiece(c, ch, x, yTop, yMid, up, flatAlpha) {
+    const hue = BASE[ch]
+    const edge = tint(hue, INK, 0.46)
+    const w = 8.4
+    const s = up ? 1 : -1
+    const baseY = yTop
+    const tipY = yMid - s * 1.4
+
+    c.save()
+    c.globalAlpha *= flatAlpha
+    c.beginPath()
+    c.moveTo(x - w, baseY)
+    c.lineTo(x + w, baseY)
+    if (ch === 'T') {
+      c.lineTo(x + w, tipY - s * 3.5)
+      c.lineTo(x, tipY + s * 2.2)
+      c.lineTo(x - w, tipY - s * 3.5)
+    } else if (ch === 'A') {
+      c.lineTo(x + w, tipY + s * 1.6)
+      c.lineTo(x, tipY - s * 3.8)
+      c.lineTo(x - w, tipY + s * 1.6)
+    } else if (ch === 'G') {
+      c.lineTo(x + w, tipY + s * 1.4)
+      c.quadraticCurveTo(x, tipY - s * 5.2, x - w, tipY + s * 1.4)
+    } else {
+      c.lineTo(x + w, tipY - s * 3.2)
+      c.quadraticCurveTo(x, tipY + s * 4.0, x - w, tipY - s * 3.2)
+    }
+    c.closePath()
+    c.lineJoin = 'round'
+
+    const g = c.createLinearGradient(0, baseY, 0, tipY)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.42)))
+    g.addColorStop(1, rgb(tint(hue, WHITE, 0.16)))
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = 1.2
+    c.stroke()
+
+    // 글자
+    const ty = mix(baseY, tipY, 0.46)
+    c.font = `700 12.5px ${P.font}`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = '#1d2b2d'
+    c.fillText(ch, x, ty + 0.4)
+    c.restore()
+  }
+
+  /** 3중 리본 DNA 골격 */
+  function drawRibbon(c, pts, hue, isBack, w = 5.4) {
+    if (pts.length < 2) return
+    const edge = tint(hue, INK, 0.6)
+    const body = isBack ? tint(hue, INK, 0.2) : hue
+    const trace = () => {
+      c.beginPath()
+      pts.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px, py))
+      c.stroke()
+    }
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = w * 1.48
+    trace()
+    c.strokeStyle = rgb(body)
+    c.lineWidth = w
+    trace()
+    if (!isBack) {
+      c.strokeStyle = rgb(tint(hue, WHITE, 0.56), 0.74)
+      c.lineWidth = w * 0.26
+      c.beginPath()
+      pts.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px, py - w * 0.22))
+      c.stroke()
+    }
+  }
+
+  function dnaView(c, time, view) {
     const show = phase(time, DNA - 0.3, DNA + 0.5)
-    pen.save()
-    pen.globalAlpha *= show
-    pen.fillStyle = 'rgb(240,236,244)'
-    pen.fillRect(-160, -160, 320, 320)
+    c.save()
+    c.globalAlpha *= show
+
+    // 핵 내부의 부드러운 라벤더 배경
+    const bg = c.createRadialGradient(0, -40, 12, 0, 0, 170)
+    bg.addColorStop(0, '#f7f5fc')
+    bg.addColorStop(0.7, '#ece7f5')
+    bg.addColorStop(1, '#e0d9ec')
+    c.fillStyle = bg
+    c.fillRect(-160, -160, 320, 320)
+
     const step = 21
-    const flat = phase(time, DNA + 0.5, DNA + 1.6) // 꼬인 사다리가 펴진다
+    const flat = phase(time, DNA + 0.5, DNA + 1.6)
     const drift = -9 * step * clamp((time - DNA - 1.6) / (END - DNA - 1.6))
-    const cy = -52
+    const cy = -50
+    const phaseOf = (i) => (i / 10) * TAU + 0.6
     const spot = (i, side) => {
-      const turn = Math.cos((i / 10) * Math.PI * 2 + 0.6)
-      return [-150 + step * i + drift, cy + side * mix(30 * turn, 27, flat)]
+      const turn = Math.cos(phaseOf(i))
+      return [-150 + step * i + drift, cy + side * mix(31 * turn, 30, flat)]
     }
-    for (const side of [-1, 1]) {
-      shape(pen, null, rgba(side < 0 ? TEAL : INK, 0.55), 5, () => {
-        for (let k = 0; k <= 200; k++) pen[k ? 'lineTo' : 'moveTo'](...spot((k * 29) / 200, side))
-      })
+
+    const upperHue = [62, 134, 128]
+    const lowerHue = [96, 124, 168]
+    const drawStrandPass = (wantFront) => {
+      for (const [side, hue] of [[-1, upperHue], [1, lowerHue]]) {
+        let run = []
+        const flush = () => {
+          if (run.length >= 2) drawRibbon(c, run, hue, !wantFront, 5.2)
+          run = []
+        }
+        for (let k = 0; k <= 190; k++) {
+          const idx = (k * 29) / 190
+          const isFront = flat > 0.92 ? true : side * Math.sin(phaseOf(idx)) >= 0
+          if (isFront === wantFront) {
+            run.push(spot(idx, side))
+          } else {
+            flush()
+          }
+        }
+        flush()
+      }
     }
+
+    // 1) 뒤쪽 DNA 리본
+    drawStrandPass(false)
+
+    // 2) 현재 읽는 염기쌍 하이라이트와 염기 조각
     const read = 0.5 + (time - DNA - 1.8) * 4
+    const tileAlpha = phase(flat, 0.55, 0.95)
     for (let i = 0; i < SEQ.length; i++) {
       const [x, a] = spot(i, -1)
       const [, b] = spot(i, 1)
       const m = (a + b) / 2
-      if (Math.abs(x) > 158) continue
+      if (Math.abs(x) > 160) continue
+
       const now = i < READ ? lit(read, i, i + 1, 0.2) : 0
-      if (now > 0 && flat >= 1) shape(pen, rgba(MARK, 0.95 * now), null, 0, () => pen.roundRect(x - 10.5, cy - 36, 21, 72, 4))
-      for (const [letterOf, from] of [[SEQ[i], a], [PAIR[SEQ[i]], b]]) {
-        shape(pen, null, rgba(BASE[letterOf]), 9, () => { pen.moveTo(x, from); pen.lineTo(x, m) })
-        if (flat > 0.6) {
-          const y = mix(from, m, 0.5)
-          shape(pen, rgba(BASE[letterOf], phase(flat, 0.6, 1)), null, 0, () => pen.roundRect(x - 8.5, y - 9.5, 17, 19, 3))
-          text(pen, x, y + 4.6, letterOf, phase(flat, 0.6, 1), { size: 13, weight: 600, color: [255, 255, 255] })
-        }
+      if (now > 0 && flat >= 0.95) {
+        halo(c, x, cy, 28, MARK, 0.65 * now)
+        c.fillStyle = rgb(MARK, 0.45 * now)
+        c.beginPath()
+        c.roundRect(x - 10.5, cy - 38, 21, 76, 5)
+        c.fill()
+        c.strokeStyle = rgb(GOLD_EDGE, 0.75 * now)
+        c.lineWidth = 1.25
+        c.stroke()
+      }
+
+      // 꼬여 있을 때 투톤 가로대
+      if (tileAlpha < 1) {
+        c.save()
+        c.globalAlpha *= 1 - tileAlpha * 0.7
+        c.lineWidth = 5.5
+        c.lineCap = 'butt'
+        c.strokeStyle = rgb(tint(BASE[SEQ[i]], WHITE, 0.22))
+        c.beginPath(); c.moveTo(x, a); c.lineTo(x, m); c.stroke()
+        c.strokeStyle = rgb(tint(BASE[PAIR[SEQ[i]]], WHITE, 0.22))
+        c.beginPath(); c.moveTo(x, m); c.lineTo(x, b); c.stroke()
+        c.restore()
+      }
+
+      // 펼쳐진 입체 염기 조각
+      if (tileAlpha > 0.01) {
+        basePiece(c, SEQ[i], x, a + 2, m, true, tileAlpha)
+        basePiece(c, PAIR[SEQ[i]], x, b - 2, m, false, tileAlpha)
       }
     }
-    // 읽은 글자가 자료에 적힌다.
+
+    // 3) 앞쪽 DNA 리본
+    drawStrandPass(true)
+
+    // 4) 하단 유전체 자료 카드
     const paper = phase(time, DNA + 1.4, DNA + 2)
     if (paper > 0) {
-      pen.globalAlpha *= paper
-      pen.save()
-      pen.shadowColor = 'rgba(28,52,56,.2)'
-      pen.shadowBlur = 10
-      pen.shadowOffsetY = 3
-      shape(pen, '#fff', null, 0, () => pen.roundRect(-92, 12, 184, 92, 3))
-      pen.restore()
-      text(pen, -80, 31, view.L('유전체 자료', 'Genome data'), 1, { size: 12.5, weight: 600, align: 'left' })
+      c.save()
+      c.globalAlpha *= paper
+      const px0 = -96
+      const py0 = 12
+      const pw = 192
+      const ph = 98
+
+      c.save()
+      c.shadowColor = 'rgba(36, 58, 57, 0.18)'
+      c.shadowBlur = 11
+      c.shadowOffsetY = 3
+      c.fillStyle = '#ffffff'
+      c.beginPath()
+      c.roundRect(px0, py0, pw, ph, 8)
+      c.fill()
+      c.restore()
+
+      c.save()
+      c.beginPath()
+      c.roundRect(px0, py0, pw, ph, 8)
+      c.clip()
+      const pg = c.createLinearGradient(0, py0, 0, py0 + ph)
+      pg.addColorStop(0, '#ffffff')
+      pg.addColorStop(1, '#f3f7f9')
+      c.fillStyle = pg
+      c.fillRect(px0, py0, pw, ph)
+      // 상단 청록 띠
+      c.fillStyle = rgb(TEAL)
+      c.fillRect(px0, py0, pw, 3.5)
+      c.restore()
+
+      c.strokeStyle = '#c8d6db'
+      c.lineWidth = 1.15
+      c.beginPath()
+      c.roundRect(px0, py0, pw, ph, 8)
+      c.stroke()
+
+      label(c, px0 + 13, py0 + 19, view.L('유전체 자료', 'Genome data'), 1, {
+        size: 12.5,
+        weight: 700,
+        align: 'left',
+        color: INK,
+      })
+
       for (let i = 0; i < READ; i++) {
         const t = phase(read, i + 0.6, i + 1.3)
-        text(pen, -73 + 16.2 * (i % 10), 57 + 22 * Math.floor(i / 10), SEQ[i], t, { size: 15, weight: 600, color: BASE[SEQ[i]] })
+        if (t <= 0.004) continue
+        const ch = SEQ[i]
+        const hue = BASE[ch]
+        const edge = tint(hue, INK, 0.45)
+        const bx = -75.6 + 16.8 * (i % 10)
+        const by = 57 + 26 * Math.floor(i / 10)
+
+        c.save()
+        c.globalAlpha *= t
+        const tw = 15
+        const th = 20
+        const bgTile = c.createLinearGradient(0, by - th / 2, 0, by + th / 2)
+        bgTile.addColorStop(0, rgb(tint(hue, WHITE, 0.5)))
+        bgTile.addColorStop(1, rgb(tint(hue, WHITE, 0.28)))
+        c.fillStyle = bgTile
+        c.beginPath()
+        c.roundRect(bx - tw / 2, by - th / 2, tw, th, 3.5)
+        c.fill()
+        c.strokeStyle = rgb(edge, 0.72)
+        c.lineWidth = 1
+        c.stroke()
+
+        c.font = `700 13px ${P.font}`
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        c.fillStyle = '#1d2b2d'
+        c.fillText(ch, bx, by + 0.5)
+        c.restore()
       }
+      c.restore()
     }
-    pen.restore()
+    c.restore()
   }
 
-  function drawLens(pen, time, view) {
-    const { lens, hero, seen, lab } = P
+  function drawLens(c, time, view) {
+    const { lens, hero, seen, lab, narrow } = P
     const stages = [
       [0.4, SWITCH - 0.3, seen.h, visitView, view.L('직접 만나서 하는 평가', 'Assessment in person')],
       [SWITCH + 0.5, SPIT - 1.6, hero.p, laptopView, view.L('집에서 하는 가입과 설문', 'Sign-up and survey at home')],
@@ -502,51 +1489,110 @@
       [TUBE - 0.2, DNA - 0.1, lab, salivaView, view.L('침에 섞인 구강 세포', 'Cheek cells in the saliva')],
       [DNA - 0.2, 99, lab, dnaView, view.L('세포에서 뽑아 읽은 DNA', 'DNA taken from the cells and read')],
     ]
-    const on = stages.map(([a, b], i) => phase(time, a, a + 0.4) * (1 - phase(time, b, b + 0.4)))
+    const on = stages.map(([a, b]) => phase(time, a, a + 0.4) * (1 - phase(time, b, b + 0.4)))
     const all = Math.max(...on)
-    // 어디를 크게 본 것인지 잇는 부채꼴
+
+    // 어디를 크게 본 것인지 잇는 황금 광선 부채꼴
     stages.forEach(([, , from], i) => {
-      if (on[i] <= 0) return
+      if (on[i] <= 0.004) return
       const d = Math.atan2(lens.y - from[1], lens.x - from[0])
-      const n = [-Math.sin(d) * lens.r, Math.cos(d) * lens.r]
-      shape(pen, rgba(MARK, 0.2 * on[i]), null, 0, () => { pen.moveTo(...from); pen.lineTo(lens.x + n[0], lens.y + n[1]); pen.lineTo(lens.x - n[0], lens.y - n[1]); pen.closePath() })
+      const nx = -Math.sin(d) * lens.r
+      const ny = Math.cos(d) * lens.r
+      const cg = c.createLinearGradient(from[0], from[1], lens.x, lens.y)
+      cg.addColorStop(0, rgb(MARK, 0.3 * on[i]))
+      cg.addColorStop(1, rgb(MARK, 0.07 * on[i]))
+      c.fillStyle = cg
+      c.beginPath()
+      c.moveTo(from[0], from[1])
+      c.lineTo(lens.x + nx, lens.y + ny)
+      c.lineTo(lens.x - nx, lens.y - ny)
+      c.closePath()
+      c.fill()
+
+      c.strokeStyle = rgb(GOLD_EDGE, 0.22 * on[i])
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(from[0], from[1])
+      c.lineTo(lens.x + nx, lens.y + ny)
+      c.moveTo(from[0], from[1])
+      c.lineTo(lens.x - nx, lens.y - ny)
+      c.stroke()
     })
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,.2)'
-    pen.shadowBlur = 16
-    pen.shadowOffsetY = 4
-    shape(pen, '#f7f9f8', null, 0, () => pen.arc(lens.x, lens.y, lens.r, 0, 7))
-    pen.restore()
-    pen.save()
-    pen.beginPath(); pen.arc(lens.x, lens.y, lens.r, 0, 7); pen.clip()
-    pen.translate(lens.x, lens.y)
-    pen.scale(lens.r / 150, lens.r / 150)
-    stages.forEach(([, , , draw], i) => {
-      if (on[i] <= 0) return
-      pen.save()
-      pen.globalAlpha = on[i]
-      draw(pen, time, view)
-      pen.restore()
+
+    // 확대 창 그림자 및 외곽 금속 베젤
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.22)'
+    c.shadowBlur = 16
+    c.shadowOffsetY = 5
+    c.fillStyle = '#f4f8fa'
+    c.beginPath()
+    c.arc(lens.x, lens.y, lens.r + 3, 0, TAU)
+    c.fill()
+    c.restore()
+
+    // 내부 클리핑
+    c.save()
+    c.beginPath()
+    c.arc(lens.x, lens.y, lens.r, 0, TAU)
+    c.clip()
+    c.translate(lens.x, lens.y)
+    c.scale(lens.r / 150, lens.r / 150)
+    stages.forEach(([, , , drawStage], i) => {
+      if (on[i] <= 0.004) return
+      c.save()
+      c.globalAlpha *= on[i]
+      drawStage(c, time, view)
+      c.restore()
     })
-    pen.restore()
-    shape(pen, null, rgba(INK, 0.55), 2, () => pen.arc(lens.x, lens.y, lens.r, 0, 7))
-    const y = lens.y + lens.r + (P.narrow ? 27 : 32)
-    stages.forEach(([, , , , label], i) => text(pen, lens.x, y, label, on[i] * all, { size: P.narrow ? 13.5 : 14.5, weight: 600 }))
+    // 렌즈 좌상단 은은한 유리 곡면 광택
+    const glass = c.createRadialGradient(-65, -75, 10, -55, -65, 120)
+    glass.addColorStop(0, 'rgba(255, 255, 255, 0.24)')
+    glass.addColorStop(1, 'rgba(255, 255, 255, 0)')
+    c.fillStyle = glass
+    c.fillRect(-155, -155, 310, 310)
+    c.restore()
+
+    // 이중 베젤 테두리
+    const rimG = c.createLinearGradient(lens.x - lens.r, lens.y - lens.r, lens.x + lens.r, lens.y + lens.r)
+    rimG.addColorStop(0, '#c8d6db')
+    rimG.addColorStop(0.5, '#7a949c')
+    rimG.addColorStop(1, '#4c656c')
+    c.strokeStyle = rimG
+    c.lineWidth = 3.5
+    c.beginPath()
+    c.arc(lens.x, lens.y, lens.r + 1.5, 0, TAU)
+    c.stroke()
+
+    c.strokeStyle = rgb(SLATE_EDGE, 0.72)
+    c.lineWidth = 1.2
+    c.beginPath()
+    c.arc(lens.x, lens.y, lens.r + 3.2, 0, TAU)
+    c.stroke()
+
+    // 하단 현재 단계 이름표
+    const y = lens.y + lens.r + (narrow ? 28 : 34)
+    stages.forEach(([, , , , str], i) => {
+      note(c, lens.x, y, str, on[i] * all, {
+        size: narrow ? 13.5 : 14.5,
+        weight: 700,
+        color: INK,
+        haloColor: '#e9eeeee8',
+      })
+    })
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 598] : [722, 424]),
-    setup(view) {
-      setup(view)
-      P.font = view.font
-    },
-    paint(pen, time, view) {
-      pen.globalAlpha = 1
-      pen.fillStyle = '#e9eeee'
-      pen.fillRect(0, 0, P.W, P.H)
-      drawMap(pen, time, view)
-      drawLens(pen, time, view)
+    size: ({ narrow }) => (narrow ? [350, 608] : [722, 424]),
+    setup,
+    paint(c, time, view) {
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      c.globalAlpha = 1
+      c.fillStyle = '#e9eeee'
+      c.fillRect(0, 0, P.W, P.H)
+      drawMap(c, time, view)
+      drawLens(c, time, view)
     },
     caption(time, { L }) {
       if (time < SWITCH) return L('SSC에서는 가족이 13개 대학 의료 기관을 찾아가 직접 평가를 받았습니다. 기관에서 먼 곳에 사는 가족은 참여하기 어려웠습니다.', 'For the SSC, families travelled to one of 13 university clinics to be assessed in person. Families living far away could rarely take part.')

@@ -13,18 +13,34 @@
  * 7장 '이 다섯 전환을 거치며' 문단의 역설.
  *
  * 한 줄이 한 사람이다. 왼쪽은 그 사람의 DNA 글자, 오른쪽은 나이를 따라 남은 생활 기록이다. 첫째 코호트에는
- * 글자가 있지만 어른이 된 뒤의 기록이 거의 없고, 둘째 코호트에는 기록이 있지만 글자가 부족하다. 셋째처럼
+ * 글자가 있지만 어른이 된 뒤의 기록이 거의 없고 둘째 코호트에는 기록이 있지만 글자가 부족하다. 셋째처럼
  * 두 자료가 같은 사람에게 있어야 같은 글자를 가진 사람들을 모아 그들의 성인기를 볼 수 있다.
- * 글자와 기록은 설명을 위해 만든 것이고, 기록의 종류에 좋고 나쁨이 없다.
+ * 글자와 기록은 설명을 위해 만든 것이고 기록의 종류에 좋고 나쁨이 없다.
  */
 (() => {
   const { mix, phase, seeded, clamp } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const TEAL = [45, 106, 106]
-  const GREY = [150, 164, 166]
+  const TAU = 2 * Math.PI
+
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const MARK = [255, 206, 76]
+  const GOLD = [238, 178, 44]
+  const GOLD_EDGE = [148, 98, 14]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [30, 92, 82]
+  const BLUE = [108, 144, 198]
+  const BLUE_EDGE = [50, 78, 126]
+  const PLUM = [156, 120, 192]
+  const PLUM_EDGE = [88, 58, 118]
+  const CORAL = [224, 122, 100]
+  const CORAL_EDGE = [148, 66, 48]
+  const SLATE = [132, 154, 174]
+  const SLATE_EDGE = [54, 72, 92]
   const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
 
   // 묶음마다 [시작, 걷기 시작, 걷기 끝, 살펴보기]
   const TIME = [[1.6, 3.2, 5.4, 6.2], [9.6, 10.6, 14.2, 15], [18.2, 19.4, 23.6, 24.4]]
@@ -51,208 +67,538 @@
 
   let P
   function setup(view) {
-    const { narrow } = view
+    const { narrow, font } = view
     P = narrow
-      ? { W: 350, H: 610, x: 8, w: 334, top: 34, bh: 176, gap: 8, dna: 18, size: 14, first: 1, count: 3, from: 82, to: 330, row: 28, head: 44 }
-      : { W: 722, H: 486, x: 14, w: 694, top: 32, bh: 134, gap: 8, dna: 28, size: 17, first: 0, count: 5, from: 158, to: 692, row: 25, head: 30 }
+      ? { W: 350, H: 624, x: 6, w: 338, top: 34, bh: 180, gap: 10, dna: 16, size: 15, tileGap: 2.5, first: 1, count: 3, from: 82, to: 330, row: 29, head: 56 }
+      : { W: 722, H: 512, x: 10, w: 702, top: 34, bh: 142, gap: 10, dna: 24, size: 18, tileGap: 3, first: 0, count: 5, from: 158, to: 692, row: 25.5, head: 38 }
     P.narrow = narrow
-    P.font = view.font
+    P.font = font
   }
 
-  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
-  function box(pen, x, y, w, h, r, fill) {
-    pen.fillStyle = fill
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, r)
-    pen.fill()
-  }
-  function person(pen, x, y, s, alpha = 1) {
-    pen.fillStyle = rgba(TEAL, alpha)
-    pen.beginPath()
-    pen.arc(x, y - 5.6 * s, 4 * s, 0, 7)
-    pen.fill()
-    box(pen, x - 5.4 * s, y - 0.8 * s, 10.8 * s, 10.4 * s, 4 * s, rgba(TEAL, alpha))
+  /* ---- 공통 입체 작도 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.84)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.88))
+    g.addColorStop(0.55, rgb(hue, 0.35))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  /** 기록의 그림. 0 학교, 1 일, 2 집, 3 건강 */
-  function record(pen, kind, x, y, s, alpha) {
-    if (alpha <= 0) return
-    const color = [BASE.C, [150, 112, 168], [92, 112, 116], BASE.T][kind]
-    pen.save()
-    pen.translate(x, y)
-    pen.scale(s, s)
-    pen.fillStyle = rgba(color, alpha)
-    pen.beginPath()
-    if (kind === 0) {
-      // 펼친 책
-      pen.moveTo(0, -4); pen.quadraticCurveTo(-4, -7, -8, -5); pen.lineTo(-8, 5); pen.quadraticCurveTo(-4, 3, 0, 6)
-      pen.quadraticCurveTo(4, 3, 8, 5); pen.lineTo(8, -5); pen.quadraticCurveTo(4, -7, 0, -4)
-    } else if (kind === 1) {
-      // 가방
-      pen.roundRect(-8, -3.5, 16, 10, 1.6)
-      pen.roundRect(-3.6, -6.6, 7.2, 2.2, 1)
-      pen.rect(-3.6, -6, 1.6, 3); pen.rect(2, -6, 1.6, 3)
-    } else if (kind === 2) {
-      pen.moveTo(-8, 0); pen.lineTo(0, -7.5); pen.lineTo(8, 0); pen.lineTo(5.6, 0); pen.lineTo(5.6, 6.5); pen.lineTo(-5.6, 6.5); pen.lineTo(-5.6, 0)
-    } else {
-      pen.moveTo(0, 6.8); pen.bezierCurveTo(-13, -2, -6, -10, 0, -4); pen.bezierCurveTo(6, -10, 13, -2, 0, 6.8)
+  function label(c, x, y, str, alpha = 1, { size = 12, weight = 600, align = 'left', color = INK } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.15) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+    g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.14)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function cohortCard(c, x, y, w, h, come, fn) {
+    const r = P.narrow ? 10 : 12
+    c.save()
+    c.shadowColor = `rgba(36, 58, 57, ${0.06 + 0.1 * come})`
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = `rgba(255, 255, 255, ${0.58 + 0.42 * come})`
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, `rgba(255, 255, 255, ${0.65 + 0.35 * come})`)
+    bg.addColorStop(1, `rgba(241, 245, 247, ${0.65 + 0.35 * come})`)
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = `rgba(212, 223, 225, ${0.65 + 0.35 * come})`
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  /** 단정한 입체 사람 실루엣 */
+  function person(c, x, y, s, alpha = 1) {
+    c.save()
+    c.globalAlpha *= alpha
+    c.translate(x, y)
+    c.scale(s, s)
+
+    c.fillStyle = 'rgba(36, 58, 57, 0.14)'
+    c.beginPath()
+    c.ellipse(0, 9.6, 5.2, 1.7, 0, 0, TAU)
+    c.fill()
+
+    const head = new Path2D()
+    head.arc(0, -5.6, 4.1, 0, TAU)
+    fillLobe(c, head, TEAL, TEAL_EDGE, 0, -5.6, 5.2, 1.1)
+
+    const body = new Path2D()
+    body.roundRect(-5.6, -0.8, 11.2, 10.4, [4.6, 4.6, 2.6, 2.6])
+    fillLobe(c, body, TEAL, TEAL_EDGE, 0, 4.4, 7.2, 1.1)
+    c.restore()
+  }
+
+  /** 입체 생활 기록 아이콘. 0 학교, 1 일, 2 집, 3 건강 */
+  function record(c, kind, x, y, s, alpha, withBackdrop = true) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= alpha
+    c.translate(x, y)
+    c.scale(s, s)
+
+    if (withBackdrop) {
+      c.fillStyle = 'rgba(255, 255, 255, 0.92)'
+      c.beginPath()
+      c.arc(0, 0, 10.2, 0, TAU)
+      c.fill()
     }
-    pen.fill()
-    pen.fillStyle = `rgba(255,255,255,${0.9 * alpha})`
-    if (kind === 0) pen.fillRect(-0.6, -3.6, 1.2, 8.6)
-    if (kind === 1) pen.fillRect(-8, 0.6, 16, 1.1)
-    if (kind === 2) pen.fillRect(-1.6, 1.8, 3.2, 4.7)
-    pen.restore()
+
+    if (kind === 0) {
+      // 펼친 책(파스텔 스카이 블루 표지 + 흰 속지)
+      const cover = new Path2D()
+      cover.moveTo(0, -4.4)
+      cover.quadraticCurveTo(-4.4, -7.2, -8.8, -5.2)
+      cover.lineTo(-8.8, 5.4)
+      cover.quadraticCurveTo(-4.4, 3.4, 0, 6.2)
+      cover.quadraticCurveTo(4.4, 3.4, 8.8, 5.4)
+      cover.lineTo(8.8, -5.2)
+      cover.quadraticCurveTo(4.4, -7.2, 0, -4.4)
+      cover.closePath()
+      fillLobe(c, cover, BLUE, BLUE_EDGE, 0, 0, 11, 1.15)
+
+      c.fillStyle = '#ffffff'
+      c.beginPath()
+      c.moveTo(-0.7, -3.2); c.quadraticCurveTo(-4.2, -5.4, -7.1, -3.9); c.lineTo(-7.1, 3.4); c.quadraticCurveTo(-4.2, 2.0, -0.7, 4.2); c.closePath()
+      c.moveTo(0.7, -3.2); c.quadraticCurveTo(4.2, -5.4, 7.1, -3.9); c.lineTo(7.1, 3.4); c.quadraticCurveTo(4.2, 2.0, 0.7, 4.2); c.closePath()
+      c.fill()
+    } else if (kind === 1) {
+      // 서류 가방(파스텔 라벤더 플럼 + 금빛 잠금쇠)
+      c.strokeStyle = rgb(PLUM_EDGE)
+      c.lineWidth = 1.6
+      c.beginPath()
+      c.roundRect(-3.6, -7.2, 7.2, 4.6, 1.6)
+      c.stroke()
+
+      const bag = new Path2D()
+      bag.roundRect(-8.4, -3.6, 16.8, 10.6, 2.4)
+      fillLobe(c, bag, PLUM, PLUM_EDGE, 0, 1.5, 11, 1.15)
+
+      c.strokeStyle = 'rgba(255, 255, 255, 0.65)'
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(-7.6, 0.6)
+      c.lineTo(7.6, 0.6)
+      c.stroke()
+
+      c.fillStyle = rgb(MARK)
+      c.strokeStyle = rgb(GOLD_EDGE)
+      c.lineWidth = 0.85
+      c.beginPath()
+      c.roundRect(-1.7, -0.6, 3.4, 2.8, 0.8)
+      c.fill()
+      c.stroke()
+    } else if (kind === 2) {
+      // 집(파스텔 슬레이트 벽 + 짙은 지붕 + 출입문)
+      const wall = new Path2D()
+      wall.roundRect(-6, -0.4, 12, 7.4, [0, 0, 1.6, 1.6])
+      fillLobe(c, wall, tint(SLATE, WHITE, 0.25), SLATE_EDGE, 0, 3.2, 8, 1.1)
+
+      c.fillStyle = '#ffffff'
+      c.beginPath()
+      c.roundRect(-1.7, 2.2, 3.4, 4.6, [1, 1, 0, 0])
+      c.fill()
+
+      const roof = new Path2D()
+      roof.moveTo(-8.6, 0.4)
+      roof.lineTo(0, -7.8)
+      roof.lineTo(8.6, 0.4)
+      roof.closePath()
+      fillLobe(c, roof, SLATE, SLATE_EDGE, 0, -3.5, 9, 1.15)
+    } else {
+      // 건강 하트(파스텔 코랄 + 광택)
+      const heart = new Path2D()
+      heart.moveTo(0, 7.0)
+      heart.bezierCurveTo(-12.6, -1.6, -6.2, -9.8, 0, -3.6)
+      heart.bezierCurveTo(6.2, -9.8, 12.6, -1.6, 0, 7.0)
+      heart.closePath()
+      fillLobe(c, heart, CORAL, CORAL_EDGE, -1.5, -1.5, 10.5, 1.15)
+
+      c.fillStyle = 'rgba(255, 255, 255, 0.55)'
+      c.beginPath()
+      c.ellipse(-3.2, -2.8, 1.8, 1.0, -0.5, 0, TAU)
+      c.fill()
+    }
+    c.restore()
+  }
+
+  /** DNA 염기 타일 */
+  function baseTile(c, cx, cy, sz, ch, isSite, show, glow) {
+    if (show <= 0.004) return
+    const hue = BASE[ch]
+    const edge = tint(hue, INK, 0.45)
+
+    c.save()
+    c.globalAlpha *= show
+    if (glow > 0.004) {
+      halo(c, cx, cy, sz * 1.1, MARK, 0.62 * glow)
+      c.fillStyle = rgb(MARK, 0.92 * glow)
+      c.beginPath()
+      c.roundRect(cx - sz / 2 - 2.0, cy - sz / 2 - 2.0, sz + 4.0, sz + 4.0, 5.0)
+      c.fill()
+      c.strokeStyle = rgb(GOLD_EDGE, 0.75 * glow)
+      c.lineWidth = 1.1
+      c.stroke()
+    }
+
+    const topTint = isSite ? 0.32 : 0.68
+    const botTint = isSite ? 0.08 : 0.5
+    const tg = c.createLinearGradient(0, cy - sz / 2, 0, cy + sz / 2)
+    tg.addColorStop(0, rgb(tint(hue, WHITE, topTint)))
+    tg.addColorStop(1, rgb(tint(hue, WHITE, botTint)))
+    c.fillStyle = tg
+    c.beginPath()
+    c.roundRect(cx - sz / 2, cy - sz / 2, sz, sz, 4)
+    c.fill()
+    c.strokeStyle = rgb(edge, isSite ? 0.92 : 0.45)
+    c.lineWidth = isSite ? 1.25 : 0.95
+    c.stroke()
+
+    c.font = `700 ${P.narrow ? 11 : 12.5}px ${P.font}`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = isSite ? '#1d2b2d' : rgb(INK, 0.72)
+    c.fillText(ch, cx, cy + 0.5)
+    c.restore()
   }
 
   const px = (v) => mix(P.from, P.to, v)
 
-  function band(pen, b, time, view) {
+  function band(c, b, time, view) {
     const { L } = view
     const [t0, go, stop, look] = TIME[b]
     const y = P.top + b * (P.bh + P.gap)
     const come = phase(time, t0 - 0.3, t0 + 0.4)
-    const { narrow, size, row } = P
-    pen.save()
-    pen.shadowColor = `rgba(28,52,56,${0.06 + 0.1 * come})`
-    pen.shadowBlur = 10
-    pen.shadowOffsetY = 3
-    box(pen, P.x, y, P.w, P.bh, 6, `rgba(255,255,255,${0.5 + 0.5 * come})`)
-    pen.restore()
-    const name = [
-      [L('유전체 자료가 풍부한 코호트', 'Cohorts rich in genome data'), 'SSC, SPARK, MSSNG'],
-      [L('성인기를 오래 추적하는 코호트', 'Cohorts that follow adults for years'), L('UK Biobank, 덴마크 등록 체계', 'UK Biobank, Danish registers')],
-      [L('2가지 자료가 함께 있는 코호트', 'A cohort that holds both'), L('앞으로의 과제', 'A task for the future')],
-    ][b]
-    const dim = 0.35 + 0.65 * come
-    text(pen, P.x + 12, y + 20, name[0], dim, { size: 13.5, weight: 600 })
-    if (narrow) text(pen, P.x + 12, y + 36, name[1], 0.8 * dim, { size: 12 })
-    else {
-      pen.font = `600 13.5px ${P.font}`
-      text(pen, P.x + 24 + pen.measureText(name[0]).width, y + 20, name[1], 0.8 * dim, { size: 12.5 })
-    }
-    if (come <= 0) return
-    pen.save()
-    pen.globalAlpha = come
-    const y0 = y + P.head + row / 2
-    // 성인기
-    box(pen, px(ADULT), y + P.head - 1, P.to - px(ADULT) + 6, ROWS * row + 3, 4, rgba(TEAL, 0.07))
+    const { narrow, size, tileGap, row } = P
 
-    // 셋째 묶음에서는 같은 글자를 가진 사람끼리 모인다.
-    const sort = b === 2 ? phase(time, look, look + 1.6) : 0
-    const order = HAS[b].map((v, r) => [v ? 0 : 1, r]).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(([, r]) => r)
-    const rowY = (r) => y0 + row * mix(r, order.indexOf(r), sort)
-    const seen = phase(time, look + 1.6, look + 2.4)
-    if (b === 2 && seen > 0) {
-      // 글자에서 그 사람들의 성인기까지 이어진다.
-      const x = P.dna - 6
-      box(pen, x, y0 - row / 2 + 0.5, (P.to + 5 - x) * phase(time, look + 1.6, look + 3.6), 2 * row - 1, 5, rgba(MARK, 0.55))
-    }
+    cohortCard(c, P.x, y, P.w, P.bh, come, () => {
+      const name = [
+        [L('유전체 자료가 풍부한 코호트', 'Cohorts rich in genome data'), 'SSC, SPARK, MSSNG'],
+        [L('성인기를 오래 추적하는 코호트', 'Cohorts that follow adults for years'), L('UK Biobank, 덴마크 등록 체계', 'UK Biobank, Danish registers')],
+        [L('2가지 자료가 함께 있는 코호트', 'A cohort that holds both'), L('앞으로의 과제', 'A task for the future')],
+      ][b]
+      const dim = 0.38 + 0.62 * come
 
-    // 걷는 거리. 첫째 묶음은 성인기의 문턱에서 기록이 끝난다.
-    const far = b ? 1 : ADULT + 0.02
-    for (let r = 0; r < ROWS; r++) {
-      const cy = rowY(r)
-      const lag = 0.18 * r
-      const at = far * phase(time, go + lag, stop + lag)
-      // 글자
-      for (let i = 0; i < P.count; i++) {
-        const k = i + P.first
-        const x = P.dna + size / 2 + i * (size + 2)
-        const ch = k === SITE && HAS[b][r] ? 'A' : WORD[k]
-        const show = phase(time, t0 + 0.5 + 0.08 * i + 0.1 * r, t0 + 0.8 + 0.08 * i + 0.1 * r)
-        if (b === 1) {
-          pen.strokeStyle = rgba(GREY, 0.85 * show)
-          pen.lineWidth = 1
-          pen.setLineDash([2.5, 2.5])
-          pen.beginPath()
-          pen.roundRect(x - size / 2 + 0.5, cy - size / 2 + 0.5, size - 1, size - 1, 3)
-          pen.stroke()
-          pen.setLineDash([])
-          continue
+      // 카드 제목과 코호트 태그 배지
+      const tSize = narrow ? 13 : 13.5
+      label(c, P.x + 12, y + (narrow ? 17 : 18), name[0], dim, { size: tSize, weight: 700, align: 'left', color: INK })
+
+      const subSize = narrow ? 11 : 11.5
+      c.font = `600 ${subSize}px ${P.font}`
+      const subW = c.measureText(name[1]).width + 14
+      const subH = 19
+      let sx, sy
+      if (narrow) {
+        sx = P.x + 12
+        sy = y + 29
+      } else {
+        c.font = `700 ${tSize}px ${P.font}`
+        sx = P.x + 22 + c.measureText(name[0]).width
+        sy = y + 18 - subH / 2
+      }
+      c.save()
+      c.globalAlpha *= dim
+      c.fillStyle = b === 2 ? rgb(TEAL, 0.12) : '#eef3f5'
+      c.beginPath()
+      c.roundRect(sx, sy, subW, subH, 9.5)
+      c.fill()
+      c.strokeStyle = b === 2 ? rgb(TEAL, 0.4) : '#d4dfe2'
+      c.lineWidth = 1
+      c.stroke()
+      label(c, sx + subW / 2, sy + subH / 2, name[1], 1, {
+        size: subSize,
+        weight: 600,
+        align: 'center',
+        color: b === 2 ? TEAL_EDGE : MUTED,
+      })
+      c.restore()
+
+      // 헤더 하단 구분선
+      c.strokeStyle = `rgba(227, 236, 239, ${dim})`
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(P.x + 10, y + (narrow ? 51 : 33))
+      c.lineTo(P.x + P.w - 10, y + (narrow ? 51 : 33))
+      c.stroke()
+
+      if (come <= 0.004) return
+      c.save()
+      c.globalAlpha *= come
+      const y0 = y + P.head + row / 2
+
+      // 성인기 음영 영역과 경계선
+      const ax = px(ADULT)
+      const aw = P.to - ax + 8
+      const ay = y + P.head - 2
+      const ah = ROWS * row + 4
+      const ag = c.createLinearGradient(0, ay, 0, ay + ah)
+      ag.addColorStop(0, rgb(TEAL, 0.095))
+      ag.addColorStop(1, rgb(TEAL, 0.04))
+      c.fillStyle = ag
+      c.beginPath()
+      c.roundRect(ax, ay, aw, ah, 7)
+      c.fill()
+      c.strokeStyle = rgb(TEAL, 0.34)
+      c.lineWidth = 1.1
+      c.setLineDash([3.5, 3])
+      c.beginPath()
+      c.moveTo(ax, ay + 2)
+      c.lineTo(ax, ay + ah - 2)
+      c.stroke()
+      c.setLineDash([])
+
+      // 셋째 묶음에서는 같은 글자를 가진 사람끼리 위로 모인다
+      const sort = b === 2 ? phase(time, look, look + 1.6) : 0
+      const order = HAS[b].map((v, r) => [v ? 0 : 1, r]).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(([, r]) => r)
+      const rowY = (r) => y0 + row * mix(r, order.indexOf(r), sort)
+      const seen = phase(time, look + 1.6, look + 2.4)
+
+      if (b === 2 && seen > 0.004) {
+        const hx = P.dna - 6
+        const hw = (P.to + 7 - hx) * phase(time, look + 1.6, look + 3.6)
+        const hy = y0 - row / 2 - 1
+        const hh = 2 * row + 1
+        const hg = c.createLinearGradient(hx, hy, hx, hy + hh)
+        hg.addColorStop(0, rgb(MARK, 0.44 * seen))
+        hg.addColorStop(1, rgb(GOLD, 0.28 * seen))
+        c.fillStyle = hg
+        c.beginPath()
+        c.roundRect(hx, hy, hw, hh, 7)
+        c.fill()
+        c.strokeStyle = rgb(GOLD_EDGE, 0.48 * seen)
+        c.lineWidth = 1.15
+        c.stroke()
+      }
+
+      const far = b ? 1 : ADULT + 0.02
+      for (let r = 0; r < ROWS; r++) {
+        const cy = rowY(r)
+        const lag = 0.18 * r
+        const at = far * phase(time, go + lag, stop + lag)
+
+        // 왼쪽 DNA 글자 타일
+        for (let i = 0; i < P.count; i++) {
+          const k = i + P.first
+          const tx = P.dna + size / 2 + i * (size + tileGap)
+          const ch = k === SITE && HAS[b][r] ? 'A' : WORD[k]
+          const show = phase(time, t0 + 0.5 + 0.08 * i + 0.1 * r, t0 + 0.8 + 0.08 * i + 0.1 * r)
+          if (b === 1) {
+            c.save()
+            c.globalAlpha *= show
+            c.fillStyle = '#eff4f6'
+            c.beginPath()
+            c.roundRect(tx - size / 2 + 0.5, cy - size / 2 + 0.5, size - 1, size - 1, 4)
+            c.fill()
+            c.strokeStyle = '#9bb0b6'
+            c.lineWidth = 1.05
+            c.setLineDash([2.8, 2.4])
+            c.stroke()
+            c.setLineDash([])
+            c.restore()
+            continue
+          }
+          const mine = k === SITE && HAS[b][r]
+          const glow = mine ? (b ? seen : phase(time, look, look + 0.6)) : 0
+          baseTile(c, tx, cy, size, ch, k === SITE, show, glow)
         }
-        const mine = k === SITE && HAS[b][r]
-        const glow = mine ? (b ? seen : phase(time, look, look + 0.6)) : 0
-        if (glow > 0) box(pen, x - size / 2 - 2.5, cy - size / 2 - 2.5, size + 5, size + 5, 4, rgba(MARK, glow))
-        box(pen, x - size / 2, cy - size / 2, size, size, 3, rgba(BASE[ch], show * (k === SITE ? 1 : 0.45)))
-        text(pen, x, cy + 4.2, ch, show, { size: narrow ? 11 : 12.5, weight: 600, align: 'center', color: [255, 255, 255] })
+
+        // 지나온 생애 트랙
+        c.strokeStyle = 'rgba(132, 154, 174, 0.52)'
+        c.lineWidth = 1.7
+        c.beginPath()
+        c.moveTo(px(0), cy)
+        c.lineTo(px(at), cy)
+        c.stroke()
+
+        // 시작점 작은 원
+        c.fillStyle = '#9db3b9'
+        c.beginPath()
+        c.arc(px(0), cy, 2.2, 0, TAU)
+        c.fill()
+
+        if (b === 0) {
+          const rest = phase(time, stop + 0.4, stop + 1)
+          c.strokeStyle = rgb(SLATE, 0.52 * rest)
+          c.lineWidth = 1.2
+          c.setLineDash([3.5, 5])
+          c.beginPath()
+          c.moveTo(px(far) + 12, cy)
+          c.lineTo(P.to, cy)
+          c.stroke()
+          c.setLineDash([])
+        }
+
+        for (const e of LIFE[b][r]) {
+          if (e.at > far - 0.03 || (narrow && e.at > 0.9)) continue
+          const drop = phase(at, e.at + 0.012, e.at + 0.04)
+          const strong = b === 2 && seen > 0 && !HAS[b][r] ? 1 - 0.6 * seen : 1
+          record(c, e.kind, px(e.at), cy - 6 * (1 - drop), narrow ? 0.72 : 0.92, drop * strong, true)
+        }
+
+        person(c, px(at) + (at >= 0.999 ? -5 : 0), cy, narrow ? 0.88 : 0.96, 1)
       }
-      // 지나온 길과 기록
-      pen.fillStyle = rgba(INK, 0.28)
-      pen.fillRect(px(0), cy - 0.6, px(at) - px(0), 1.2)
-      if (b === 0) {
-        const rest = phase(time, stop + 0.4, stop + 1)
-        pen.strokeStyle = rgba(GREY, 0.7 * rest)
-        pen.lineWidth = 1
-        pen.setLineDash([3, 5])
-        pen.beginPath()
-        pen.moveTo(px(far) + 12, cy)
-        pen.lineTo(P.to, cy)
-        pen.stroke()
-        pen.setLineDash([])
+
+      // 빈칸 안내 배지
+      const tell = phase(time, look, look + 0.6)
+      if (b === 0 && tell > 0.004) {
+        const mid = (px(far) + 14 + P.to) / 2
+        const fSize = narrow ? 11.5 : 12.5
+        c.font = `700 ${fSize}px ${P.font}`
+        const lines = narrow
+          ? [L('성인기 기록이', 'Almost no'), L('거의 없습니다', 'adult records')]
+          : [L('성인기 기록이 거의 없습니다', 'Almost no adult records')]
+        const maxTw = Math.max(...lines.map((s) => c.measureText(s).width))
+        const bw = maxTw + 22
+        const lh = narrow ? 16 : 18
+        const bh2 = narrow ? lh * lines.length + 12 : 26
+        const minX = px(far) + 12
+        const bx = Math.max(minX, Math.min(P.x + P.w - bw - 8, mid - bw / 2))
+        const by = y0 + 1.5 * row - bh2 / 2
+
+        c.save()
+        c.globalAlpha *= tell
+        c.shadowColor = 'rgba(36, 58, 57, 0.12)'
+        c.shadowBlur = 7
+        c.shadowOffsetY = 2
+        const bgP = c.createLinearGradient(0, by, 0, by + bh2)
+        bgP.addColorStop(0, '#ffffff')
+        bgP.addColorStop(1, '#f3f7f9')
+        c.fillStyle = bgP
+        c.beginPath()
+        c.roundRect(bx, by, bw, bh2, narrow ? 10 : bh2 / 2)
+        c.fill()
+        c.shadowColor = 'transparent'
+        c.strokeStyle = '#c4d3d8'
+        c.lineWidth = 1.15
+        c.stroke()
+        lines.forEach((lineStr, i) => {
+          const ty = narrow ? by + 6 + lh * (i + 0.5) : by + bh2 / 2
+          label(c, bx + bw / 2, ty, lineStr, 1, { size: fSize, weight: 700, align: 'center', color: INK })
+        })
+        c.restore()
       }
-      for (const e of LIFE[b][r]) {
-        if (e.at > far - 0.03 || (narrow && e.at > 0.9)) continue
-        const drop = phase(at, e.at + 0.012, e.at + 0.04)
-        const strong = b === 2 && seen > 0 && !HAS[b][r] ? 1 - 0.6 * seen : 1
-        record(pen, e.kind, px(e.at), cy - 7 * (1 - drop), narrow ? 0.72 : 0.95, drop * strong)
+
+      if (b === 1 && tell > 0.004) {
+        const mid = P.dna + (P.count * (size + tileGap) - tileGap) / 2
+        const lines = narrow
+          ? [L('유전체', 'Little'), L('자료', 'genome'), L('부족', 'data')]
+          : [L('유전체 자료가', 'Little'), L('부족합니다', 'genome data')]
+        const fSize = narrow ? 11.5 : 12.5
+        const lh = narrow ? 15.5 : 17
+        const bh2 = lh * lines.length + 12
+        const bw = narrow ? 58 : 96
+        const bx = mid - bw / 2
+        const by = y0 + 1.5 * row - bh2 / 2
+
+        c.save()
+        c.globalAlpha *= tell
+        c.shadowColor = 'rgba(36, 58, 57, 0.12)'
+        c.shadowBlur = 7
+        c.shadowOffsetY = 2
+        const bgP = c.createLinearGradient(0, by, 0, by + bh2)
+        bgP.addColorStop(0, '#ffffff')
+        bgP.addColorStop(1, '#f3f7f9')
+        c.fillStyle = bgP
+        c.beginPath()
+        c.roundRect(bx, by, bw, bh2, 8)
+        c.fill()
+        c.shadowColor = 'transparent'
+        c.strokeStyle = '#c4d3d8'
+        c.lineWidth = 1.15
+        c.stroke()
+        lines.forEach((lineStr, i) => {
+          label(c, mid, by + 6 + lh * (i + 0.5), lineStr, 1, { size: fSize, weight: 700, align: 'center', color: INK })
+        })
+        c.restore()
       }
-      person(pen, px(at) + (at >= 0.999 ? -5 : 0), cy - 1, narrow ? 0.92 : 1)
-    }
-    // 비어 있는 곳
-    const tell = phase(time, look, look + 0.6)
-    if (b === 0) {
-      const mid = (px(far) + 14 + P.to) / 2
-      const label = L('성인기 기록이 거의 없습니다', 'Almost no adult records')
-      pen.font = `600 13px ${P.font}`
-      const w = pen.measureText(label).width + 18
-      box(pen, mid - w / 2, y0 + 1.5 * row - 12, w, 24, 12, `rgba(255,255,255,${tell})`)
-      text(pen, mid, y0 + 1.5 * row + 4.5, label, tell, { size: 13, weight: 600, align: 'center' })
-    }
-    if (b === 1) {
-      const mid = P.dna + (P.count * (size + 2) - 2) / 2
-      const lines = narrow ? [L('유전체', 'Little'), L('자료', 'genome'), L('부족', 'data')] : [L('유전체 자료가', 'Little'), L('부족합니다', 'genome data')]
-      const h = 17 * lines.length + 8
-      const w = narrow ? 50 : 92
-      box(pen, mid - w / 2, y0 + 1.5 * row - h / 2, w, h, 5, `rgba(255,255,255,${0.94 * tell})`)
-      lines.forEach((l, i) => text(pen, mid, y0 + 1.5 * row - h / 2 + 17 + 17 * i, l, tell, { size: narrow ? 12 : 13, weight: 600, align: 'center' }))
-    }
-    pen.restore()
+
+      c.restore()
+    })
   }
 
-  function paint(pen, time, view) {
+  function paint(c, time, view) {
     const { W, H, narrow } = P
     const { L } = view
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    text(pen, P.dna - 4, 21, 'DNA', 1, { size: 12.5, weight: 600 })
-    text(pen, px(0) - 4, 21, L('어린 시절', 'Childhood'), 0.9, { size: 12.5, weight: 600 })
-    text(pen, px(ADULT) + 4, 21, L('성인기', 'Adulthood'), 0.9, { size: 12.5, weight: 600 })
-    if (!narrow) text(pen, P.to + 4, 21, L('한 줄이 한 사람', 'Each row is one person'), 0.75, { size: 12, align: 'right' })
-    for (let b = 0; b < 3; b++) band(pen, b, time, view)
-    // 기록의 종류
-    const y = H - 16
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.globalAlpha = 1
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
+    // 상단 열 머리글
+    label(c, P.dna, 18, 'DNA', 1, { size: 12.5, weight: 700, align: 'left', color: INK })
+    label(c, px(0), 18, L('어린 시절', 'Childhood'), 0.92, { size: 12.5, weight: 700, align: 'left', color: INK })
+    label(c, px(ADULT) + 4, 18, L('성인기', 'Adulthood'), 0.96, { size: 12.5, weight: 700, align: 'left', color: TEAL_EDGE })
+    if (!narrow) {
+      label(c, P.x + P.w - 4, 18, L('한 줄이 한 사람', 'Each row is one person'), 0.85, { size: 11.5, weight: 600, align: 'right', color: MUTED })
+    }
+
+    for (let b = 0; b < 3; b++) band(c, b, time, view)
+
+    // 하단 기록 범례
+    const ly = H - 15
     const names = [L('학교', 'School'), L('일', 'Work'), L('집', 'Home'), L('건강', 'Health')]
-    let x = P.x + 14
+    const fSize = narrow ? 11.5 : 12
+    let lx = P.x + 14
     names.forEach((n, i) => {
-      record(pen, i, x, y - 4, 0.85, 1)
-      text(pen, x + 12, y, n, 0.9, { size: 12 })
-      pen.font = `400 12px ${P.font}`
-      x += pen.measureText(n).width + (narrow ? 33 : 38)
+      record(c, i, lx, ly, narrow ? 0.78 : 0.86, 1, false)
+      label(c, lx + (narrow ? 10 : 12), ly, n, 0.94, { size: fSize, weight: 600, align: 'left', color: INK })
+      c.font = `600 ${fSize}px ${P.font}`
+      lx += (narrow ? 10 : 12) + c.measureText(n).width + (narrow ? 17 : 26)
     })
-    text(pen, W - 12, y, narrow ? L('설명용 예시', 'Example') : L('설명을 위해 만든 예시', 'Made-up example'), 0.7, { size: 12, align: 'right' })
+    label(c, W - (narrow ? 8 : 12), ly, narrow ? L('설명용 예시', 'Example') : L('설명을 위해 만든 예시', 'Made-up example'), 0.82, {
+      size: 11.5,
+      weight: 600,
+      align: 'right',
+      color: MUTED,
+    })
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 610] : [722, 486]),
+    size: ({ narrow }) => (narrow ? [350, 624] : [722, 512]),
     setup,
     paint,
     caption(time, { L }) {

@@ -84,7 +84,7 @@ K-ARC 연구진은 어느 스위치가 어느 유전자와 맞물리는지 정�
 
 설명을 위해 지어낸 두 가족의 사례로 이 계산을 따라가 볼 수 있습니다. 가족마다 자폐 진단을 받은 아이가 1명씩 있고 두 아이는 사회적 특성을 묻는 설문에서 똑같은 점수를 받았습니다. 이 설문은 점수가 높을수록 사회적 소통에 어려움이 많다는 뜻입니다. 화면에서는 부모와 형제자매를 모두 합쳐 가족의 평균을 냈습니다. 가족 1의 부모와 형제자매는 점수가 낮은 쪽에, 가족 2의 부모와 형제자매는 그보다 높은 쪽에 모여 있습니다. 두 아이의 점수를 저마다의 가족 평균에서부터 다시 세면 같은 점수가 서로 다른 거리로 벌어집니다. 여기서 세는 거리는 설문 점수의 차이여서 가족 사이의 정이나 어느 가족이 더 낫고 못한지와는 관계가 없습니다.
 
-<iframe src="../assets/animations/family-baseline.html?v=4" title="점수가 같은 두 자녀를 저마다의 가족 평균에서 다시 비교하는 과정" loading="lazy" style="display:block;width:100%;height:509px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/family-baseline.html?v=5" title="점수가 같은 두 자녀를 저마다의 가족 평균에서 다시 비교하는 과정" loading="lazy" style="display:block;width:100%;height:544px;margin:1.5em 0 1em;border:0">
 
 ![점수가 같은 두 자녀를 저마다의 가족 평균에서 다시 비교하는 과정](../assets/animations/family-baseline.png)
 
@@ -114,7 +114,7 @@ K-ARC 연구진은 어느 스위치가 어느 유전자와 맞물리는지 정�
 
 부모에게서 물려받은 희귀변이(rare variant)는 자폐 연구에서 다루기 어려운 상대였습니다. 1명에게서 몇 개가 나오는지 세어 보면 자폐 진단을 받은 아이와 진단을 받지 않은 형제자매가 비슷합니다. 변이를 물려준 부모도 대개 자폐 진단을 받지 않았습니다. 이 결과만 보고 이 변이들이 자폐와 상관이 없다고 결론을 내릴 수 있을까요? 하나씩 세어서는 볼 수 없는 경우가 있습니다. 자폐 진단을 받은 사람 40명과 진단을 받지 않은 사람 40명을 떠올려 봅시다. 유전자 A에 희귀변이가 있는 사람은 두 집단에 10명씩이고 유전자 B에 희귀변이가 있는 사람도 10명씩입니다.
 
-<iframe src="../assets/animations/gene-pair-count.html?v=4" title="두 유전자에 변이를 함께 가진 사람을 두 집단에서 세는 과정" loading="lazy" style="display:block;width:100%;height:522px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/gene-pair-count.html?v=5" title="두 유전자에 변이를 함께 가진 사람을 두 집단에서 세는 과정" loading="lazy" style="display:block;width:100%;height:542px;margin:1.5em 0 1em;border:0">
 
 ![두 유전자에 변이를 함께 가진 사람을 두 집단에서 세는 과정](../assets/animations/gene-pair-count.png)
 
@@ -142,7 +142,7 @@ K-ARC 연구진은 어느 스위치가 어느 유전자와 맞물리는지 정�
 
 연구팀은 통계에서 짝지어진 두 유전자가 세포 안에서도 같은 일에 관여하는지 확인했습니다. 162쌍 가운데 TIAM2와 WDR19를 골라 시험했습니다. 세포 가운데에는 표면에 안테나처럼 가느다란 돌기 하나가 돋는 것이 있습니다. 섬모라고 부르며 주변의 신호를 받아들이는 데 쓰입니다. 섬모의 속을 받치는 것도 세포의 뼈대를 이루는 섬유입니다. WDR19는 섬모를 만들고 유지하는 데 필요한 단백질의 유전자이고 TIAM2는 신경세포가 자리를 옮기고 가지를 뻗는 일을 돕는 단백질의 유전자입니다. 배양한 사람 세포를 4묶음으로 나누어 1묶음은 그대로 두고 2묶음에서는 유전자 1개씩의 작동을 줄였습니다. 마지막 묶음에서는 두 유전자의 작동을 함께 줄였습니다.
 
-<iframe src="../assets/animations/cilia-knockdown.html?v=3" title="TIAM2와 WDR19를 하나씩 또는 함께 억제한 세포의 섬모" loading="lazy" style="display:block;width:100%;height:538px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/cilia-knockdown.html?v=4" title="TIAM2와 WDR19를 하나씩 또는 함께 억제한 세포의 섬모" loading="lazy" style="display:block;width:100%;height:546px;margin:1.5em 0 1em;border:0">
 
 ![TIAM2와 WDR19를 하나씩 또는 함께 억제한 세포의 섬모](../assets/animations/cilia-knockdown.png)
 

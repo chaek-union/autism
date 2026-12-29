@@ -18,17 +18,45 @@
  * 부모 가운데 누구인지는 정하지 않으므로 아버지, 어머니로 적지 않는다.
  */
 (() => {
-  const { mix, phase, flash } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const DEEP = [196, 132, 8]
-  const TEAL = [45, 106, 106]
-  const PLAIN = [150, 164, 166]
-  const DX = [58, 142, 128]
-  const BASE = { C: [92, 126, 178], T: [214, 106, 84] }
+  const { clamp, mix, phase, flash } = motion
+  const TAU = 2 * Math.PI
+
+  // 저채도 파스텔 + 3D 명암 + 조화로운 진한 균일 윤곽선 팔레트
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_DARK = [32, 98, 86]
+  const DX = [64, 152, 136]
+  const DX_EDGE = [32, 92, 82]
+  const PLAIN = [156, 172, 178]
+  const PLAIN_EDGE = [86, 102, 110]
+  const MARK = [255, 206, 76]
+  const GOLD = [238, 176, 44]
+  const DEEP = [184, 118, 14]
+  const GOLD_EDGE = [132, 84, 10]
+
+  // 염기 고정 색(C 파랑, T 코랄)
+  const BASE = {
+    C: { fillTop: [244, 248, 254], fillBot: [218, 231, 248], edge: [76, 108, 158], text: [46, 76, 124] },
+    T: { fillTop: [255, 243, 238], fillBot: [248, 206, 194], edge: [176, 72, 52], text: [158, 52, 34] },
+  }
+
   // 두 부모의 염색체 색. 같은 색의 짙고 옅은 두 가닥이 한 사람의 한 쌍이다.
-  const HUE = [[[126, 152, 194], [180, 197, 222]], [[163, 132, 178], [206, 187, 215]]]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const HUE = [
+    [
+      { body: [118, 156, 212], edge: [52, 80, 128] },
+      { body: [176, 198, 228], edge: [84, 108, 146] },
+    ],
+    [
+      { body: [174, 142, 206], edge: [92, 64, 122] },
+      { body: [212, 192, 228], edge: [118, 94, 142] },
+    ],
+  ]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   // 시각(초)
   const DIAG = 2.4
@@ -47,258 +75,573 @@
   let P
 
   function setup(view) {
-    const { narrow } = view
+    const { narrow, font } = view
     const W = narrow ? 350 : 722
-    const H = narrow ? 716 : 420
-    const PH = narrow ? 346 : 396
-    const len = narrow ? 74 : 92
-    const panel = narrow ? [[8, 8, 334, PH], [8, 362, 334, PH]] : [[10, 12, 346, PH], [366, 12, 346, PH]]
-    const col = narrow ? [84, 250] : [88, 258]
-    const row = narrow ? [90, 240] : [104, 276]
-    P = { W, H, PH, panel, len, narrow, unit: (f, who, i) => [panel[f][0] + col[i], panel[f][1] + row[who]] }
+    const H = narrow ? 748 : 428
+    const PH = narrow ? 364 : 408
+    const len = narrow ? 68 : 84
+    const rw = narrow ? 16 : 18.5
+    const panel = narrow
+      ? [[6, 6, 338, PH], [6, 378, 338, PH]]
+      : [[10, 10, 346, PH], [366, 10, 346, PH]]
+    const col = narrow ? [78, 248] : [80, 254]
+    const row = narrow ? [90, 246] : [104, 280]
+    P = {
+      W, H, PH, panel, len, rw, narrow, font,
+      unit: (f, who, i) => [panel[f][0] + col[i], panel[f][1] + row[who]],
+    }
   }
 
-  /* ---- 그리는 도구 ---- */
+  /* ---- 공통 입체 그리기 도구 ---- */
 
-  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.84)))
+    g.addColorStop(0.26, rgb(tint(hue, WHITE, 0.36), 0.85))
+    g.addColorStop(0.58, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  /** 사람. 크기와 모양은 모두 같다. */
-  function person(pen, x, y, color, alpha) {
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.fillStyle = rgba(color, 1)
-    pen.beginPath()
-    pen.arc(x, y - 27, 12, 0, Math.PI * 2)
-    pen.fill()
-    pen.beginPath()
-    pen.roundRect(x - 18, y - 11, 36, 48, [16, 16, 7, 7])
-    pen.fill()
-    pen.restore()
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
   }
 
-  const RW = 18
+  function card(c, x, y, w, h, fn, { r = 12 } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.35) {
+    const g = c.createRadialGradient(gx - 0.34 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.54)))
+    g.addColorStop(0.52, rgb(tint(hue, WHITE, 0.1)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.14)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  /** 단정한 인체 비례의 2톤 입체 사람 실루엣. 크기와 모양은 모두 같다. */
+  function person(c, x, y, hue, edge, alpha) {
+    if (alpha <= 0.004) return
+    const sc = P.narrow ? 0.88 : 0.96
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.translate(x, y)
+    c.scale(sc, sc)
+
+    // 바닥 부드러운 접촉 그림자
+    const sh = c.createRadialGradient(0, 38, 2, 0, 38, 22)
+    sh.addColorStop(0, 'rgba(34, 50, 54, 0.14)')
+    sh.addColorStop(1, 'rgba(34, 50, 54, 0)')
+    c.fillStyle = sh
+    c.beginPath()
+    c.ellipse(0, 38, 21, 5.2, 0, 0, TAU)
+    c.fill()
+
+    // 몸통(둥근 어깨 실루엣)
+    const torso = new Path2D()
+    torso.moveTo(-17.5, 31)
+    torso.lineTo(-17.5, 5)
+    torso.bezierCurveTo(-17.5, -6.5, -10.5, -11.5, 0, -11.5)
+    torso.bezierCurveTo(10.5, -11.5, 17.5, -6.5, 17.5, 5)
+    torso.lineTo(17.5, 31)
+    torso.quadraticCurveTo(17.5, 37, 11.5, 37)
+    torso.lineTo(-11.5, 37)
+    torso.quadraticCurveTo(-17.5, 37, -17.5, 31)
+    torso.closePath()
+    fillLobe(c, torso, hue, edge, 0, 12, 34, 1.35 / sc)
+
+    // 머리(좌상단 광원 3D 구형)
+    const head = new Path2D()
+    head.arc(0, -26.5, 11.6, 0, TAU)
+    fillLobe(c, head, hue, edge, 0, -26.5, 15, 1.35 / sc)
+
+    c.restore()
+  }
+
   const CEN = 0.34 // 동원체의 자리
   const SPOT = 0.68 // 견주는 글자의 자리
-  function outline(pen, x, y, len) {
+
+  function rodParts(x, y, len, rw) {
     const top = y - len / 2
-    pen.beginPath()
-    pen.roundRect(x - RW / 2, top, RW, len * CEN, [9, 9, 5, 5])
-    pen.roundRect(x - RW / 2, top + len * CEN, RW, len * (1 - CEN), [5, 5, 9, 9])
+    const cenY = top + len * CEN
+    const pH = len * CEN - 1
+    const qH = len * (1 - CEN) - 1
+    const pArm = new Path2D()
+    pArm.roundRect(x - rw / 2, top, rw, pH, [rw / 2, rw / 2, rw * 0.36, rw * 0.36])
+    const qArm = new Path2D()
+    qArm.roundRect(x - rw / 2, cenY + 1, rw, qH, [rw * 0.36, rw * 0.36, rw / 2, rw / 2])
+    const neck = new Path2D()
+    neck.roundRect(x - rw * 0.33, cenY - 2.6, rw * 0.66, 5.2, 2.2)
+    return { pArm, qArm, neck, top, cenY }
   }
-  /** 염색체 한 가닥과 그 위의 글자 하나 */
-  function rod(pen, x, y, color, letter, alpha, glow = 0) {
-    if (alpha <= 0) return
-    const { len } = P
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,0.25)'
-    pen.shadowBlur = 5
-    pen.shadowOffsetY = 1.5
-    pen.fillStyle = rgba(color, 1)
-    outline(pen, x, y, len)
-    pen.fill()
-    pen.restore()
-    pen.save()
-    outline(pen, x, y, len)
-    pen.clip()
-    pen.fillStyle = 'rgba(38,56,58,0.13)'
-    for (const [at, h] of [[0.09, 0.05], [0.22, 0.06], [0.42, 0.05], [0.89, 0.04]]) pen.fillRect(x - RW, y - len / 2 + len * at, RW * 2, len * h)
-    pen.restore()
-    const cy = y - len / 2 + len * SPOT
-    if (glow > 0) {
-      pen.fillStyle = rgba(MARK, glow)
-      pen.beginPath()
-      pen.arc(x, cy, 14.5, 0, Math.PI * 2)
-      pen.fill()
+
+  /** 입체 염색체 한 가닥과 그 위의 글자 하나 */
+  function rod(c, x, y, tone, letter, alpha, glow = 0) {
+    if (alpha <= 0.004) return
+    const { len, rw } = P
+    const { body, edge } = tone
+    const { pArm, qArm, neck, top } = rodParts(x, y, len, rw)
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    // 은은한 입체 그림자
+    c.save()
+    c.shadowColor = 'rgba(30, 50, 56, 0.18)'
+    c.shadowBlur = 5
+    c.shadowOffsetX = 0.8
+    c.shadowOffsetY = 2
+    c.fillStyle = rgb(body)
+    c.fill(pArm)
+    c.fill(qArm)
+    c.restore()
+
+    // 원통 수평 3D 그라데이션
+    const cyl = c.createLinearGradient(x - rw / 2, 0, x + rw / 2, 0)
+    cyl.addColorStop(0, rgb(shade(body, 0.84)))
+    cyl.addColorStop(0.28, rgb(tint(body, WHITE, 0.44)))
+    cyl.addColorStop(0.6, rgb(body))
+    cyl.addColorStop(1, rgb(shade(body, 0.78)))
+
+    // 동원체 목 연결부
+    c.fillStyle = rgb(shade(body, 0.76))
+    c.fill(neck)
+    c.strokeStyle = rgb(edge, 0.85)
+    c.lineWidth = 1.0
+    c.stroke(neck)
+
+    for (const arm of [pArm, qArm]) {
+      c.fillStyle = cyl
+      c.fill(arm)
+
+      c.save()
+      c.clip(arm)
+      // 세포유전학 밴드(원통 곡면 감싸기)
+      c.fillStyle = rgb(edge, 0.18)
+      for (const [at, h] of [[0.09, 0.055], [0.22, 0.06], [0.43, 0.052], [0.89, 0.045]]) {
+        c.fillRect(x - rw, top + len * at, rw * 2, len * h)
+      }
+      // 좌측 상단 광택 하이라이트 선
+      c.fillStyle = 'rgba(255, 255, 255, 0.34)'
+      c.fillRect(x - rw * 0.28, top, rw * 0.18, len)
+      c.restore()
+
+      c.strokeStyle = rgb(edge)
+      c.lineWidth = 1.25
+      c.stroke(arm)
     }
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(x - 8, cy - 8, 16, 16, 4)
-    pen.fill()
-    text(pen, x, cy + 4.6, letter, 1, { size: 13, weight: 600, color: BASE[letter] })
-    pen.restore()
+
+    // 글자 자리
+    const cy = top + len * SPOT
+    if (glow > 0.004) {
+      halo(c, x, cy, P.narrow ? 21 : 25, MARK, glow * 0.82)
+      c.save()
+      c.globalAlpha *= clamp(glow)
+      c.fillStyle = rgb(MARK, 0.92)
+      c.strokeStyle = rgb(GOLD_EDGE, 0.85)
+      c.lineWidth = 1.2
+      c.beginPath()
+      c.arc(x, cy, P.narrow ? 11.8 : 13.4, 0, TAU)
+      c.fill()
+      c.stroke()
+      c.restore()
+    }
+
+    // 염기 타일(고정 색 파스텔 + 미세 수직 그라데이션 + 진한 테두리 + 글자)
+    const bs = BASE[letter]
+    const ts = P.narrow ? 14.8 : 16.4
+    const tile = new Path2D()
+    tile.roundRect(x - ts / 2, cy - ts / 2, ts, ts, 4.2)
+    const tg = c.createLinearGradient(0, cy - ts / 2, 0, cy + ts / 2)
+    tg.addColorStop(0, rgb(bs.fillTop))
+    tg.addColorStop(1, rgb(bs.fillBot))
+    c.fillStyle = tg
+    c.fill(tile)
+    c.strokeStyle = rgb(bs.edge)
+    c.lineWidth = 1.25
+    c.stroke(tile)
+
+    c.font = `700 ${P.narrow ? 11.5 : 12.8}px ${P.font}`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(bs.text)
+    c.fillText(letter, x, cy + 0.6)
+
+    c.restore()
   }
 
   /** 사람 옆의 두 가닥이 놓이는 자리 */
-  const slot = ([x, y], k) => [x + (k ? 40 : 17), y]
-  const man = ([x, y]) => [x - 21, y]
+  const slot = ([x, y], k) => [x + (P.narrow ? (k ? 38 : 16) : (k ? 41 : 17)), y]
+  const man = ([x, y]) => [x - (P.narrow ? 20 : 22), y]
   const spotOf = ([x, y]) => [x, y - P.len / 2 + P.len * SPOT]
 
   /** 부모의 가닥에서 자녀의 자리까지 가는 길 */
   function route(f, child, from) {
     return [slot(P.unit(f, 0, from), FAMILY[f].gets[child][from]), slot(P.unit(f, 1, child), from)]
   }
-  const along = ([a, b], e) => [mix(a[0], b[0], phase(e, 0.02, 0.72)), mix(a[1], b[1], e)]
+  /** 열을 건너는 염색체는 부모와 자녀 사이의 빈 통로 구간(e = 0.28~0.72)에서만 수평 이동해 사람 실루엣을 침범하지 않는다. */
+  function along([a, b], e) {
+    if (Math.abs(a[0] - b[0]) < 50) {
+      return [mix(a[0], b[0], phase(e, 0.25, 0.75)), mix(a[1], b[1], e)]
+    }
+    const yMid = (a[1] + b[1]) / 2
+    const x = mix(a[0], b[0], phase(e, 0.28, 0.72))
+    let y
+    if (e < 0.28) y = mix(a[1], yMid, phase(e, 0, 0.28))
+    else if (e <= 0.72) y = yMid
+    else y = mix(yMid, b[1], phase(e, 0.72, 1))
+    return [x, y]
+  }
   const NEWAT = 0.52 // 길의 어디에서 글자가 새로 바뀌는가
 
   /** 글자가 지나온 길의 선. 부모 가닥의 아래 끝에서 자녀 가닥의 위 끝까지다. */
   function curve([a, b], t) {
-    const [y0, y1] = [a[1] + P.len / 2 - 6, b[1] - P.len / 2 + 6]
+    const [y0, y1] = [a[1] + P.len / 2 - 4, b[1] - P.len / 2 + 2]
     return [mix(a[0], b[0], phase(t, 0, 1)), mix(y0, y1, t)]
   }
-  const NEWLINE = 0.45
+  const NEWLINE = 0.47
 
-  function trail(pen, way, from, to, alpha) {
-    if (to <= from || alpha <= 0) return
-    pen.strokeStyle = rgba(DEEP, 0.85 * alpha)
-    pen.lineWidth = 2.6
-    pen.lineCap = 'round'
-    pen.beginPath()
-    for (let i = 0; i <= 30; i++) pen[i ? 'lineTo' : 'moveTo'](...curve(way, mix(from, to, i / 30)))
-    pen.stroke()
-  }
-  function burst(pen, [x, y], alpha) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.fillStyle = rgba(MARK, 1)
-    pen.strokeStyle = rgba(DEEP, 1)
-    pen.lineWidth = 1.4
-    pen.beginPath()
-    for (let i = 0; i < 20; i++) {
-      const r = i % 2 ? 6.5 : 12.5
-      pen[i ? 'lineTo' : 'moveTo'](x + r * Math.sin((Math.PI * i) / 10), y - r * Math.cos((Math.PI * i) / 10))
+  function trail(c, way, from, to, alpha) {
+    if (to <= from + 0.002 || alpha <= 0.004) return
+    const pts = []
+    for (let i = 0; i <= 32; i++) pts.push(curve(way, mix(from, to, i / 32)))
+    const trace = () => {
+      c.beginPath()
+      pts.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px, py))
+      c.stroke()
     }
-    pen.closePath()
-    pen.fill()
-    pen.stroke()
-    pen.restore()
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    // 부드러운 황금 광채
+    c.strokeStyle = rgb(MARK, 0.34)
+    c.lineWidth = 6.4
+    trace()
+    // 진한 골드 테두리
+    c.strokeStyle = rgb(GOLD_EDGE, 0.92)
+    c.lineWidth = 3.5
+    trace()
+    // 밝은 골드 본체
+    c.strokeStyle = rgb(GOLD)
+    c.lineWidth = 2.0
+    trace()
+
+    // 도착 방향 작은 화살촉
+    if (to > from + 0.25) {
+      const tip = pts[pts.length - 1]
+      const prev = pts[pts.length - 3]
+      const ang = Math.atan2(tip[1] - prev[1], tip[0] - prev[0])
+      c.translate(tip[0], tip[1])
+      c.rotate(ang)
+      c.fillStyle = rgb(GOLD)
+      c.strokeStyle = rgb(GOLD_EDGE)
+      c.lineWidth = 1.1
+      c.beginPath()
+      c.moveTo(2.5, 0)
+      c.lineTo(-5.5, -3.8)
+      c.lineTo(-4.2, 0)
+      c.lineTo(-5.5, 3.8)
+      c.closePath()
+      c.fill()
+      c.stroke()
+    }
+    c.restore()
   }
-  /** 바탕이 있는 짧은 이름표 */
-  function tag(pen, x, y, str, alpha, color, align = 'center') {
-    if (alpha <= 0) return
-    pen.font = `600 12px ${P.font}`
-    const w = pen.measureText(str).width + 14
+
+  function burst(c, [x, y], alpha) {
+    if (alpha <= 0.004) return
+    const sc = P.narrow ? 0.9 : 1
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    halo(c, x, y, 26 * sc, MARK, 0.85)
+    c.translate(x, y)
+    c.scale(sc, sc)
+    const star = new Path2D()
+    for (let i = 0; i < 16; i++) {
+      const r = i % 2 ? 5.6 : 12.2
+      const a = (Math.PI * i) / 8 - Math.PI / 2
+      star[i ? 'lineTo' : 'moveTo'](r * Math.cos(a), r * Math.sin(a))
+    }
+    star.closePath()
+    const g = c.createRadialGradient(-2, -3, 1, 0, 0, 12.5)
+    g.addColorStop(0, '#fff9d6')
+    g.addColorStop(0.55, rgb(MARK))
+    g.addColorStop(1, rgb(DEEP))
+    c.fillStyle = g
+    c.fill(star)
+    c.strokeStyle = rgb(GOLD_EDGE)
+    c.lineWidth = 1.3
+    c.lineJoin = 'round'
+    c.stroke(star)
+    c.restore()
+  }
+
+  /** 입체 그라데이션과 조화로운 테두리를 가진 짧은 이름표 배지 */
+  function tag(c, x, y, str, alpha, fillHue, edgeHue, align = 'center') {
+    if (alpha <= 0.004) return
+    const fz = P.narrow ? 11.5 : 12
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `700 ${fz}px ${P.font}`
+    const w = c.measureText(str).width + 16
+    const h = P.narrow ? 20 : 21.5
     const left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2
-    pen.fillStyle = rgba(color, alpha)
-    pen.beginPath()
-    pen.roundRect(left, y - 10, w, 20, 10)
-    pen.fill()
-    text(pen, left + w / 2, y + 4.2, str, alpha, { weight: 600, color: [255, 255, 255] })
+
+    c.save()
+    c.shadowColor = 'rgba(34, 50, 54, 0.14)'
+    c.shadowBlur = 4
+    c.shadowOffsetY = 1.5
+    const pill = new Path2D()
+    pill.roundRect(left, y - h / 2, w, h, h / 2)
+    const g = c.createLinearGradient(0, y - h / 2, 0, y + h / 2)
+    g.addColorStop(0, rgb(tint(fillHue, WHITE, 0.18)))
+    g.addColorStop(1, rgb(shade(fillHue, 0.9)))
+    c.fillStyle = g
+    c.fill(pill)
+    c.restore()
+
+    c.strokeStyle = rgb(edgeHue, 0.9)
+    c.lineWidth = 1.15
+    c.beginPath()
+    c.roundRect(left, y - h / 2, w, h, h / 2)
+    c.stroke()
+
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = '#ffffff'
+    c.fillText(str, left + w / 2, y + 0.6)
+    c.restore()
   }
 
   /* ---- 가족 하나 ---- */
 
-  function family(pen, f, time, view) {
+  function family(c, f, time, view) {
     const { L } = view
-    const { panel, len, PH } = P
+    const { panel, len, PH, narrow } = P
     const fam = FAMILY[f]
     const [px, py, pw] = panel[f]
     const come = phase(time, 0.2 + 0.5 * f, 1.1 + 0.5 * f)
     const start = PASS[f]
     const end = phase(time, COMPARE, COMPARE + 0.8)
-    pen.save()
-    pen.globalAlpha = 1
-    pen.fillStyle = 'rgba(255,255,255,0.62)'
-    pen.beginPath()
-    pen.roundRect(px, py, pw, PH, 12)
-    pen.fill()
-    pen.globalAlpha = come
-    text(pen, px + pw / 2, py + 26, f ? L('멀티플렉스 가족', 'Multiplex family') : L('심플렉스 가족', 'Simplex family'), 1, { size: 15, weight: 600, color: TEAL })
 
-    const parents = [0, 1].map((i) => P.unit(f, 0, i))
-    const kids = [0, 1].map((i) => P.unit(f, 1, i))
-    // 부모와 자녀를 잇는 가계도 선
-    const mid = px + pw / 2 + (P.narrow ? -4 : 0)
-    const low = parents[0][1] + len / 2 + (P.narrow ? 14 : 22)
-    pen.strokeStyle = 'rgba(38,56,58,0.2)'
-    pen.lineWidth = 1.3
-    pen.beginPath()
-    pen.moveTo(mid, parents[0][1] + 8)
-    pen.lineTo(mid, low)
-    pen.moveTo(man(kids[0])[0], kids[0][1] - 44)
-    pen.lineTo(man(kids[0])[0], low)
-    pen.lineTo(man(kids[1])[0], low)
-    pen.lineTo(man(kids[1])[0], kids[1][1] - 44)
-    pen.stroke()
-    text(pen, mid, parents[0][1] - 2, L('부모', 'Parents'), 1, { size: 12.5, weight: 600 })
-    text(pen, mid, kids[0][1] + 4, L('자녀', 'Children'), 1, { size: 12.5, weight: 600 })
+    card(c, px, py, pw, PH, () => {
+      c.save()
+      c.globalAlpha *= come
 
-    parents.forEach((u) => person(pen, ...man(u), PLAIN, 1))
-    kids.forEach((u, i) => {
-      const known = fam.dx[i] ? phase(time, DIAG + 0.5 * f + 0.25 * i, DIAG + 0.6 + 0.5 * f + 0.25 * i) : 0
-      person(pen, ...man(u), PLAIN.map((v, c) => mix(v, DX[c], known)), 1)
-      tag(pen, u[0] + (P.narrow ? 0 : 2), u[1] + (P.narrow ? 54 : 63), L('자폐 진단', 'Autism diagnosis'), known, DX)
-    })
+      // 패널 제목과 부드러운 구분선
+      note(c, px + pw / 2, py + (narrow ? 22 : 25), f ? L('멀티플렉스 가족', 'Multiplex family') : L('심플렉스 가족', 'Simplex family'), 1, {
+        size: narrow ? 14.5 : 15.5,
+        weight: 700,
+        color: TEAL_DARK,
+      })
+      c.strokeStyle = '#e1e9ec'
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(px + 16, py + (narrow ? 38 : 44))
+      c.lineTo(px + pw - 16, py + (narrow ? 38 : 44))
+      c.stroke()
 
-    // 부모의 두 가닥
-    const pair = phase(time, PAIR, PAIR + 0.8)
-    const seen = fam.has ? Math.max(flash(time, start - 1.4, 3), end) : 0
-    const now = (t) => phase(time, t, t + 0.3) * (1 - phase(time, t + 1.4, t + 2))
+      const parents = [0, 1].map((i) => P.unit(f, 0, i))
+      const kids = [0, 1].map((i) => P.unit(f, 1, i))
 
-    // 전달된 길. 마지막에 두 가족을 견줄 때 남는다.
-    const paths = []
-    fam.gets.forEach((g, child) => {
-      if (fam.born && fam.born.child === child) paths.push([route(f, child, fam.born.from), NEWLINE])
-      if (fam.has && g[fam.has.parent] === fam.has.copy) paths.push([route(f, child, fam.has.parent), 0])
-    })
-    paths.forEach(([way, from]) => trail(pen, way, from, mix(from, 1, phase(time, COMPARE + 0.3, COMPARE + 1.7)), 1))
+      // 부모와 자녀를 잇는 깔끔한 가계도 선
+      const mid = px + pw / 2
+      const low = parents[0][1] + len / 2 + (narrow ? 14 : 16)
+      const kTop = kids[0][1] - (narrow ? 36 : 40)
+      const pStemTop = parents[0][1] + 10
+      c.save()
+      c.strokeStyle = '#c4d2d6'
+      c.lineWidth = 1.5
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      c.beginPath()
+      c.moveTo(mid, pStemTop)
+      c.lineTo(mid, low)
+      c.moveTo(man(kids[0])[0], kTop)
+      c.lineTo(man(kids[0])[0], low)
+      c.lineTo(man(kids[1])[0], low)
+      c.lineTo(man(kids[1])[0], kTop)
+      c.stroke()
+      c.fillStyle = '#b4c6cb'
+      c.beginPath()
+      c.arc(mid, low, 2.4, 0, TAU)
+      c.fill()
+      c.restore()
 
-    parents.forEach((u, i) => [0, 1].forEach((k) => {
-      const mine = fam.has && fam.has.parent === i && fam.has.copy === k
-      rod(pen, ...slot(u, k), HUE[i][k], mine ? 'T' : 'C', pair, mine ? Math.max(now(start - 1.5), end) : 0)
-    }))
+      note(c, mid, parents[0][1] - 4, L('부모', 'Parents'), 1, { size: narrow ? 12 : 12.5, weight: 700, color: SUB })
+      note(c, mid, kids[0][1] + 2, L('자녀', 'Children'), 1, { size: narrow ? 12 : 12.5, weight: 700, color: SUB })
 
-    // 자녀에게 가는 가닥
-    fam.gets.forEach((g, child) => g.forEach((k, from) => {
-      const t0 = start + 0.35 * child
-      const e = phase(time, t0, t0 + TRIP)
-      if (e <= 0) return
-      const way = route(f, child, from)
-      const born = fam.born && fam.born.child === child && fam.born.from === from
-      const has = fam.has && fam.has.parent === from && fam.has.copy === k
-      const changed = born && e >= NEWAT
-      const glow = has ? mix(0.9 * (1 - phase(time, t0 + TRIP + 1.2, t0 + TRIP + 2)), 1, end)
-        : changed ? mix(1 - phase(time, t0 + TRIP + 1.2, t0 + TRIP + 2), 1, end) : 0
-      rod(pen, ...along(way, e), HUE[from][k], has || changed ? 'T' : 'C', 1, glow)
-      if (born) {
-        // 글자가 바뀌는 순간
-        const hit = t0 + TRIP * 0.513
-        const pop = phase(time, hit, hit + 0.25) * (1 - phase(time, hit + 0.5, hit + 1))
-        if (pop > 0) {
-          const [x, y] = spotOf(along(way, e))
-          pen.strokeStyle = rgba(DEEP, pop)
-          pen.lineWidth = 2
-          const r = 16 + 9 * phase(time, hit, hit + 0.8)
-          for (let i = 0; i < 8; i++) {
-            const a = (Math.PI * i) / 4 + 0.39
-            pen.beginPath()
-            pen.moveTo(x + r * Math.cos(a), y + r * Math.sin(a))
-            pen.lineTo(x + (r + 7) * Math.cos(a), y + (r + 7) * Math.sin(a))
-            pen.stroke()
+      // 사람 실루엣
+      parents.forEach((u) => person(c, ...man(u), PLAIN, PLAIN_EDGE, 1))
+      kids.forEach((u, i) => {
+        const known = fam.dx[i] ? phase(time, DIAG + 0.5 * f + 0.25 * i, DIAG + 0.6 + 0.5 * f + 0.25 * i) : 0
+        const bodyHue = PLAIN.map((v, j) => mix(v, DX[j], known))
+        const edgeHue = PLAIN_EDGE.map((v, j) => mix(v, DX_EDGE[j], known))
+        person(c, ...man(u), bodyHue, edgeHue, 1)
+        tag(c, u[0] + (narrow ? 2 : 4), u[1] + (narrow ? 50 : 58), L('자폐 진단', 'Autism diagnosis'), known, TEAL, DX_EDGE)
+      })
+
+      // 전달된 길(마지막에 두 가족을 견줄 때 남는다)
+      const pair = phase(time, PAIR, PAIR + 0.8)
+      const now = (t) => phase(time, t, t + 0.3) * (1 - phase(time, t + 1.4, t + 2))
+
+      const paths = []
+      fam.gets.forEach((g, child) => {
+        if (fam.born && fam.born.child === child) paths.push([route(f, child, fam.born.from), NEWLINE])
+        if (fam.has && g[fam.has.parent] === fam.has.copy) paths.push([route(f, child, fam.has.parent), 0])
+      })
+      paths.forEach(([way, from]) => trail(c, way, from, mix(from, 1, phase(time, COMPARE + 0.3, COMPARE + 1.7)), 1))
+
+      // 부모의 염색체 두 가닥
+      parents.forEach((u, i) => [0, 1].forEach((k) => {
+        const mine = fam.has && fam.has.parent === i && fam.has.copy === k
+        rod(c, ...slot(u, k), HUE[i][k], mine ? 'T' : 'C', pair, mine ? Math.max(now(start - 1.5), end) : 0)
+      }))
+
+      // 자녀에게 가는 가닥
+      fam.gets.forEach((g, child) => g.forEach((k, from) => {
+        const t0 = start + 0.35 * child
+        const e = phase(time, t0, t0 + TRIP)
+        if (e <= 0) return
+        const way = route(f, child, from)
+        const born = fam.born && fam.born.child === child && fam.born.from === from
+        const has = fam.has && fam.has.parent === from && fam.has.copy === k
+        const changed = born && e >= NEWAT
+        const glow = has
+          ? mix(0.9 * (1 - phase(time, t0 + TRIP + 1.2, t0 + TRIP + 2)), 1, end)
+          : changed
+            ? mix(1 - phase(time, t0 + TRIP + 1.2, t0 + TRIP + 2), 1, end)
+            : 0
+        const pos = along(way, e)
+        let bornPop = 0
+        let bornHit = 0
+        if (born) {
+          bornHit = t0 + TRIP * 0.513
+          bornPop = phase(time, bornHit, bornHit + 0.25) * (1 - phase(time, bornHit + 0.5, bornHit + 1))
+          if (bornPop > 0.004) {
+            const [sx, sy] = spotOf(pos)
+            halo(c, sx, sy, narrow ? 19 : 22, MARK, bornPop * 0.88)
           }
         }
+        rod(c, ...pos, HUE[from][k], has || changed ? 'T' : 'C', 1, glow)
+        if (born && bornPop > 0.004) {
+          // 글자가 바뀌는 순간의 조밀한 황금 파동 링(인접 염색체나 실루엣을 침범하지 않도록 반지름 12.6px 이내 유지)
+          const [sx, sy] = spotOf(pos)
+          const spread = phase(time, bornHit, bornHit + 0.8)
+          const rRing = mix(narrow ? 8.8 : 9.6, narrow ? 11.4 : 12.6, spread)
+          c.save()
+          c.globalAlpha *= bornPop
+          c.strokeStyle = rgb(GOLD_EDGE, 0.92)
+          c.lineWidth = 1.6
+          c.beginPath()
+          c.arc(sx, sy, rRing, 0, TAU)
+          c.stroke()
+          c.strokeStyle = rgb(tint(MARK, WHITE, 0.55), 0.9)
+          c.lineWidth = 1.1
+          c.beginPath()
+          c.arc(sx, sy, rRing - 1.2, 0, TAU)
+          c.stroke()
+          c.restore()
+        }
+      }))
+
+      // 새로 생김 / 물려받음 표식
+      if (fam.born) {
+        const at = curve(route(f, fam.born.child, fam.born.from), NEWLINE)
+        burst(c, at, end)
+        tag(c, at[0] + (narrow ? 17 : 19), at[1], L('새로 생김', 'New'), end, DEEP, GOLD_EDGE, 'left')
+      } else {
+        const at = curve(route(f, 0, 0), 0.62)
+        tag(c, at[0] + 10, at[1], L('물려받음', 'Inherited'), end, DEEP, GOLD_EDGE, 'left')
       }
-    }))
 
-    if (fam.born) {
-      const at = curve(route(f, fam.born.child, fam.born.from), NEWLINE)
-      burst(pen, at, end)
-      tag(pen, at[0] + 18, at[1], L('새로 생김', 'New'), end, DEEP, 'left')
-    } else {
-      const at = curve(route(f, 0, 0), 0.62)
-      tag(pen, at[0] + 9, at[1], L('물려받음', 'Inherited'), end, DEEP, 'left')
-    }
+      // 하단 요약 띠
+      const say = phase(time, COMPARE + 1.6, COMPARE + 2.4)
+      if (say > 0.004) {
+        const fh = narrow ? 30 : 32
+        const fy = py + PH - fh - (narrow ? 8 : 10)
+        c.save()
+        c.globalAlpha *= say
+        c.fillStyle = '#eaf2f2'
+        c.strokeStyle = '#d0dfe0'
+        c.lineWidth = 1
+        c.beginPath()
+        c.roundRect(px + 12, fy, pw - 24, fh, 8)
+        c.fill()
+        c.stroke()
+        c.restore()
+        note(
+          c,
+          px + pw / 2,
+          fy + fh / 2,
+          f ? L('유전되는 변이를 찾기에 유리합니다', 'Good for finding inherited variants') : L('신생 변이를 찾기에 유리합니다', 'Good for finding de novo variants'),
+          say,
+          { size: narrow ? 12.5 : 13.5, weight: 700, color: INK, haloColor: '#eaf2f2dc' }
+        )
+      }
 
-    const say = phase(time, COMPARE + 1.6, COMPARE + 2.4)
-    text(pen, px + pw / 2, py + PH - 16, f ? L('유전되는 변이를 찾기에 유리합니다', 'Good for finding inherited variants') : L('신생 변이를 찾기에 유리합니다', 'Good for finding de novo variants'), say, { size: 13.5, weight: 600 })
-    pen.restore()
+      c.restore()
+    }, { r: narrow ? 10 : 12 })
   }
 
-  function paint(pen, time, view) {
+  function paint(c, time, view) {
     const { W, H } = P
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    family(pen, 0, time, view)
-    family(pen, 1, time, view)
+    c.globalAlpha = 1
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+    family(c, 0, time, view)
+    family(c, 1, time, view)
   }
 
   function caption(time, { L }) {
@@ -312,8 +655,8 @@
 
   conceptAnimation({
     seconds: END,
-    size: (view) => (view.narrow ? [350, 716] : [722, 420]),
-    setup(view) { setup(view); P.font = view.font },
+    size: ({ narrow }) => (narrow ? [350, 748] : [722, 428]),
+    setup,
     paint,
     caption,
     alt: ({ L }) => L('심플렉스 가족에서는 부모에게 없던 글자가 자녀 1명의 염색체에서 새로 생기고 멀티플렉스 가족에서는 부모의 염색체에 있던 글자가 자녀 2명에게 전달되는 과정', 'In a simplex family a letter absent from the parents arises anew on one child’s chromosome. In a multiplex family a letter on a parent’s chromosome is passed to both children.'),

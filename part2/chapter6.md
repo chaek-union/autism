@@ -16,7 +16,7 @@
 
 연구자들은 첫 집처럼 1명만 진단을 받고 부모와 형제자매는 받지 않은 가족을 심플렉스 가족(simplex family)이라고 부릅니다. 둘째 집처럼 2명 이상이 진단을 받은 가족은 멀티플렉스 가족(multiplex family)입니다. 한 겹과 여러 겹을 뜻하는 라틴어에서 온 말입니다. 여기서 세는 것은 진단을 받은 사람의 수이고 자녀의 수가 아닙니다. 아이가 5명인 집도 진단을 받은 아이가 1명이면 심플렉스 가족입니다.
 
-<iframe src="../assets/animations/simplex-multiplex.html?v=5" title="심플렉스 가족에서는 한 자녀에게 변이가 새로 생기고 멀티플렉스 가족에서는 부모의 변이가 두 자녀에게 전달되는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:520px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/simplex-multiplex.html?v=6" title="심플렉스 가족에서는 한 자녀에게 변이가 새로 생기고 멀티플렉스 가족에서는 부모의 변이가 두 자녀에게 전달되는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:526px;margin:1.5em 0 1em;border:0">
 
 ![심플렉스 가족에서는 한 자녀에게만 새로 생긴 변이가 있고 멀티플렉스 가족에서는 부모가 가진 변이를 두 자녀가 함께 물려받았습니다](../assets/animations/simplex-multiplex.png)
 
@@ -92,7 +92,7 @@ SSC의 1,124가족에서 큰 DNA 변화를 찾던 연구진은 한 자리가 거
 
 SSC는 진단이 같은 사람을 먼저 모으고 그다음에 변이를 찾았습니다. 키나 말투, 자폐 진단처럼 한 사람에게서 관찰한 특징을 표현형(phenotype)이라고 부릅니다. 그래서 진단을 기준으로 참여자를 모으는 길을 표현형 우선(phenotype-first)이라고 합니다. 반대로 변이가 같은 사람을 먼저 모으고 그다음에 저마다의 특징을 살피는 길은 유전형 우선(genotype-first)입니다. 유전형(genotype)은 한 사람이 어떤 변이를 지니고 있는지를 가리키는 말입니다. 같은 사람들이 모여 있어도 진단으로 모을 때와 변이로 모을 때 묶이는 구성원이 달라집니다.
 
-<iframe src="../assets/animations/two-ways-to-gather.html?v=4" title="표현형 우선과 유전형 우선이 같은 사람들에게서 연구 참여자를 서로 다르게 모으는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:555px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/two-ways-to-gather.html?v=5" title="표현형 우선과 유전형 우선이 같은 사람들에게서 연구 참여자를 서로 다르게 모으는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:558px;margin:1.5em 0 1em;border:0">
 
 ![진단이 같은 사람을 모으면 변이가 저마다 다르고 16p11.2가 빠진 사람을 모으면 특징이 저마다 다릅니다](../assets/animations/two-ways-to-gather.png)
 

@@ -64,7 +64,7 @@ CUL3라는 유전자가 그랬습니다. 2012년까지 모인 932가족에서 �
 
 CUL3의 결과는 새 변이 1개만 보면 우연히 250번에 1번 나올 만한 것이었는데 자료를 합치자 약 7,700번에 1번으로 드물어졌습니다. TADA는 이런 변이가 원래 얼마나 드문지도 함께 계산하므로 3 대 0의 무게는 동전을 3번 던지는 우연보다 훨씬 커졌습니다. 유전자 2만 개를 모두 살피는 연구에서 확실하다고 말할 만한 숫자는 아니었으므로 CUL3는 눈여겨볼 후보에 머물렀습니다. 그 뒤 다른 가족들에게서 CUL3의 새 변이가 또 나왔고 2022년에 훨씬 많은 사람을 분석한 결과에서도 자폐와 관련된 유전자로 꼽혔습니다([Fu et al. 2022](https://doi.org/10.1038/s41588-022-01104-0)). 후보가 모두 이렇게 되지는 않았습니다. CUL3처럼 새 변이가 1번만 나온 채 후보에 오른 다른 유전자들은 2022년의 결과에 들지 못했습니다. TADA의 점수는 먼저 추적할 유전자를 추려 주고 최종 확인은 더 많은 가족의 자료로 이루어집니다.
 
-<iframe src="../assets/animations/three-kinds-of-evidence.html?v=4" title="TADA가 유전자마다 세 가지 증거를 합치는 과정" loading="lazy" style="display:block;width:100%;height:593px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/three-kinds-of-evidence.html?v=5" title="TADA가 유전자마다 세 가지 증거를 합치는 과정" loading="lazy" style="display:block;width:100%;height:632px;margin:1.5em 0 1em;border:0">
 
 ![TADA가 유전자마다 세 가지 증거를 합치는 과정](../assets/animations/three-kinds-of-evidence.png)
 
@@ -110,7 +110,7 @@ TADA가 처음 내놓은 후보를 유력한 순서로 늘어놓으면 CUL3보�
 
 이런 일은 한 아이의 유전자 검사에서도 생깁니다. 검사에서 처음 보는 변이가 나오면 전문가는 그 변이가 일반 인구에 얼마나 드문지 찾아봅니다. 자폐 진단을 받는 사람은 100명 가운데 많아야 몇 명입니다. 혼자서 자폐에 큰 영향을 주는 변이라면 일반 인구에서 그보다 훨씬 드물어야 합니다. 자폐 진단을 받지 않은 많은 사람도 지니고 있는 변이라면 이 아이에게서도 원인일 가능성이 낮습니다. 그러니 드물다는 것은 중요한 단서지만 누구와 비교했느냐에 따라 같은 변이도 드물어 보이거나 흔해 보입니다.
 
-<iframe src="../assets/animations/rare-or-common.html?v=4" title="한 집단의 자료로만 보면 흔한 유전변이가 드물어 보이는 일" loading="lazy" style="display:block;width:100%;height:577px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/rare-or-common.html?v=5" title="한 집단의 자료로만 보면 흔한 유전변이가 드물어 보이는 일" loading="lazy" style="display:block;width:100%;height:626px;margin:1.5em 0 1em;border:0">
 
 ![한 집단의 자료로만 보면 흔한 유전변이가 드물어 보이는 일](../assets/animations/rare-or-common.png)
 

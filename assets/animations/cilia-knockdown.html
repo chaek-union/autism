@@ -18,12 +18,28 @@
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const CILIUM = [30, 128, 106]
-  const NUCLEUS = [146, 166, 200]
-  const BASAL = [214, 106, 84]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const TAU = 2 * Math.PI
+
+  // 입체 디자인 시스템 공통 팔레트(저채도 파스텔 + 조화로운 진한 균일 윤곽선)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB = [88, 112, 116]
+  const GOLD = [242, 186, 56]
+  const MARK = [255, 206, 76]
+  const CILIUM = [46, 138, 120]
+  const CILIUM_MINT = [104, 186, 164]
+  const CILIUM_EDGE = [30, 88, 78]
+  const NUCLEUS = [126, 160, 210]
+  const NUCLEUS_EDGE = [54, 82, 128]
+  const BASAL = [224, 124, 102]
+  const BASAL_EDGE = [148, 66, 48]
+  const CELL_OFF = [212, 224, 230]
+  const CELL_ON = [178, 222, 210]
+  const CELL_EDGE = [94, 118, 128]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   const CELLS = 24
   const DISH = [
@@ -39,25 +55,65 @@
   const GROW = [12.4, 16.2, 16.2, 20.4]
   const END = 29
 
+  /** 점들을 지나는 매끄러운 닫힌 3차 베지어 곡선 */
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
+  }
+
   let P
   function setup({ narrow, font }) {
     P = narrow
-      ? { W: 350, H: 540, at: [[10, 10], [179, 10], [10, 274], [179, 274]], pw: 161, ph: 256, head: 66, cols: 4, um: 3.3, narrow, font }
-      : { W: 722, H: 440, at: [[14, 12], [367, 12], [14, 226], [367, 226]], pw: 341, ph: 202, head: 34, cols: 8, um: 3.7, narrow, font }
+      ? {
+          W: 350, H: 608, r: 10,
+          stage: [6, 6, 338, 596],
+          at: [[6, 6], [179, 6], [6, 308], [179, 308]],
+          pw: 165, ph: 294, head: 62, cols: 4, um: 2.45,
+          narrow, font,
+        }
+      : {
+          W: 722, H: 448, r: 12,
+          stage: [10, 10, 702, 428],
+          at: [[10, 10], [366, 10], [10, 229], [366, 229]],
+          pw: 346, ph: 209, head: 38, cols: 8, um: 3.7,
+          narrow, font,
+        }
     const { pw, ph, head, cols } = P
     const rows = CELLS / cols
-    const cw = (pw - 14) / cols
-    const ch = (ph - head - 10) / rows
+    const padX = narrow ? 8 : 10
+    const padTop = head + 6
+    const cw = (pw - padX * 2) / cols
+    const ch = (ph - padTop - 8) / rows
     P.dish = DISH.map((d, n) => {
       const random = seeded(d.seed)
       const cells = Array.from({ length: CELLS }, (_, i) => {
         const edge = Array.from({ length: 11 }, () => 0.86 + 0.24 * random())
+        const cx = padX + cw * ((i % cols) + 0.5) + 0.1 * cw * (random() - 0.5)
+        const cy = padTop + ch * (Math.floor(i / cols) + 0.5) + 0.1 * ch * (random() - 0.5)
+        const rx = cw * 0.46
+        const ry = ch * 0.46
+        const pts = edge.map((rad, idx) => {
+          const a = (TAU * idx) / edge.length
+          return [cx + rx * Math.min(0.98, rad) * Math.cos(a), cy + ry * Math.min(0.98, rad) * Math.sin(a)]
+        })
         return {
-          x: 7 + cw * ((i % cols) + 0.5) + 0.1 * cw * (random() - 0.5),
-          y: head + ch * (Math.floor(i / cols) + 0.5) + 0.1 * ch * (random() - 0.5),
-          rx: cw * 0.49,
-          ry: ch * 0.49,
-          edge,
+          x: cx,
+          y: cy,
+          rx,
+          ry,
+          path: blob(pts),
           tilt: random() * 3,
           aim: -Math.PI / 2 + 1.5 * (random() - 0.5),
           bend: 0.7 * (random() - 0.5),
@@ -71,7 +127,9 @@
       const chosen = []
       while (chosen.length < count) {
         const gap = (c) => Math.min(9e9, ...chosen.map((o) => Math.hypot(o.x - c.x, o.y - c.y))) * (0.75 + 0.5 * c.pick)
-        const next = chosen.length ? cells.filter((c) => !c.cilium).sort((a, b) => gap(b) - gap(a))[0] : [...cells].sort((a, b) => a.pick - b.pick)[0]
+        const next = chosen.length
+          ? cells.filter((c) => !c.cilium).sort((a, b) => gap(b) - gap(a))[0]
+          : [...cells].sort((a, b) => a.pick - b.pick)[0]
         next.cilium = true
         chosen.push(next)
       }
@@ -80,176 +138,463 @@
     })
   }
 
-  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'center', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
+  /* ---- 공통 입체 작도 헬퍼 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.84)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.34), 0.82))
+    g.addColorStop(0.6, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  /** 뿌리에서 aim 쪽으로 자라는 굽은 털 */
-  function hair(pen, x, y, length, aim, bend, width, color) {
-    if (length <= 0) return
-    pen.strokeStyle = color
-    pen.lineWidth = width
-    pen.lineCap = 'round'
-    pen.beginPath()
-    pen.moveTo(x, y)
-    pen.quadraticCurveTo(
-      x + (length / 2) * Math.cos(aim),
-      y + (length / 2) * Math.sin(aim),
-      x + length * Math.cos(aim + bend),
-      y + length * Math.sin(aim + bend)
-    )
-    pen.stroke()
-    pen.lineCap = 'butt'
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
   }
 
-  /** 위에서 본 세포 */
-  function cell(pen, c, time, um, long) {
-    const spot = c.edge.map((r, i) => {
-      const a = (Math.PI * 2 * i) / c.edge.length
-      return [c.x + c.rx * Math.min(1, r) * Math.cos(a), c.y + c.ry * Math.min(1, r) * Math.sin(a)]
-    })
-    const grown = c.cilium ? phase(time, c.start, c.start + 1.8) : 0
-    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
-    pen.beginPath()
-    pen.moveTo(...mid(spot.at(-1), spot[0]))
-    spot.forEach((p, i) => pen.quadraticCurveTo(...p, ...mid(p, spot[(i + 1) % spot.length])))
-    pen.closePath()
-    pen.fillStyle = `rgb(${mix(240, 212, grown)},${mix(243, 235, grown)},${mix(244, 227, grown)})`
-    pen.fill()
-    pen.strokeStyle = rgba(grown > 0.5 ? CILIUM : INK, grown > 0.5 ? 0.42 : 0.2)
-    pen.lineWidth = 0.9
-    pen.stroke()
-    const n = Math.min(c.rx, c.ry)
-    pen.fillStyle = rgba(NUCLEUS, 0.85)
-    pen.beginPath()
-    pen.ellipse(c.x, c.y + n * 0.3, n * 0.42, n * 0.34, c.tilt, 0, Math.PI * 2)
-    pen.fill()
-    if (grown > 0) {
-      const y = c.y - n * 0.04
-      hair(pen, c.x, y, long * um * c.vary * grown, c.aim, c.bend, 3.2, rgba(CILIUM, 1))
-      pen.fillStyle = rgba(BASAL, 1)
-      pen.beginPath()
-      pen.arc(c.x, y, 2.1, 0, Math.PI * 2)
-      pen.fill()
+  function card(c, x, y, w, h, fn, { r = 12, alpha = 1, highlight = 0 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    if (highlight > 0.01) {
+      c.save()
+      c.shadowColor = rgb(GOLD, 0.48 * highlight)
+      c.shadowBlur = 14
+      c.strokeStyle = rgb(GOLD, 0.92 * highlight)
+      c.lineWidth = 3.2
+      c.beginPath()
+      c.roundRect(x - 1.5, y - 1.5, w + 3, h + 3, r + 1.5)
+      c.stroke()
+      c.restore()
+    }
+
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = highlight > 0.05 ? rgb(tint([212, 223, 225], GOLD, highlight * 0.85)) : '#d4dfe1'
+    c.lineWidth = highlight > 0.05 ? 1.4 : 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  /** 뿌리에서 aim 쪽으로 자라는 굽은 곡선 경로 */
+  function hairCurve(c, x, y, length, aim, bend) {
+    const cx = x + (length / 2) * Math.cos(aim)
+    const cy = y + (length / 2) * Math.sin(aim)
+    const ex = x + length * Math.cos(aim + bend)
+    const ey = y + length * Math.sin(aim + bend)
+    c.beginPath()
+    c.moveTo(x, y)
+    c.quadraticCurveTo(cx, cy, ex, ey)
+    return [ex, ey]
+  }
+
+  function hairStroke(c, x, y, length, aim, bend, width, color) {
+    if (length <= 0) return [x, y]
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.lineCap = 'round'
+    const end = hairCurve(c, x, y, length, aim, bend)
+    c.stroke()
+    c.lineCap = 'butt'
+    return end
+  }
+
+  /** 위에서 본 입체 배양 세포 */
+  function cell(c, cellData, time, um, long) {
+    const grown = cellData.cilium ? phase(time, cellData.start, cellData.start + 1.8) : 0
+    const { x, y, rx, ry, path, tilt } = cellData
+    const r = Math.max(rx, ry)
+
+    // 미세한 세포 바닥 그림자
+    c.save()
+    c.translate(0.8, 1.4)
+    c.fillStyle = 'rgba(34, 54, 58, 0.07)'
+    c.fill(path)
+    c.restore()
+
+    // 3D 반구형 세포질 그라데이션
+    const baseHue = tint(CELL_OFF, CELL_ON, grown)
+    const g = c.createRadialGradient(x - r * 0.34, y - r * 0.38, r * 0.08, x, y, r * 1.12)
+    g.addColorStop(0, rgb(tint(baseHue, WHITE, 0.88)))
+    g.addColorStop(0.58, rgb(tint(baseHue, WHITE, grown > 0.2 ? 0.34 : 0.62)))
+    g.addColorStop(1, rgb(tint(baseHue, INK, grown > 0.2 ? 0.06 : 0.04)))
+    c.fillStyle = g
+    c.fill(path)
+
+    const edgeHue = tint(CELL_EDGE, CILIUM_EDGE, grown)
+    c.strokeStyle = rgb(edgeHue, mix(0.34, 0.72, grown))
+    c.lineWidth = mix(0.95, 1.2, grown)
+    c.stroke(path)
+
+    // 입체 3D 핵
+    const n = Math.min(rx, ry)
+    const nx = x
+    const ny = y + n * 0.28
+    const nrx = n * 0.42
+    const nry = n * 0.33
+    c.save()
+    c.translate(nx, ny)
+    c.rotate(tilt)
+    const ng = c.createRadialGradient(-nrx * 0.32, -nry * 0.38, nrx * 0.08, 0, 0, nrx * 1.15)
+    ng.addColorStop(0, rgb(tint(NUCLEUS, WHITE, 0.54)))
+    ng.addColorStop(0.55, rgb(NUCLEUS, 0.92))
+    ng.addColorStop(1, rgb(tint(NUCLEUS, NUCLEUS_EDGE, 0.45)))
+    c.fillStyle = ng
+    c.beginPath()
+    c.ellipse(0, 0, nrx, nry, 0, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(NUCLEUS_EDGE, 0.56)
+    c.lineWidth = 0.85
+    c.stroke()
+    c.restore()
+
+    // 3중 리본 입체 섬모 + 입체 기저체 구슬
+    if (grown > 0.004) {
+      const cy = y - n * 0.05
+      const len = long * um * cellData.vary * grown
+      const wScale = P.narrow ? 0.86 : 1
+      // 바닥 투영 그림자
+      hairStroke(c, x + 1.1, cy + 1.5, len, cellData.aim, cellData.bend, 3.6 * wScale, 'rgba(26, 62, 58, 0.14)')
+      // 1) 진한 청록 외곽선
+      const tip = hairStroke(c, x, cy, len, cellData.aim, cellData.bend, 4.5 * wScale, rgb(CILIUM_EDGE))
+      // 2) 본체 청록 튜브
+      hairStroke(c, x, cy, len, cellData.aim, cellData.bend, 2.8 * wScale, rgb(CILIUM))
+      // 3) 밝은 민트 광택선
+      hairStroke(c, x - 0.35, cy - 0.35, len * 0.96, cellData.aim, cellData.bend, 1.0 * wScale, 'rgba(220, 252, 244, 0.88)')
+
+      // 끝단 은은한 신호 광채
+      halo(c, tip[0], tip[1], P.narrow ? 5.2 : 7.2, CILIUM_MINT, 0.36 * grown)
+
+      // 기저체(섬모의 뿌리) 입체 코랄 구슬
+      const br = P.narrow ? 2.15 : 2.5
+      const bg = c.createRadialGradient(x - br * 0.35, cy - br * 0.35, 0, x, cy, br)
+      bg.addColorStop(0, rgb(tint(BASAL, WHITE, 0.68)))
+      bg.addColorStop(0.6, rgb(BASAL))
+      bg.addColorStop(1, rgb(BASAL_EDGE))
+      c.beginPath()
+      c.arc(x, cy, br, 0, TAU)
+      c.fillStyle = bg
+      c.fill()
+      c.strokeStyle = rgb(BASAL_EDGE, 0.92)
+      c.lineWidth = 0.85
+      c.stroke()
     }
   }
 
-  /** 처음 장면: 옆에서 본 세포 하나 */
-  function opening(pen, time, L) {
+  /** 처음 장면: 옆에서 본 배양 세포 하나 */
+  function opening(c, time, L) {
     const alpha = phase(time, 0.1, 0.7) * (1 - phase(time, FIELD - 0.8, FIELD - 0.1))
-    if (alpha <= 0) return
-    const { W, H, narrow } = P
-    const s = narrow ? 0.72 : 1
-    pen.save()
-    pen.globalAlpha = alpha
-    pen.translate(W / 2, narrow ? 372 : 352)
-    pen.scale(s, s)
-    // 배양 접시의 바닥
-    pen.fillStyle = 'rgba(38,56,58,0.16)'
-    pen.fillRect(-W, 0, W * 2, 5)
-    const shape = (dx, k) => {
-      pen.beginPath()
-      pen.moveTo(dx - 205 * k, 0)
-      pen.bezierCurveTo(dx - 150 * k, -18 * k, dx - 118 * k, -124 * k, dx, -126 * k)
-      pen.bezierCurveTo(dx + 118 * k, -124 * k, dx + 150 * k, -18 * k, dx + 205 * k, 0)
-      pen.closePath()
-    }
-    shape(0, 1)
-    pen.fillStyle = '#fff'
-    pen.fill()
-    pen.fillStyle = 'rgba(58,142,128,0.12)'
-    pen.fill()
-    pen.strokeStyle = rgba(INK, 0.42)
-    pen.lineWidth = 1.6
-    pen.stroke()
-    pen.fillStyle = rgba(NUCLEUS, 0.9)
-    pen.beginPath()
-    pen.ellipse(0, -46, 62, 34, 0, 0, Math.PI * 2)
-    pen.fill()
-    // 섬모
-    const go = phase(time, 1.6, 4.4)
-    const sway = 0.05 * Math.sin(1.6 * time)
-    if (go > 0) {
-      const long = 172 * go
-      hair(pen, 0, -118, long, -Math.PI / 2 + 0.05, 0.16 + sway, 17, rgba(CILIUM, 1))
-      hair(pen, 0, -118, long, -Math.PI / 2 + 0.05, 0.16 + sway, 12.5, 'rgb(214,238,231)')
-      for (const k of [-3.4, 0, 3.4]) hair(pen, k, -112, long * 0.985, -Math.PI / 2 + 0.05, 0.16 + sway, 1.4, rgba(CILIUM, 0.8))
-    }
-    pen.fillStyle = rgba(BASAL, phase(time, 1, 1.5))
-    pen.beginPath()
-    pen.roundRect(-9, -116, 18, 14, 4)
-    pen.fill()
-    pen.restore()
-    const X = (x) => W / 2 + x * s
-    const Y = (y) => (narrow ? 372 : 352) + y * s
-    text(pen, X(0), Y(-41), L('핵', 'Nucleus'), alpha, { size: 13, color: [52, 72, 112] })
-    text(pen, X(narrow ? 96 : 118), Y(-22), L('세포', 'Cell'), alpha, { size: 13 })
-    text(pen, X(-20), Y(-136), L('섬모의 뿌리', 'Base of the cilium'), alpha * phase(time, 1, 1.6), { size: 12.5, align: 'right', color: [178, 78, 56] })
-    text(pen, X(48), Y(-212), L('섬모', 'Cilium'), alpha * phase(time, 3, 3.6), { size: 16, align: 'left', color: CILIUM })
+    if (alpha <= 0.004) return
+    const { W, stage, r: cr, narrow } = P
+    const s = narrow ? 0.68 : 1
+    const baseY = narrow ? 414 : 360
+
+    card(c, stage[0], stage[1], stage[2], stage[3], () => {
+      c.save()
+      c.translate(W / 2, baseY)
+      c.scale(s, s)
+
+      // 배양 접시 바닥 유리판(좁은 배치에서도 양 끝 둥근 모서리가 카드 안에 여유 있게 들어온다)
+      const dishW = narrow ? 222 : 248
+      const dishG = c.createLinearGradient(0, 0, 0, 14)
+      dishG.addColorStop(0, '#eef4f6')
+      dishG.addColorStop(0.35, '#d8e5e9')
+      dishG.addColorStop(1, '#c3d4da')
+      c.fillStyle = dishG
+      c.beginPath()
+      c.roundRect(-dishW, 0, dishW * 2, 13, 5)
+      c.fill()
+      c.strokeStyle = '#9bb1b8'
+      c.lineWidth = 1.2
+      c.stroke()
+      c.fillStyle = 'rgba(255, 255, 255, 0.85)'
+      c.fillRect(-dishW + 6, 1.5, dishW * 2 - 12, 2.2)
+
+      // 세포 접촉 그림자
+      const csh = c.createRadialGradient(0, 0, 20, 0, 0, 212)
+      csh.addColorStop(0, 'rgba(34, 62, 60, 0.18)')
+      csh.addColorStop(1, 'rgba(34, 62, 60, 0)')
+      c.fillStyle = csh
+      c.beginPath()
+      c.ellipse(0, 2, 212, 10, 0, 0, TAU)
+      c.fill()
+
+      // 유기적 돔 형태 배양 세포
+      const dome = new Path2D()
+      dome.moveTo(-205, 0)
+      dome.bezierCurveTo(-150, -18, -118, -124, 0, -126)
+      dome.bezierCurveTo(118, -124, 150, -18, 205, 0)
+      dome.closePath()
+
+      const cellG = c.createRadialGradient(-56, -86, 16, 0, -48, 214)
+      cellG.addColorStop(0, '#ffffff')
+      cellG.addColorStop(0.46, '#e6f3ef')
+      cellG.addColorStop(0.84, '#cde5de')
+      cellG.addColorStop(1, '#b7d7ce')
+      c.fillStyle = cellG
+      c.fill(dome)
+
+      // 은은한 세포 내부 뼈대 섬유 힌트
+      c.save()
+      c.clip(dome)
+      c.strokeStyle = 'rgba(46, 120, 108, 0.11)'
+      c.lineWidth = 1.6
+      for (const dx of [-88, -46, 46, 88]) {
+        c.beginPath()
+        c.moveTo(dx * 1.55, 0)
+        c.quadraticCurveTo(dx * 0.65, -72, 0, -114)
+        c.stroke()
+      }
+      // 세포막 안쪽 상단 광택 림
+      c.strokeStyle = 'rgba(255, 255, 255, 0.72)'
+      c.lineWidth = 3.2
+      c.stroke(dome)
+      c.restore()
+
+      c.strokeStyle = rgb(CILIUM_EDGE, 0.68)
+      c.lineWidth = 1.6
+      c.stroke(dome)
+
+      // 입체 핵
+      const nuc = new Path2D()
+      nuc.ellipse(0, -46, 62, 34, 0, 0, TAU)
+      const nucG = c.createRadialGradient(-20, -60, 6, 0, -46, 68)
+      nucG.addColorStop(0, rgb(tint(NUCLEUS, WHITE, 0.56)))
+      nucG.addColorStop(0.55, rgb(NUCLEUS, 0.94))
+      nucG.addColorStop(1, rgb(tint(NUCLEUS, NUCLEUS_EDGE, 0.42)))
+      c.fillStyle = nucG
+      c.fill(nuc)
+      c.strokeStyle = rgb(NUCLEUS_EDGE, 0.88)
+      c.lineWidth = 1.45
+      c.stroke(nuc)
+
+      // 입체 안테나형 섬모(외곽선 -> 막 튜브 -> 밝은 내강 -> 미세소관 축사 -> 광택선)
+      const go = phase(time, 1.6, 4.4)
+      const sway = 0.05 * Math.sin(1.6 * time)
+      if (go > 0.004) {
+        const long = 172 * go
+        const tip = hairStroke(c, 0, -118, long, -Math.PI / 2 + 0.05, 0.16 + sway, 19.5, rgb(CILIUM_EDGE))
+        hairStroke(c, 0, -118, long, -Math.PI / 2 + 0.05, 0.16 + sway, 16, rgb(CILIUM))
+        hairStroke(c, 0, -118, long, -Math.PI / 2 + 0.05, 0.16 + sway, 11.4, '#d9f2eb')
+        for (const k of [-3.4, 0, 3.4]) {
+          hairStroke(c, k, -112, long * 0.975, -Math.PI / 2 + 0.05, 0.16 + sway, 1.45, rgb(CILIUM_EDGE, 0.78))
+        }
+        hairStroke(c, -4.6, -118, long * 0.95, -Math.PI / 2 + 0.05, 0.16 + sway, 2.3, 'rgba(255, 255, 255, 0.65)')
+        halo(c, tip[0], tip[1], 24, CILIUM_MINT, 0.55 * go)
+      }
+
+      // 입체 섬모의 뿌리(기저체 원통)
+      const bShow = phase(time, 1, 1.5)
+      if (bShow > 0.004) {
+        c.save()
+        c.globalAlpha *= bShow
+        const bPath = new Path2D()
+        bPath.roundRect(-10, -119, 20, 16, 4.5)
+        const bG = c.createLinearGradient(-10, 0, 10, 0)
+        bG.addColorStop(0, rgb(shade(BASAL, 0.85)))
+        bG.addColorStop(0.32, rgb(tint(BASAL, WHITE, 0.45)))
+        bG.addColorStop(0.68, rgb(BASAL))
+        bG.addColorStop(1, rgb(BASAL_EDGE))
+        c.fillStyle = bG
+        c.fill(bPath)
+        c.strokeStyle = rgb(BASAL_EDGE)
+        c.lineWidth = 1.35
+        c.stroke(bPath)
+        // 원통 가로 결
+        c.strokeStyle = 'rgba(255, 240, 232, 0.55)'
+        c.lineWidth = 1
+        c.beginPath()
+        c.moveTo(-6, -113)
+        c.lineTo(6, -113)
+        c.moveTo(-6, -108)
+        c.lineTo(6, -108)
+        c.stroke()
+        c.restore()
+      }
+
+      c.restore()
+
+      // 이름표(흰 외곽 note로 가독성 확보)
+      const X = (x) => W / 2 + x * s
+      const Y = (y) => baseY + y * s
+      const fs = narrow ? 12.5 : 13.5
+      note(c, X(0), Y(-46), L('핵', 'Nucleus'), 1, { size: fs, color: [34, 56, 94], haloColor: '#d9e7f8ee' })
+      note(c, X(narrow ? 102 : 122), Y(-24), L('세포', 'Cell'), 1, { size: fs, color: INK })
+
+      const rootAlpha = phase(time, 1, 1.6)
+      if (rootAlpha > 0.01) {
+        c.save()
+        c.globalAlpha *= rootAlpha
+        c.strokeStyle = rgb(BASAL_EDGE, 0.72)
+        c.lineWidth = 1.25
+        c.beginPath()
+        c.moveTo(X(-28), Y(-148))
+        c.lineTo(X(-10), Y(-117))
+        c.stroke()
+        c.restore()
+        note(c, X(-32), Y(-150), L('섬모의 뿌리', 'Base of the cilium'), rootAlpha, {
+          size: narrow ? 12 : 13,
+          align: 'right',
+          color: BASAL_EDGE,
+        })
+      }
+
+      note(c, X(narrow ? 44 : 50), Y(-214), L('섬모', 'Cilium'), phase(time, 3, 3.6), {
+        size: narrow ? 14.5 : 16,
+        align: 'left',
+        color: CILIUM_EDGE,
+      })
+    }, { r: cr, alpha })
   }
 
-  function paint(pen, time, { L }) {
-    const { W, H, at, pw, ph, um, narrow } = P
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    opening(pen, time, L)
+  /** 유전자 활성도 필 미터 */
+  function meter(c, x, y, w, h, ratio, reduced) {
+    const rad = h / 2
+    // 트랙
+    c.beginPath()
+    c.roundRect(x, y, w, h, rad)
+    c.fillStyle = '#e3ecef'
+    c.fill()
+    c.strokeStyle = '#c9d7dc'
+    c.lineWidth = 0.85
+    c.stroke()
 
-    const names = [L('그대로 둔 세포', 'Unchanged cells'), L('TIAM2만 억제', 'TIAM2 reduced'), L('WDR19만 억제', 'WDR19 reduced'), L('둘 다 억제', 'Both reduced')]
+    const fw = Math.max(h * 1.2, w * clamp(ratio))
+    const hue = reduced ? BASAL : [114, 140, 148]
+    const edge = reduced ? BASAL_EDGE : [70, 94, 102]
+    const g = c.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.34)))
+    g.addColorStop(0.6, rgb(hue))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.14)))
+    c.beginPath()
+    c.roundRect(x, y, fw, h, rad)
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = rgb(edge, 0.72)
+    c.lineWidth = 0.8
+    c.stroke()
+  }
+
+  function paint(c, time, { L }) {
+    const { W, H, r: cr, at, pw, ph, head, um, narrow } = P
+    c.globalAlpha = 1
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
+    opening(c, time, L)
+
+    const names = [
+      L('그대로 둔 세포', 'Unchanged cells'),
+      L('TIAM2만 억제', 'TIAM2 reduced'),
+      L('WDR19만 억제', 'WDR19 reduced'),
+      L('둘 다 억제', 'Both reduced'),
+    ]
+
     P.dish.forEach((d, n) => {
       const come = phase(time, FIELD + 0.15 * n, FIELD + 0.7 + 0.15 * n)
-      if (come <= 0) return
+      if (come <= 0.004) return
       const [x, y] = at[n]
-      pen.save()
-      pen.globalAlpha = come
-      pen.translate(x, y)
-      // 지금 보는 묶음
+
+      // 지금 보고 있는 묶음 강조
       const now = Math.max(
         phase(time, GROW[n] - 0.5, GROW[n]) * (1 - phase(time, GROW[n] + 3, GROW[n] + 3.6)),
         n === 3 ? phase(time, GROW[3] - 0.5, GROW[3]) * (1 - phase(time, 25.5, 26.3)) : 0
       )
-      if (now > 0) {
-        pen.fillStyle = rgba(MARK, now)
-        pen.beginPath()
-        pen.roundRect(-4, -4, pw + 8, ph + 8, 8)
-        pen.fill()
-      }
-      pen.save()
-      pen.shadowColor = 'rgba(28,52,56,0.2)'
-      pen.shadowBlur = 9
-      pen.shadowOffsetY = 2.5
-      pen.fillStyle = '#fff'
-      pen.beginPath()
-      pen.roundRect(0, 0, pw, ph, 5)
-      pen.fill()
-      pen.restore()
-      text(pen, 11, 22, names[n], phase(time, CUT - 0.6, CUT), { size: 13.5, align: 'left' })
-      // 두 유전자가 작동하는 정도
-      ;['TIAM2', 'WDR19'].forEach((gene, k) => {
-        const left = (d.off[k] ? 1 - 0.85 * phase(time, CUT + 0.4, CUT + 1.8) : 1)
-        const gx = narrow ? 11 + 74 * k : pw - 178 + 88 * k
-        const gy = narrow ? 33 : 11
-        text(pen, gx, gy + 9, gene, 1, { size: 11, align: 'left', color: d.off[k] && time > CUT + 0.4 ? BASAL.map((v) => v * 0.85) : [92, 108, 110] })
-        const w = narrow ? 64 : 34
-        const bx = narrow ? gx : gx + 43
-        const by = narrow ? gy + 13 : gy + 2
-        pen.fillStyle = 'rgba(38,56,58,0.12)'
-        pen.fillRect(bx, by, w, 6)
-        pen.fillStyle = rgba(d.off[k] ? BASAL : [120, 138, 141], 1)
-        pen.fillRect(bx, by, w * left, 6)
-      })
-      for (const c of d.cells) cell(pen, c, time, um, d.long)
-      pen.restore()
+
+      card(c, x, y, pw, ph, () => {
+        c.save()
+        c.translate(x, y)
+
+        // 상단 헤더 구분선
+        c.strokeStyle = '#e2ebee'
+        c.lineWidth = 1
+        c.beginPath()
+        c.moveTo(10, head - 4)
+        c.lineTo(pw - 10, head - 4)
+        c.stroke()
+
+        // 묶음 이름
+        note(c, 12, narrow ? 18 : 19, names[n], phase(time, CUT - 0.6, CUT), {
+          size: narrow ? 12.5 : 13.5,
+          weight: 700,
+          align: 'left',
+          color: n === 3 ? BASAL_EDGE : INK,
+        })
+
+        // 두 유전자 활성도 미터
+        ;['TIAM2', 'WDR19'].forEach((gene, k) => {
+          const reduced = d.off[k] && time > CUT + 0.4
+          const left = d.off[k] ? 1 - 0.85 * phase(time, CUT + 0.4, CUT + 1.8) : 1
+          const gx = narrow ? 12 + 76 * k : pw - 192 + 95 * k
+          const gy = narrow ? 37 : 19
+          note(c, gx, gy, gene, 1, {
+            size: narrow ? 11 : 11.5,
+            weight: 700,
+            align: 'left',
+            color: reduced ? BASAL_EDGE : SUB,
+          })
+          const bw = narrow ? 65 : 41
+          const bx = narrow ? gx : gx + 45
+          const by = narrow ? gy + 10 : gy - 3.5
+          meter(c, bx, by, bw, 7, left, reduced)
+        })
+
+        // 24개 세포 그리기
+        for (const cellData of d.cells) cell(c, cellData, time, um, d.long)
+
+        c.restore()
+      }, { r: cr, alpha: come, highlight: now })
     })
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 540] : [722, 440]),
+    size: ({ narrow }) => (narrow ? [350, 608] : [722, 448]),
     setup,
     paint,
     caption(time, { L }) {

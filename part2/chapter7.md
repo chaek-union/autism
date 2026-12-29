@@ -16,7 +16,7 @@ DNA에 사람마다 글자가 다른 자리가 하나 있다고 해 봅시다. �
 
 100명씩 뽑으면 순서가 뒤집히는 일은 6번에 1번쯤으로 줄어들고 1,000명씩 뽑으면 1,000번에 3번쯤이 됩니다. 많이 뽑아도 우연은 여전히 작용합니다. 다만 1,000명 가운데 T를 가진 사람이 우연히 몇 명 더 들어와도 비율은 거의 움직이지 않습니다. 100명을 뽑아 얻은 비율은 실제 비율에서 위아래로 10%포인트쯤 벗어날 수 있습니다. 400명이면 그 폭이 5%포인트쯤으로 줄어들고 1만 명이면 1%포인트쯤이 됩니다. 조사하는 사람을 4배로 늘려야 비율이 흔들리는 폭이 절반으로 준다는 뜻입니다. 그래서 찾으려는 차이가 절반으로 작아지면 필요한 사람은 4배가 됩니다.
 
-<iframe src="../assets/animations/sample-size.html?v=4" title="사람이 많아질수록 작은 차이가 보이는 과정" loading="lazy" style="display:block;width:100%;height:546px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/sample-size.html?v=5" title="사람이 많아질수록 작은 차이가 보이는 과정" loading="lazy" style="display:block;width:100%;height:562px;margin:1.5em 0 1em;border:0">
 
 ![사람이 많아질수록 작은 차이가 보이는 과정](../assets/animations/sample-size.png)
 
@@ -48,7 +48,7 @@ AGRE에서는 평가하는 사람이 움직였고 SSC에서는 가족이 움직�
 
 침만으로도 혈액과 똑같이 유전체를 읽을 수 있습니다. 침 자체는 대부분 물이지만 그 속에는 입안의 벽에서 떨어져 나온 세포가 섞여 있습니다. 우리 몸의 세포는 적혈구 같은 몇 가지를 빼면 모두 핵을 가지고 있으며 핵마다 그 사람의 유전체 전체가 들어 있습니다. 그래서 팔에서 뽑은 피로도, 입에서 나온 침으로도 같은 유전체를 읽을 수 있습니다. 피를 뽑으려면 훈련받은 사람과 바늘이 있어야 하지만 침은 부엌 식탁에서도 모을 수 있습니다. 주사를 무서워하거나 낯선 병원을 힘들어하는 아이도 집에서 참여할 수 있습니다.
 
-<iframe src="../assets/animations/saliva-by-mail.html?v=3" title="집에서 보낸 침이 유전체 자료가 되는 과정" loading="lazy" style="display:block;width:100%;height:522px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/saliva-by-mail.html?v=4" title="집에서 보낸 침이 유전체 자료가 되는 과정" loading="lazy" style="display:block;width:100%;height:522px;margin:1.5em 0 1em;border:0">
 
 ![집에서 보낸 침이 유전체 자료가 되는 과정](../assets/animations/saliva-by-mail.png)
 
@@ -134,7 +134,7 @@ AGRE에서 시작해 여기까지 오는 동안 가족을 모으고 조사하는
 
 덴마크에는 영국과 반대되는 어려움이 있습니다. 자폐 진단을 받은 사람은 충분히 많고 등록부에는 그들의 건강과 생활에 관한 기록이 오래 쌓였습니다. 그러나 iPSYCH의 유전체 자료는 정해 둔 자리의 글자를 골라 읽는 데서 시작했습니다. 그렇게 읽은 자료로는 가진 사람이 아주 적은 희귀변이를 찾기 어렵습니다. 영국 자료에는 자폐인이 모자라고 덴마크 자료에는 자폐인의 유전체를 끝까지 읽은 기록이 모자랍니다.
 
-<iframe src="../assets/animations/genome-meets-adulthood.html?v=4" title="유전체 자료와 성인기 기록이 한 사람에게서 만나는 과정" loading="lazy" style="display:block;width:100%;height:585px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/genome-meets-adulthood.html?v=5" title="유전체 자료와 성인기 기록이 한 사람에게서 만나는 과정" loading="lazy" style="display:block;width:100%;height:611px;margin:1.5em 0 1em;border:0">
 
 ![유전체 자료와 성인기 기록이 한 사람에게서 만나는 과정](../assets/animations/genome-meets-adulthood.png)
 
