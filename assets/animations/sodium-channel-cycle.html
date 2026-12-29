@@ -20,14 +20,107 @@
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const NA = [204, 92, 70]
-  const K = [80, 114, 170]
-  const MARK = [255, 205, 72]
-  const VIOLET = [130, 92, 150]
-  const rgba = ([r, g, b], a) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
-  const tint = (c, k) => c.map((v) => mix(v, 255, k))
+  const TAU = 2 * Math.PI
+
+  // 저채도 파스텔 + 조화로운 진한 균일 윤곽선 팔레트 (본문 및 기존 색상 약속 유지)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB = [88, 112, 116]
+  const NA = [224, 124, 102]
+  const NA_ION = [214, 96, 74]
+  const NA_EDGE = [148, 66, 48]
+  const K = [118, 156, 212]
+  const K_ION = [78, 118, 178]
+  const K_EDGE = [50, 78, 126]
+  const VIOLET = [174, 142, 206]
+  const VIOLET_EDGE = [90, 62, 120]
+  const MARK = [255, 206, 76]
+  const GOLD = [242, 186, 56]
+  const LIPID = [150, 176, 176]
+  const LIPID_EDGE = [92, 118, 120]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
   const shade = (c, k) => c.map((v) => v * k)
+
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.26, rgb(tint(hue, WHITE, 0.34), 0.85))
+    g.addColorStop(0.58, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    if (haloColor) {
+      c.lineWidth = 4.2
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function card(c, x, y, w, h, fn, { r = 12 } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn(c)
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.45) {
+    const g = c.createRadialGradient(gx - 0.34 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.62)))
+    g.addColorStop(0.54, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
 
   /* ---- 뉴런 모형 ---- */
 
@@ -69,6 +162,7 @@
     shut: when((r) => r.h < 0.2, PEAK.t),
     low: when((r) => r.V < -68, PEAK.t),
   }
+
   /** 전류를 같은 양씩 나누어 이온 하나가 지나는 시각을 정한다. 나트륨은 마개가 막기 전까지만 센다. */
   function crossings(key, count, from) {
     const rows = S.rows.filter((r) => r.t > from && r.t < TOTAL && (key === 'iK' || r.h > 0.38))
@@ -109,24 +203,29 @@
   let P
   function setup({ narrow, font }) {
     const W = narrow ? 350 : 722
-    const H = narrow ? 562 : 536
-    const top = 92 // 막의 바깥쪽 면
+    const H = narrow ? 578 : 544
+    const stage = narrow ? [6, 6, 338, 250] : [10, 10, 702, 242]
+    const sheet = narrow ? [6, 264, 338, 308] : [10, 262, 702, 272]
+    const top = stage[1] + (narrow ? 88 : 84) // 막의 바깥쪽 면
     P = {
-      W, H, narrow, font, top, bottom: top + 50, floor: narrow ? 256 : 252,
-      na: narrow ? 128 : 236, k: narrow ? 268 : 486,
-      sheet: narrow ? [10, 268, 330, 282] : [22, 266, 678, 256],
-      plot: narrow ? [52, 292, 276, 128] : [96, 288, 578, 112],
-      icons: narrow ? 474 : 450,
+      W, H, narrow, font, stage, sheet,
+      top, bottom: top + 50,
+      na: narrow ? 124 : 238,
+      k: narrow ? 262 : 488,
+      plot: narrow ? [48, 290, 282, 122] : [92, 286, 594, 114],
+      icons: narrow ? 488 : 458,
     }
     const random = seeded(39)
-    // 이온이 머무는 자리. 채널의 앞은 비워 둔다.
+    const [sx0, sy0, sw, sh] = stage
+    // 이온이 머무는 자리. 채널의 앞과 이름표 구역은 비워 둔다.
     const spots = (n, y0, y1, gap) => {
       const out = []
-      for (let tries = 0; out.length < n && tries < 9000; tries++) {
-        const p = [16 + random() * (W - 32), y0 + random() * (y1 - y0)]
-        if (Math.abs(p[0] - P.na) < 30 || Math.abs(p[0] - P.k) < 26) continue
-        if (y0 > top && p[1] < P.bottom + 52 && Math.abs(p[0] - P.na - 14) < 38) continue
-        if (y0 > top && p[1] > P.floor - 38 && (p[0] < 128 || p[0] > W - 90)) continue
+      for (let tries = 0; out.length < n && tries < 9500; tries++) {
+        const p = [sx0 + 18 + random() * (sw - 36), y0 + random() * (y1 - y0)]
+        if (Math.abs(p[0] - P.na) < 36 || Math.abs(p[0] - P.k) < 30) continue
+        if (y0 < top && p[1] < sy0 + 34) continue
+        if (y0 > top && p[1] < P.bottom + 54 && Math.abs(p[0] - P.na - 14) < 42) continue
+        if (y0 > top && p[1] > sy0 + sh - 52 && (p[0] < sx0 + 116 || p[0] > sx0 + sw - 114)) continue
         if (out.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > gap)) out.push(p)
       }
       return out
@@ -134,9 +233,9 @@
     // 활동 전위 한 번에 드나드는 이온은 전체의 아주 적은 일부다. 끝난 뒤에도 나트륨은 밖에, 칼륨은 안에 많다.
     const nNa = narrow ? 3 : 5
     const nK = narrow ? 2 : 4
-    const gap = narrow ? 24 : 27
-    const out = spots(narrow ? 12 : 26, 30, top - 24, gap)
-    const inn = spots(narrow ? 17 : 34, P.bottom + 30, P.floor - 14, gap)
+    const gap = narrow ? 23 : 27
+    const out = spots(narrow ? 11 : 25, sy0 + 36, top - 24, gap)
+    const inn = spots(narrow ? 15 : 32, P.bottom + 28, sy0 + sh - 20, gap)
     const near = (list, x) => list.sort((a, b) => Math.abs(a[0] - x) - Math.abs(b[0] - x))
     const take = (list, x, n) => near(list, x).splice(0, n)
     // 채널을 지나는 이온: 나트륨은 바깥에서 안으로, 칼륨은 안에서 바깥으로 간다.
@@ -147,139 +246,219 @@
     const kTimes = crossings('iK', nK, SECOND)
     P.moving = [
       ...naFrom.map((from, i) => ({ kind: 'Na', from, to: naTo[i], x: P.na, s: toScene(naTimes[i]) })),
-      // 칼륨이 나간 자리는 먼저 비운 나트륨의 자리다.
       ...kFrom.map((from, i) => ({ kind: 'K', from, to: naFrom[nNa - 1 - i], x: P.k, s: toScene(kTimes[i]) })),
     ]
     P.rest = [...out.map((p, i) => ({ p, kind: i === 3 ? 'K' : 'Na' })), ...inn.map((p, i) => ({ p, kind: i === 4 ? 'Na' : 'K' }))]
   }
 
-  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'left', color = INK, halo = null } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    if (halo) {
-      pen.strokeStyle = rgba(halo, alpha)
-      pen.lineWidth = 4
-      pen.lineJoin = 'round'
-      pen.strokeText(str, x, y)
-    }
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
+  /* ---- 세포막과 3D 채널 ---- */
 
-  /* ---- 세포막과 채널 ---- */
+  function membrane(c) {
+    const { stage: [sx0, , sw], top, bottom, na, k } = P
+    // 인지질 이중층 내부 부드러운 소수성 띠
+    const band = c.createLinearGradient(0, top, 0, bottom)
+    band.addColorStop(0, 'rgba(202, 218, 218, 0.45)')
+    band.addColorStop(0.5, 'rgba(222, 234, 234, 0.62)')
+    band.addColorStop(1, 'rgba(202, 218, 218, 0.45)')
+    c.fillStyle = band
+    c.fillRect(sx0, top + 2, sw, bottom - top - 4)
 
-  function membrane(pen) {
-    const { W, top, bottom, na, k } = P
-    pen.lineCap = 'round'
-    for (let x = 4; x < W + 6; x += 10) {
-      if (Math.abs(x - na) < 40 || Math.abs(x - k) < 31) continue
+    c.lineCap = 'round'
+    for (let x = sx0 + 6; x < sx0 + sw; x += 10.5) {
+      if (Math.abs(x - na) < 40 || Math.abs(x - k) < 30) continue
       for (const [y, d] of [[top, 1], [bottom, -1]]) {
-        pen.strokeStyle = 'rgb(176,190,188)'
-        pen.lineWidth = 1.5
-        for (const s of [-2, 2]) {
-          pen.beginPath()
-          pen.moveTo(x + s, y + d * 4)
-          pen.quadraticCurveTo(x + s * 1.8, y + d * 13, x + s, y + d * 22)
-          pen.stroke()
+        c.strokeStyle = 'rgba(146, 168, 168, 0.85)'
+        c.lineWidth = 1.4
+        for (const s of [-2.1, 2.1]) {
+          c.beginPath()
+          c.moveTo(x + s, y + d * 4.5)
+          c.quadraticCurveTo(x + s * 1.9, y + d * 13.5, x + s * 0.9, y + d * 22.5)
+          c.stroke()
         }
-        pen.fillStyle = 'rgb(140,160,158)'
-        pen.beginPath()
-        pen.arc(x, y, 4.4, 0, Math.PI * 2)
-        pen.fill()
+        const hg = c.createRadialGradient(x - 1.5, y - 1.6, 0.4, x, y, 4.7)
+        hg.addColorStop(0, rgb(tint(LIPID, WHITE, 0.68)))
+        hg.addColorStop(0.6, rgb(LIPID))
+        hg.addColorStop(1, rgb(LIPID_EDGE))
+        c.fillStyle = hg
+        c.beginPath()
+        c.arc(x, y, 4.6, 0, TAU)
+        c.fill()
+        c.strokeStyle = rgb(LIPID_EDGE, 0.72)
+        c.lineWidth = 0.75
+        c.stroke()
       }
     }
   }
 
   /**
-   * 채널의 단면. 가운데가 이온이 지나는 구멍이고 아래쪽이 문이다.
-   * gate 0 닫힘, 1 열림 / plug 0 마개가 빠짐, 1 구멍을 막음 / sensor 전압 감지기가 올라간 정도
+   * 3D 입체 채널 단면. layer: 'back' (오목한 통로 뒤벽과 광채) / 'front' (앞쪽 좌우 소단위와 감지기, 마개) / 'both'
    */
-  function channel(pen, x, y, scale, color, { gate, plug = null, sensor = null, glow = 0 }) {
-    pen.save()
-    pen.translate(x, y)
-    pen.scale(scale, scale)
-    if (glow > 0) {
-      pen.fillStyle = rgba(MARK, 0.6 * glow)
-      pen.beginPath()
-      pen.roundRect(-12, -40, 24, 80, 10)
-      pen.fill()
-    }
-    const wide = sensor === null ? 26 : 36
-    for (const s of [-1, 1]) {
-      const low = mix(0.6, 9.5, gate)
-      pen.beginPath()
-      pen.moveTo(s * 13, -37)
-      pen.quadraticCurveTo(s * 7.5, -20, s * 8, -4)
-      pen.quadraticCurveTo(s * 9, 14, s * low, 27)
-      pen.quadraticCurveTo(s * (low + 1), 35, s * (low + 9), 36)
-      pen.lineTo(s * (wide - 5), 34)
-      pen.quadraticCurveTo(s * wide, 33, s * wide, 27)
-      pen.lineTo(s * wide, -29)
-      pen.quadraticCurveTo(s * wide, -36, s * (wide - 7), -37)
-      pen.closePath()
-      pen.fillStyle = rgba(tint(color, 0.5), 1)
-      pen.fill()
-      pen.strokeStyle = rgba(shade(color, 0.82), 1)
-      pen.lineWidth = 1.6
-      pen.lineJoin = 'round'
-      pen.stroke()
-      if (sensor !== null) {
-        // 전압 감지기: 양전하를 띤 막대가 막전위에 따라 오르내린다.
-        const lift = mix(9, -9, sensor)
-        pen.fillStyle = rgba(shade(color, 0.92), 1)
-        pen.beginPath()
-        pen.roundRect(s * 24 - 5, lift - 17, 10, 34, 4.5)
-        pen.fill()
-        pen.strokeStyle = '#fff'
-        pen.lineWidth = 1.5
-        for (const dy of [-10, 0, 10]) {
-          pen.beginPath()
-          pen.moveTo(s * 24 - 2.8, lift + dy)
-          pen.lineTo(s * 24 + 2.8, lift + dy)
-          pen.moveTo(s * 24, lift + dy - 2.8)
-          pen.lineTo(s * 24, lift + dy + 2.8)
-          pen.stroke()
-        }
+  function channel(c, x, y, scale, hue, edge, { gate, plug = null, sensor = null, glow = 0 }, layer = 'both') {
+    c.save()
+    c.translate(x, y)
+    c.scale(scale, scale)
+    const wide = sensor === null ? 27 : 37
+    const low = mix(0.8, 10.2, gate)
+
+    if (layer === 'back' || layer === 'both') {
+      // 채널 통로 안쪽의 오목한 뒤벽 음영
+      const wall = c.createLinearGradient(-13, 0, 13, 0)
+      wall.addColorStop(0, rgb(tint(edge, WHITE, 0.45), 0.55))
+      wall.addColorStop(0.5, rgb(tint(hue, WHITE, 0.76), 0.45))
+      wall.addColorStop(1, rgb(tint(edge, WHITE, 0.35), 0.6))
+      c.fillStyle = wall
+      c.beginPath()
+      c.roundRect(-13, -34, 26, 68, 8)
+      c.fill()
+
+      if (glow > 0.01) {
+        halo(c, 0, 0, 42, MARK, 0.55 * glow)
+        const beam = c.createLinearGradient(0, -40, 0, 40)
+        beam.addColorStop(0, rgb(MARK, 0.14 * glow))
+        beam.addColorStop(0.5, rgb(MARK, 0.72 * glow))
+        beam.addColorStop(1, rgb(MARK, 0.14 * glow))
+        c.fillStyle = beam
+        c.beginPath()
+        c.roundRect(-11, -39, 22, 78, 9)
+        c.fill()
       }
     }
-    if (plug !== null) {
-      // 안쪽의 마개
-      const bx = mix(25, 0, plug)
-      const by = mix(53, 27, plug)
-      pen.strokeStyle = rgba(VIOLET, 1)
-      pen.lineWidth = 2.6
-      pen.lineCap = 'round'
-      pen.beginPath()
-      pen.moveTo(27, 34)
-      pen.bezierCurveTo(mix(40, 34, plug), mix(44, 50, plug), mix(38, 14, plug), mix(60, 52, plug), bx, by)
-      pen.stroke()
-      pen.fillStyle = rgba(VIOLET, 1)
-      pen.beginPath()
-      pen.arc(bx, by, 8.2, 0, Math.PI * 2)
-      pen.fill()
-      pen.strokeStyle = rgba(shade(VIOLET, 0.75), 1)
-      pen.lineWidth = 1.2
-      pen.stroke()
+
+    if (layer === 'front' || layer === 'both') {
+      const lw = 1.45 / Math.max(scale, 0.6)
+      for (const s of [-1, 1]) {
+        const path = new Path2D()
+        path.moveTo(s * 13.5, -37.5)
+        path.quadraticCurveTo(s * 7.5, -20, s * 8.2, -3)
+        path.quadraticCurveTo(s * 9.2, 14, s * low, 27)
+        path.quadraticCurveTo(s * (low + 1.4), 35.5, s * (low + 9.5), 36.5)
+        path.lineTo(s * (wide - 5.5), 34.5)
+        path.quadraticCurveTo(s * wide, 33.5, s * wide, 26.5)
+        path.lineTo(s * wide, -28.5)
+        path.quadraticCurveTo(s * wide, -36.5, s * (wide - 7.5), -37.5)
+        path.closePath()
+
+        const cx = s * ((wide + 9) / 2)
+        fillLobe(c, path, hue, edge, cx, -4, 46, lw)
+
+        // 단백질 소단위 내부의 은은한 막관통 나선 곡면 음영
+        c.save()
+        c.clip(path)
+        const rib = c.createLinearGradient(s * 10, 0, s * (wide - 2), 0)
+        rib.addColorStop(0, 'rgba(255,255,255,0.28)')
+        rib.addColorStop(0.42, 'rgba(255,255,255,0)')
+        rib.addColorStop(1, rgb(edge, 0.16))
+        c.fillStyle = rib
+        c.fillRect(s > 0 ? 0 : -wide - 2, -40, wide + 2, 80)
+        c.restore()
+
+        // 테두리 선명 마감
+        c.strokeStyle = rgb(edge)
+        c.lineWidth = lw
+        c.lineJoin = 'round'
+        c.stroke(path)
+
+        if (sensor !== null) {
+          // 입체 전압 감지기 막대(S4 나선)
+          const lift = mix(9, -9, sensor)
+          const sx = s * 24.5
+          const rod = new Path2D()
+          rod.roundRect(sx - 5.4, lift - 17.5, 10.8, 35, 5)
+          const rg = c.createLinearGradient(sx - 5.4, 0, sx + 5.4, 0)
+          rg.addColorStop(0, rgb(tint(NA_EDGE, WHITE, 0.42)))
+          rg.addColorStop(0.35, rgb(tint(NA_EDGE, WHITE, 0.22)))
+          rg.addColorStop(1, rgb(NA_EDGE))
+          c.fillStyle = rg
+          c.fill(rod)
+          c.strokeStyle = rgb(shade(NA_EDGE, 0.8))
+          c.lineWidth = 1.05 / Math.max(scale, 0.6)
+          c.stroke(rod)
+
+          c.strokeStyle = '#fffdf8'
+          c.lineWidth = 1.65
+          c.lineCap = 'round'
+          for (const dy of [-10, 0, 10]) {
+            c.beginPath()
+            c.moveTo(sx - 2.9, lift + dy)
+            c.lineTo(sx + 2.9, lift + dy)
+            c.moveTo(sx, lift + dy - 2.9)
+            c.lineTo(sx, lift + dy + 2.9)
+            c.stroke()
+          }
+        }
+      }
+
+      if (plug !== null) {
+        // 안쪽 불활성화 마개(3D 입체 연결 사슬 + 구슬)
+        const bx = mix(25, 0, plug)
+        const by = mix(52, 26.5, plug)
+        const drawTether = () => {
+          c.beginPath()
+          c.moveTo(27.5, 34)
+          c.bezierCurveTo(mix(40, 34, plug), mix(44, 50, plug), mix(38, 14, plug), mix(59, 51, plug), bx, by)
+          c.stroke()
+        }
+        c.lineCap = 'round'
+        c.strokeStyle = rgb(VIOLET_EDGE)
+        c.lineWidth = 4.2
+        drawTether()
+        c.strokeStyle = rgb(VIOLET)
+        c.lineWidth = 2.4
+        drawTether()
+        c.strokeStyle = rgb(tint(VIOLET, WHITE, 0.55), 0.7)
+        c.lineWidth = 0.85
+        drawTether()
+
+        if (plug > 0.6) halo(c, bx, by, 16, VIOLET, 0.32 * phase(plug, 0.6, 1))
+        const bp = new Path2D()
+        bp.arc(bx, by, 8.6, 0, TAU)
+        fillLobe(c, bp, VIOLET, VIOLET_EDGE, bx, by, 10.5, 1.3 / Math.max(scale, 0.6))
+      }
     }
-    pen.restore()
+    c.restore()
   }
+
   const plugAt = (r) => 1 - phase(r.h, 0.14, 0.62)
   const naState = (r) => ({ gate: phase(r.m ** 3, 0.02, 0.6), plug: plugAt(r), sensor: phase(r.m, 0.02, 0.85) })
   const N4 = Math.max(...S.rows.map((r) => r.n ** 4))
   const kGate = (r) => phase(r.n ** 4 / N4, 0.05, 0.6)
 
-  function ion(pen, x, y, kind, alpha = 1) {
-    const c = kind === 'Na' ? NA : K
-    pen.fillStyle = rgba(c, alpha)
-    pen.beginPath()
-    pen.arc(x, y, 10, 0, Math.PI * 2)
-    pen.fill()
-    text(pen, x, y + 4, kind, alpha, { size: 11, align: 'center', color: [255, 255, 255] })
+  /* ---- 입체 이온 구슬 ---- */
+
+  function ion(c, x, y, kind, alpha = 1, active = 0) {
+    if (alpha <= 0.004) return
+    const hue = kind === 'Na' ? NA_ION : K_ION
+    const edge = kind === 'Na' ? NA_EDGE : K_EDGE
+    const r = P.narrow ? 9.6 : 10.2
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    if (active > 0.01) halo(c, x, y, r * 2.1, MARK, 0.45 * active)
+    const g = c.createRadialGradient(x - r * 0.34, y - r * 0.38, r * 0.08, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+    g.addColorStop(0.55, rgb(hue))
+    g.addColorStop(1, rgb(tint(hue, edge, 0.48)))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(edge, 0.92)
+    c.lineWidth = 1.05
+    c.stroke()
+
+    c.font = `700 11px ${P.font}`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = '#ffffff'
+    c.fillText(kind, x, y + 0.6)
+    c.restore()
   }
-  const sway = (time, p) => [p[0] + 2.4 * Math.sin(time * 1.1 + p[0]), p[1] + 2.2 * Math.cos(time * 1.3 + p[0] * 2 + p[1])]
-  function ions(pen, time) {
-    for (const { p, kind } of P.rest) ion(pen, ...sway(time, p), kind)
+
+  const sway = (time, p) => [p[0] + 2.2 * Math.sin(time * 1.1 + p[0]), p[1] + 2.0 * Math.cos(time * 1.3 + p[0] * 2 + p[1])]
+
+  function ions(c, time, onlyCrossing) {
+    if (!onlyCrossing) {
+      for (const { p, kind } of P.rest) ion(c, ...sway(time, p), kind)
+    }
     const { top, bottom } = P
     for (const { kind, from, to, x, s } of P.moving) {
       const a = sway(time, from)
@@ -287,165 +466,320 @@
       const down = kind === 'Na'
       const inY = down ? top - 14 : bottom + 14
       const outY = down ? bottom + 24 : top - 20
-      // 채널로 다가가고, 구멍을 지나고, 반대쪽으로 흩어진다.
       const go = phase(time, s - 0.75, s - 0.2)
       const pass = clamp((time - s + 0.2) / 0.4)
       const leave = phase(time, s + 0.2, s + 1.1)
-      if (go < 1) ion(pen, mix(a[0], x, go), mix(a[1], inY, go), kind)
-      else if (pass < 1) ion(pen, x, mix(inY, outY, pass), kind)
-      else ion(pen, mix(x, b[0], leave), mix(outY, b[1], leave), kind)
+      const isPassing = go >= 1 && pass < 1
+      if (onlyCrossing !== isPassing) continue
+      if (go < 1) ion(c, mix(a[0], x, go), mix(a[1], inY, go), kind, 1, go * 0.35)
+      else if (pass < 1) ion(c, x, mix(inY, outY, pass), kind, 1, Math.sin(pass * Math.PI))
+      else ion(c, mix(x, b[0], leave), mix(outY, b[1], leave), kind, 1, (1 - leave) * 0.35)
     }
   }
 
   /** 막의 두 면에 놓인 전하. 전압의 부호가 바뀌면 자리가 바뀐다. */
-  function charges(pen, V) {
-    const { W, top, bottom, na, k } = P
+  function charges(c, V) {
+    const { stage: [sx0, , sw], top, bottom, na, k, narrow } = P
     const a = clamp(Math.abs(V) / 55)
-    pen.lineWidth = 2
-    pen.lineCap = 'round'
-    pen.strokeStyle = rgba(INK, 0.62 * a)
+    if (a <= 0.01) return
+    c.save()
+    c.lineWidth = 1.9
+    c.lineCap = 'round'
     const sign = (x, y, plus) => {
-      pen.beginPath()
-      pen.moveTo(x - 4, y)
-      pen.lineTo(x + 4, y)
+      c.strokeStyle = rgb(plus ? NA_EDGE : K_EDGE, 0.58 * a)
+      c.beginPath()
+      c.moveTo(x - 3.8, y)
+      c.lineTo(x + 3.8, y)
       if (plus) {
-        pen.moveTo(x, y - 4)
-        pen.lineTo(x, y + 4)
+        c.moveTo(x, y - 3.8)
+        c.lineTo(x, y + 3.8)
       }
-      pen.stroke()
+      c.stroke()
     }
-    for (let x = 14; x < W; x += P.narrow ? 24 : 28) {
-      if (Math.abs(x - na) < 48 || Math.abs(x - k) < 40) continue
-      sign(x, top - 12, V < 0)
-      sign(x, bottom + 12, V >= 0)
+    for (let x = sx0 + 14; x < sx0 + sw - 8; x += narrow ? 23 : 28) {
+      if (Math.abs(x - na) < 47 || Math.abs(x - k) < 38) continue
+      sign(x, top - 13, V < 0)
+      sign(x, bottom + 13, V >= 0)
     }
+    c.restore()
   }
 
-  /* ---- 전압 그래프 ---- */
+  /* ---- 전압 그래프 카드 ---- */
 
   const px = (ms) => P.plot[0] + (P.plot[2] * ms) / TOTAL
   const py = (V) => P.plot[1] + (P.plot[3] * (46 - V)) / 124
   const minus = (v) => String(v).replace('-', '−')
 
-  function graph(pen, time, ms, L) {
+  function graph(c, time, ms, L) {
     const { sheet, plot, narrow } = P
-    pen.save()
-    pen.shadowColor = 'rgba(40,60,62,0.2)'
-    pen.shadowBlur = 10
-    pen.shadowOffsetY = 2
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(...sheet, 5)
-    pen.fill()
-    pen.restore()
-    for (const v of [40, 0, -55, -70]) {
-      const limit = v === -55
-      pen.strokeStyle = limit ? rgba(NA, 0.75) : 'rgb(222,230,230)'
-      pen.lineWidth = 1
-      pen.setLineDash(limit ? [4, 4] : [])
-      pen.beginPath()
-      pen.moveTo(plot[0], py(v))
-      pen.lineTo(plot[0] + plot[2], py(v))
-      pen.stroke()
-      pen.setLineDash([])
-      text(pen, plot[0] - 8, py(v) + (v === -70 ? 7 : v === -55 ? 2 : 4), v > 0 ? `+${v}` : minus(v), 1, { size: 11, align: 'right', weight: limit ? 600 : 400, color: limit ? shade(NA, 0.86) : INK })
-    }
-    text(pen, plot[0] - 8, py(40) - 13, 'mV', 1, { size: 11, align: 'right', weight: 400 })
-    text(pen, plot[0] + plot[2], py(-55) - 5, L('문턱값', 'Threshold'), 1, { size: 11.5, align: 'right', color: shade(NA, 0.86), halo: [255, 255, 255] })
+    card(c, ...sheet, (c) => {
+      const [px0, py0, pw, ph] = plot
 
-    // 자극이 들어온 때
-    ;[[FIRST, L('약한 자극', 'Weak input')], [SECOND, L('충분한 자극', 'Enough input')]].forEach(([t0, name]) => {
-      const a = phase(ms, t0 - 0.05, t0 + 0.12)
-      if (a <= 0) return
-      const x = px(t0)
-      const y = py(-70)
-      pen.strokeStyle = rgba(INK, 0.75 * a)
-      pen.lineWidth = 1.8
-      pen.beginPath()
-      pen.moveTo(x, y - 34)
-      pen.lineTo(x, y - 8)
-      pen.moveTo(x - 4, y - 13)
-      pen.lineTo(x, y - 8)
-      pen.lineTo(x + 4, y - 13)
-      pen.stroke()
-      text(pen, x, y - 40, name, a, { size: narrow ? 11 : 12, align: 'center', halo: [255, 255, 255] })
-    })
-    pen.strokeStyle = rgba(INK, 1)
-    pen.lineWidth = 2.4
-    pen.lineJoin = 'round'
-    pen.beginPath()
-    for (const r of S.rows) {
-      if (r.t > ms) break
-      pen.lineTo(px(r.t), py(r.V))
-    }
-    pen.stroke()
-    const now = at(ms)
-    if (time < 31.2) {
-      pen.fillStyle = rgba(MARK, 1)
-      pen.strokeStyle = rgba(INK, 1)
-      pen.lineWidth = 1.6
-      pen.beginPath()
-      pen.arc(px(now.t), py(now.V), 5, 0, Math.PI * 2)
-      pen.fill()
-      pen.stroke()
-    }
+      // 격자선과 y축 눈금
+      c.strokeStyle = '#d4dfe2'
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(px0, py0 - 4)
+      c.lineTo(px0, py0 + ph + 4)
+      c.stroke()
 
-    // 그 순간의 나트륨 채널을 그래프 아래에 남긴다.
-    const names = [L('닫힘', 'Closed'), L('열림', 'Open'), L('불활성화', 'Inactivated'), L('다시 닫힘', 'Closed again')]
-    const stops = [FIRST - 0.35, T.open + 0.12, T.shut + 0.1, 14.1]
-    const xs = narrow ? [66, 146, 218, 294] : [px(stops[0]) + 8, px(stops[1]) - 34, px(stops[2]) + 62, px(stops[3]) - 6]
-    stops.forEach((t0, i) => {
-      const a = phase(ms, t0, t0 + 0.02) * phase(time, toScene(t0), toScene(t0) + 0.5)
-      if (a <= 0) return
-      const r = at(t0)
-      const y = P.icons
-      pen.save()
-      pen.globalAlpha = a
-      pen.strokeStyle = rgba(INK, 0.45)
-      pen.lineWidth = 1
-      pen.beginPath()
-      pen.moveTo(px(t0), py(r.V) + 4)
-      pen.lineTo(px(t0), Math.max(py(-78) + 4, py(r.V) + 6))
-      pen.lineTo(xs[i], y - 34)
-      pen.stroke()
-      pen.fillStyle = rgba(INK, 1)
-      pen.beginPath()
-      pen.arc(px(t0), py(r.V), 3, 0, Math.PI * 2)
-      pen.fill()
-      channel(pen, xs[i], y, 0.72, NA, naState(r))
-      pen.restore()
-      text(pen, xs[i], y + 58, names[i], a, { size: 12.5, align: 'center' })
-    })
+      for (const v of [40, 0, -55, -70]) {
+        const limit = v === -55
+        const y = py(v)
+        c.strokeStyle = limit ? rgb(NA_EDGE, 0.62) : '#e1e9ec'
+        c.lineWidth = limit ? 1.25 : 1
+        c.setLineDash(limit ? [5, 4] : [])
+        c.beginPath()
+        c.moveTo(px0, y)
+        c.lineTo(px0 + pw, y)
+        c.stroke()
+        c.setLineDash([])
+        const yOff = v === -70 ? 3 : v === -55 ? -2 : 0
+        note(c, px0 - 8, y + yOff, v > 0 ? `+${v}` : minus(v), 1, {
+          size: 11,
+          weight: limit ? 700 : 500,
+          align: 'right',
+          color: limit ? NA_EDGE : SUB,
+          haloColor: null,
+        })
+      }
+      note(c, px0 - 8, py(40) - 14, 'mV', 1, { size: 11, weight: 600, align: 'right', color: SUB, haloColor: null })
+
+      // 문턱값 배지
+      const thText = L('문턱값', 'Threshold')
+      c.font = `700 11.5px ${P.font}`
+      const thW = c.measureText(thText).width + 14
+      const thY = py(-55) - 13
+      c.fillStyle = rgb(tint(NA, WHITE, 0.86))
+      c.strokeStyle = rgb(NA, 0.55)
+      c.lineWidth = 1
+      c.beginPath()
+      c.roundRect(px0 + pw - thW, thY - 9, thW, 18, 6)
+      c.fill()
+      c.stroke()
+      note(c, px0 + pw - thW / 2, thY, thText, 1, { size: 11.5, weight: 700, align: 'center', color: NA_EDGE, haloColor: null })
+
+      // 자극 화살표
+      ;[[FIRST, L('약한 자극', 'Weak input')], [SECOND, L('충분한 자극', 'Enough input')]].forEach(([t0, name], idx) => {
+        const a = phase(ms, t0 - 0.05, t0 + 0.12)
+        if (a <= 0.004) return
+        const x = px(t0)
+        const y = py(-70)
+        c.save()
+        c.globalAlpha *= a
+        c.strokeStyle = rgb(INK, 0.8)
+        c.lineWidth = 1.8
+        c.lineCap = 'round'
+        c.lineJoin = 'round'
+        c.beginPath()
+        c.moveTo(x, y - 34)
+        c.lineTo(x, y - 8)
+        c.moveTo(x - 4, y - 13)
+        c.lineTo(x, y - 8)
+        c.lineTo(x + 4, y - 13)
+        c.stroke()
+        c.restore()
+        const lx = narrow && idx === 0 ? Math.max(px0 + 36, x) : x
+        note(c, lx, y - 44, name, a, { size: narrow ? 11.5 : 12.5, weight: 700, align: 'center', color: INK })
+      })
+
+      // 곡선 아래 부드러운 수직 그라데이션 면적 채움
+      const pts = []
+      for (const r of S.rows) {
+        if (r.t > ms) break
+        pts.push([px(r.t), py(r.V)])
+      }
+      if (pts.length > 1) {
+        const baseY = py(-70)
+        const fill = c.createLinearGradient(0, py(40), 0, baseY)
+        fill.addColorStop(0, rgb(NA, 0.28))
+        fill.addColorStop(0.55, rgb(GOLD, 0.14))
+        fill.addColorStop(1, rgb(K, 0.03))
+        c.fillStyle = fill
+        c.beginPath()
+        c.moveTo(pts[0][0], baseY)
+        for (const [gx, gy] of pts) c.lineTo(gx, gy)
+        c.lineTo(pts[pts.length - 1][0], baseY)
+        c.closePath()
+        c.fill()
+
+        c.strokeStyle = rgb(INK)
+        c.lineWidth = 2.5
+        c.lineJoin = 'round'
+        c.lineCap = 'round'
+        c.beginPath()
+        pts.forEach(([gx, gy], i) => c[i ? 'lineTo' : 'moveTo'](gx, gy))
+        c.stroke()
+      }
+
+      // 현재 진행 위치 광채 점
+      const now = at(ms)
+      if (time < 31.2) {
+        const nx = px(now.t), ny = py(now.V)
+        halo(c, nx, ny, 16, MARK, 0.78)
+        c.fillStyle = '#ffffff'
+        c.beginPath()
+        c.arc(nx, ny, 6.2, 0, TAU)
+        c.fill()
+        c.fillStyle = rgb(MARK)
+        c.strokeStyle = rgb(INK)
+        c.lineWidth = 1.6
+        c.beginPath()
+        c.arc(nx, ny, 4.6, 0, TAU)
+        c.fill()
+        c.stroke()
+      }
+
+      // 각 핵심 순간의 입체 나트륨 채널 스냅샷 4개
+      const names = [L('닫힘', 'Closed'), L('열림', 'Open'), L('불활성화', 'Inactivated'), L('다시 닫힘', 'Closed again')]
+      const stops = [FIRST - 0.35, T.open + 0.12, T.shut + 0.1, 14.1]
+      const xs = narrow ? [54, 134, 214, 294] : [132, 356, 496, 636]
+      const sc = narrow ? 0.62 : 0.70
+      stops.forEach((t0, i) => {
+        const a = phase(ms, t0, t0 + 0.02) * phase(time, toScene(t0), toScene(t0) + 0.5)
+        if (a <= 0.004) return
+        const r = at(t0)
+        const iy = P.icons
+        const sx = px(t0), sy = py(r.V)
+        c.save()
+        c.globalAlpha *= a
+        c.strokeStyle = rgb(SUB, 0.52)
+        c.lineWidth = 1.1
+        c.beginPath()
+        c.moveTo(sx, sy + 4)
+        c.lineTo(sx, Math.max(py(-78) + 6, sy + 8))
+        c.lineTo(xs[i], iy - 35 * sc - 5)
+        c.stroke()
+
+        c.fillStyle = '#ffffff'
+        c.beginPath()
+        c.arc(sx, sy, 4.1, 0, TAU)
+        c.fill()
+        c.fillStyle = rgb(INK)
+        c.beginPath()
+        c.arc(sx, sy, 2.7, 0, TAU)
+        c.fill()
+
+        // 소형 세포막 띠 조각
+        const mw = (narrow ? 54 : 68) * sc
+        const mh = 32 * sc
+        c.fillStyle = 'rgba(202, 218, 218, 0.55)'
+        c.beginPath()
+        c.roundRect(xs[i] - mw, iy - mh / 2, mw * 2, mh, 5)
+        c.fill()
+        c.strokeStyle = rgb(LIPID_EDGE, 0.35)
+        c.lineWidth = 0.9
+        c.stroke()
+
+        const st = naState(r)
+        channel(c, xs[i], iy, sc, NA, NA_EDGE, { ...st, glow: i === 1 ? 0.75 : 0 }, 'both')
+        c.restore()
+        note(c, xs[i], iy + (narrow ? 57 : 55), names[i], a, { size: narrow ? 11.5 : 12.5, weight: 700, align: 'center', color: INK })
+      })
+    }, { r: narrow ? 10 : 12 })
   }
 
-  function paint(pen, time, { L }) {
-    const { W, H, narrow, top, bottom, na, k, floor } = P
+  /* ---- 메인 페인트 ---- */
+
+  function paint(c, time, { L }) {
+    const { W, H, narrow, stage, top, bottom, na, k } = P
     const ms = toMs(time)
     const now = at(ms)
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    pen.fillStyle = 'rgb(249,250,247)'
-    pen.fillRect(0, top + 25, W, floor - top - 25)
-    membrane(pen)
-    charges(pen, now.V)
-    const st = naState(now)
-    channel(pen, na, top + 25, 1, NA, { ...st, glow: st.gate * (1 - st.plug) })
-    channel(pen, k, top + 25, 1, K, { gate: kGate(now), glow: 0.8 * kGate(now) })
-    ions(pen, time)
 
-    const halo = [233, 238, 238]
-    const pale = [249, 250, 247]
-    text(pen, 10, 18, L('뉴런 바깥', narrow ? 'Outside' : 'Outside the neuron'), 1, { size: 12.5, halo })
-    text(pen, 10, floor - 8, L('뉴런 안', narrow ? 'Inside' : 'Inside the neuron'), 1, { size: 12.5, halo: pale })
-    text(pen, W - 10, floor - 8, `${now.V >= 0 ? '+' : ''}${minus(Math.round(now.V))} mV`, 1, { size: 15, align: 'right', halo: pale })
-    text(pen, na, 18, L('나트륨 채널', 'Sodium channel'), 1, { size: 13, align: 'center', color: shade(NA, 0.84), halo })
-    text(pen, k + (narrow ? 10 : 0), 18, L('칼륨 채널', 'Potassium channel'), 1, { size: 13, align: 'center', color: shade(K, 0.84), halo })
-    graph(pen, time, ms, L)
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
+    const [sx0, sy0, sw, sh] = stage
+    card(c, ...stage, (c) => {
+      // 바깥쪽(차분한 쿨 화이트) vs 안쪽(부드러운 웜 아이보리) 구분
+      const outG = c.createLinearGradient(0, sy0, 0, top)
+      outG.addColorStop(0, '#f3f8f9')
+      outG.addColorStop(1, '#e8f0f2')
+      c.fillStyle = outG
+      c.fillRect(sx0, sy0, sw, top - sy0 + 25)
+
+      const inG = c.createLinearGradient(0, top + 25, 0, sy0 + sh)
+      inG.addColorStop(0, '#fefdf9')
+      inG.addColorStop(1, '#f4f0e4')
+      c.fillStyle = inG
+      c.fillRect(sx0, top + 25, sw, sy0 + sh - (top + 25))
+
+      membrane(c)
+      charges(c, now.V)
+
+      const st = naState(now)
+      const naOpts = { ...st, glow: st.gate * (1 - st.plug) }
+      const kOpts = { gate: kGate(now), glow: 0.8 * kGate(now) }
+
+      // 3층 깊이 분리: 통로 뒤벽 + 광채 -> 통과 중인 이온 -> 채널 앞쪽 소단위 + 휴지 이온
+      channel(c, na, top + 25, 1, NA, NA_EDGE, naOpts, 'back')
+      channel(c, k, top + 25, 1, K, K_EDGE, kOpts, 'back')
+
+      ions(c, time, true)
+
+      channel(c, na, top + 25, 1, NA, NA_EDGE, naOpts, 'front')
+      channel(c, k, top + 25, 1, K, K_EDGE, kOpts, 'front')
+
+      ions(c, time, false)
+
+      // 구역과 채널 이름표
+      const labY = sy0 + 18
+      note(c, sx0 + 12, labY, L('뉴런 바깥', narrow ? 'Outside' : 'Outside the neuron'), 1, {
+        size: narrow ? 12 : 12.5,
+        weight: 700,
+        color: INK,
+        haloColor: '#f1f7f8e8',
+      })
+      note(c, sx0 + 12, sy0 + sh - 17, L('뉴런 안', narrow ? 'Inside' : 'Inside the neuron'), 1, {
+        size: narrow ? 12 : 12.5,
+        weight: 700,
+        color: INK,
+        haloColor: '#f7f3e8e8',
+      })
+      note(c, na, labY, L('나트륨 채널', 'Sodium channel'), 1, {
+        size: narrow ? 12 : 13,
+        weight: 700,
+        align: 'center',
+        color: NA_EDGE,
+        haloColor: '#f1f7f8e8',
+      })
+      note(c, narrow ? Math.min(k + 8, sx0 + sw - 64) : k, labY, L('칼륨 채널', 'Potassium channel'), 1, {
+        size: narrow ? 12 : 13,
+        weight: 700,
+        align: 'center',
+        color: K_EDGE,
+        haloColor: '#f1f7f8e8',
+      })
+
+      // 실시간 전압 표시 배지
+      const vStr = `${now.V >= 0 ? '+' : ''}${minus(Math.round(now.V))} mV`
+      const warm = phase(now.V, -55, 10)
+      const bw = narrow ? 72 : 80
+      const bh = 25
+      const bx = sx0 + sw - bw - 10
+      const by = sy0 + sh - bh - 7
+      c.fillStyle = rgb(tint([255, 255, 255], [255, 236, 224], warm), 0.94)
+      c.strokeStyle = rgb(tint([194, 208, 212], NA, warm * 0.7))
+      c.lineWidth = 1.15
+      c.beginPath()
+      c.roundRect(bx, by, bw, bh, 8)
+      c.fill()
+      c.stroke()
+      note(c, bx + bw / 2, by + bh / 2, vStr, 1, {
+        size: narrow ? 13.5 : 14.5,
+        weight: 700,
+        align: 'center',
+        color: warm > 0.45 ? NA_EDGE : INK,
+        haloColor: null,
+      })
+    }, { r: narrow ? 10 : 12 })
+
+    graph(c, time, ms, L)
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 562] : [722, 536]),
+    size: ({ narrow }) => (narrow ? [350, 578] : [722, 544]),
     setup,
     paint,
     caption(time, { L }) {

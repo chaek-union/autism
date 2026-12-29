@@ -24,7 +24,7 @@
 
 서로 다른 두 집에서 아이의 유전 검사 결과지를 받아 서랍에 넣어 두었다고 가정해 봅시다. 두 아이의 DNA에서 각기 다른 자리의 1글자가 바뀌어 있었고 검사실은 둘 다 의미 불명으로 분류했습니다. 몇 해 뒤 같은 검사실이 자료를 다시 봅니다. 두 아이 모두 피를 다시 뽑지도 침을 더 보내지도 않았습니다. 그런데 새 결과지에는 한 집에 병원성, 다른 집에 양성이라고 적혀 있습니다. 그사이 새로 쌓인 다른 사람들의 자료가 두 변이의 분류를 바꾸었습니다.
 
-<iframe src="../assets/animations/variant-reclassified.html?v=4" title="의미 불명으로 분류된 변이 2개가 자료가 쌓이며 병원성과 양성으로 다시 분류되는 과정" loading="lazy" style="display:block;width:100%;height:495px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/variant-reclassified.html?v=5" title="의미 불명으로 분류된 변이 2개가 자료가 쌓이며 병원성과 양성으로 다시 분류되는 과정" loading="lazy" style="display:block;width:100%;height:489px;margin:1.5em 0 1em;border:0">
 
 ![처음에 의미 불명이던 변이 2개가 자료가 쌓인 뒤 1개는 병원성, 1개는 양성으로 다시 분류되는 과정](../assets/animations/variant-reclassified.png)
 
@@ -44,7 +44,7 @@
 
 대뇌 피질이 자라는 과정에서 주름의 모양이나 배열이 달라진 3,000명 이상의 자료를 훑은 국제 분석에서 이런 사례가 보고되었습니다. 기존 유전변이 자료와 여러 나라 의료진의 기록을 합쳐 MACF1 유전자에 변이가 있는 45명의 임상 정보가 모였습니다([Dekker et al. 2025](https://doi.org/10.1016/j.ajhg.2025.08.010)). 그 가운데 13명은 2카피 모두에 변이가 있었고 32명은 1카피에만 변이가 있었습니다. 1카피에만 변이가 있는 사람들의 뇌 영상을 비교하자 9명에게서 뚜렷한 공통 소견이 드러났습니다. 뇌줄기에서 척수로 이어지며 앞쪽으로 볼록 나온 다리뇌(pons)가 이들 9명에게서 작게 형성되어 있었습니다. 작아진 정도는 사람마다 달랐고 대뇌 표면의 주름 모양까지 똑같지는 않았습니다. 이어서 9명의 변이 위치를 추적했습니다. 달라진 글자를 따라가면 단백질의 어느 구간이 바뀌는지 드러납니다. 세포 안에서 MACF1 단백질은 길게 뻗어 양쪽 끝으로 서로 다른 뼈대 섬유를 붙잡습니다. 단백질을 한 줄로 펴 놓고 변이 위치를 찍으면 9명의 자리가 한곳에 모입니다.
 
-<iframe src="../assets/animations/place-in-the-gene.html?v=3" title="MACF1 유전자 변이 보유자들이 모이며 변이 위치와 뇌 영상 소견의 관계가 드러나는 과정" loading="lazy" style="display:block;width:100%;height:528px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/place-in-the-gene.html?v=4" title="MACF1 유전자 변이 보유자들이 모이며 변이 위치와 뇌 영상 소견의 관계가 드러나는 과정" loading="lazy" style="display:block;width:100%;height:521px;margin:1.5em 0 1em;border:0">
 
 ![MACF1 단백질에서 다리뇌 공통 소견이 있는 9명의 변이는 미세소관을 붙잡는 끝부분에 모이고 다른 사람들의 변이는 흩어져 있는 모습](../assets/animations/place-in-the-gene.png)
 
@@ -90,7 +90,7 @@ ADNP 유전자 변이가 있는 16개국 78명의 기록을 모았을 때도 자
 
 여러 나라의 병원 10곳에 SHANK2 희귀 유전변이가 있는 가족이 1집씩 찾아왔다고 가정해 봅시다. 병원 10곳과 병원당 1집이라는 설정은 설명을 위해 지어낸 상황입니다. 한 병원에서 아이의 첫 낱말 이야기를 듣더라도 다른 집 아이들은 어땠는지 물을 곳이 마땅치 않습니다. 병원마다 1명의 기록만 지니고 있기 때문입니다. 하지만 가족들이 검사 결과지에 적힌 SHANK2라는 이름으로 가족 모임을 찾으면 사정이 달라집니다. 실제로 미국의 시버 자폐 연구센터와 SHANK2 재단이 함께 연구 소식을 알리자 참여를 원한 보호자들이 직접 연락해 왔습니다. 그 결과 여러 나라에서 3살부터 25살까지 10명의 가족이 모였습니다([Silver et al. 2025](https://doi.org/10.1186/s11689-025-09600-0)). 보호자들은 병원까지 이동하지 않고 집에서 화상 면담과 설문에 참여했습니다. 10가족의 기록이 한 표에 모이자 특징마다 몇 명에게 나타나는지 드러납니다.
 
-<iframe src="../assets/animations/ten-families.html?v=3" title="흩어져 있던 SHANK2 변이 10가족의 기록이 모여 다음 가족의 유전 상담에 쓰이는 과정" loading="lazy" style="display:block;width:100%;height:527px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/ten-families.html?v=4" title="흩어져 있던 SHANK2 변이 10가족의 기록이 모여 다음 가족의 유전 상담에 쓰이는 과정" loading="lazy" style="display:block;width:100%;height:533px;margin:1.5em 0 1em;border:0">
 
 ![SHANK2 유전자에 변이가 있는 10명의 기록이 모여 특징별 인원수가 정리되고 다음 가족의 유전 상담에 쓰이는 모습](../assets/animations/ten-families.png)
 

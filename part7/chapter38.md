@@ -28,7 +28,7 @@ CHD8은 DNA를 끌어당길 때 세포 안의 ATP 분자를 분해해 에너지�
 
 CHD8이 직접 붙은 자리를 찾는 실험에서는 RNA 측정과 별도로 CHD8 단백질에 결합한 DNA 조각을 모아 읽었습니다. 유전자를 읽기 시작하는 자리에서 양쪽으로 글자 1만 쌍 이내에 CHD8이 붙은 흔적이 있으면 결합 목록에 올렸습니다. 이 비교에는 369개로 좁히기 전의 1,756개 목록을 썼습니다. 양쪽 목록에 모두 오른 유전자는 522개로 약 30%였습니다([Sugathan et al. 2014](https://doi.org/10.1073/pnas.1405266111)). 조사 범위보다 더 먼 곳에 CHD8이 붙었을 가능성도 배제할 수 없습니다. CHD8이 한 번도 가지 않은 유전자에서도 RNA 양이 달라질 수 있을까요? CHD8이 조절하는 다른 유전자의 단백질이 중간에 끼어들면 간접적으로 발현이 바뀝니다.
 
-<iframe src="../assets/animations/chd8-many-genes.html?v=4" title="CHD8의 양이 줄 때 변화가 여러 유전자로 번지는 과정" loading="lazy" style="display:block;width:100%;height:548px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/chd8-many-genes.html?v=5" title="CHD8의 양이 줄 때 변화가 여러 유전자로 번지는 과정" loading="lazy" style="display:block;width:100%;height:539px;margin:1.5em 0 1em;border:0">
 
 ![CHD8 유전자 카피 1개만 작동하는 생쥐의 앞뇌에서 발현이 달라진 유전자 510개를 유전자 11,936개 가운데 표시한 모습](../assets/animations/chd8-many-genes.png)
 
@@ -60,7 +60,7 @@ Chd8 카피 2개 가운데 1개만 작동하는 반수 불충분(haploinsufficie
 
 아미노산 자리에 점수를 매기는 대표적인 방법은 여러 척추동물의 CHD8 단백질을 나란히 비교하는 것입니다. 동물마다 주위 아미노산은 제법 달라도 한 자리에 유독 같은 아미노산이 유지된다면 그 자리가 바뀌었을 때 기능이 흔들리기 쉽습니다. 변이 3가지를 골라 이 보존도(conservation) 점수와 변이 영향을 예측하는 다른 점수 2가지를 함께 비교했습니다. 910번째 아미노산이 바뀐 변이는 점수 3가지가 모두 낮았고 1,242번째 변이는 모두 높았습니다. 1,072번째 변이는 보존도 점수만 높았습니다. 이제 변이 3가지가 히스톤을 밀고 DNA에 붙는 과정을 변이 없는 단백질과 비교합니다.
 
-<iframe src="../assets/animations/chd8-missense.html?v=4" title="변이가 없는 CHD8과 미스센스 변이가 있는 CHD8 3가지가 히스톤을 밀고 결합하는 모습" loading="lazy" style="display:block;width:100%;height:548px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/chd8-missense.html?v=5" title="변이가 없는 CHD8과 미스센스 변이가 있는 CHD8 3가지가 히스톤을 밀고 결합하는 모습" loading="lazy" style="display:block;width:100%;height:556px;margin:1.5em 0 1em;border:0">
 
 ![변이가 없는 CHD8과 미스센스 변이가 있는 CHD8 3가지가 히스톤을 밀고 결합하는 모습](../assets/animations/chd8-missense.png)
 
@@ -92,7 +92,7 @@ CHD8의 1,072번째 자리를 바꾸자 원래 붙지 않던 자리에도 단백
 
 단백질 1종류가 단독으로 움직이는 CHD8과 달리 여러 단백질이 모여 크로마틴을 움직이는 복합체도 있습니다. ARID1B에는 DNA에 붙는 부위가 있습니다. 겉보기에는 다른 단백질들과 함께 있을 때도 그 부위로 곧게 뻗은 DNA를 붙들 것 같습니다. 하지만 실제 구조에서는 달랐습니다. 단백질 10개 넘게 모인 복합체가 히스톤에 감긴 DNA에 결합한 구조를 살피자 ARID1B는 DNA에 직접 닿지 않는 듯했습니다. 그 대신 다른 단백질 여럿과 맞닿아 복합체의 뼈대를 이루고 있었습니다([Moffat et al. 2022](https://doi.org/10.1038/s41380-021-01060-x)). 이 구조체가 포유류의 SWI/SNF 복합체 가운데 1가지인 BAF 복합체(BAF complex)입니다. 조립 순서를 알아보려고 세포에서 완성된 복합체와 일부만 모인 작은 덩어리들을 따로 골라냈습니다. ATP를 분해하는 단백질이 빠진 세포에서도 바탕 단백질끼리 모이고 거기에 ARID1B나 닮은 단백질인 ARID1A가 붙는 데까지는 문제가 없었습니다([Mashtalir et al. 2018](https://doi.org/10.1016/j.cell.2018.09.032)). 반대로 ARID1B와 ARID1A가 둘 다 빠지면 ATP를 쓰는 부분이 결합하지 못합니다.
 
-<iframe src="../assets/animations/baf-arid1b-seat.html?v=4" title="여러 단백질이 모여 BAF 복합체가 조립되는 과정과 ARID1B 카피 1개만 작동할 때 복합체가 줄어드는 모습" loading="lazy" style="display:block;width:100%;height:518px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/baf-arid1b-seat.html?v=5" title="여러 단백질이 모여 BAF 복합체가 조립되는 과정과 ARID1B 카피 1개만 작동할 때 복합체가 줄어드는 모습" loading="lazy" style="display:block;width:100%;height:507px;margin:1.5em 0 1em;border:0">
 
 ![여러 단백질이 모여 BAF 복합체가 조립되는 과정과 ARID1B 카피 1개만 작동할 때 복합체가 줄어드는 모습](../assets/animations/baf-arid1b-seat.png)
 

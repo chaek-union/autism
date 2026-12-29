@@ -6,7 +6,7 @@
 
 이번에는 잠에서 깬 횟수 대신 설문 점수로 변화를 측정하는 시험을 가정해 봅시다. 점수가 얼마나 올라야 좋아졌다고 셀지 미리 정하고 그 높이에 가로선을 긋습니다. 캡슐을 받은 아이 2명의 점수가 나란히 그 선을 넘었습니다. 하지만 한쪽에만 약 성분이 들어 있습니다. 인원을 늘려 약을 받은 100명과 위약을 받은 100명의 결과를 나란히 세어 봅니다.
 
-<iframe src="../assets/animations/drug-and-placebo.html?v=4" title="약물군과 위약군이 함께 좋아질 때 약의 효과를 세는 과정" loading="lazy" style="display:block;width:100%;height:483px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/drug-and-placebo.html?v=5" title="약물군과 위약군이 함께 좋아질 때 약의 효과를 세는 과정" loading="lazy" style="display:block;width:100%;height:493px;margin:1.5em 0 1em;border:0">
 
 ![약을 받은 100명 가운데 30명과 위약을 받은 100명 가운데 25명이 좋아질 때 두 집단의 차이 5명을 비교하는 과정](../assets/animations/drug-and-placebo.png)
 
@@ -60,7 +60,7 @@
 
 자폐 아동을 대상으로 시험한 약 가운데에는 소변으로 염분과 물이 더 많이 빠져나가게 하는 약도 있습니다. 콩팥에 작용하는 이뇨제(diuretic)가 사회적 소통 연구에 등장한 배경에는 뉴런의 세포막 단백질이 있습니다. 콩팥에서 염분을 옮기는 단백질과 비슷한 단백질이 뇌의 뉴런에도 자리 잡고 있습니다. 이 단백질이 세포 안으로 옮기는 물질 가운데 1가지가 소금이 물에 녹을 때 나트륨과 갈라져 나오는 음전하 이온인 염소 이온(chloride ion)입니다. 뉴런 1개가 이웃에서 신호를 받고 있다고 가정해 봅시다. 그중에는 전기 신호를 내보내기 쉽게 하는 신호도 있고 반대로 전기 신호가 생기기 어렵게 하는 신호도 있습니다. 이 2가지 작용이 각각 흥분(excitation)과 억제(inhibition)입니다. 다 자란 뇌에서 흔히 억제 쪽으로 작용하는 물질이 감마아미노부티르산(gamma-aminobutyric acid, GABA)입니다. 이웃 세포에서 나온 GABA가 뉴런 표면의 A형 수용체에 붙으면 염소 이온이 지나다닐 통로가 열립니다([Tang et al. 2021](https://doi.org/10.1038/s41583-021-00443-x)). 이때 세포 안의 염소 이온 양이 방향을 가릅니다.
 
-<iframe src="../assets/animations/gaba-direction.html?v=3" title="GABA 신호의 방향을 바꾸려던 부메타나이드의 발상과 3상 임상시험 2건의 결과" loading="lazy" style="display:block;width:100%;height:562px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/gaba-direction.html?v=4" title="GABA 신호의 방향을 바꾸려던 부메타나이드의 발상과 3상 임상시험 2건의 결과" loading="lazy" style="display:block;width:100%;height:576px;margin:1.5em 0 1em;border:0">
 
 ![뉴런 안 염소 이온 농도에 따른 GABA 신호 방향의 변화와 422명이 참여한 부메타나이드 3상 임상시험 2건의 결과 비교 모습](../assets/animations/gaba-direction.png)
 
@@ -92,7 +92,7 @@ GABA가 붙는 자리가 모두 염소 이온이 지나는 통로에 있는 것�
 
 그러면 투약 전에 측정해 둔 글루탐산의 양은 두 조건을 모두 채운 사람들과 어떤 관계가 있었는지 살펴보아야 합니다. 측정 부위는 양쪽 대뇌 사이 깊숙한 곳에 있는 전대상피질(anterior cingulate cortex)의 한 부분입니다. 자기장을 이용해 이 부위에서 나오는 신호를 나누어 보면 물질마다 서로 다른 자리에 봉우리가 나타납니다. 그중 글루탐산 신호를 골라내면 뇌 조직을 떼어 내지 않고도 그 안의 글루탐산 양을 추정할 수 있습니다. 이런 측정법이 자기공명분광법(magnetic resonance spectroscopy)입니다. 두 집단에서 글루탐산 수치가 높은 참여자만 따로 모아 반응 인원을 다시 세어 봅니다.
 
-<iframe src="../assets/animations/glutamate-subgroup.html?v=4" title="뇌의 글루탐산 수치를 측정해 나누었을 때 메만틴 시험의 결과가 달라지는 과정" loading="lazy" style="display:block;width:100%;height:538px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/glutamate-subgroup.html?v=5" title="뇌의 글루탐산 수치를 측정해 나누었을 때 메만틴 시험의 결과가 달라지는 과정" loading="lazy" style="display:block;width:100%;height:577px;margin:1.5em 0 1em;border:0">
 
 ![메만틴 집단과 위약 집단의 전체 반응률 56.2%와 21.0%를 전대상피질 글루탐산 수치가 높은 10명씩의 80.0%와 20.0%로 나누어 비교하는 과정](../assets/animations/glutamate-subgroup.png)
 

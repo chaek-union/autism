@@ -14,7 +14,7 @@
 
 배양한 뉴런에서 3개 유전자의 단백질을 모두 줄인 뒤 SHANK3 단백질만 다시 발현시켜 뼈대의 결합력을 시험한 실험이 있습니다. 한쪽에는 서로 잘 이어지는 단백질을 넣고 다른 쪽에는 결합이 약하도록 바꾼 단백질을 넣었습니다. 살아 있는 세포에서 수용체에 표지를 붙여 1개씩 추적하자 뼈대끼리 잘 이어지지 않는 쪽에서 수용체가 더 빨리, 더 넓은 범위로 움직였습니다([Jia et al. 2025](https://doi.org/10.1016/j.cell.2025.07.047)). 움직인 자취를 지우고 어느 한순간의 수용체 전체 개수만 세면 두 시냅스의 차이를 놓치기 쉽습니다. 신경전달물질이 나오는 자리의 바로 맞은편에 수용체가 몇 개 붙들려 있는지 따로 비교해야 합니다.
 
-<iframe src="../assets/animations/shank-scaffold.html?v=3" title="SHANK 뼈대의 양에 따라 수용체 6개와 3개가 붙들리는 모습" loading="lazy" style="display:block;width:100%;height:501px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/shank-scaffold.html?v=4" title="SHANK 뼈대의 양에 따라 수용체 6개와 3개가 붙들리는 모습" loading="lazy" style="display:block;width:100%;height:509px;margin:1.5em 0 1em;border:0">
 
 ![SHANK 뼈대의 양에 따라 수용체 6개와 3개가 붙들리는 모습](../assets/animations/shank-scaffold.png)
 
@@ -44,7 +44,7 @@
 
 같은 세포 안에서 NRXN1 유전자를 옮겨 적은 RNA 2가닥을 나란히 놓고 비교해 봅시다. 한 가닥에는 짧은 조각 1개가 들어 있지만 다른 가닥에서는 그 앞뒤 부분이 곧장 이어져 있습니다. 이렇게 RNA를 이을 때 한 단위로 들어가는 조각이 엑손(exon)입니다. DNA에서 글자가 빠진 일은 없습니다. 세포가 RNA를 이어 붙이는 과정에서 특정 조각을 건너뛰는 선택적 스플라이싱(alternative splicing)이 일어난 결과입니다. 뉴렉신 1에는 이런 자리가 6곳 알려져 있습니다([Castronovo et al. 2020](https://doi.org/10.1111/cge.13537)). 뉴런 4개가 서로 다른 조합으로 RNA를 잇는 과정을 따라가 봅시다.
 
-<iframe src="../assets/animations/neurexin-isoforms.html?v=3" title="NRXN1 유전자 1개에서 여러 모양의 뉴렉신이 만들어져 뉴롤리긴과 맞물리는 과정" loading="lazy" style="display:block;width:100%;height:620px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/neurexin-isoforms.html?v=4" title="NRXN1 유전자 1개에서 여러 모양의 뉴렉신이 만들어져 뉴롤리긴과 맞물리는 과정" loading="lazy" style="display:block;width:100%;height:607px;margin:1.5em 0 1em;border:0">
 
 ![NRXN1 유전자 1개에서 여러 모양의 뉴렉신이 만들어져 뉴롤리긴과 맞물리는 과정](../assets/animations/neurexin-isoforms.png)
 
@@ -68,7 +68,7 @@ NRXN1 결실이 있는 사람들의 진료 기록을 모으면 자폐, 뇌전증
 
 SYNGAP1 단백질이 줄어들면 이곳에서 분열하는 방사 글리아의 방향이 어떻게 바뀌는지 모형으로 살펴볼 수 있습니다. 방사 글리아 5개씩을 2줄로 늘어놓고 2차례 분열하는 상황을 가정해 봅시다. 세포가 나란히 2개로 갈라지면 두 세포의 끝이 모두 뇌실에 닿아 둘 다 다시 분열할 수 있는 방사 글리아를 유지합니다. 반면 위아래로 갈라지면 아래쪽 세포만 뇌실에 닿아 방사 글리아로 이어지고 위쪽으로 떨어져 나온 세포는 뉴런으로 자란다고 정합니다. 카피 1개만 작동하는 줄에서 위아래 분열이 잦아지면 뉴런과 방사 글리아의 수가 서로 엇갈립니다.
 
-<iframe src="../assets/animations/syngap1-dividing-cells.html?v=4" title="SYNGAP1 카피 2개와 1개 조건에서 방사 글리아의 분열과 뉴런 생성이 달라지는 과정" loading="lazy" style="display:block;width:100%;height:538px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/syngap1-dividing-cells.html?v=5" title="SYNGAP1 카피 2개와 1개 조건에서 방사 글리아의 분열과 뉴런 생성이 달라지는 과정" loading="lazy" style="display:block;width:100%;height:552px;margin:1.5em 0 1em;border:0">
 
 ![SYNGAP1 카피 2개와 1개 조건에서 방사 글리아의 분열과 뉴런 생성이 달라지는 과정](../assets/animations/syngap1-dividing-cells.png)
 
@@ -86,7 +86,7 @@ SYNGAP1 단백질이 줄어들면 이곳에서 분열하는 방사 글리아의 
 
 같은 사람에게서 유래한 줄기세포 1종으로 SYNGAP1 카피 2개가 모두 작동하는 뉴런과 카피 1개만 작동하는 뉴런을 길렀습니다. 이 세포들을 갓 태어난 생쥐의 뇌에 옮겨 심은 뒤 미리 붙여 둔 형광 표지를 따라 생쥐 뉴런 사이에 자리 잡은 사람 뉴런의 가지를 촬영했습니다([Vermaercke et al. 2024](https://doi.org/10.1016/j.neuron.2024.07.007)). 다른 종의 몸에 세포나 조직을 옮겨 심는 이 방법이 이종이식(xenotransplantation)입니다. 이식 뒤 4개월부터 7개월까지 가시를 세고 긴 가지일수록 가시가 많이 돋을 수 있으므로 가지마다 가시 수를 길이로 나누었습니다. 작은 값부터 차례로 놓아 한가운데 값인 중앙값을 골랐습니다. 중앙값을 가지 40 µm 길이로 환산하면 카피 1개 쪽이 같은 가시 수에 얼마나 먼저 도달하는지 드러납니다.
 
-<iframe src="../assets/animations/syngap1-slow-synapses.html?v=5" title="생쥐의 뇌에 옮겨 심은 사람 뉴런의 가시가 4개월부터 7개월까지 늘어나는 과정" loading="lazy" style="display:block;width:100%;height:620px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/syngap1-slow-synapses.html?v=6" title="생쥐의 뇌에 옮겨 심은 사람 뉴런의 가시가 4개월부터 7개월까지 늘어나는 과정" loading="lazy" style="display:block;width:100%;height:626px;margin:1.5em 0 1em;border:0">
 
 ![생쥐의 뇌에 옮겨 심은 사람 뉴런의 가시가 4개월부터 7개월까지 늘어나는 과정](../assets/animations/syngap1-slow-synapses.png)
 

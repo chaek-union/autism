@@ -19,15 +19,35 @@
  * 영역은 표 S7의 번호(ENST00000372915.8)를 같은 전사체의 번호로 옮겼다.
  */
 (() => {
-  const { mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const TEAL = [45, 106, 106]
-  const PLAIN = [150, 164, 166]
-  const SAMEC = [58, 142, 128]
-  const GRIP = [92, 126, 178]
-  const ROD = [186, 198, 214]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const { clamp, mix, phase, seeded } = motion
+  const TAU = 2 * Math.PI
+
+  // 공통 입체 파스텔 + 조화로운 진한 균일 윤곽선 팔레트
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [30, 92, 82]
+  const SLATE = [148, 166, 178]
+  const SLATE_EDGE = [70, 88, 100]
+  const BLUE = [110, 148, 206]
+  const BLUE_EDGE = [50, 78, 126]
+  const ROD = [184, 200, 218]
+  const ROD_EDGE = [92, 112, 136]
+  const ACTIN_A = [228, 194, 150]
+  const ACTIN_B = [212, 168, 122]
+  const ACTIN_EDGE = [126, 92, 54]
+  const TUBE_A = [194, 172, 218]
+  const TUBE_B = [166, 138, 198]
+  const TUBE_EDGE = [92, 66, 124]
+  const GOLD = [242, 186, 56]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [148, 98, 14]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+
   const END = 33
   const LENGTH = 7555
 
@@ -39,7 +59,13 @@
   const shift = (r) => (r < 5200 ? r - 5 : r + 104)
   const span = (list) => list.map(([a, b]) => [shift(a), shift(b)])
   const ACTIN = span([[78, 181], [194, 298]])
-  const MIDDLE = span([[583, 680], [683, 783], [868, 925], [958, 1035], [1278, 1407], [1425, 1533], [1530, 1919], [2290, 2441], [2462, 2614], [2686, 2761], [3883, 3957], [4000, 4108], [4466, 4574], [4800, 4904], [4909, 5012], [5236, 5341], [5348, 5450], [5455, 5557], [5783, 5885], [6002, 6107], [6113, 6216], [6222, 6325], [6330, 6436], [6440, 6544], [6549, 6655], [6662, 6763], [6769, 6871]])
+  const MIDDLE = span([
+    [583, 680], [683, 783], [868, 925], [958, 1035], [1278, 1407], [1425, 1533], [1530, 1919],
+    [2290, 2441], [2462, 2614], [2686, 2761], [3883, 3957], [4000, 4108], [4466, 4574],
+    [4800, 4904], [4909, 5012], [5236, 5341], [5348, 5450], [5455, 5557], [5783, 5885],
+    [6002, 6107], [6113, 6216], [6222, 6325], [6330, 6436], [6440, 6544], [6549, 6655],
+    [6662, 6763], [6769, 6871],
+  ])
   const TUBE = [[7125, 7212], [7215, 7306]]
 
   // 시각(초)
@@ -50,15 +76,18 @@
   const LAST = 28.6
 
   let P
-  function setup({ narrow }) {
+  function setup(view) {
+    const { narrow, font } = view
     const W = narrow ? 350 : 722
-    const H = narrow ? 640 : 430
-    const x0 = narrow ? 34 : 62
-    const x1 = narrow ? 306 : 652
-    const py = narrow ? 262 : 206
+    const H = narrow ? 656 : 446
+    const stage = narrow ? [6, 6, 338, 644] : [10, 10, 702, 426]
+    const x0 = narrow ? 38 : 66
+    const x1 = narrow ? 278 : 646
+    const py = narrow ? 252 : 202
     const X = (r) => mix(x0, x1, r / LENGTH)
-    const spot = (i) => (narrow ? [16 + 12.7 * i, i % 2 ? 112 : 62] : [24 + 26.95 * i, 72])
-    // 모이는 순서. 처음 다섯 명 가운데 같은 모양이 보인 사람은 한 명이다.
+    const spot = (i) => (narrow ? [21 + 12.3 * i, i % 2 ? 114 : 66] : [30 + 26.48 * i, 78])
+
+    // 모이는 순서. 처음 5명 가운데 같은 모양이 보인 사람은 1명이다.
     const random = seeded(12)
     const rest = PEOPLE.map((_, i) => i).filter((i) => ![19, 3, 10, 16, 7].includes(i))
     for (let i = rest.length - 1; i > 0; i--) {
@@ -68,245 +97,594 @@
     const when = []
     ;[19, 3, 10, 16, 7].forEach((who, k) => { when[who] = FEW[k] })
     rest.forEach((who, k) => { when[who] = mix(MANY[0], MANY[1], k / (rest.length - 1)) })
-    P = { W, H, narrow, X, py, spot, when, lens: narrow ? [8, 338, 334, 176] : [388, 268, 322, 150], key: narrow ? [18, 552] : [20, 318] }
+
+    const lens = narrow ? [14, 332, 322, 184] : [380, 276, 318, 148]
+    const key = narrow ? [14, 530, 322, 108] : [24, 290, 340, 128]
+    P = { W, H, narrow, font, stage, X, py, spot, when, lens, key }
   }
 
-  /* ---- 그리는 도구 ---- */
-  function text(pen, x, y, str, alpha, { size = 12, weight = 400, align = 'center', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
-  function person(pen, x, y, s, color, alpha, halo = 0) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.translate(x, y)
-    pen.scale(s, s)
-    const body = (grow, fill) => {
-      pen.fillStyle = fill
-      pen.beginPath()
-      pen.arc(0, -20, 9.5 + grow, 0, Math.PI * 2)
-      pen.fill()
-      pen.beginPath()
-      pen.roundRect(-14 - grow, -7 - grow, 28 + 2 * grow, 36 + 2 * grow, [12 + grow, 12 + grow, 6 + grow, 6 + grow])
-      pen.fill()
-    }
-    if (halo > 0) body(2 / s, rgba(MARK, halo))
-    body(0, rgba(color, 1))
-    pen.restore()
-  }
-  function bead(pen, x, y, w, h, color) {
-    pen.fillStyle = rgba(color, 1)
-    pen.beginPath()
-    pen.roundRect(x, y - h / 2, w, h, Math.min(w, h) / 2.2)
-    pen.fill()
-  }
-  /** 액틴 섬유. 구슬 두 줄이 꼬인 모양 */
-  function actin(pen, x, y0, y1, r) {
-    for (let y = y0, k = 0; y <= y1; y += r * 1.15, k++) {
-      const s = Math.sin(k * 0.55)
-      const pair = [[x + r * 0.8 * s, s > 0], [x - r * 0.8 * s, s <= 0]]
-      pair.forEach(([px], i) => {
-        pen.fillStyle = i ? 'rgb(214,178,140)' : 'rgb(198,156,114)'
-        pen.beginPath()
-        pen.arc(px, y, r, 0, Math.PI * 2)
-        pen.fill()
-      })
-    }
-  }
-  /** 미세소관. 벽돌처럼 쌓인 관 */
-  function microtubule(pen, x, y0, y1, w, r) {
-    pen.save()
-    pen.beginPath()
-    pen.roundRect(x, y0, w, y1 - y0, 3)
-    pen.clip()
-    pen.fillStyle = 'rgb(168,152,190)'
-    pen.fillRect(x, y0, w, y1 - y0)
-    const n = Math.round(w / (r * 1.9))
-    for (let c = 0; c < n; c++) for (let y = y0, k = 0; y < y1 + r * 2; y += r * 1.9, k++) {
-      pen.fillStyle = (k + (c >> 1)) % 2 ? 'rgb(196,182,214)' : 'rgb(180,164,202)'
-      pen.beginPath()
-      pen.arc(x + (w / n) * (c + 0.5), y + c * 1.4, r, 0, Math.PI * 2)
-      pen.fill()
-    }
-    pen.restore()
+  /* ---- 공통 입체 그리기 헬퍼 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.88))
+    g.addColorStop(0.55, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  function protein(pen, time) {
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    if (haloColor) {
+      c.lineJoin = 'round'
+      c.lineWidth = 4
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function card(c, x, y, w, h, fn, { r = 12, alpha = 1, border = '#d4dfe1', shadow = 0.16 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    c.save()
+    c.shadowColor = `rgba(36, 58, 57, ${shadow})`
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    if (fn) fn(c)
+    c.restore()
+
+    c.strokeStyle = border
+    c.lineWidth = 1.05
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.35) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+    g.addColorStop(0.54, rgb(tint(hue, WHITE, 0.12)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  const HEAD_PATH = (() => {
+    const p = new Path2D()
+    p.arc(0, -19.5, 9.2, 0, TAU)
+    return p
+  })()
+  const BODY_PATH = (() => {
+    const p = new Path2D()
+    p.roundRect(-13.5, -7, 27, 35, [12, 12, 6, 6])
+    return p
+  })()
+
+  function person3D(c, x, y, s, hue, edge, alpha, glow = 0, { drawHalo = true, rimPx = 1.6 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    if (glow > 0.01 && drawHalo) {
+      halo(c, x, y + 2 * s, Math.max(16, 40 * s), MARK, glow * 0.85)
+    }
+    c.translate(x, y)
+    c.scale(s, s)
+    if (glow > 0.01) {
+      const grow = rimPx / s
+      c.fillStyle = rgb(MARK, clamp(glow))
+      c.beginPath()
+      c.arc(0, -19.5, 9.2 + grow, 0, TAU)
+      c.fill()
+      c.beginPath()
+      c.roundRect(-13.5 - grow, -7 - grow, 27 + 2 * grow, 35 + 2 * grow, [12 + grow, 12 + grow, 6 + grow, 6 + grow])
+      c.fill()
+    }
+    const lw = Math.min(2.5, 1.3 / Math.max(s, 0.45))
+    fillLobe(c, BODY_PATH, hue, edge, 0, 10, 24, lw)
+    fillLobe(c, HEAD_PATH, hue, edge, 0, -19.5, 11.5, lw)
+    c.restore()
+  }
+
+  /** 입체 광택 단백질 도메인 캡슐 */
+  function domain3D(c, x, y, w, h, hue, edge, lw = 1.05) {
+    if (w <= 0.4) return
+    const rad = Math.min(w / 2, h / 2.15)
+    const g = c.createLinearGradient(0, y - h / 2, 0, y + h / 2)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.48)))
+    g.addColorStop(0.36, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(0.75, rgb(hue))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.2)))
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(x, y - h / 2, w, h, rad)
+    c.fill()
+
+    // 상단 미세 광택 하이라이트
+    if (w > 6 && h > 14) {
+      c.strokeStyle = 'rgba(255,255,255,0.48)'
+      c.lineWidth = Math.max(1, h * 0.06)
+      c.beginPath()
+      c.moveTo(x + rad * 0.85, y - h * 0.28)
+      c.lineTo(x + w - rad * 0.85, y - h * 0.28)
+      c.stroke()
+    }
+
+    c.strokeStyle = rgb(edge, 0.9)
+    c.lineWidth = lw
+    c.beginPath()
+    c.roundRect(x, y - h / 2, w, h, rad)
+    c.stroke()
+  }
+
+  /** 입체 구슬 하나 (액틴/튜불린 단량체) */
+  function sphere3D(c, x, y, r, hue, edge, lw = 0.85) {
+    const g = c.createRadialGradient(x - r * 0.34, y - r * 0.36, r * 0.08, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.62)))
+    g.addColorStop(0.55, rgb(hue))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.22)))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(edge, 0.82)
+    c.lineWidth = lw
+    c.stroke()
+  }
+
+  /** 입체 이중나선 액틴 섬유 (앞뒤 깊이 분리) */
+  function actin3D(c, x, y0, y1, r) {
+    const back = []
+    const front = []
+    for (let y = y0, k = 0; y <= y1; y += r * 1.16, k++) {
+      const th = k * 0.58
+      const s = Math.sin(th)
+      const z = Math.cos(th)
+      const p1 = { x: x + r * 0.86 * s, y, z, hue: ACTIN_A }
+      const p2 = { x: x - r * 0.86 * s, y, z: -z, hue: ACTIN_B }
+      ;(p1.z < 0 ? back : front).push(p1)
+      ;(p2.z < 0 ? back : front).push(p2)
+    }
+    back.forEach((p) => sphere3D(c, p.x, p.y, r * 0.94, shade(p.hue, 0.9), ACTIN_EDGE, 0.85))
+    front.forEach((p) => sphere3D(c, p.x, p.y, r, p.hue, ACTIN_EDGE, 0.95))
+  }
+
+  /** 입체 원통형 미세소관 (원통 명암 + 알파/베타 튜불린 단량체 배열) */
+  function microtubule3D(c, x, y0, y1, w, r) {
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y0, w, y1 - y0, 4)
+    c.clip()
+
+    // 원통 기본 음영
+    const cyl = c.createLinearGradient(x, 0, x + w, 0)
+    cyl.addColorStop(0, rgb(tint(TUBE_B, INK, 0.14)))
+    cyl.addColorStop(0.28, rgb(tint(TUBE_A, WHITE, 0.22)))
+    cyl.addColorStop(0.62, rgb(TUBE_B))
+    cyl.addColorStop(1, rgb(tint(TUBE_B, INK, 0.26)))
+    c.fillStyle = cyl
+    c.fillRect(x, y0, w, y1 - y0)
+
+    // 원통 표면을 감싸는 프로토필라멘트 구슬들
+    const n = Math.max(4, Math.round(w / (r * 1.85)))
+    const colW = w / n
+    for (let col = 0; col < n; col++) {
+      const u = (col + 0.5) / n
+      const light = 0.86 + 0.22 * Math.sin(u * Math.PI * 0.92 + 0.25)
+      const cx = x + colW * (col + 0.5)
+      for (let y = y0 - r, k = 0; y < y1 + r * 2; y += r * 1.92, k++) {
+        const baseHue = (k + (col % 2)) % 2 ? TUBE_A : TUBE_B
+        const shaded = baseHue.map((v) => Math.min(255, v * light))
+        sphere3D(c, cx, y + col * 1.3, r * 0.96, shaded, TUBE_EDGE, Math.max(0.55, r * 0.14))
+      }
+    }
+
+    // 원통 좌측 광택 + 우측 입체 곡면 음영 오버레이
+    const gloss = c.createLinearGradient(x, 0, x + w, 0)
+    gloss.addColorStop(0, 'rgba(42, 26, 62, 0.2)')
+    gloss.addColorStop(0.22, 'rgba(255, 252, 255, 0.28)')
+    gloss.addColorStop(0.42, 'rgba(255, 252, 255, 0)')
+    gloss.addColorStop(0.8, 'rgba(42, 26, 62, 0.08)')
+    gloss.addColorStop(1, 'rgba(42, 26, 62, 0.28)')
+    c.fillStyle = gloss
+    c.fillRect(x, y0, w, y1 - y0)
+    c.restore()
+
+    // 미세소관 외곽선
+    c.strokeStyle = rgb(TUBE_EDGE, 0.85)
+    c.lineWidth = 1.25
+    c.beginPath()
+    c.roundRect(x, y0, w, y1 - y0, 4)
+    c.stroke()
+  }
+
+  /* ---- 1) MACF1 단백질과 양쪽 세포 뼈대 ---- */
+
+  function protein(c, time) {
     const { X, py, narrow } = P
     const come = phase(time, 0.1, 1)
-    const h = narrow ? 20 : 24
-    pen.save()
-    pen.globalAlpha = come
-    const reach = narrow ? 42 : 46
-    const ax = X(0) - (narrow ? 12 : 16)
-    actin(pen, ax, py - reach, py + reach, narrow ? 4 : 5)
-    const mx = X(7306) + (narrow ? 1.5 : 2)
-    microtubule(pen, mx, py - reach, py + reach, narrow ? 26 : 34, narrow ? 3.4 : 4.4)
-    pen.strokeStyle = 'rgb(160,174,194)'
-    pen.lineWidth = 3
-    pen.beginPath()
-    pen.moveTo(X(40), py)
-    pen.lineTo(X(7306), py)
-    pen.stroke()
-    MIDDLE.forEach(([a, b]) => bead(pen, X(a), py, X(b) - X(a) - 0.8, h * 0.72, ROD))
-    ACTIN.concat(TUBE).forEach(([a, b]) => bead(pen, X(a) - 0.6, py, X(b) - X(a) + 0.4, h, GRIP))
-    pen.restore()
+    if (come <= 0.004) return
+    const h = narrow ? 19 : 24
+    const reach = narrow ? 39 : 44
+
+    c.save()
+    c.globalAlpha *= come
+
+    // 왼쪽 액틴 섬유
+    const ax = X(0) - (narrow ? 14 : 18)
+    actin3D(c, ax, py - reach, py + reach, narrow ? 3.9 : 5.1)
+
+    // 오른쪽 미세소관 (황금 확대 상자 바깥에 깔끔히 분리해 배치)
+    const mx = X(7306) + (narrow ? 5.0 : 5.8)
+    microtubule3D(c, mx, py - reach, py + reach, narrow ? 23 : 34, narrow ? 3.1 : 4.2)
+
+    // 3D 단백질 연결 줄기 (미세소관 접합부까지 자연스럽게 이어진다)
+    const bx0 = X(40)
+    const bx1 = mx + 1
+    c.strokeStyle = rgb(ROD_EDGE, 0.85)
+    c.lineWidth = narrow ? 4.6 : 5.4
+    c.beginPath()
+    c.moveTo(bx0, py)
+    c.lineTo(bx1, py)
+    c.stroke()
+    c.strokeStyle = rgb(tint(ROD, WHITE, 0.18))
+    c.lineWidth = narrow ? 2.6 : 3.2
+    c.beginPath()
+    c.moveTo(bx0, py)
+    c.lineTo(bx1, py)
+    c.stroke()
+    c.strokeStyle = 'rgba(255,255,255,0.55)'
+    c.lineWidth = 1
+    c.beginPath()
+    c.moveTo(bx0, py - 0.8)
+    c.lineTo(bx1, py - 0.8)
+    c.stroke()
+
+    // 가운데 스펙트린 반복 영역
+    MIDDLE.forEach(([a, b]) => domain3D(c, X(a), py, Math.max(2.6, X(b) - X(a) - 0.9), h * 0.74, ROD, ROD_EDGE, 0.85))
+    // 양쪽 끝 결합 영역 (액틴 결합부 + 미세소관 결합부)
+    ACTIN.concat(TUBE).forEach(([a, b]) => domain3D(c, X(a) - 0.6, py, Math.max(4, X(b) - X(a) + 0.5), h, BLUE, BLUE_EDGE, 1.1))
+
+    c.restore()
   }
 
-  function names(pen, time, view) {
+  function names(c, time, view) {
     const { L } = view
     const { X, py, narrow } = P
-    const reach = narrow ? 42 : 46
-    const ax = X(0) - (narrow ? 12 : 16)
+    const reach = narrow ? 39 : 44
     const say = phase(time, 0.1, 1)
+    if (say <= 0.004) return
+
     const ly = py + reach + 16
-    text(pen, narrow ? 8 : ax - 14, ly, L('액틴 섬유', 'Actin filament'), say, { size: 12, align: 'left' })
-    text(pen, narrow ? 342 : P.W - 12, ly, L('미세소관', 'Microtubule'), say, { size: 12, align: 'right' })
-    text(pen, (X(0) + X(LENGTH)) / 2, py + 34, L('MACF1 단백질', 'MACF1 protein'), say, { size: 13, weight: 600, color: TEAL })
+    note(c, narrow ? 15 : 24, ly, L('액틴 섬유', 'Actin filament'), say, {
+      size: narrow ? 11.5 : 12.2, weight: 600, align: 'left', color: ACTIN_EDGE,
+    })
+    note(c, narrow ? 335 : 700, ly, L('미세소관', 'Microtubule'), say, {
+      size: narrow ? 11.5 : 12.2, weight: 600, align: 'right', color: TUBE_EDGE,
+    })
+    note(c, narrow ? 132 : (X(0) + X(LENGTH)) / 2, py + (narrow ? 28 : 34), L('MACF1 단백질', 'MACF1 protein'), say, {
+      size: narrow ? 12.5 : 13.5, weight: 700, color: TEAL_EDGE,
+    })
   }
 
-  function people(pen, time) {
-    const { X, py, spot, when, narrow, W } = P
-    const s = narrow ? 0.44 : 0.62
+  /* ---- 2) 변이 보유자 26명과 연결선 (연결선 먼저, 사람 실루엣 나중) ---- */
+
+  function people(c, time) {
+    const { X, py, spot, when, narrow } = P
+    const s = narrow ? 0.42 : 0.6
     const dimOther = phase(time, LENS, LENS + 0.6) * (1 - phase(time, REST - 0.4, REST + 0.2))
     const dimSame = phase(time, REST, REST + 0.6) * (1 - phase(time, LAST - 0.4, LAST + 0.2))
+    const elbow = narrow ? 174 : 134
+    const top = py - (narrow ? 10 : 12.5)
+    const pinH = narrow ? 20 : 25
+
+    // 패스 1: 연결선과 단백질 위 변이 막대
     PEOPLE.forEach(({ at, same }, i) => {
-      const e = phase(time, when[i], when[i] + 0.9)
-      if (e <= 0) return
+      const pin = phase(time, when[i] + 0.7, when[i] + 1.3)
+      if (pin <= 0.004) return
       const [px, y] = spot(i)
       const bright = 1 - 0.68 * (same ? dimSame : dimOther)
-      const color = same ? SAMEC : PLAIN
-      const foot = y + 29 * s + 3
-      const pin = phase(time, when[i] + 0.7, when[i] + 1.3)
-      const elbow = narrow ? 178 : 128
-      const top = py - (narrow ? 11 : 13)
+      const foot = y + 28 * s + 3
       const tx = X(at)
-      if (pin > 0) {
-        pen.strokeStyle = rgba(same ? SAMEC : [120, 136, 140], 0.85 * bright)
-        pen.lineWidth = narrow ? 0.9 : 1.2
-        pen.beginPath()
-        pen.moveTo(px, foot)
-        const a = narrow ? 132 : foot + 6
-        const path = [[px, a], [tx, elbow], [tx, top]]
-        const lens = [a - foot, Math.hypot(tx - px, elbow - a), top - elbow]
-        let left = pin * (lens[0] + lens[1] + lens[2])
-        let [qx, qy] = [px, foot]
-        path.forEach(([nx, ny], k) => {
-          if (left <= 0) return
-          const f = Math.min(1, left / Math.max(0.01, lens[k]))
-          pen.lineTo(mix(qx, nx, f), mix(qy, ny, f))
-          left -= lens[k]
-          ;[qx, qy] = [nx, ny]
-        })
-        pen.stroke()
-        if (pin >= 1) {
-          pen.fillStyle = rgba(color, bright)
-          pen.fillRect(tx - (narrow ? 0.9 : 1.3), top, narrow ? 1.8 : 2.6, narrow ? 22 : 26)
-        }
+      const a = narrow ? 132 : foot + 7
+      const path = [[px, a], [tx, elbow], [tx, top]]
+      const lens = [Math.max(0.01, a - foot), Math.max(0.01, Math.hypot(tx - px, elbow - a)), Math.max(0.01, top - elbow)]
+      let left = pin * (lens[0] + lens[1] + lens[2])
+      let [qx, qy] = [px, foot]
+
+      c.save()
+      c.strokeStyle = rgb(same ? TEAL : [126, 144, 154], (same ? 0.88 : 0.72) * bright)
+      c.lineWidth = same ? (narrow ? 1.15 : 1.45) : (narrow ? 0.9 : 1.15)
+      c.lineJoin = 'round'
+      c.lineCap = 'round'
+      c.beginPath()
+      c.moveTo(px, foot)
+      for (let k = 0; k < path.length; k++) {
+        if (left <= 0) break
+        const [nx, ny] = path[k]
+        const f = Math.min(1, left / lens[k])
+        c.lineTo(mix(qx, nx, f), mix(qy, ny, f))
+        left -= lens[k]
+        ;[qx, qy] = [nx, ny]
       }
+      c.stroke()
+
+      if (pin >= 0.98) {
+        const bw = narrow ? 2.2 : 2.8
+        c.fillStyle = rgb(same ? TEAL : SLATE_EDGE, bright)
+        c.beginPath()
+        c.roundRect(tx - bw / 2, top, bw, pinH, bw / 2)
+        c.fill()
+      }
+      c.restore()
+    })
+
+    // 패스 2: 입체 사람 실루엣 (항상 연결선 위에 깨끗이 배치)
+    PEOPLE.forEach(({ same }, i) => {
+      const e = phase(time, when[i], when[i] + 0.9)
+      if (e <= 0.004) return
+      const [px, y] = spot(i)
+      const bright = 1 - 0.68 * (same ? dimSame : dimOther)
       const fresh = (1 - phase(time, when[i] + 1, when[i] + 1.7)) * phase(time, when[i], when[i] + 0.3)
-      person(pen, px, y - 26 * (1 - e), s, color, e * bright, fresh)
+      person3D(c, px, y - 24 * (1 - e), s, same ? TEAL : SLATE, same ? TEAL_EDGE : SLATE_EDGE, e * bright, fresh)
     })
   }
 
-  /** 미세소관을 붙잡는 끝부분을 크게 본 모습 */
-  function lens(pen, time, view) {
+  /* ---- 3) 미세소관을 붙잡는 끝부분 확대 카드 ---- */
+
+  function lens(c, time, view) {
     const { L } = view
     const on = phase(time, LENS, LENS + 0.9)
-    if (on <= 0) return
+    if (on <= 0.004) return
     const [x, y, w, h] = P.lens
     const { X, py, narrow } = P
-    const later = 1 - 0.5 * phase(time, REST, REST + 0.6) * (1 - phase(time, LAST - 0.4, LAST + 0.2))
-    // 확대한 자리
-    const ex = X(7110)
-    const ew = X(7306) - ex + 3
-    pen.fillStyle = rgba(MARK, 0.32 * on)
-    pen.beginPath()
-    pen.moveTo(ex - 3, py + 16)
-    pen.lineTo(ex + ew, py + 16)
-    pen.lineTo(x + w - 8, y)
-    pen.lineTo(x + 8, y)
-    pen.fill()
-    pen.strokeStyle = rgba([226, 164, 24], on)
-    pen.lineWidth = 1.8
-    pen.strokeRect(ex - 3, py - 16, ew + 3, 32)
-    pen.save()
-    pen.globalAlpha = on
-    pen.shadowColor = 'rgba(28,52,56,0.2)'
-    pen.shadowBlur = 8
-    pen.shadowOffsetY = 2
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, 10)
-    pen.fill()
-    pen.shadowColor = 'transparent'
-    pen.clip()
-    text(pen, x + 14, y + 24, L('미세소관을 붙잡는 끝부분', 'The end that holds the microtubule'), 1, { size: 12.5, weight: 600, align: 'left' })
-    const cy = y + (narrow ? 122 : 106)
-    const mw = 52
-    const Z = (r) => mix(x + 34, x + w - mw - 6, (r - 7125) / (7306 - 7125))
-    microtubule(pen, x + w - mw - 4, y - 6, y + h + 6, mw, 7)
-    pen.strokeStyle = 'rgb(160,174,194)'
-    pen.lineWidth = 6
-    pen.beginPath()
-    pen.moveTo(x, cy)
-    pen.lineTo(x + w - mw - 6, cy)
-    pen.stroke()
-    TUBE.forEach(([a, b]) => bead(pen, Z(a), cy, Z(b) - Z(a), 40, GRIP))
-    pen.globalAlpha = on * later
-    const seen = {}
-    SAME.forEach((at, i) => {
-      const e = phase(time, LENS + 0.9 + 0.2 * i, LENS + 1.4 + 0.2 * i)
-      if (e <= 0) return
-      // 자리가 거의 같은 사람은 옆으로 벌려 세운다.
-      const place = [0, 0, -22.5, -7.5, 7.5, 22.5, 26, -13, 2.5][i]
-      const px = Z(at) + place * (narrow ? 1.02 : 1)
-      pen.strokeStyle = rgba(SAMEC, e)
-      pen.lineWidth = 1.4
-      pen.beginPath()
-      pen.moveTo(px, cy - 33)
-      pen.lineTo(Z(at), cy - 20)
-      pen.stroke()
-      pen.strokeStyle = rgba(MARK, e)
-      pen.lineWidth = 2
-      pen.beginPath()
-      pen.moveTo(Z(at), cy - 20)
-      pen.lineTo(Z(at), cy + 20)
-      pen.stroke()
-      person(pen, px, cy - 49 - 8 * (1 - e), 0.47, SAMEC, e)
-    })
-    pen.restore()
+    const later = 1 - 0.48 * phase(time, REST, REST + 0.6) * (1 - phase(time, LAST - 0.4, LAST + 0.2))
+
+    // 전체 단백질 위 확대 범위 상자와 황금 확대 광선 원뿔 (미세소관 경계와 미세소관 라벨을 침범하지 않게 정렬)
+    const boxX0 = X(7108) - 2.4
+    const boxX1 = X(7306) + (narrow ? 2.2 : 2.8)
+    const boxW = boxX1 - boxX0
+    const boxY = py - (narrow ? 14 : 17)
+    const boxH = narrow ? 28 : 34
+    const coneRight = narrow ? x + w - 84 : x + w - 80
+
+    c.save()
+    c.globalAlpha *= on
+    const coneG = c.createLinearGradient(0, boxY + boxH, 0, y)
+    coneG.addColorStop(0, rgb(MARK, 0.36))
+    coneG.addColorStop(1, rgb(MARK, 0.09))
+    c.fillStyle = coneG
+    c.beginPath()
+    c.moveTo(boxX0, boxY + boxH)
+    c.lineTo(boxX1, boxY + boxH)
+    c.lineTo(coneRight, y + 2)
+    c.lineTo(x + 12, y + 2)
+    c.closePath()
+    c.fill()
+
+    c.fillStyle = rgb(MARK, 0.16)
+    c.beginPath()
+    c.roundRect(boxX0, boxY, boxW, boxH, 5)
+    c.fill()
+    c.strokeStyle = rgb(GOLD_EDGE, 0.92)
+    c.lineWidth = 1.6
+    c.stroke()
+    c.restore()
+
+    // 확대 인셋 입체 카드
+    card(c, x, y, w, h, () => {
+      // 상단 미세 황금 악센트 띠
+      const topBar = c.createLinearGradient(x, y, x + w, y)
+      topBar.addColorStop(0, rgb(MARK, 0.85))
+      topBar.addColorStop(1, rgb(GOLD, 0.4))
+      c.fillStyle = topBar
+      c.fillRect(x, y, w, 3.5)
+
+      note(c, x + 13, y + 21, L('미세소관을 붙잡는 끝부분', 'The end that holds the microtubule'), 1, {
+        size: narrow ? 12 : 12.5, weight: 700, align: 'left', color: INK, haloColor: null,
+      })
+
+      const cy = y + (narrow ? 128 : 108)
+      const mw = narrow ? 48 : 52
+      const Z = (r) => mix(x + 30, x + w - mw - 7, (r - 7125) / (7306 - 7125))
+
+      // 확대된 3D 미세소관
+      microtubule3D(c, x + w - mw - 3, y - 4, y + h + 4, mw + 4, narrow ? 6.2 : 6.6)
+
+      // 확대된 3D 연결 줄기
+      c.strokeStyle = rgb(ROD_EDGE, 0.85)
+      c.lineWidth = 8.4
+      c.beginPath()
+      c.moveTo(x - 2, cy)
+      c.lineTo(x + w - mw - 5, cy)
+      c.stroke()
+      c.strokeStyle = rgb(tint(ROD, WHITE, 0.16))
+      c.lineWidth = 5.4
+      c.beginPath()
+      c.moveTo(x - 2, cy)
+      c.lineTo(x + w - mw - 5, cy)
+      c.stroke()
+      c.strokeStyle = 'rgba(255,255,255,0.55)'
+      c.lineWidth = 1.4
+      c.beginPath()
+      c.moveTo(x - 2, cy - 1.5)
+      c.lineTo(x + w - mw - 5, cy - 1.5)
+      c.stroke()
+
+      // 확대된 3D 미세소관 결합 도메인 2개
+      TUBE.forEach(([a, b]) => domain3D(c, Z(a), cy, Z(b) - Z(a), 40, BLUE, BLUE_EDGE, 1.35))
+
+      // 9명의 변이 자리와 입체 사람 실루엣 (인접 중심 간격 18.5~19px 확보해 강조 테두리까지 겹침 없음)
+      c.save()
+      c.globalAlpha *= later
+      const relPos = narrow
+        ? [59, 114, 140, 159, 178, 197, 216, 235, 254]
+        : [59, 113.5, 138, 156.5, 175, 193.5, 212, 230.5, 249]
+
+      // 패스 0: 등장 직후 배경 황금 광채 (모든 사람 뒤쪽에 배치)
+      SAME.forEach((_, i) => {
+        const e = phase(time, LENS + 0.9 + 0.2 * i, LENS + 1.4 + 0.2 * i)
+        if (e <= 0.004) return
+        const fresh = (1 - phase(time, LENS + 1.5 + 0.2 * i, LENS + 2.2 + 0.2 * i)) * e
+        if (fresh <= 0.01) return
+        halo(c, x + relPos[i], cy - 49 - 7 * (1 - e), 18, MARK, fresh * 0.55)
+      })
+
+      // 패스 1: 연결선 + 황금 변이 줄무늬
+      SAME.forEach((at, i) => {
+        const e = phase(time, LENS + 0.9 + 0.2 * i, LENS + 1.4 + 0.2 * i)
+        if (e <= 0.004) return
+        const px = x + relPos[i]
+        const sx = Z(at)
+
+        c.save()
+        c.globalAlpha *= e
+        c.strokeStyle = rgb(TEAL_EDGE, 0.85)
+        c.lineWidth = 1.35
+        c.beginPath()
+        c.moveTo(px, cy - 35)
+        c.lineTo(sx, cy - 20)
+        c.stroke()
+
+        // 도메인 위 황금 변이선 (진한 외곽 + 밝은 금색 속선)
+        c.strokeStyle = rgb(GOLD_EDGE, 0.85)
+        c.lineWidth = 3.6
+        c.beginPath()
+        c.moveTo(sx, cy - 19)
+        c.lineTo(sx, cy + 19)
+        c.stroke()
+        c.strokeStyle = rgb(MARK)
+        c.lineWidth = 2.0
+        c.beginPath()
+        c.moveTo(sx, cy - 19)
+        c.lineTo(sx, cy + 19)
+        c.stroke()
+        c.restore()
+      })
+
+      // 패스 2: 입체 청록 사람 9명
+      SAME.forEach((_, i) => {
+        const e = phase(time, LENS + 0.9 + 0.2 * i, LENS + 1.4 + 0.2 * i)
+        if (e <= 0.004) return
+        const px = x + relPos[i]
+        const fresh = (1 - phase(time, LENS + 1.5 + 0.2 * i, LENS + 2.2 + 0.2 * i)) * e
+        person3D(c, px, cy - 49 - 7 * (1 - e), 0.42, TEAL, TEAL_EDGE, e, fresh * 0.72, { drawHalo: false, rimPx: 1.5 })
+      })
+      c.restore()
+    }, { r: 10, alpha: on, border: '#cfdadf', shadow: 0.18 })
   }
 
-  function key(pen, time, view) {
+  /* ---- 4) 범례와 인원 카운터 패널 ---- */
+
+  function key(c, time, view) {
     const { L } = view
-    const [x, y] = P.key
+    const [x, y, w, h] = P.key
     const on = phase(time, FEW[0] - 0.6, FEW[0])
+    if (on <= 0.004) return
     const count = (same) => PEOPLE.reduce((n, p, i) => n + (p.same === same && time >= P.when[i] + 0.5 ? 1 : 0), 0)
+
+    c.save()
+    c.globalAlpha *= on
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#f8fbfc')
+    bg.addColorStop(1, '#eef4f6')
+    c.fillStyle = bg
+    c.beginPath()
+    c.roundRect(x, y, w, h, 10)
+    c.fill()
+    c.strokeStyle = '#d4dfe3'
+    c.lineWidth = 1
+    c.stroke()
+
+    // 가운데 구분선
+    c.fillStyle = '#dde7ea'
+    c.fillRect(x + 14, y + h / 2, w - 28, 1)
+
     ;[true, false].forEach((same, k) => {
-      const cy = y + (P.narrow ? 40 : 50) * k
-      person(pen, x + 8, cy, 0.62, same ? SAMEC : PLAIN, on)
+      const cy = y + h * (k === 0 ? 0.26 : 0.75)
       const n = count(same)
-      text(pen, x + 26, cy + 5, same ? L('뇌 영상에서 같은 모양이 보인 사람', 'Same pattern on brain imaging') : L('그 모양이 보이지 않은 사람', 'Pattern not seen'), on, { size: 12.5, align: 'left' })
-      text(pen, P.narrow ? 334 : 352, cy + 5, L(`${n}명`, `${n}`), on, { size: 15, weight: 600, align: 'right', color: same ? TEAL : INK })
+      person3D(c, x + 24, cy - 2, P.narrow ? 0.56 : 0.62, same ? TEAL : SLATE, same ? TEAL_EDGE : SLATE_EDGE, 1)
+
+      note(c, x + 44, cy, same ? L('뇌 영상에서 같은 모양이 보인 사람', 'Same pattern on brain imaging') : L('그 모양이 보이지 않은 사람', 'Pattern not seen'), 1, {
+        size: P.narrow ? 12 : 12.5, weight: 600, align: 'left', color: INK, haloColor: null,
+      })
+
+      // 카운터 알약 배지
+      const str = L(`${n}명`, `${n}`)
+      const pw = P.narrow ? 48 : 54
+      const ph = 24
+      const px = x + w - 12 - pw
+      const py0 = cy - ph / 2
+      c.fillStyle = same ? 'rgba(46, 138, 120, 0.14)' : 'rgba(132, 154, 174, 0.14)'
+      c.beginPath()
+      c.roundRect(px, py0, pw, ph, 12)
+      c.fill()
+      c.strokeStyle = same ? rgb(TEAL_EDGE, 0.34) : rgb(SLATE_EDGE, 0.28)
+      c.lineWidth = 1
+      c.stroke()
+      note(c, px + pw / 2, cy, str, 1, {
+        size: P.narrow ? 13.5 : 14.5, weight: 700, color: same ? TEAL_EDGE : INK, haloColor: null,
+      })
     })
+    c.restore()
   }
 
-  function paint(pen, time, view) {
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
-    const said = phase(time, FEW[0] - 0.8, FEW[0] - 0.2)
-    text(pen, P.narrow ? 12 : 16, 26, view.L('MACF1 유전자에 변이가 있는 사람들', 'People with a MACF1 variant'), said, { size: 13, weight: 600, align: 'left' })
-    protein(pen, time)
-    lens(pen, time, view)
-    names(pen, time, view)
-    people(pen, time)
-    key(pen, time, view)
+  function paint(c, time, view) {
+    c.globalAlpha = 1
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+
+    const [sx, sy, sw, sh] = P.stage
+    card(c, sx, sy, sw, sh, () => {
+      const said = phase(time, FEW[0] - 0.8, FEW[0] - 0.2)
+      note(c, sx + (P.narrow ? 12 : 16), sy + (P.narrow ? 20 : 24), view.L('MACF1 유전자에 변이가 있는 사람들', 'People with a MACF1 variant'), said, {
+        size: P.narrow ? 12.5 : 13.5, weight: 700, align: 'left', color: TEAL_EDGE, haloColor: null,
+      })
+      protein(c, time)
+      lens(c, time, view)
+      names(c, time, view)
+      people(c, time)
+      key(c, time, view)
+    }, { r: P.narrow ? 10 : 12 })
   }
 
   function caption(time, { L }) {
@@ -320,8 +698,8 @@
 
   conceptAnimation({
     seconds: END,
-    size: (view) => (view.narrow ? [350, 640] : [722, 430]),
-    setup(view) { setup(view); P.font = view.font },
+    size: ({ narrow }) => (narrow ? [350, 656] : [722, 446]),
+    setup,
     paint,
     caption,
     alt: ({ L }) => L('MACF1 유전자에 변이가 있는 사람들이 모이면서 뇌 영상의 모양이 같은 9명의 변이가 모두 미세소관을 붙잡는 끝부분에 있다는 것이 드러나는 과정', 'As people with MACF1 variants are gathered, it becomes clear that all nine who share a brain-imaging pattern have variants in the end of the protein that holds the microtubule.'),

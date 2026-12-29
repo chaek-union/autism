@@ -13,7 +13,7 @@
  * 39장. 기능 상실과 기능 획득.
  *
  * sodium-channel-cycle과 같은 뉴런 모형(Traub와 Miles의 식)에 크기가 다른 자극 열 번을 똑같이 넣고 계산한다.
- * 변이는 두 복사본 가운데 하나에 있으므로 채널의 절반만 바꾼다(Ben-Shalom et al. 2017의 모형과 같은 방식).
+ * 변이는 2카피 가운데 1카피에 있으므로 채널의 절반만 바꾼다(Ben-Shalom et al. 2017의 모형과 같은 방식).
  *   기능 상실: 절반의 채널이 나트륨을 통과시키지 않는다. 논문이 측정한 자폐 연관 변이 12개 중 9개가 그랬다.
  *   기능 획득: 절반의 채널이 6밀리볼트 낮은 전압에서 열린다.
  *   차단제: 채널의 절반을 막는다. 실제 약의 용량이나 세기가 아니다.
@@ -21,14 +21,108 @@
  */
 (() => {
   const { clamp, mix, phase } = motion
-  const INK = [38, 56, 58]
-  const USUAL = [204, 92, 70]
-  const VARIANT = [44, 128, 114]
-  const MARK = [255, 205, 72]
-  const DRUG = [104, 82, 150]
-  const rgba = ([r, g, b], a) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
-  const tint = (c, k) => c.map((v) => mix(v, 255, k))
-  const shade = (c, k) => c.map((v) => v * k)
+  const TAU = 2 * Math.PI
+
+  // 저채도 파스텔 + 조화로운 진한 균일 윤곽선 팔레트 (기존 색상 약속 보존)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB = [88, 112, 116]
+  const USUAL = [224, 124, 102]
+  const USUAL_ION = [214, 96, 74]
+  const USUAL_EDGE = [148, 66, 48]
+  const VARIANT = [68, 156, 138]
+  const VARIANT_EDGE = [34, 96, 86]
+  const MARK = [255, 206, 76]
+  const DRUG = [166, 128, 206]
+  const DRUG_EDGE = [88, 60, 122]
+  const LIPID = [150, 176, 176]
+  const LIPID_EDGE = [92, 118, 120]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.84)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.34), 0.84))
+    g.addColorStop(0.6, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'left', color = INK, haloColor = null } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    if (haloColor) {
+      c.lineWidth = 4
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function card(c, x, y, w, h, fn, { r = 12, alpha = 1, topColor = '#ffffff', botColor = '#f1f5f7', border = '#d4dfe1' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.15)'
+    c.shadowBlur = 9
+    c.shadowOffsetY = 2.5
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, topColor)
+    bg.addColorStop(1, botColor)
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn(c)
+    c.restore()
+
+    c.strokeStyle = border
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.35) {
+    const g = c.createRadialGradient(gx - 0.34 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.62)))
+    g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
 
   /* ---- 뉴런 모형 ---- */
 
@@ -97,252 +191,439 @@
 
   let P
   function setup({ narrow, font }) {
-    P = narrow
-      ? {
-          W: 350, H: 644, narrow, font, cols: [[10, 160], [180, 160]], top: 22, first: 88, step: 186,
-          patch: { x: 10, w: 330, y: 50 }, box: { y: 80, h: 92 }, head: 14,
-        }
-      : {
-          W: 722, H: 512, narrow, font, cols: [[222, 236], [472, 236]], top: 22, first: 92, step: 139,
-          patch: { x: 14, w: 194, y: 84 }, box: { y: 0, h: 128 }, head: 16,
-        }
-  }
-
-  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
-
-  /* ---- 채널 ---- */
-
-  function channel(pen, x, y, scale, color, gate) {
-    pen.save()
-    pen.translate(x, y)
-    pen.scale(scale, scale)
-    if (gate > 0) {
-      pen.fillStyle = rgba(MARK, 0.85 * gate)
-      pen.beginPath()
-      pen.roundRect(-13, -40, 26, 80, 10)
-      pen.fill()
+    if (narrow) {
+      P = {
+        W: 350, H: 716, narrow, font,
+        headCards: [[6, 6, 165, 72], [179, 6, 165, 72]],
+        rowY: [86, 294, 502],
+        rowH: 200,
+      }
+    } else {
+      P = {
+        W: 722, H: 530, narrow, font,
+        headCards: [[224, 10, 239, 72], [473, 10, 239, 72]],
+        leftCol: [10, 204],
+        cols: [[224, 239], [473, 239]],
+        rowY: [92, 238, 384],
+        rowH: 136,
+      }
     }
+  }
+
+  /* ---- 입체 채널과 차단제 분자 ---- */
+
+  function channel(c, x, y, scale, hue, edge, gate, { closedSeal = false, easyGlow = false } = {}) {
+    c.save()
+    c.translate(x, y)
+    c.scale(scale, scale)
+
+    if (gate > 0.01) {
+      halo(c, 0, 0, 44, MARK, 0.72 * gate)
+      c.fillStyle = rgb(MARK, 0.85 * gate)
+      c.beginPath()
+      c.roundRect(-12, -40, 24, 80, 9)
+      c.fill()
+    } else if (easyGlow) {
+      c.fillStyle = rgb(tint(MARK, WHITE, 0.52), 0.72)
+      c.beginPath()
+      c.roundRect(-8, -32, 16, 64, 6)
+      c.fill()
+    }
+
+    const low = mix(closedSeal ? 0.2 : 0.8, 10.2, gate)
+    const lw = 1.25 / Math.max(scale, 0.28)
     for (const s of [-1, 1]) {
-      const low = mix(0.6, 10, gate)
-      pen.beginPath()
-      pen.moveTo(s * 13, -37)
-      pen.quadraticCurveTo(s * 7.5, -20, s * 8, -4)
-      pen.quadraticCurveTo(s * 9, 14, s * low, 27)
-      pen.quadraticCurveTo(s * (low + 1), 35, s * (low + 9), 36)
-      pen.lineTo(s * 24, 34)
-      pen.quadraticCurveTo(s * 28, 33, s * 28, 27)
-      pen.lineTo(s * 28, -29)
-      pen.quadraticCurveTo(s * 28, -36, s * 21, -37)
-      pen.closePath()
-      pen.fillStyle = rgba(tint(color, 0.42), 1)
-      pen.fill()
-      pen.strokeStyle = rgba(shade(color, 0.82), 1)
-      pen.lineWidth = 1.2 / scale
-      pen.lineJoin = 'round'
-      pen.stroke()
+      const path = new Path2D()
+      path.moveTo(s * 13, -37)
+      path.quadraticCurveTo(s * 7.5, -20, s * 8, -4)
+      path.quadraticCurveTo(s * 9, 14, s * low, 27)
+      path.quadraticCurveTo(s * (low + 1.2), 35, s * (low + 9.2), 36)
+      path.lineTo(s * 24, 34)
+      path.quadraticCurveTo(s * 28.5, 33, s * 28.5, 27)
+      path.lineTo(s * 28.5, -29)
+      path.quadraticCurveTo(s * 28.5, -36, s * 21, -37)
+      path.closePath()
+      fillLobe(c, path, hue, edge, s * 18, -4, 38, lw)
     }
-    pen.restore()
+
+    if (closedSeal) {
+      c.strokeStyle = rgb(edge, 0.82)
+      c.lineWidth = 1.6 / Math.max(scale, 0.28)
+      c.beginPath()
+      c.moveTo(-6, 16)
+      c.lineTo(6, 16)
+      c.stroke()
+    }
+    c.restore()
   }
-  /** 약의 분자. 채널의 구멍에 들어간다. */
-  function drug(pen, x, y, alpha) {
-    if (alpha <= 0) return
-    pen.fillStyle = rgba(DRUG, alpha)
-    pen.strokeStyle = rgba(shade(DRUG, 0.7), alpha)
-    pen.lineWidth = 1
-    pen.beginPath()
-    for (let i = 0; i < 6; i++) pen.lineTo(x + 5.6 * Math.cos((i * Math.PI) / 3 + Math.PI / 6), y + 5.6 * Math.sin((i * Math.PI) / 3 + Math.PI / 6))
-    pen.closePath()
-    pen.fill()
-    pen.stroke()
+
+  /** 입체 보라 육각형 차단제 분자 */
+  function drug(c, x, y, alpha, radius = 6.2) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    halo(c, x, y, radius * 2.3, DRUG, 0.36)
+    const hex = (rad) => {
+      const p = new Path2D()
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + Math.PI / 6
+        const px = x + rad * Math.cos(a)
+        const py = y + rad * Math.sin(a)
+        if (i === 0) p.moveTo(px, py)
+        else p.lineTo(px, py)
+      }
+      p.closePath()
+      return p
+    }
+    const outer = hex(radius)
+    const g = c.createRadialGradient(x - radius * 0.34, y - radius * 0.4, radius * 0.08, x, y, radius * 1.15)
+    g.addColorStop(0, rgb(tint(DRUG, WHITE, 0.65)))
+    g.addColorStop(0.55, rgb(DRUG))
+    g.addColorStop(1, rgb(tint(DRUG, DRUG_EDGE, 0.55)))
+    c.fillStyle = g
+    c.fill(outer)
+    c.strokeStyle = rgb(DRUG_EDGE)
+    c.lineWidth = Math.max(1.0, radius * 0.16)
+    c.lineJoin = 'round'
+    c.stroke(outer)
+
+    // 안쪽 미세 육각 광택 면
+    const inner = hex(radius * 0.52)
+    c.strokeStyle = 'rgba(255, 255, 255, 0.5)'
+    c.lineWidth = Math.max(0.7, radius * 0.1)
+    c.stroke(inner)
+    c.restore()
+  }
+
+  function ionBead(c, x, y, alpha, r = 2.9) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const g = c.createRadialGradient(x - r * 0.34, y - r * 0.36, 0.2, x, y, r)
+    g.addColorStop(0, rgb(tint(USUAL_ION, WHITE, 0.62)))
+    g.addColorStop(0.6, rgb(USUAL_ION))
+    g.addColorStop(1, rgb(USUAL_EDGE))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(USUAL_EDGE, 0.72)
+    c.lineWidth = 0.65
+    c.stroke()
+    c.restore()
   }
 
   const N = 8
   const BLOCKED = [1, 2, 5, 6]
-  const channelX = (i) => P.patch.x + (P.patch.w * (i + 0.5)) / N
   /** 자극 열 번 가운데 지금 몇 밀리초인지 */
   const clock = (time, from) => (TOTAL * (time - from)) / SPAN
-  function patch(pen, time, row, y0) {
-    const { x, w, y } = P.patch
-    const cy = y0 + y
-    const scale = 0.36
-    pen.strokeStyle = 'rgb(150,168,166)'
+
+  function membranePatch(c, time, row, px, py, pw) {
+    const scale = P.narrow ? 0.36 : 0.32
+    const bandH = 19 * (scale / 0.34)
+    // 부드러운 이중층 배경 띠
+    const bg = c.createLinearGradient(0, py - bandH / 2, 0, py + bandH / 2)
+    bg.addColorStop(0, 'rgba(198, 216, 216, 0.52)')
+    bg.addColorStop(0.5, 'rgba(224, 236, 236, 0.7)')
+    bg.addColorStop(1, 'rgba(198, 216, 216, 0.52)')
+    c.fillStyle = bg
+    c.beginPath()
+    c.roundRect(px, py - bandH / 2, pw, bandH, 4)
+    c.fill()
+
+    // 막 위아래 인지질 머리 점
     for (const s of [-1, 1]) {
-      pen.lineWidth = 2.6
-      pen.beginPath()
-      pen.moveTo(x, cy + s * 9)
-      pen.lineTo(x + w, cy + s * 9)
-      pen.stroke()
+      const ly = py + s * (bandH / 2)
+      c.strokeStyle = rgb(LIPID_EDGE, 0.55)
+      c.lineWidth = 1.6
+      c.beginPath()
+      c.moveTo(px + 2, ly)
+      c.lineTo(px + pw - 2, ly)
+      c.stroke()
     }
+
     const active = row.drug && time > TAKE ? { from: row.drug, spikes: row.after.spikes } : { from: row.from, spikes: row.before.spikes }
     const seconds = active.spikes.map((t) => active.from + (SPAN * t) / TOTAL)
     const gate = Math.max(0, ...seconds.map((s) => (time < s - 0.05 || time > s + 0.4 ? 0 : phase(time, s - 0.05, s + 0.02) * (1 - phase(time, s + 0.17, s + 0.36)))))
+
     for (let i = 0; i < N; i++) {
-      const cx = channelX(i)
+      const cx = px + (pw * (i + 0.5)) / N
       const variant = row.key !== 'usual' && i % 2 === 1
       const works = !(row.key === 'loss' && variant)
       const plugged = row.drug && BLOCKED.includes(i)
       const seat = plugged ? phase(time, TAKE + 0.25 + 0.12 * i, TAKE + 1.25 + 0.12 * i) : 0
       const open = works && seat < 1 ? gate : 0
-      channel(pen, cx, cy, scale, variant ? VARIANT : USUAL, open)
-      // 채널 바깥에 있던 나트륨이 열린 채널로 들어온다.
+
+      channel(c, cx, py, scale, variant ? VARIANT : USUAL, variant ? VARIANT_EDGE : USUAL_EDGE, open, {
+        closedSeal: row.key === 'loss' && variant,
+        easyGlow: row.key === 'gain' && variant && seat < 1,
+      })
+
+      // 채널 바깥의 나트륨 이온이 열린 채널을 통과
       for (const side of [-1, 1]) {
-        const px = cx + side * 5.5
-        const py = cy - 21 - (side > 0 ? 3 : 0)
-        const dot = (a, b, alpha) => {
-          pen.fillStyle = rgba(USUAL, alpha)
-          pen.beginPath()
-          pen.arc(a, b, 2.5, 0, Math.PI * 2)
-          pen.fill()
-        }
+        const ix = cx + side * (P.narrow ? 6.2 : 5.2)
+        const iy = py - 21 * (scale / 0.34) - (side > 0 ? 2.5 : 0)
         const hit = open > 0 ? seconds.find((s) => time > s - 0.05 && time < s + 0.4) : undefined
-        if (hit === undefined) dot(px, py, 1)
+        if (hit === undefined) ionBead(c, ix, iy, 1, P.narrow ? 2.9 : 2.6)
         else {
           const k = clamp((time - hit - (side > 0 ? 0.09 : 0)) / 0.24)
-          if (k < 1) dot(mix(px, cx, Math.min(1, k * 3)), mix(py, cy + 24, k), 1)
-          else dot(px, py, phase(time, hit + 0.3, hit + 0.4))
+          if (k < 1) ionBead(c, mix(ix, cx, Math.min(1, k * 3)), mix(iy, py + 23 * (scale / 0.34), k), 1, P.narrow ? 2.9 : 2.6)
+          else ionBead(c, ix, iy, phase(time, hit + 0.3, hit + 0.4), P.narrow ? 2.9 : 2.6)
         }
       }
-      if (seat > 0) drug(pen, cx, mix(cy - 34, cy - 3, seat), clamp(seat * 4))
+
+      if (seat > 0.004) {
+        drug(c, cx, mix(py - 30, py - 2.5, seat), clamp(seat * 4), P.narrow ? 5.8 : 5.2)
+      }
     }
   }
 
-  /* ---- 전압 기록 ---- */
+  /* ---- 전압 기록 카드 ---- */
 
-  function record(pen, result, from, time, x, y, w, h, L) {
-    pen.save()
-    pen.shadowColor = 'rgba(40,60,62,0.18)'
-    pen.shadowBlur = 8
-    pen.shadowOffsetY = 1.5
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, 4)
-    pen.fill()
-    pen.restore()
+  function recordTrace(c, result, from, time, x, y, w, h, L, { accent = INK, bgTint = null } = {}) {
+    const pad = 9
+    const X = (t) => x + pad + ((w - 2 * pad) * t) / TOTAL
+    const Y = (v) => y + 10 + ((h - 42) * (46 - v)) / 122
+
+    // 은은한 기준선(-70 mV)과 문턱값 점선(-55 mV)
+    c.strokeStyle = '#e2ebee'
+    c.lineWidth = 1
+    c.beginPath()
+    c.moveTo(x + pad, Y(-70))
+    c.lineTo(x + w - pad, Y(-70))
+    c.stroke()
+
+    c.strokeStyle = rgb(USUAL, 0.36)
+    c.lineWidth = 1
+    c.setLineDash([3.5, 3.5])
+    c.beginPath()
+    c.moveTo(x + pad, Y(-55))
+    c.lineTo(x + w - pad, Y(-55))
+    c.stroke()
+    c.setLineDash([])
+
     if (!result) return
     const ms = clock(time, from)
     if (ms <= 0) return
-    const pad = 8
-    const X = (t) => x + pad + ((w - 2 * pad) * t) / TOTAL
-    const Y = (v) => y + 10 + ((h - 42) * (46 - v)) / 122
-    pen.strokeStyle = rgba(INK, 1)
-    pen.lineWidth = P.narrow ? 1.5 : 1.8
-    pen.lineJoin = 'round'
-    pen.beginPath()
+
+    const pts = []
     let last = [0, -70]
     for (const p of result.trace) {
       if (p[0] > ms) break
-      pen.lineTo(X(p[0]), Y(p[1]))
+      pts.push([X(p[0]), Y(p[1])])
       last = p
     }
-    pen.stroke()
-    if (ms < TOTAL + 6) {
-      pen.fillStyle = rgba(MARK, 1)
-      pen.strokeStyle = rgba(INK, 1)
-      pen.lineWidth = 1.3
-      pen.beginPath()
-      pen.arc(X(last[0]), Y(last[1]), 3.6, 0, Math.PI * 2)
-      pen.fill()
-      pen.stroke()
+    if (pts.length > 1) {
+      const baseY = Y(-70)
+      const areaG = c.createLinearGradient(0, Y(40), 0, baseY)
+      areaG.addColorStop(0, rgb(bgTint || USUAL, 0.24))
+      areaG.addColorStop(1, rgb(bgTint || USUAL, 0.02))
+      c.fillStyle = areaG
+      c.beginPath()
+      c.moveTo(pts[0][0], baseY)
+      for (const [gx, gy] of pts) c.lineTo(gx, gy)
+      c.lineTo(pts[pts.length - 1][0], baseY)
+      c.closePath()
+      c.fill()
+
+      c.strokeStyle = rgb(INK)
+      c.lineWidth = P.narrow ? 1.65 : 1.9
+      c.lineJoin = 'round'
+      c.lineCap = 'round'
+      c.beginPath()
+      pts.forEach(([gx, gy], i) => c[i ? 'lineTo' : 'moveTo'](gx, gy))
+      c.stroke()
     }
+
+    if (ms < TOTAL + 6) {
+      const lx = X(last[0]), ly = Y(last[1])
+      halo(c, lx, ly, 11, MARK, 0.72)
+      c.fillStyle = rgb(MARK)
+      c.strokeStyle = rgb(INK)
+      c.lineWidth = 1.35
+      c.beginPath()
+      c.arc(lx, ly, 3.8, 0, TAU)
+      c.fill()
+      c.stroke()
+    }
+
+    // 신호 횟수 배지
     const count = result.spikes.filter((t) => t <= ms).length
-    text(pen, x + w - pad, y + h - 9, L(`신호 ${count}번`, `${count} ${count === 1 ? 'signal' : 'signals'}`), 1, { size: 14.5, align: 'right' })
+    const str = L(`신호 ${count}번`, `${count} ${count === 1 ? 'signal' : 'signals'}`)
+    const fs = P.narrow ? 12.5 : 13.5
+    c.font = `700 ${fs}px ${P.font}`
+    const bw = c.measureText(str).width + 16
+    const bh = 22
+    const bx = x + w - pad - bw
+    const by = y + h - bh - 6
+    c.fillStyle = bgTint ? rgb(tint(bgTint, WHITE, 0.87)) : '#eff5f6'
+    c.strokeStyle = bgTint ? rgb(bgTint, 0.45) : '#cfdce0'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(bx, by, bw, bh, 6.5)
+    c.fill()
+    c.stroke()
+    note(c, bx + bw / 2, by + bh / 2, str, 1, { size: fs, weight: 700, align: 'center', color: accent })
   }
 
-  /** 세 뉴런에 똑같이 들어오는 자극. 화살표의 길이가 자극의 크기다. */
-  function inputs(pen, time, col, from, alpha) {
-    if (alpha <= 0) return
-    const [x, w] = P.cols[col]
-    const base = P.top + 48
-    const ms = from === null ? -1 : clock(time, from)
-    SIZES.forEach((size, i) => {
-      const t = LEAD + i * GAP
-      const cx = x + 8 + ((w - 16) * t) / TOTAL
-      const len = size * 2.15
-      const lit = ms >= t && ms < t + GAP * 0.8
-      pen.save()
-      pen.globalAlpha = alpha
-      if (lit) {
-        pen.fillStyle = rgba(MARK, 1)
-        pen.beginPath()
-        pen.roundRect(cx - 5, base - len - 2, 10, len + 5, 4)
-        pen.fill()
-      }
-      pen.strokeStyle = rgba(INK, 0.85)
-      pen.lineWidth = 1.7
-      pen.lineCap = 'round'
-      pen.beginPath()
-      pen.moveTo(cx, base - len)
-      pen.lineTo(cx, base)
-      pen.moveTo(cx - 3, base - 3.4)
-      pen.lineTo(cx, base)
-      pen.lineTo(cx + 3, base - 3.4)
-      pen.stroke()
-      pen.restore()
-    })
+  /** 상단 자극 10개 카드 */
+  function inputCard(c, time, box, title, titleColor, from, alpha) {
+    if (alpha <= 0.004) return
+    const [x, y, w, h] = box
+    card(c, x, y, w, h, (c) => {
+      note(c, x + w / 2, y + 16, title, 1, {
+        size: P.narrow ? 11.5 : 12.5,
+        weight: 700,
+        align: 'center',
+        color: titleColor,
+      })
+
+      const base = y + h - 10
+      const ms = from === null ? -1 : clock(time, from)
+      SIZES.forEach((size, i) => {
+        const t = LEAD + i * GAP
+        const cx = x + 10 + ((w - 20) * t) / TOTAL
+        const len = size * (P.narrow ? 1.95 : 2.1)
+        const lit = ms >= t && ms < t + GAP * 0.8
+        if (lit) {
+          halo(c, cx, base - len / 2, 14, MARK, 0.7)
+          c.fillStyle = rgb(MARK, 0.85)
+          c.beginPath()
+          c.roundRect(cx - 4.8, base - len - 2.5, 9.6, len + 5.5, 4)
+          c.fill()
+        }
+        c.strokeStyle = rgb(INK, lit ? 1 : 0.78)
+        c.lineWidth = lit ? 1.95 : 1.65
+        c.lineCap = 'round'
+        c.lineJoin = 'round'
+        c.beginPath()
+        c.moveTo(cx, base - len)
+        c.lineTo(cx, base)
+        c.moveTo(cx - 3, base - 3.6)
+        c.lineTo(cx, base)
+        c.lineTo(cx + 3, base - 3.6)
+        c.stroke()
+      })
+    }, { r: P.narrow ? 10 : 11, alpha })
   }
 
-  function paint(pen, time, { L }) {
-    const { W, H, narrow, cols, first, step, box } = P
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
+  /** 차단제 작용 설명 인셋(Row 0 오른쪽) */
+  function drugExplainer(c, time, x, y, w, h, alpha, L) {
+    if (alpha <= 0.004) return
+    const { narrow } = P
+    const seat = phase(time, TAKE, TAKE + 1.1)
+    card(c, x, y, w, h, (c) => {
+      const cy = y + h * 0.52
+      const bx = x + (narrow ? 31 : 45)
+      const sc = narrow ? 0.60 : 0.72
+
+      // 소형 세포막 띠
+      c.fillStyle = 'rgba(202, 218, 218, 0.55)'
+      c.beginPath()
+      c.roundRect(bx - 42 * sc, cy - 16 * sc, 84 * sc, 32 * sc, 5)
+      c.fill()
+      c.strokeStyle = rgb(LIPID_EDGE, 0.35)
+      c.lineWidth = 0.9
+      c.stroke()
+
+      channel(c, bx, cy, sc, USUAL, USUAL_EDGE, 0)
+      drug(c, bx, mix(cy - 34 * sc, cy - 7 * sc, seat), 1, narrow ? 9.2 : 11.2)
+
+      const lines = narrow
+        ? L('약이 채널을|막습니다', 'The drug plugs|the channel').split('|')
+        : L('약이 채널을|막습니다', 'The drug plugs the pore|of the channel').split('|')
+      const tx = bx + (narrow ? 28 : 37)
+      const startY = cy - ((lines.length - 1) * 9)
+      lines.forEach((s, i) => {
+        note(c, tx, startY + 18 * i, s, 1, { size: narrow ? 11.5 : 12.5, weight: 700, color: DRUG_EDGE })
+      })
+    }, { r: narrow ? 9 : 11, alpha, topColor: '#fbf9fe', botColor: '#f1ecf8', border: '#d9cfe8' })
+  }
+
+  /* ---- 메인 페인트 ---- */
+
+  function paint(c, time, { L }) {
+    const { W, H, narrow, headCards, rowY, rowH } = P
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
     const second = phase(time, TAKE - 0.6, TAKE)
     const running = (key) => ROWS.find((r) => r[key] && time >= r[key] && time < r[key] + SPAN)?.[key] ?? null
-    text(pen, cols[0][0], P.head, narrow ? L('자극 10번, 약 없음', '10 inputs, no drug') : L('똑같이 들어오는 자극 10번', 'The same 10 inputs'), 1, { size: narrow ? 12 : 13 })
-    text(pen, cols[1][0], P.head, narrow ? L('나트륨 채널 차단제', 'Sodium channel blocker') : L('나트륨 채널 차단제를 쓴 뒤, 같은 자극', 'Same 10 inputs + channel blocker'), second, { size: narrow ? 12 : 13, color: shade(DRUG, 0.9) })
-    inputs(pen, time, 0, running('from'), 1)
-    inputs(pen, time, 1, running('drug'), second)
+
+    inputCard(
+      c, time, headCards[0],
+      narrow ? L('자극 10번, 약 없음', '10 inputs, no drug') : L('똑같이 들어오는 자극 10번', 'The same 10 inputs'),
+      INK, running('from'), 1
+    )
+    inputCard(
+      c, time, headCards[1],
+      narrow ? L('나트륨 채널 차단제', 'Sodium channel blocker') : L('나트륨 채널 차단제를 쓴 뒤, 같은 자극', 'Same 10 inputs + channel blocker'),
+      DRUG_EDGE, running('drug'), second
+    )
 
     const names = {
-      usual: [L('SCN2A 변이 없음', 'No SCN2A variant'), ''],
-      loss: [L('기능 상실 변이', 'Loss-of-function variant'), L('채널 절반이 열리지 않습니다', 'Half of the channels do not open')],
-      gain: [L('기능 획득 변이', 'Gain-of-function variant'), L('채널 절반이 쉽게 열립니다', 'Half open too easily')],
+      usual: [L('SCN2A 변이 없음', 'No SCN2A variant'), L('막에 놓인 나트륨 채널', 'Sodium channels in the membrane'), USUAL_EDGE],
+      loss: [L('기능 상실 변이', 'Loss-of-function variant'), L('채널 절반이 열리지 않습니다', 'Half of the channels do not open'), VARIANT_EDGE],
+      gain: [L('기능 획득 변이', 'Gain-of-function variant'), L('채널 절반이 쉽게 열립니다', 'Half open too easily'), VARIANT_EDGE],
     }
+
     ROWS.forEach((row, n) => {
-      const y = first + n * step
-      const [title, sub] = names[row.key]
+      const y = rowY[n]
+      const [title, sub, subColor] = names[row.key]
+      const rowTint = row.key === 'usual' ? USUAL : row.key === 'loss' ? VARIANT : USUAL
+
       if (narrow) {
-        text(pen, 10, y + 12, title, 1, { size: 13.5 })
-        pen.font = `600 13.5px ${P.font}`
-        text(pen, 10 + pen.measureText(title).width + 8, y + 12, sub, 1, { size: 11.5, weight: 400, color: shade(VARIANT, 0.8) })
+        // 좁은 배치: 각 행을 하나의 깔끔한 카드로 묶고 제목/부제를 두 줄로 여유 있게 배치
+        card(c, 6, y, 338, rowH, (c) => {
+          note(c, 18, y + 16, title, 1, { size: 13.5, weight: 700, color: INK })
+          note(c, 18, y + 32, sub, 1, { size: 11.5, weight: 600, color: subColor })
+          membranePatch(c, time, row, 18, y + 74, 314)
+
+          // 왼쪽 기록(약 없음)
+          const subY = y + 104
+          const subH = 88
+          card(c, 14, subY, 157, subH, (c) => {
+            recordTrace(c, row.before, row.from, time, 14, subY, 157, subH, L, { accent: INK, bgTint: rowTint })
+          }, { r: 8, topColor: '#ffffff', botColor: '#f7fafb', border: '#dbe4e7' })
+
+          // 오른쪽 기록(차단제 적용 후 또는 약물 설명)
+          if (row.drug) {
+            card(c, 179, subY, 157, subH, (c) => {
+              recordTrace(c, row.after, row.drug, time, 179, subY, 157, subH, L, { accent: DRUG_EDGE, bgTint: DRUG })
+            }, { r: 8, alpha: second, topColor: '#ffffff', botColor: '#f7f5fb', border: '#dcd4e8' })
+          } else {
+            drugExplainer(c, time, 179, subY, 157, subH, second, L)
+          }
+        }, { r: 10 })
       } else {
-        text(pen, 14, y + 16, title, 1, { size: 14.5 })
-        text(pen, 14, y + 35, sub, 1, { size: 12, weight: 400, color: shade(VARIANT, 0.8) })
-        if (n === 0) text(pen, 14, y + 35, L('막에 놓인 나트륨 채널', 'Sodium channels in the membrane'), 1, { size: 12, weight: 400, color: shade(USUAL, 0.85) })
-      }
-      patch(pen, time, row, y)
-      record(pen, row.before, row.from, time, cols[0][0], y + box.y, cols[0][1], box.h, L)
-      if (row.drug) {
-        pen.save()
-        pen.globalAlpha = second
-        if (second > 0) record(pen, row.after, row.drug, time, cols[1][0], y + box.y, cols[1][1], box.h, L)
-        pen.restore()
-      } else if (second > 0) {
-        // 약이 하는 일
-        const [cx, w] = cols[1]
-        const cy = y + box.y + box.h * 0.46
-        const bx = cx + (narrow ? 24 : 40)
-        channel(pen, bx, cy, 0.72, USUAL, 0)
-        pen.save()
-        pen.translate(bx, cy - 7)
-        pen.scale(2, 2)
-        drug(pen, 0, 0, second)
-        pen.restore()
-        const lines = narrow ? L('약이 채널을|막습니다', 'The drug plugs|the channel').split('|') : L('약이 채널을|막습니다', 'The drug plugs the pore|of the channel').split('|')
-        lines.forEach((s, i) => text(pen, bx + (narrow ? 30 : 36), cy + 18 * i - 2, s, second, { size: narrow ? 12 : 13 }))
+        // 넓은 배치: 왼쪽 막 패치 카드 + 가운데 약 없음 기록 카드 + 오른쪽 차단제 기록/설명 카드
+        const [lx, lw] = P.leftCol
+        card(c, lx, y, lw, rowH, (c) => {
+          note(c, lx + 12, y + 20, title, 1, { size: 14, weight: 700, color: INK })
+          note(c, lx + 12, y + 39, sub, 1, { size: 11.5, weight: 600, color: subColor })
+          membranePatch(c, time, row, lx + 10, y + 92, lw - 20)
+        }, { r: 11 })
+
+        const [c0x, c0w] = P.cols[0]
+        card(c, c0x, y, c0w, rowH, (c) => {
+          recordTrace(c, row.before, row.from, time, c0x, y, c0w, rowH, L, { accent: INK, bgTint: rowTint })
+        }, { r: 11 })
+
+        const [c1x, c1w] = P.cols[1]
+        if (row.drug) {
+          card(c, c1x, y, c1w, rowH, (c) => {
+            recordTrace(c, row.after, row.drug, time, c1x, y, c1w, rowH, L, { accent: DRUG_EDGE, bgTint: DRUG })
+          }, { r: 11, alpha: second, topColor: '#ffffff', botColor: '#f6f3fa', border: '#dad1e6' })
+        } else {
+          drugExplainer(c, time, c1x, y, c1w, rowH, second, L)
+        }
       }
     })
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 644] : [722, 512]),
+    size: ({ narrow }) => (narrow ? [350, 716] : [722, 530]),
     setup,
     paint,
     caption(time, { L }) {

@@ -18,14 +18,26 @@
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const SOFT = [84, 102, 105]
-  const TEAL = [45, 120, 114]
-  const GREY = [172, 186, 188]
-  const SHELL = [92, 126, 178]
-  const DRUG = [206, 92, 70]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
-  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+  const TAU = 2 * Math.PI
+
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SOFT = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [30, 92, 80]
+  const GREY = [172, 186, 192]
+  const GREY_EDGE = [106, 122, 130]
+  const SHELL = [104, 142, 198]
+  const SHELL_EDGE = [50, 78, 126]
+  const DRUG = [220, 108, 86]
+  const DRUG_EDGE = [144, 60, 44]
+  const GOLD = [242, 186, 56]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [184, 128, 20]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   const N = 100
   const COLS = 25
@@ -62,138 +74,428 @@
 
   let P
   function setup({ narrow, font }) {
-    const W = narrow ? 350 : 722
-    const dy = narrow ? 24 : 32
-    const s = narrow ? 0.66 : 1.05
-    const top = [narrow ? 42 : 46, 0]
-    top[1] = top[0] + 5 * dy + (narrow ? 34 : 36)
-    const H = top[1] + 4 * dy + (narrow ? 22 : 16)
-    const card = narrow ? { w: 334, h: 122 } : { w: 346, h: 224 }
-    const at = narrow ? [[8, 32], [8, 32 + 122 + 9]] : [[8, (H - 224) / 2], [368, (H - 224) / 2]]
-    P = { W, H, narrow, font, dy, s, top, card, at, x: 8, dx: (W - 16) / COLS }
-  }
-
-  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return 0
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-    return pen.measureText(str).width
-  }
-  function person(pen, x, y, s, color) {
-    pen.fillStyle = color
-    pen.beginPath()
-    pen.arc(x, y, 5 * s, 0, 7)
-    pen.fill()
-    pen.beginPath()
-    pen.moveTo(x - 8 * s, y + 19 * s)
-    pen.lineTo(x - 8 * s, y + 14 * s)
-    pen.arc(x, y + 14 * s, 8 * s, Math.PI, 0)
-    pen.lineTo(x + 8 * s, y + 19 * s)
-    pen.closePath()
-    pen.fill()
-  }
-
-  /** 캡슐. open이 1이면 두 쪽이 벌어지고 안의 가루가 보인다. */
-  function capsule(pen, x, y, r, open, full) {
-    const gap = r * 1.5 * open
-    if (open > 0) for (const [u, v] of POWDER) {
-      pen.beginPath()
-      pen.arc(x + u * 2 * (gap + r * 0.8), y + v * r * 1.3, r * 0.13, 0, 7)
-      pen.fillStyle = full ? rgba(DRUG, open) : `rgba(255,255,255,${open})`
-      pen.fill()
-      if (!full) {
-        pen.strokeStyle = rgba(SOFT, 0.6 * open)
-        pen.lineWidth = 0.7
-        pen.stroke()
+    if (narrow) {
+      const W = 350
+      const H = 368
+      const card1 = [6, 30, 338, 148]
+      const card2 = [6, 188, 338, 148]
+      const cohort = [
+        [6, 6, 338, 178],
+        [6, 192, 338, 152],
+      ]
+      P = {
+        W, H, narrow, font,
+        dy: 26.5, s: 0.68,
+        top: [46, 232],
+        x: 14, dx: 322 / COLS,
+        pCards: [card1, card2],
+        cohort,
+      }
+    } else {
+      const W = 722
+      const H = 418
+      const card1 = [10, 72, 346, 254]
+      const card2 = [366, 72, 346, 254]
+      const cohort = [
+        [10, 10, 702, 202],
+        [10, 222, 702, 170],
+      ]
+      P = {
+        W, H, narrow, font,
+        dy: 30, s: 0.98,
+        top: [54, 266],
+        x: 24, dx: 674 / COLS,
+        pCards: [card1, card2],
+        cohort,
       }
     }
+  }
+
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.8)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.34), 0.84))
+    g.addColorStop(0.58, rgb(hue, 0.32))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc', haloW = 4 } = {}) {
+    if (alpha <= 0.004) return 0
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    if (haloW > 0) {
+      c.lineJoin = 'round'
+      c.lineWidth = haloW
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    const w = c.measureText(str).width
+    c.restore()
+    return w
+  }
+
+  function stageCard(c, x, y, w, h, fn, { r = P.narrow ? 10 : 12, alpha = 1 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn(c)
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function pillBadge(c, x, y, str, alpha, { hue = TEAL, edge = TEAL_EDGE, align = 'right', size = 12.5 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `700 ${size}px ${P.font}`
+    const tw = c.measureText(str).width
+    const px = 9
+    const bh = size + 9
+    const bw = tw + px * 2
+    const bx = align === 'right' ? x - bw : align === 'center' ? x - bw / 2 : x
+    const by = y - bh / 2
+
+    const g = c.createLinearGradient(0, by, 0, by + bh)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.88)))
+    g.addColorStop(1, rgb(tint(hue, WHITE, 0.78)))
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(bx, by, bw, bh, bh / 2)
+    c.fill()
+    c.strokeStyle = rgb(tint(edge, WHITE, 0.52), 0.9)
+    c.lineWidth = 1
+    c.stroke()
+
+    c.fillStyle = rgb(edge)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(str, bx + bw / 2, y + 0.5)
+    c.restore()
+  }
+
+  /** 단정한 입체 사람 실루엣 (2톤 파스텔 그라데이션 + 조화로운 진한 윤곽선) */
+  function person(c, x, y, s, baseHue, edgeHue, alpha = 1, shadow = false) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    if (shadow) {
+      const sh = c.createRadialGradient(x, y + 19.6 * s, s * 1.2, x, y + 19.6 * s, 9.2 * s)
+      sh.addColorStop(0, 'rgba(34, 50, 54, 0.16)')
+      sh.addColorStop(1, 'rgba(34, 50, 54, 0)')
+      c.fillStyle = sh
+      c.beginPath()
+      c.ellipse(x, y + 19.6 * s, 9 * s, 2.5 * s, 0, 0, TAU)
+      c.fill()
+    }
+
+    const lw = s > 1.4 ? 1.3 : s > 0.85 ? 0.95 : 0.75
+
+    // 어깨와 몸통
+    const body = new Path2D()
+    body.moveTo(x - 7.8 * s, y + 18.8 * s)
+    body.lineTo(x - 7.8 * s, y + 14.2 * s)
+    body.arc(x, y + 14.2 * s, 7.8 * s, Math.PI, 0)
+    body.lineTo(x + 7.8 * s, y + 18.8 * s)
+    body.quadraticCurveTo(x + 7.8 * s, y + 19.6 * s, x + 6.9 * s, y + 19.6 * s)
+    body.lineTo(x - 6.9 * s, y + 19.6 * s)
+    body.quadraticCurveTo(x - 7.8 * s, y + 19.6 * s, x - 7.8 * s, y + 18.8 * s)
+    body.closePath()
+
+    const bg = c.createLinearGradient(x - 4 * s, y + 6.5 * s, x + 4 * s, y + 19.6 * s)
+    bg.addColorStop(0, rgb(tint(baseHue, WHITE, 0.34)))
+    bg.addColorStop(0.55, rgb(baseHue))
+    bg.addColorStop(1, rgb(tint(baseHue, INK, 0.16)))
+    c.fillStyle = bg
+    c.fill(body)
+    c.strokeStyle = rgb(edgeHue, 0.92)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(body)
+
+    // 머리
+    const hr = 4.9 * s
+    const hg = c.createRadialGradient(x - 1.6 * s, y - 1.8 * s, hr * 0.1, x, y, hr * 1.1)
+    hg.addColorStop(0, rgb(tint(baseHue, WHITE, 0.48)))
+    hg.addColorStop(0.62, rgb(baseHue))
+    hg.addColorStop(1, rgb(tint(baseHue, INK, 0.16)))
+    c.beginPath()
+    c.arc(x, y, hr, 0, TAU)
+    c.fillStyle = hg
+    c.fill()
+    c.strokeStyle = rgb(edgeHue, 0.92)
+    c.lineWidth = lw
+    c.stroke()
+    c.restore()
+  }
+
+  /** 입체 캡슐. open이 1이면 두 쪽이 벌어지고 안의 입체 과립이 보인다. */
+  function capsule(c, x, y, r, open, full) {
+    const gap = r * 1.48 * open
+
+    // 바닥 접촉 그림자
+    c.save()
+    const sh = c.createRadialGradient(x, y + r + 3.5, r * 0.2, x, y + r + 3.5, r * (2.3 + open * 1.2))
+    sh.addColorStop(0, 'rgba(34, 50, 54, 0.16)')
+    sh.addColorStop(1, 'rgba(34, 50, 54, 0)')
+    c.fillStyle = sh
+    c.beginPath()
+    c.ellipse(x, y + r + 3.5, r * (2.2 + open * 1.2), r * 0.42, 0, 0, TAU)
+    c.fill()
+    c.restore()
+
+    if (open > 0.01) {
+      halo(c, x, y, r * 2.4, full ? DRUG : [188, 206, 214], 0.34 * open)
+      for (const [u, v] of POWDER) {
+        const bx = x + u * 2 * (gap + r * 0.72)
+        const by = y + v * r * 1.22
+        const br = r * 0.155
+        const beadHue = full ? DRUG : [244, 248, 250]
+        const bg = c.createRadialGradient(bx - br * 0.35, by - br * 0.35, 0, bx, by, br)
+        bg.addColorStop(0, rgb(tint(beadHue, WHITE, 0.75), open))
+        bg.addColorStop(0.65, rgb(beadHue, open))
+        bg.addColorStop(1, rgb(shade(beadHue, 0.78), open))
+        c.beginPath()
+        c.arc(bx, by, br, 0, TAU)
+        c.fillStyle = bg
+        c.fill()
+        c.strokeStyle = full ? rgb(DRUG_EDGE, 0.65 * open) : rgb(SOFT, 0.55 * open)
+        c.lineWidth = 0.75
+        c.stroke()
+      }
+    }
+
     for (const side of [-1, 1]) {
-      pen.save()
-      pen.translate(x + side * gap, y)
-      pen.beginPath()
-      pen.moveTo(0, -r)
-      pen.lineTo(side * r * 1.2, -r)
-      pen.arc(side * r * 1.2, 0, r, -Math.PI / 2, Math.PI / 2, side < 0)
-      pen.lineTo(0, r)
-      pen.closePath()
-      pen.fillStyle = side < 0 ? rgba(SHELL, 0.9) : 'rgba(250,251,251,0.95)'
-      pen.fill()
-      pen.strokeStyle = rgba(blend(SHELL, INK, 0.4), 0.8)
-      pen.lineWidth = 1.3
-      pen.stroke()
-      pen.restore()
+      c.save()
+      c.translate(x + side * gap, y)
+      c.rotate(side * open * 0.08)
+
+      const half = new Path2D()
+      half.moveTo(0, -r)
+      half.lineTo(side * r * 1.18, -r)
+      half.arc(side * r * 1.18, 0, r, -Math.PI / 2, Math.PI / 2, side < 0)
+      half.lineTo(0, r)
+      half.closePath()
+
+      const g = c.createLinearGradient(0, -r, 0, r)
+      if (side < 0) {
+        g.addColorStop(0, rgb(tint(SHELL, WHITE, 0.38)))
+        g.addColorStop(0.28, rgb(tint(SHELL, WHITE, 0.14)))
+        g.addColorStop(0.72, rgb(SHELL))
+        g.addColorStop(1, rgb(tint(SHELL, INK, 0.24)))
+      } else {
+        g.addColorStop(0, '#ffffff')
+        g.addColorStop(0.45, '#f6f9fa')
+        g.addColorStop(0.82, '#e4ecef')
+        g.addColorStop(1, '#cfdce0')
+      }
+      c.fillStyle = g
+      c.fill(half)
+
+      // 원통 상단 광택 하이라이트
+      c.save()
+      c.clip(half)
+      c.fillStyle = side < 0 ? 'rgba(255,255,255,0.44)' : 'rgba(255,255,255,0.8)'
+      c.beginPath()
+      c.roundRect(side < 0 ? -r * 1.9 : r * 0.14, -r * 0.68, r * 1.76, r * 0.34, r * 0.17)
+      c.fill()
+      // 열린 안쪽 면 음영
+      if (open > 0.05) {
+        c.fillStyle = rgb(side < 0 ? SHELL_EDGE : SOFT, 0.25 * open)
+        c.beginPath()
+        c.ellipse(0, 0, r * 0.22 * open, r * 0.92, 0, 0, TAU)
+        c.fill()
+      }
+      c.restore()
+
+      c.strokeStyle = rgb(side < 0 ? SHELL_EDGE : [102, 122, 132], 0.9)
+      c.lineWidth = 1.3
+      c.lineJoin = 'round'
+      c.stroke(half)
+      c.restore()
     }
   }
 
-  function card(pen, g, time, L) {
+  function phaseOneCard(c, g, time, L) {
     const alpha = phase(time, 0.1 + 0.3 * g, 0.8 + 0.3 * g) * (1 - phase(time, CROWD[0], CROWD[0] + 0.6))
-    if (alpha <= 0) return
-    const { narrow, card: c } = P
-    const [x, y] = P.at[g]
-    pen.save()
-    pen.globalAlpha = alpha
-    pen.save()
-    pen.shadowColor = 'rgba(38,56,58,0.14)'
-    pen.shadowBlur = 5
-    pen.shadowOffsetY = 1.5
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(x, y, c.w, c.h, 7)
-    pen.fill()
-    pen.restore()
-    const px = x + (narrow ? 58 : 66)
+    if (alpha <= 0.004) return
+    const { narrow } = P
+    const [x, y, w, h] = P.pCards[g]
     const open = phase(time, ...CRACK)
-    capsule(pen, px, y + (narrow ? 88 : 144), narrow ? 9 : 12, open, g === 0)
-    const name = g === 0 ? L('약', 'Drug') : L('위약', 'Placebo')
-    const more = g === 0 ? L('약 성분이 있다', 'Contains the drug') : L('약 성분이 없다', 'Contains no drug')
-    text(pen, px, y + (narrow ? 111 : 180), narrow ? more : name, open, { size: narrow ? 12 : 15, align: 'center', color: g ? SOFT : blend(DRUG, INK, 0.12) })
-    if (!narrow) text(pen, px, y + 199, more, open, { size: 12.5, weight: 400, align: 'center' })
 
-    // 설문 점수의 선
-    const gx = x + (narrow ? 122 : 138)
-    const gy = y + (narrow ? 14 : 34)
-    const gw = narrow ? 202 : 194
-    const gh = narrow ? 86 : 148
-    if (!narrow) text(pen, gx, y + 22, L('설문으로 잰 변화', 'Change on a questionnaire'), 1, { size: 12.5 })
-    pen.strokeStyle = rgba(INK, 0.45)
-    pen.lineWidth = 1.2
-    pen.beginPath()
-    pen.moveTo(gx, gy)
-    pen.lineTo(gx, gy + gh)
-    pen.lineTo(gx + gw, gy + gh)
-    pen.stroke()
-    const goal = gy + gh * (1 - GOAL)
-    pen.fillStyle = rgba(TEAL, 0.09)
-    pen.fillRect(gx + 1, gy, gw - 1, goal - gy)
-    pen.strokeStyle = rgba(TEAL, 0.8)
-    pen.setLineDash([5, 4])
-    pen.beginPath()
-    pen.moveTo(gx, goal)
-    pen.lineTo(gx + gw, goal)
-    pen.stroke()
-    pen.setLineDash([])
-    text(pen, gx + 6, goal - 6, L('좋아졌다고 세는 선', 'Counted as improved'), 1, { size: 11.5, color: TEAL })
-    text(pen, gx, gy + gh + 15, L('시작', 'Start'), 1, { size: 11.5, weight: 400, color: SOFT })
-    text(pen, gx + gw, gy + gh + 15, L('시험이 끝날 때', 'End of the trial'), 1, { size: 11.5, weight: 400, align: 'right', color: SOFT })
-    const u = 12 * clamp((time - LINE[0]) / (LINE[1] - LINE[0]))
-    const point = (i) => [gx + 4 + (gw - 14) * (i / 12), gy + gh * (1 - SCORE[g][i])]
-    pen.strokeStyle = rgba(INK, 0.9)
-    pen.lineWidth = 2
-    pen.lineJoin = 'round'
-    pen.beginPath()
-    pen.moveTo(...point(0))
-    for (let i = 1; i <= Math.floor(u); i++) pen.lineTo(...point(i))
-    const i = Math.min(11, Math.floor(u))
-    const tip = point(i).map((v, k) => mix(v, point(i + 1)[k], u - i))
-    pen.lineTo(...tip)
-    pen.stroke()
-    pen.beginPath()
-    pen.arc(...tip, 4.6, 0, 7)
-    pen.fillStyle = u >= 12 ? rgba(TEAL, 1) : 'rgb(255,205,72)'
-    pen.fill()
-    pen.restore()
+    stageCard(c, x, y, w, h, (pen) => {
+      // 좌측 영역 미세 구분선
+      const divX = x + (narrow ? 116 : 124)
+      pen.strokeStyle = '#e3ecef'
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.moveTo(divX, y + 14)
+      pen.lineTo(divX, y + h - 14)
+      pen.stroke()
+
+      const px = x + (narrow ? 58 : 64)
+      capsule(pen, px, y + (narrow ? 96 : 162), narrow ? 8.8 : 12.2, open, g === 0)
+
+      const name = g === 0 ? L('약', 'Drug') : L('위약', 'Placebo')
+      const more = g === 0 ? L('약 성분이 있다', 'Contains the drug') : L('약 성분이 없다', 'Contains no drug')
+      if (narrow) {
+        note(pen, px, y + 128, more, open, { size: L(11.4, 11), weight: 700, align: 'center', color: g ? SOFT : DRUG_EDGE, haloW: 3 })
+      } else {
+        note(pen, px, y + 205, name, open, { size: 14.5, weight: 700, align: 'center', color: g ? SOFT : DRUG_EDGE, haloW: 3 })
+        note(pen, px, y + 226, more, open, { size: 12, weight: 500, align: 'center', color: INK, haloW: 3 })
+      }
+
+      // 설문 점수 차트
+      const gx = x + (narrow ? 126 : 138)
+      const gy = y + (narrow ? 18 : 42)
+      const gw = narrow ? 196 : 192
+      const gh = narrow ? 96 : 164
+      if (!narrow) note(pen, gx, y + 24, L('설문으로 잰 변화', 'Change on a questionnaire'), 1, { size: 13, weight: 700, color: INK, haloW: 0 })
+
+      // 차트 배경과 수평 격자
+      pen.fillStyle = '#fafcfd'
+      pen.beginPath()
+      pen.roundRect(gx, gy, gw, gh, 6)
+      pen.fill()
+
+      const goal = gy + gh * (1 - GOAL)
+      const zoneG = pen.createLinearGradient(0, gy, 0, goal)
+      zoneG.addColorStop(0, rgb(TEAL, 0.17))
+      zoneG.addColorStop(1, rgb(TEAL, 0.05))
+      pen.save()
+      pen.beginPath()
+      pen.roundRect(gx, gy, gw, gh, 6)
+      pen.clip()
+      pen.fillStyle = zoneG
+      pen.fillRect(gx, gy, gw, goal - gy)
+
+      pen.strokeStyle = '#e5edf0'
+      pen.lineWidth = 1
+      for (const f of [0.25, 0.5, 0.75]) {
+        const ly = gy + gh * f
+        pen.beginPath()
+        pen.moveTo(gx, ly)
+        pen.lineTo(gx + gw, ly)
+        pen.stroke()
+      }
+
+      // 꺾은선 아래 면적 채움
+      const u = 12 * clamp((time - LINE[0]) / (LINE[1] - LINE[0]))
+      const point = (i) => [gx + 6 + (gw - 16) * (i / 12), gy + gh * (1 - SCORE[g][i])]
+      const idx = Math.min(11, Math.floor(u))
+      const tip = point(idx).map((v, k) => mix(v, point(idx + 1)[k], u - idx))
+
+      if (u > 0.01) {
+        const areaG = pen.createLinearGradient(0, gy, 0, gy + gh)
+        areaG.addColorStop(0, rgb(TEAL, 0.24))
+        areaG.addColorStop(1, rgb(TEAL, 0.02))
+        pen.fillStyle = areaG
+        pen.beginPath()
+        pen.moveTo(point(0)[0], gy + gh)
+        pen.lineTo(...point(0))
+        for (let i = 1; i <= Math.floor(u); i++) pen.lineTo(...point(i))
+        pen.lineTo(...tip)
+        pen.lineTo(tip[0], gy + gh)
+        pen.closePath()
+        pen.fill()
+      }
+      pen.restore()
+
+      // 축선과 목표 기준선
+      pen.strokeStyle = rgb(INK, 0.42)
+      pen.lineWidth = 1.2
+      pen.beginPath()
+      pen.moveTo(gx, gy)
+      pen.lineTo(gx, gy + gh)
+      pen.lineTo(gx + gw, gy + gh)
+      pen.stroke()
+
+      pen.strokeStyle = rgb(TEAL, 0.85)
+      pen.lineWidth = 1.4
+      pen.setLineDash([5, 4])
+      pen.beginPath()
+      pen.moveTo(gx, goal)
+      pen.lineTo(gx + gw, goal)
+      pen.stroke()
+      pen.setLineDash([])
+
+      note(pen, gx + 6, goal - 10, L('좋아졌다고 세는 선', 'Counted as improved'), 1, { size: 11.2, weight: 700, color: TEAL_EDGE, haloW: 3.4 })
+      note(pen, gx, gy + gh + 14, L('시작', 'Start'), 1, { size: 11.2, weight: 500, color: SOFT, haloW: 0 })
+      note(pen, gx + gw, gy + gh + 14, L('시험이 끝날 때', 'End of the trial'), 1, { size: 11.2, weight: 500, align: 'right', color: SOFT, haloW: 0 })
+
+      // 꺾은선 본체 (외곽 화이트 케이싱 + 선명한 선)
+      const strokeTrace = () => {
+        pen.beginPath()
+        pen.moveTo(...point(0))
+        for (let i = 1; i <= Math.floor(u); i++) pen.lineTo(...point(i))
+        pen.lineTo(...tip)
+        pen.stroke()
+      }
+      pen.lineJoin = 'round'
+      pen.lineCap = 'round'
+      pen.strokeStyle = 'rgba(255,255,255,0.85)'
+      pen.lineWidth = 4.4
+      strokeTrace()
+      pen.strokeStyle = rgb(u >= 12 ? TEAL_EDGE : INK, 0.92)
+      pen.lineWidth = 2.4
+      strokeTrace()
+
+      // 끝점 광채 구슬
+      const done = u >= 12
+      halo(pen, tip[0], tip[1], done ? 16 : 14, done ? TEAL : MARK, done ? 0.55 : 0.72)
+      const dotHue = done ? TEAL : GOLD
+      const dg = pen.createRadialGradient(tip[0] - 1.5, tip[1] - 1.5, 0.5, tip[0], tip[1], 5.2)
+      dg.addColorStop(0, rgb(tint(dotHue, WHITE, 0.65)))
+      dg.addColorStop(0.7, rgb(dotHue))
+      dg.addColorStop(1, rgb(shade(dotHue, 0.78)))
+      pen.beginPath()
+      pen.arc(tip[0], tip[1], 5, 0, TAU)
+      pen.fillStyle = dg
+      pen.fill()
+      pen.strokeStyle = '#ffffff'
+      pen.lineWidth = 1.6
+      pen.stroke()
+    }, { alpha })
   }
 
   /** 사람 i가 서 있는 자리. sorted면 좋아진 사람이 앞줄에 온다. */
@@ -202,64 +504,67 @@
   }
   const sorted = (g, i) => (i < BETTER[g] ? i : i - BETTER[g] + COLS * Math.ceil(BETTER[g] / COLS))
 
-  function band(pen, y, from, to, fill, alpha, stroke) {
-    if (alpha <= 0) return
-    const { dx, dy, s, x } = P
-    pen.beginPath()
-    pen.roundRect(x + dx * from - 1, y - 7.5 * s, dx * (to - from) + 2, 29 * s, 6)
-    if (fill) {
-      pen.fillStyle = rgba(fill, alpha)
-      pen.fill()
+  function rowBand(c, y, from, to, style, alpha) {
+    if (alpha <= 0.004) return
+    const { dx, s, x } = P
+    const bx = x + dx * from - 3
+    const by = y - 7.5 * s
+    const bw = dx * (to - from) + 6
+    const bh = 29 * s
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    if (style === 'gold') {
+      c.save()
+      c.shadowColor = 'rgba(184, 128, 20, 0.25)'
+      c.shadowBlur = 7
+      c.shadowOffsetY = 2
+      const g = c.createLinearGradient(0, by, 0, by + bh)
+      g.addColorStop(0, '#ffe894')
+      g.addColorStop(1, '#f4c23c')
+      c.fillStyle = g
+      c.beginPath()
+      c.roundRect(bx, by, bw, bh, 7)
+      c.fill()
+      c.restore()
+      c.strokeStyle = rgb(GOLD_EDGE, 0.9)
+      c.lineWidth = 1.3
+      c.beginPath()
+      c.roundRect(bx, by, bw, bh, 7)
+      c.stroke()
+    } else if (style === 'lift') {
+      c.save()
+      c.shadowColor = 'rgba(34, 58, 56, 0.22)'
+      c.shadowBlur = 10
+      c.shadowOffsetY = 4
+      const g = c.createLinearGradient(0, by, 0, by + bh)
+      g.addColorStop(0, '#ffffff')
+      g.addColorStop(1, '#eaf3f1')
+      c.fillStyle = g
+      c.beginPath()
+      c.roundRect(bx, by, bw, bh, 7)
+      c.fill()
+      c.restore()
+      c.strokeStyle = rgb(TEAL, 0.55)
+      c.lineWidth = 1.25
+      c.beginPath()
+      c.roundRect(bx, by, bw, bh, 7)
+      c.stroke()
+    } else {
+      const g = c.createLinearGradient(0, by, 0, by + bh)
+      g.addColorStop(0, '#eef5f4')
+      g.addColorStop(1, '#e4efed')
+      c.fillStyle = g
+      c.beginPath()
+      c.roundRect(bx, by, bw, bh, 7)
+      c.fill()
+      c.strokeStyle = '#c5dbd6'
+      c.lineWidth = 1
+      c.stroke()
     }
-    if (stroke) {
-      pen.strokeStyle = rgba(stroke, alpha)
-      pen.lineWidth = 1.6
-      pen.stroke()
-    }
+    c.restore()
   }
 
-  function crowd(pen, time, L) {
-    const come = phase(time, CROWD[0], CROWD[1])
-    const { narrow, top, dy, dx, s, W } = P
-    // 처음 두 아이는 카드에서 자기 자리로 옮겨 간다
-    if (come > 0) {
-      const order = phase(time, SORT[0], SORT[1])
-      const lift = phase(time, ...SLIDE)
-      band(pen, top[1], 0, 25, [255, 255, 255], 0.85 * phase(time, SORT[1], SORT[1] + 0.5))
-      if (lift >= 1) band(pen, top[0], 0, 25, [255, 255, 255], 0.85)
-      band(pen, top[0] + dy, 0, 5, [255, 205, 72], phase(time, REST - 0.4, REST + 0.2))
-      const names = [L('약을 받은 100명', '100 given the drug'), L('위약을 받은 100명', '100 given placebo')]
-      names.forEach((name, g) => {
-        const y = top[g] - (narrow ? 13 : 16)
-        text(pen, 9, y, name, come, { size: narrow ? 13 : 14.5 })
-        const n = WHEN[g].filter((t) => time > t).length
-        text(pen, W - 9, y, L(`좋아진 사람 ${n}명`, `${n} improved`), phase(time, FILL[0] - 0.4, FILL[0]), { size: narrow ? 13 : 14.5, align: 'right', color: TEAL })
-      })
-      for (const g of [1, 0]) for (let i = N - 1; i >= 0; i--) {
-        if (i === 0) continue
-        const a = phase(time, CROWD[0] + 0.5 + 0.008 * SEAT[g][i], CROWD[0] + 0.9 + 0.008 * SEAT[g][i])
-        if (a <= 0) continue
-        draw(pen, g, i, time, order, a)
-      }
-      // 위약군의 25명을 그대로 들어 약물군의 첫 줄에 겹친다
-      if (lift > 0 && lift < 1) {
-        const y = mix(top[1], top[0], lift)
-        band(pen, y, 0, 25, [255, 255, 255], 0.92)
-        for (let k = 0; k < 25; k++) person(pen, P.x + dx * (k + 0.5), y, s, rgba(TEAL, 0.8))
-      }
-      const rest = phase(time, REST, REST + 0.6)
-      const label = L('위약군만큼을 빼고 남은 5명이 약이 더한 몫', narrow ? '5 left after subtracting placebo: the drug' : 'Subtracting the placebo group leaves 5. That is what the drug added')
-      text(pen, P.x + dx * 5 + 8, top[0] + dy + 11 * s, label, rest, { size: narrow ? 12 : 14 })
-    }
-    for (const g of [0, 1]) {
-      const [cx, cy] = P.at[g]
-      const from = narrow ? [cx + 58, cy + 26, 1.9] : [cx + 66, cy + 50, 3]
-      const seen = phase(time, 0.1 + 0.3 * g, 0.8 + 0.3 * g)
-      if (come <= 0) person(pen, from[0], from[1], from[2], rgba(blend(GREY, TEAL, phase(time, LINE[1] - 0.6, LINE[1])), seen))
-      else draw(pen, g, 0, time, phase(time, SORT[0], SORT[1]), 1, from, come)
-    }
-  }
-  function draw(pen, g, i, time, order, alpha, from, come = 1) {
+  function drawMember(c, g, i, time, order, alpha, from, come = 1) {
     const [x0, y0] = place(g, SEAT[g][i])
     const [x1, y1] = place(g, sorted(g, i))
     let x = mix(x0, x1, order)
@@ -271,22 +576,113 @@
       s = mix(from[2], s, come)
     }
     // 큰 두 아이의 색은 시험을 처음부터 다시 볼 때 되돌린다
-    const good = i < BETTER[g] ? (from ? Math.max(1 - phase(time, CROWD[0], CROWD[1]), phase(time, WHEN[g][i], WHEN[g][i] + 0.35)) : phase(time, WHEN[g][i], WHEN[g][i] + 0.35)) : 0
-    person(pen, x, y, s, rgba(blend(GREY, TEAL, good), alpha))
+    const good = i < BETTER[g]
+      ? (from
+        ? Math.max(1 - phase(time, CROWD[0], CROWD[1]), phase(time, WHEN[g][i], WHEN[g][i] + 0.35))
+        : phase(time, WHEN[g][i], WHEN[g][i] + 0.35))
+      : 0
+    const hue = tint(GREY, TEAL, good)
+    const edge = tint(GREY_EDGE, TEAL_EDGE, good)
+    person(c, x, y, s, hue, edge, alpha, Boolean(from && come < 0.3))
   }
 
-  function paint(pen, time, { L }) {
+  function crowd(c, time, L) {
+    const come = phase(time, CROWD[0], CROWD[1])
+    const { narrow, top, dy, dx, s } = P
+    const names = [L('약을 받은 100명', '100 given the drug'), L('위약을 받은 100명', '100 given placebo')]
+
+    if (come > 0.004) {
+      const order = phase(time, SORT[0], SORT[1])
+      const lift = phase(time, ...SLIDE)
+      const rest = phase(time, REST, REST + 0.6)
+      const bandIn = phase(time, SORT[1], SORT[1] + 0.5)
+      const goldIn = phase(time, REST - 0.4, REST + 0.2)
+
+      // 두 집단 카드(위: 약물군 100명, 아래: 위약군 100명)
+      for (const g of [1, 0]) {
+        const [cx, cy, cw, ch] = P.cohort[g]
+        stageCard(c, cx, cy, cw, ch, (pen) => {
+          const hy = cy + (narrow ? 19 : 21)
+          note(pen, cx + (narrow ? 10 : 14), hy, names[g], 1, { size: narrow ? 12.8 : 14, weight: 700, color: INK, haloW: 0 })
+          const n = WHEN[g].filter((t) => time > t).length
+          const countA = phase(time, FILL[0] - 0.4, FILL[0])
+          pillBadge(pen, cx + cw - (narrow ? 10 : 14), hy, L(`좋아진 사람 ${n}명`, `${n} improved`), countA, { size: narrow ? 11.5 : 12.5 })
+
+          if (g === 1) rowBand(pen, top[1], 0, 25, 'matched', 0.95 * bandIn)
+          if (g === 0 && lift >= 1) rowBand(pen, top[0], 0, 25, 'matched', 0.95)
+          if (g === 0 && goldIn > 0.004) {
+            halo(pen, P.x + dx * 2.5, top[0] + dy + 7 * s, narrow ? 38 : 56, MARK, 0.36 * goldIn)
+            rowBand(pen, top[0] + dy, 0, 5, 'gold', goldIn)
+          }
+
+          for (let i = N - 1; i >= 0; i--) {
+            if (i === 0) continue
+            const a = phase(time, CROWD[0] + 0.5 + 0.008 * SEAT[g][i], CROWD[0] + 0.9 + 0.008 * SEAT[g][i])
+            if (a <= 0.004) continue
+            drawMember(pen, g, i, time, order, a)
+          }
+
+          if (g === 0 && rest > 0.004) {
+            const label = L(
+              '위약군만큼을 빼고 남은 5명이 약이 더한 몫',
+              narrow ? '5 left after subtracting placebo: the drug' : 'Subtracting the placebo group leaves 5. That is what the drug added'
+            )
+            const lx = P.x + dx * 5 + (narrow ? 10 : 16)
+            const ly = top[0] + dy + 7.5 * s
+            note(pen, lx, ly, label, rest, {
+              size: narrow ? 11.4 : 13.5,
+              weight: 700,
+              color: INK,
+              haloW: 3.5,
+            })
+          }
+        }, { alpha: come })
+      }
+
+      // 위약군의 25명을 그대로 들어 약물군의 첫 줄에 겹친다 (카드 위 레이어)
+      if (lift > 0.004 && lift < 1) {
+        const y = mix(top[1], top[0], lift)
+        rowBand(c, y, 0, 25, 'lift', 0.96)
+        for (let k = 0; k < 25; k++) {
+          person(c, P.x + dx * (k + 0.5), y, s, TEAL, TEAL_EDGE, 0.92)
+        }
+      }
+    }
+
+    // 처음 두 아이는 카드에서 자기 자리로 옮겨 간다
+    for (const g of [0, 1]) {
+      const [cx, cy] = P.pCards[g]
+      const from = narrow ? [cx + 56, cy + 32, 1.8] : [cx + 64, cy + 56, 2.75]
+      const seen = phase(time, 0.1 + 0.3 * g, 0.8 + 0.3 * g)
+      if (come <= 0) {
+        const good = phase(time, LINE[1] - 0.6, LINE[1])
+        person(c, from[0], from[1], from[2], tint(GREY, TEAL, good), tint(GREY_EDGE, TEAL_EDGE, good), seen, true)
+      } else {
+        drawMember(c, g, 0, time, phase(time, SORT[0], SORT[1]), 1, from, come)
+      }
+    }
+  }
+
+  function paint(c, time, { L }) {
     const { W, H, narrow } = P
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    card(pen, 0, time, L)
-    card(pen, 1, time, L)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
+    phaseOneCard(c, 0, time, L)
+    phaseOneCard(c, 1, time, L)
+
     if (narrow) {
       const a = phase(time, 0.1, 0.8) * (1 - phase(time, CROWD[0], CROWD[0] + 0.5))
-      text(pen, 9, 22, L('설문으로 잰 변화', 'Change on a questionnaire'), a, { size: 13 })
+      note(c, 10, 17, L('설문으로 잰 변화', 'Change on a questionnaire'), a, { size: 12.5, weight: 700, color: INK, haloW: 0 })
     }
-    crowd(pen, time, L)
-    text(pen, W - 9, narrow ? H - 7 : H - 8, L('이해를 돕기 위한 가상의 수치', 'Made-up numbers for illustration'), phase(time, 0.5, 1.2), { size: 11, weight: 400, align: 'right', color: SOFT })
+
+    crowd(c, time, L)
+
+    note(c, W - (narrow ? 8 : 12), H - (narrow ? 10 : 12), L('이해를 돕기 위한 가상의 수치', 'Made-up numbers for illustration'), phase(time, 0.5, 1.2), {
+      size: 11, weight: 500, align: 'right', color: SOFT, haloW: 0,
+    })
   }
 
   function caption(time, { L }) {
@@ -301,7 +697,7 @@
 
   conceptAnimation({
     seconds: END,
-    size: (view) => { setup(view); return [P.W, P.H] },
+    size: ({ narrow }) => (narrow ? [350, 368] : [722, 418]),
     setup,
     paint,
     caption,

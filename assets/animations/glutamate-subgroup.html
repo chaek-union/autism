@@ -10,7 +10,7 @@
 <script src="player.js"></script>
 <script>
 /*
- * 41장. 바이오마커로 나눈 메만틴 시험 (Joshi et al. 2025).
+ * 41장. 생체 지표로 나눈 메만틴 시험 (Joshi et al. 2025).
  *
  * 참여자 42명 가운데 결과를 분석한 35명을 한 사람씩 그린다. 반응 기준을 채운 사람은 메만틴 16명 중 9명(56.2%),
  * 위약 19명 중 4명(21.0%)이다. 시험 전에 자기공명분광법으로 잰 전대상피질의 글루타메이트가 높은 사람은 집단마다
@@ -21,14 +21,27 @@
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const SOFT = [84, 102, 105]
-  const TEAL = [45, 120, 114]
-  const GREY = [172, 186, 188]
-  const GLU = [196, 92, 62]
-  const MARK = [255, 205, 72]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
-  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+  const TAU = 2 * Math.PI
+
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SOFT = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [30, 92, 80]
+  const TEAL_SOFT = [86, 166, 150]
+  const GREY = [172, 186, 192]
+  const GREY_EDGE = [106, 122, 130]
+  const GLU = [214, 102, 74]
+  const GLU_EDGE = [142, 56, 36]
+  const LOW_BAR = [180, 164, 156]
+  const LOW_EDGE = [124, 108, 102]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [156, 104, 12]
+  const BRAIN_EDGE = [118, 90, 106]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   const ARMS = [
     { n: 16, good: 9, high: 10, highGood: 8, all: 56.2, part: 80 },
@@ -60,44 +73,162 @@
       const high = i < arm.high
       const good = high ? i < arm.highGood : i - arm.high < arm.good - arm.highGood
       const missing = g === 0 ? i === arm.high : i === arm.n - 1
-      return { seat: seat[i], high, good, level: missing ? null : high ? 0.66 + 0.32 * random() : 0.2 + 0.28 * random(), when: mix(FILL[0], FILL[1], random()) }
+      return {
+        seat: seat[i],
+        high,
+        good,
+        level: missing ? null : high ? 0.66 + 0.32 * random() : 0.2 + 0.28 * random(),
+        when: mix(FILL[0], FILL[1], random()),
+      }
     })
   })
 
   let P
   function setup({ narrow, font }) {
-    if (narrow) P = { W: 350, H: 484, narrow, font, dx: 17.2, s: 0.74, gap: 7, x: 8, top: [272, 388], center: -84, head: [4, 26, 0.7], graph: [158, 44, 184, 58], step: 92, bar: 17, info: null }
-    else P = { W: 722, H: 440, narrow, font, dx: 24, s: 1.08, gap: 20, x: 10, top: [262, 368], center: -92, head: [104, 7, 0.86], graph: [318, 42, 176, 108], step: 200, bar: 24, info: [522, 190] }
-  }
-
-  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'left', color = INK, halo = 0 } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    if (halo) {
-      pen.strokeStyle = `rgba(255,255,255,${0.9 * alpha})`
-      pen.lineWidth = halo
-      pen.lineJoin = 'round'
-      pen.strokeText(str, x, y)
+    if (narrow) {
+      P = {
+        W: 350, H: 520, narrow, font,
+        topCard: [6, 6, 338, 206],
+        armCards: [[6, 222, 338, 134], [6, 366, 338, 134]],
+        center: -102,
+        dx: 15.8, s: 0.7, gap: 11, x: 16,
+        personY: [293, 437],
+        head: [10, 48, 0.64],
+        graph: [154, 34, 178, 56],
+        step: 94,
+        bar: 18,
+        info: null,
+      }
+    } else {
+      P = {
+        W: 722, H: 478, narrow, font,
+        topCard: [10, 10, 702, 196],
+        armCards: [[10, 216, 702, 114], [10, 340, 702, 114]],
+        center: -100,
+        dx: 22.8, s: 1.0, gap: 18, x: 24,
+        personY: [289, 413],
+        head: [118, 18, 0.82],
+        graph: [318, 48, 178, 112],
+        step: 198,
+        bar: 24,
+        info: [500, 196],
+      }
     }
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
-  function person(pen, x, y, s, color) {
-    pen.fillStyle = color
-    pen.beginPath()
-    pen.arc(x, y, 5 * s, 0, 7)
-    pen.fill()
-    pen.beginPath()
-    pen.moveTo(x - 8 * s, y + 19 * s)
-    pen.lineTo(x - 8 * s, y + 14 * s)
-    pen.arc(x, y + 14 * s, 8 * s, Math.PI, 0)
-    pen.lineTo(x + 8 * s, y + 19 * s)
-    pen.closePath()
-    pen.fill()
   }
 
-  /* ---- 뇌와 스펙트럼 ---- */
+  /* ---- 공통 입체 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.36), 0.86))
+    g.addColorStop(0.58, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc', haloW = 3.8 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    if (haloW > 0) {
+      c.lineJoin = 'round'
+      c.lineWidth = haloW
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function stageCard(c, x, y, w, h, fn, { r = P.narrow ? 10 : 12, alpha = 1 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn(c)
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function person(c, x, y, s, baseHue, edgeHue, alpha = 1) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const lw = s > 0.85 ? 1.0 : 0.78
+
+    const body = new Path2D()
+    body.moveTo(x - 7.8 * s, y + 18.6 * s)
+    body.lineTo(x - 7.8 * s, y + 14.2 * s)
+    body.arc(x, y + 14.2 * s, 7.8 * s, Math.PI, 0)
+    body.lineTo(x + 7.8 * s, y + 18.6 * s)
+    body.quadraticCurveTo(x + 7.8 * s, y + 19.4 * s, x + 6.9 * s, y + 19.4 * s)
+    body.lineTo(x - 6.9 * s, y + 19.4 * s)
+    body.quadraticCurveTo(x - 7.8 * s, y + 19.4 * s, x - 7.8 * s, y + 18.6 * s)
+    body.closePath()
+
+    const bg = c.createLinearGradient(x - 3 * s, y + 6.5 * s, x + 3 * s, y + 19.4 * s)
+    bg.addColorStop(0, rgb(tint(baseHue, WHITE, 0.34)))
+    bg.addColorStop(0.55, rgb(baseHue))
+    bg.addColorStop(1, rgb(tint(baseHue, INK, 0.16)))
+    c.fillStyle = bg
+    c.fill(body)
+    c.strokeStyle = rgb(edgeHue, 0.9)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(body)
+
+    const hr = 4.9 * s
+    const hg = c.createRadialGradient(x - 1.5 * s, y - 1.7 * s, hr * 0.1, x, y, hr * 1.1)
+    hg.addColorStop(0, rgb(tint(baseHue, WHITE, 0.48)))
+    hg.addColorStop(0.62, rgb(baseHue))
+    hg.addColorStop(1, rgb(tint(baseHue, INK, 0.16)))
+    c.beginPath()
+    c.arc(x, y, hr, 0, TAU)
+    c.fillStyle = hg
+    c.fill()
+    c.strokeStyle = rgb(edgeHue, 0.9)
+    c.lineWidth = lw
+    c.stroke()
+    c.restore()
+  }
+
+  /* ---- 입체 뇌 단면과 자기공명분광법 스펙트럼 ---- */
 
   const HEAD = new Path2D('M112 8 C66 6 34 32 33 72 C33 80 30 86 26 94 L15 113 C13 117 17 120 24 121 L23 131 L26 136 L23 142 C22 146 26 148 26 152 C25 164 32 170 46 169 L68 166 C74 178 74 192 70 212 L152 212 C148 190 156 172 172 150 C188 128 196 108 194 84 C190 38 158 9 112 8 Z')
   const CORTEX = new Path2D('M60 112 C46 104 42 84 47 66 C54 40 82 22 114 22 C150 22 180 46 182 82 C183 98 178 112 168 120 C158 124 146 118 136 112 C124 106 112 108 102 112 C90 118 74 118 60 112 Z')
@@ -108,161 +239,441 @@
   const LEAF = new Path2D('M137 130 C146 128 158 126 168 128 M136 138 C146 138 158 136 169 138 M142 147 C150 146 158 144 164 146 M137 130 L150 137')
   const BOX = [52, 68, 17, 17] // 뇌들보의 앞쪽, 전대상피질
 
-  function brain(pen, time, L) {
-    const a = phase(time, BRAIN, BRAIN + 0.8)
-    if (a <= 0) return
-    const [x, y, k] = P.head
-    pen.save()
-    pen.globalAlpha = a
-    pen.translate(x, y)
-    pen.scale(k, k)
-    pen.lineJoin = pen.lineCap = 'round'
-    const paintPath = (path, fill, stroke, width) => {
-      if (fill) { pen.fillStyle = fill; pen.fill(path) }
-      if (stroke) { pen.strokeStyle = stroke; pen.lineWidth = width; pen.stroke(path) }
-    }
-    paintPath(HEAD, 'rgb(250,246,238)', rgba(INK, 0.45), 1.8)
-    paintPath(STEM, 'rgb(228,214,220)', rgba([120, 92, 108], 0.7), 1.3)
-    paintPath(CEREBELLUM, 'rgb(222,204,214)', rgba([120, 92, 108], 0.7), 1.3)
-    paintPath(LEAF, null, rgba([120, 92, 108], 0.45), 1.1)
-    paintPath(CORTEX, 'rgb(236,220,226)', rgba([120, 92, 108], 0.8), 1.5)
-    paintPath(FOLDS, null, rgba([120, 92, 108], 0.5), 1.4)
-    paintPath(CALLOSUM, 'rgb(250,246,242)', rgba([120, 92, 108], 0.7), 1.2)
-    const b = phase(time, SCAN[0] - 0.6, SCAN[0])
-    if (b > 0) {
-      pen.fillStyle = rgba(MARK, 0.85 * b)
-      pen.fillRect(...BOX)
-      pen.strokeStyle = rgba(INK, 0.85 * b)
-      pen.lineWidth = 1.6
-      pen.strokeRect(...BOX)
-    }
-    pen.restore()
-    // 재는 자리에서 스펙트럼으로 이어지는 선
-    const go = phase(time, SCAN[0] + 0.4, SCAN[1])
-    const [gx, gy, , gh] = P.graph
-    const from = [x + (BOX[0] + BOX[2]) * k, y + (BOX[1] + BOX[3] / 2) * k]
-    const to = [gx - 6, gy + gh * 0.5]
-    if (go > 0) {
-      pen.strokeStyle = rgba(INK, 0.55)
-      pen.lineWidth = 1.2
-      pen.beginPath()
-      pen.moveTo(...from)
-      pen.lineTo(mix(from[0], to[0], go), mix(from[1], to[1], go))
-      pen.stroke()
-    }
-    const name = phase(time, SCAN[0] - 0.4, SCAN[0] + 0.1)
-    if (P.narrow) text(pen, 9, 20, L('전대상피질', 'Anterior cingulate cortex'), name, { size: 12.5 })
-    else {
-      text(pen, x + 6, y + 60, L('전대상피질', 'Anterior'), name, { size: 13, align: 'right' })
-      if (L(0, 1)) text(pen, x + 6, y + 76, 'cingulate cortex', name, { size: 13, align: 'right' })
-    }
-  }
-
   // [ppm, 높이, 폭]. 글루타메이트는 2.35 언저리
   const LINES = [[3.93, 0.4, 0.03], [3.56, 0.42, 0.045], [3.22, 0.62, 0.03], [3.03, 0.78, 0.03], [2.02, 1, 0.032]]
-  const signal = (ppm, glu) => LINES.reduce((sum, [c, h, w]) => sum + h / (1 + ((ppm - c) / w) ** 2), 0.02) + glu * [[2.35, 1, 0.032], [2.29, 0.5, 0.026], [2.42, 0.5, 0.026]].reduce((sum, [c, h, w]) => sum + h / (1 + ((ppm - c) / w) ** 2), 0)
+  const signal = (ppm, glu) => LINES.reduce((sum, [c, h, w]) => sum + h / (1 + ((ppm - c) / w) ** 2), 0.02)
+    + glu * [[2.35, 1, 0.032], [2.29, 0.5, 0.026], [2.42, 0.5, 0.026]].reduce((sum, [c, h, w]) => sum + h / (1 + ((ppm - c) / w) ** 2), 0)
 
-  function spectra(pen, time, L) {
-    const [gx, gy, gw, gh] = P.graph
-    ;[0.5, 0.17].forEach((glu, n) => {
-      const a = phase(time, PEAKS[n][0] - 0.6, PEAKS[n][0])
-      if (a <= 0) return
-      const x = P.narrow ? gx : gx + n * P.step
-      const y = P.narrow ? gy + n * P.step : gy
-      const X = (ppm) => x + 6 + (gw - 12) * ((4.05 - ppm) / 2.2)
-      pen.fillStyle = `rgba(255,255,255,${0.92 * a})`
-      pen.beginPath()
-      pen.roundRect(x, y, gw, gh, 5)
-      pen.fill()
-      const u = clamp((time - PEAKS[n][0]) / (PEAKS[n][1] - PEAKS[n][0]))
-      pen.fillStyle = rgba(MARK, 0.6 * a * phase(u, 0.72, 0.9))
-      pen.fillRect(X(2.5), y, X(2.2) - X(2.5), gh)
-      pen.strokeStyle = rgba(INK, 0.9 * a)
-      pen.lineWidth = 1.5
-      pen.lineJoin = 'round'
-      pen.beginPath()
-      for (let ppm = 4.05; ppm >= 4.05 - 2.2 * u; ppm -= 0.008) pen.lineTo(X(ppm), y + gh - 6 - (gh - 18) * signal(ppm, glu) / 1.06)
-      pen.stroke()
-      const said = phase(u, 0.8, 1)
-      const words = n ? L('높지 않은 참여자', 'Not high') : L('글루타메이트가 높은 참여자', 'High glutamate')
-      text(pen, x + 1, y - 7, words, said, { size: P.narrow ? 12 : 13, color: n ? SOFT : GLU })
-      if (!P.narrow || n === 1) text(pen, X(2.35), y + gh + 15, L('글루타메이트', 'Glutamate'), said, { size: 11.5, align: 'center', color: GLU })
-    })
+  function mrsTopCard(c, time, L) {
+    const a = phase(time, BRAIN, BRAIN + 0.8)
+    if (a <= 0.004) return
+    const [tx, ty, tw, th] = P.topCard
+
+    stageCard(c, tx, ty, tw, th, (pen) => {
+      // 1) 입체 머리 + 뇌 단면
+      const [hx, hy, k] = P.head
+      pen.save()
+      pen.translate(hx, hy)
+      pen.scale(k, k)
+      pen.lineJoin = pen.lineCap = 'round'
+
+      // 머리 실루엣
+      const headG = pen.createRadialGradient(84, 62, 14, 108, 108, 128)
+      headG.addColorStop(0, '#fffcf7')
+      headG.addColorStop(0.65, '#f6efe4')
+      headG.addColorStop(1, '#e6dccf')
+      pen.fillStyle = headG
+      pen.fill(HEAD)
+      pen.strokeStyle = rgb([92, 108, 114], 0.6)
+      pen.lineWidth = 1.9
+      pen.stroke(HEAD)
+
+      // 뇌간
+      const stemG = pen.createLinearGradient(104, 104, 136, 170)
+      stemG.addColorStop(0, '#ebd9e0')
+      stemG.addColorStop(1, '#cfb9c4')
+      pen.fillStyle = stemG
+      pen.fill(STEM)
+      pen.strokeStyle = rgb(BRAIN_EDGE, 0.78)
+      pen.lineWidth = 1.4
+      pen.stroke(STEM)
+
+      // 소뇌
+      const cbG = pen.createRadialGradient(148, 128, 3, 152, 135, 24)
+      cbG.addColorStop(0, '#edd9e4')
+      cbG.addColorStop(0.65, '#d7bfc9')
+      cbG.addColorStop(1, '#bfa5b2')
+      pen.fillStyle = cbG
+      pen.fill(CEREBELLUM)
+      pen.strokeStyle = rgb(BRAIN_EDGE, 0.8)
+      pen.lineWidth = 1.4
+      pen.stroke(CEREBELLUM)
+      pen.strokeStyle = rgb(BRAIN_EDGE, 0.45)
+      pen.lineWidth = 1.15
+      pen.stroke(LEAF)
+
+      // 대뇌 피질
+      const cxG = pen.createRadialGradient(92, 46, 10, 114, 72, 86)
+      cxG.addColorStop(0, '#f8eaf0')
+      cxG.addColorStop(0.58, '#e5d0da')
+      cxG.addColorStop(1, '#cbb1be')
+      pen.fillStyle = cxG
+      pen.fill(CORTEX)
+      pen.strokeStyle = rgb(BRAIN_EDGE, 0.85)
+      pen.lineWidth = 1.55
+      pen.stroke(CORTEX)
+
+      // 피질 주름 (미세 하이라이트 + 음영)
+      pen.strokeStyle = 'rgba(255,255,255,0.45)'
+      pen.lineWidth = 2.0
+      pen.stroke(FOLDS)
+      pen.strokeStyle = rgb(BRAIN_EDGE, 0.56)
+      pen.lineWidth = 1.35
+      pen.stroke(FOLDS)
+
+      // 뇌들보
+      const ccG = pen.createLinearGradient(76, 58, 140, 92)
+      ccG.addColorStop(0, '#fffbf7')
+      ccG.addColorStop(1, '#e8dcd6')
+      pen.fillStyle = ccG
+      pen.fill(CALLOSUM)
+      pen.strokeStyle = rgb(BRAIN_EDGE, 0.72)
+      pen.lineWidth = 1.25
+      pen.stroke(CALLOSUM)
+
+      // 전대상피질 MRS 복셀
+      const b = phase(time, SCAN[0] - 0.6, SCAN[0])
+      if (b > 0.01) {
+        const vx = BOX[0] + BOX[2] / 2
+        const vy = BOX[1] + BOX[3] / 2
+        halo(pen, vx, vy, 22, MARK, 0.72 * b)
+        const vg = pen.createLinearGradient(BOX[0], BOX[1], BOX[0], BOX[1] + BOX[3])
+        vg.addColorStop(0, '#ffea98')
+        vg.addColorStop(1, '#f4bc38')
+        pen.fillStyle = vg
+        pen.globalAlpha *= b
+        pen.beginPath()
+        pen.roundRect(BOX[0], BOX[1], BOX[2], BOX[3], 3)
+        pen.fill()
+        pen.strokeStyle = rgb(GOLD_EDGE, 0.95)
+        pen.lineWidth = 1.65
+        pen.stroke()
+      }
+      pen.restore()
+
+      // 재는 자리에서 스펙트럼으로 이어지는 지시선
+      const go = phase(time, SCAN[0] + 0.4, SCAN[1])
+      const [gx, gy, gw, gh] = P.graph
+      const from = [hx + (BOX[0] + BOX[2]) * k, hy + (BOX[1] + BOX[3] / 2) * k]
+      const to = [gx - 6, gy + gh * 0.5]
+      if (go > 0.01) {
+        const mx = mix(from[0], to[0], go)
+        const my = mix(from[1], to[1], go)
+        pen.strokeStyle = 'rgba(255,255,255,0.85)'
+        pen.lineWidth = 3.2
+        pen.beginPath()
+        pen.moveTo(...from)
+        pen.lineTo(mx, my)
+        pen.stroke()
+        pen.strokeStyle = rgb(GOLD_EDGE, 0.85)
+        pen.lineWidth = 1.4
+        pen.beginPath()
+        pen.moveTo(...from)
+        pen.lineTo(mx, my)
+        pen.stroke()
+        pen.fillStyle = rgb(GOLD_EDGE)
+        pen.beginPath()
+        pen.arc(mx, my, 2.5, 0, TAU)
+        pen.fill()
+      }
+
+      const name = phase(time, SCAN[0] - 0.4, SCAN[0] + 0.1)
+      if (P.narrow) {
+        if (L(0, 1)) {
+          note(pen, 15, 20, 'Anterior', name, { size: 11.4, weight: 700, color: INK, haloW: 0 })
+          note(pen, 15, 34, 'cingulate cortex', name, { size: 11.4, weight: 700, color: INK, haloW: 0 })
+        } else {
+          note(pen, 15, 22, '전대상피질', name, { size: 12, weight: 700, color: INK, haloW: 0 })
+        }
+      } else {
+        note(pen, hx + 8, hy + 64, L('전대상피질', 'Anterior'), name, { size: 13, weight: 700, align: 'right', color: INK, haloW: 3 })
+        if (L(0, 1)) note(pen, hx + 8, hy + 81, 'cingulate cortex', name, { size: 12.2, weight: 700, align: 'right', color: INK, haloW: 3 })
+      }
+
+      // 2) 깊은 청록 다크 MRS 스펙트럼 계기 패널 2개
+      ;[0.5, 0.17].forEach((glu, n) => {
+        const sa = phase(time, PEAKS[n][0] - 0.6, PEAKS[n][0])
+        if (sa <= 0.004) return
+        const sx = P.narrow ? gx : gx + n * P.step
+        const sy = P.narrow ? gy + n * P.step : gy
+        const X = (ppm) => sx + 7 + (gw - 14) * ((4.05 - ppm) / 2.2)
+        const Y = (val) => sy + gh - 7 - (gh - 18) * val / 1.06
+        const u = clamp((time - PEAKS[n][0]) / (PEAKS[n][1] - PEAKS[n][0]))
+
+        pen.save()
+        pen.globalAlpha *= sa
+        pen.save()
+        pen.beginPath()
+        pen.roundRect(sx, sy, gw, gh, 7)
+        pen.clip()
+
+        const bg = pen.createLinearGradient(0, sy, 0, sy + gh)
+        bg.addColorStop(0, '#1d333b')
+        bg.addColorStop(1, '#101d23')
+        pen.fillStyle = bg
+        pen.fillRect(sx, sy, gw, gh)
+
+        // 계기 격자선
+        pen.strokeStyle = 'rgba(170, 214, 220, 0.11)'
+        pen.lineWidth = 0.85
+        for (let i = 1; i <= 3; i++) {
+          const ly = sy + (gh * i) / 4
+          pen.beginPath()
+          pen.moveTo(sx, ly)
+          pen.lineTo(sx + gw, ly)
+          pen.stroke()
+        }
+
+        // 글루타메이트 구간 하이라이트 (2.5 ~ 2.2 ppm)
+        const hlA = phase(u, 0.72, 0.9)
+        if (hlA > 0.01) {
+          const xL = X(2.5)
+          const xR = X(2.2)
+          const wg = pen.createLinearGradient(0, sy, 0, sy + gh)
+          wg.addColorStop(0, rgb(MARK, 0.36 * hlA))
+          wg.addColorStop(1, rgb(MARK, 0.12 * hlA))
+          pen.fillStyle = wg
+          pen.fillRect(xL, sy, xR - xL, gh)
+          pen.strokeStyle = rgb(MARK, 0.55 * hlA)
+          pen.setLineDash([3, 3])
+          pen.lineWidth = 0.95
+          pen.beginPath()
+          pen.moveTo(xL, sy)
+          pen.lineTo(xL, sy + gh)
+          pen.moveTo(xR, sy)
+          pen.lineTo(xR, sy + gh)
+          pen.stroke()
+          pen.setLineDash([])
+        }
+
+        // 스펙트럼 아래 은은한 채움 + 발광 파형
+        if (u > 0.005) {
+          const endPpm = 4.05 - 2.2 * u
+          const fillG = pen.createLinearGradient(0, sy + 8, 0, sy + gh)
+          fillG.addColorStop(0, n === 0 ? 'rgba(242, 162, 128, 0.28)' : 'rgba(116, 224, 202, 0.24)')
+          fillG.addColorStop(1, 'rgba(116, 224, 202, 0.02)')
+          pen.fillStyle = fillG
+          pen.beginPath()
+          pen.moveTo(X(4.05), sy + gh - 5)
+          for (let ppm = 4.05; ppm >= endPpm; ppm -= 0.01) pen.lineTo(X(ppm), Y(signal(ppm, glu)))
+          pen.lineTo(X(endPpm), sy + gh - 5)
+          pen.closePath()
+          pen.fill()
+
+          const traceSpec = () => {
+            pen.beginPath()
+            let first = true
+            for (let ppm = 4.05; ppm >= endPpm; ppm -= 0.008) {
+              pen[first ? 'moveTo' : 'lineTo'](X(ppm), Y(signal(ppm, glu)))
+              first = false
+            }
+            pen.stroke()
+          }
+          pen.lineJoin = 'round'
+          pen.lineCap = 'round'
+          pen.strokeStyle = 'rgba(116, 224, 202, 0.34)'
+          pen.lineWidth = 3.6
+          traceSpec()
+          pen.strokeStyle = '#e2f7f5'
+          pen.lineWidth = 1.55
+          traceSpec()
+
+          // 글루타메이트 봉우리 강조 광채
+          if (hlA > 0.05 && n === 0) {
+            halo(pen, X(2.35), Y(signal(2.35, glu)), 18, MARK, 0.65 * hlA)
+          }
+        }
+        pen.restore()
+
+        pen.strokeStyle = '#334e57'
+        pen.lineWidth = 1
+        pen.beginPath()
+        pen.roundRect(sx, sy, gw, gh, 7)
+        pen.stroke()
+
+        const said = phase(u, 0.8, 1)
+        const words = n ? L('높지 않은 참여자', 'Not high') : L('글루타메이트가 높은 참여자', 'High glutamate')
+        note(pen, sx + 2, sy - 11, words, said, { size: P.narrow ? 11.8 : 12.8, weight: 700, color: n ? SOFT : GLU_EDGE, haloW: 0 })
+        if (!P.narrow || n === 1) {
+          note(pen, X(2.35), sy + gh + 14, L('글루타메이트', 'Glutamate'), said, {
+            size: 11.4, weight: 700, align: 'center', color: GLU_EDGE, haloW: 0,
+          })
+        }
+        pen.restore()
+      })
+    }, { alpha: a })
   }
 
-  /* ---- 참여자 ---- */
+  /* ---- 참여자 카드와 층화 반응률 ---- */
 
-  function arms(pen, time, L) {
-    const { narrow, W, dx, s, gap, x: left, top, info, bar } = P
+  function drawMeter(c, ix, yy, iw, name, value, alpha, hue, edge) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    note(c, ix, yy, name, 1, { size: 12.2, weight: 700, color: INK, haloW: 0 })
+    note(c, ix + iw, yy, `${value.toFixed(1)}%`, 1, { size: 14.5, weight: 700, align: 'right', color: edge, haloW: 0 })
+
+    const by = yy + 9
+    const bh = 9.5
+    c.fillStyle = '#e5eef0'
+    c.beginPath()
+    c.roundRect(ix, by, iw, bh, bh / 2)
+    c.fill()
+    c.strokeStyle = '#cfdbe0'
+    c.lineWidth = 0.8
+    c.stroke()
+
+    const fw = Math.max(bh, iw * (value / 100) * alpha)
+    const g = c.createLinearGradient(ix, by, ix, by + bh)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.25)))
+    g.addColorStop(1, rgb(hue))
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(ix, by, fw, bh, bh / 2)
+    c.fill()
+    c.strokeStyle = rgb(edge, 0.75)
+    c.lineWidth = 0.9
+    c.stroke()
+    c.restore()
+  }
+
+  function arms(c, time, L) {
+    const { narrow, dx, s, gap, x: left, personY, info, bar, armCards } = P
     const down = phase(time, BRAIN - 1, BRAIN)
     const order = phase(time, SORT[0], SORT[1])
     const lift = P.center * (1 - down)
     const names = [L('메만틴을 받은 16명', '16 given memantine'), L('위약을 받은 19명', '19 given placebo')]
     const split = left + 10 * dx + gap
+    const all = phase(time, FILL[1] + 0.3, FILL[1] + 0.9)
+    const part = phase(time, PART, PART + 0.7)
+    const cutoffA = phase(time, BARS[1] - 0.5, BARS[1] + 0.3)
+    // 정렬 이동이 거의 끝난 시점에 강조 구역 상자를 나타내 이동 호와 테두리가 겹치지 않게 한다
+    const boxIn = phase(time, SORT[1] - 0.15, SORT[1] + 0.45)
+
     ARMS.forEach((arm, g) => {
-      const y = top[g] + lift
+      const [ax, ay0, aw, ah] = armCards[g]
+      const ay = ay0 + lift
+      const y = personY[g] + lift
       const come = phase(time, 0.1 + 0.4 * g, 0.7 + 0.4 * g)
-      // 글루타메이트가 높은 사람이 모이는 자리
-      if (order > 0) {
-        pen.fillStyle = `rgba(255,255,255,${0.85 * order})`
-        pen.beginPath()
-        pen.roundRect(left - 4, y - bar - 9 * s, 10 * dx + 8, bar + 32 * s, 6)
-        pen.fill()
-      }
-      const nameY = y - bar - (narrow ? 14 : 17)
-      text(pen, left, nameY, names[g], come, { size: narrow ? 13 : 14.5 })
-      PEOPLE[g].forEach((p, i) => {
-        const x0 = left + dx * (p.seat + 0.5)
-        const x1 = p.high ? left + dx * (i + 0.5) : split + dx * (i - arm.high + 0.5) * (narrow ? 0.98 : 1)
-        const x = mix(x0, x1, order)
-        const yy = y - 7 * Math.sin(Math.PI * order) * (p.high ? 1 : -1)
-        const good = p.good ? phase(time, p.when, p.when + 0.4) : 0
-        const dim = p.high ? 1 : mix(1, 0.5, phase(time, SORT[1], PART))
-        person(pen, x, yy, s, rgba(blend(GREY, TEAL, good), come * dim))
-        const t = mix(BARS[0], BARS[1] - 0.6, p.seat / arm.n)
-        const grow = phase(time, t, t + 0.6)
-        if (p.level && grow > 0) {
-          pen.fillStyle = p.high ? rgba(GLU, 1) : rgba([170, 150, 142], dim)
-          const h = bar * p.level * grow
-          pen.fillRect(x - 3.4 * s, yy - 8.5 * s - h, 6.8 * s, h)
+      if (come <= 0.004) return
+
+      stageCard(c, ax, ay, aw, ah, (pen) => {
+        const nameY = ay + (narrow ? 16 : 18)
+        note(pen, left, nameY, names[g], 1, { size: narrow ? 12.6 : 14, weight: 700, color: INK, haloW: 0 })
+
+        // 글루타메이트가 높은 10명 강조 구역 (막대 상단과 발끝 모두 6px 이상 여유 확보)
+        if (boxIn > 0.004) {
+          pen.save()
+          pen.globalAlpha *= boxIn
+          const padY = 6.5
+          const bx = left - 5
+          const by = y - 8.5 * s - bar - padY
+          const bw = 10 * dx + 10
+          const bh = (8.5 * s + bar + padY) + (19.4 * s + padY)
+          const bg = pen.createLinearGradient(0, by, 0, by + bh)
+          bg.addColorStop(0, '#fdf6f1')
+          bg.addColorStop(1, '#f8ece3')
+          pen.fillStyle = bg
+          pen.beginPath()
+          pen.roundRect(bx, by, bw, bh, 8)
+          pen.fill()
+          pen.strokeStyle = '#e4c3b4'
+          pen.lineWidth = 1.15
+          pen.stroke()
+          pen.restore()
         }
-      })
-      // 반응률
-      const all = phase(time, FILL[1] + 0.3, FILL[1] + 0.9)
-      const part = phase(time, PART, PART + 0.7)
-      const row = (yy, name, value, alpha, color) => {
-        if (alpha <= 0) return
-        if (narrow) return
-        const [ix, iw] = info
-        text(pen, ix, yy, name, alpha, { size: 12.5 })
-        text(pen, ix + iw, yy, `${value.toFixed(1)}%`, alpha, { size: 15, align: 'right', color })
-        pen.fillStyle = `rgba(255,255,255,${0.9 * alpha})`
-        pen.fillRect(ix, yy + 6, iw, 8)
-        pen.fillStyle = rgba(color, alpha)
-        pen.fillRect(ix, yy + 6, iw * (value / 100) * alpha, 8)
-      }
-      const light = blend(TEAL, [255, 255, 255], 0.3)
-      if (narrow) {
-        const yy = y + 19 * s + 18
-        text(pen, W - 9, nameY, L(`전체 ${arm.all.toFixed(1)}%`, `All: ${arm.all.toFixed(1)}%`), all, { size: 13, align: 'right', color: TEAL })
-        text(pen, left, yy + 1, L(`글루타메이트가 높은 10명 ${arm.part.toFixed(1)}%`, `10 with high glutamate: ${arm.part.toFixed(1)}%`), part, { size: 13, color: GLU })
-        text(pen, W - 9, yy + 1, L('그 밖의 참여자', 'Others'), part, { size: 11.5, weight: 400, align: 'right', color: SOFT })
-      } else {
-        row(y - 26, L('전체에서 좋아진 비율', 'Improved, everyone'), arm.all, all, light)
-        row(y + 9, L('글루타메이트가 높은 10명', '10 with high glutamate'), arm.part, part, GLU)
-        text(pen, split, nameY, L('그 밖의 참여자', 'Others'), order, { size: 12.5, weight: 400, color: SOFT })
-      }
+
+        // 글루타메이트 기준선 (높은 참여자와 높지 않은 참여자를 가르는 대조군 기준)
+        if (cutoffA > 0.01) {
+          const cutY = y - 8.5 * s - bar * 0.56
+          pen.save()
+          pen.globalAlpha *= 0.52 * cutoffA
+          pen.strokeStyle = rgb(GLU_EDGE, 0.75)
+          pen.lineWidth = 1
+          pen.setLineDash([3.5, 3])
+          pen.beginPath()
+          pen.moveTo(left - 2, cutY)
+          pen.lineTo(left + mix(arm.n * dx, 10 * dx + 2, order), cutY)
+          pen.stroke()
+          pen.setLineDash([])
+          pen.restore()
+        }
+
+        PEOPLE[g].forEach((p, i) => {
+          const x0 = left + dx * (p.seat + 0.5)
+          const x1 = p.high ? left + dx * (i + 0.5) : split + dx * (i - arm.high + 0.5) * (narrow ? 0.96 : 1)
+          const x = mix(x0, x1, order)
+          const yy = y - 5.5 * Math.sin(Math.PI * order) * (p.high ? 1 : -1)
+          const good = p.good ? phase(time, p.when, p.when + 0.4) : 0
+          const dim = p.high ? 1 : mix(1, 0.46, phase(time, SORT[1], PART))
+
+          if (p.good && time >= p.when && time < p.when + 0.7) {
+            const pulse = Math.sin(clamp((time - p.when) / 0.7) * Math.PI)
+            halo(pen, x, yy + 7 * s, 14 * s, TEAL, 0.42 * pulse)
+          }
+
+          person(pen, x, yy, s, tint(GREY, TEAL, good), tint(GREY_EDGE, TEAL_EDGE, good), dim)
+
+          const t = mix(BARS[0], BARS[1] - 0.6, p.seat / arm.n)
+          const grow = phase(time, t, t + 0.6)
+          if (p.level && grow > 0.004) {
+            const bw = 6.8 * s
+            const bh = Math.max(2, bar * p.level * grow)
+            const bx = x - bw / 2
+            const by = yy - 8.5 * s - bh
+            const barHue = p.high ? GLU : LOW_BAR
+            const barEdge = p.high ? GLU_EDGE : LOW_EDGE
+            pen.save()
+            pen.globalAlpha *= p.high ? 1 : dim
+            const bg = pen.createLinearGradient(bx, by, bx, by + bh)
+            bg.addColorStop(0, rgb(tint(barHue, WHITE, 0.25)))
+            bg.addColorStop(1, rgb(barHue))
+            pen.fillStyle = bg
+            pen.beginPath()
+            pen.roundRect(bx, by, bw, bh, [2.8, 2.8, 1, 1])
+            pen.fill()
+            pen.strokeStyle = rgb(barEdge, 0.8)
+            pen.lineWidth = 0.85
+            pen.stroke()
+            pen.restore()
+          }
+        })
+
+        // 반응률 영역
+        if (narrow) {
+          note(pen, ax + aw - 10, nameY, L(`전체 ${arm.all.toFixed(1)}%`, `All: ${arm.all.toFixed(1)}%`), all, {
+            size: 12.2, weight: 700, align: 'right', color: TEAL_EDGE, haloW: 0,
+          })
+          const footY = ay + ah - 15
+          note(pen, left, footY, L(`글루타메이트가 높은 10명 ${arm.part.toFixed(1)}%`, `10 with high glutamate: ${arm.part.toFixed(1)}%`), part, {
+            size: 12.2, weight: 700, color: GLU_EDGE, haloW: 0,
+          })
+          note(pen, ax + aw - 10, footY, L('그 밖의 참여자', 'Others'), part, {
+            size: 11.2, weight: 500, align: 'right', color: SOFT, haloW: 0,
+          })
+        } else {
+          const [ix, iw] = info
+          // 우측 통계 구획 구분선
+          pen.strokeStyle = '#e5eef0'
+          pen.lineWidth = 1
+          pen.beginPath()
+          pen.moveTo(ix - 14, ay + 14)
+          pen.lineTo(ix - 14, ay + ah - 14)
+          pen.stroke()
+
+          drawMeter(pen, ix, ay + 24, iw, L('전체에서 좋아진 비율', 'Improved, everyone'), arm.all, all, TEAL_SOFT, TEAL_EDGE)
+          drawMeter(pen, ix, ay + 69, iw, L('글루타메이트가 높은 10명', '10 with high glutamate'), arm.part, part, GLU, GLU_EDGE)
+          note(pen, split, nameY, L('그 밖의 참여자', 'Others'), order, {
+            size: 12, weight: 500, color: SOFT, haloW: 0,
+          })
+        }
+      }, { alpha: come })
     })
   }
 
-  function paint(pen, time, { L }) {
+  function paint(c, time, { L }) {
     const { W, H, narrow } = P
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    brain(pen, time, L)
-    spectra(pen, time, L)
-    arms(pen, time, L)
-    text(pen, W - 9, H - 7, L('사람마다의 막대와 신호의 높이는 모의 데이터', narrow ? 'Bars and signal heights are simulated' : 'Individual bars and signal heights are simulated'), phase(time, BRAIN, BRAIN + 0.6), { size: 11, weight: 400, align: 'right', color: SOFT })
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
+    mrsTopCard(c, time, L)
+    arms(c, time, L)
+
+    note(c, W - (narrow ? 8 : 12), H - (narrow ? 10 : 11), L('사람마다의 막대와 신호의 높이는 모의 데이터', narrow ? 'Bars and signal heights are simulated' : 'Individual bars and signal heights are simulated'), phase(time, BRAIN, BRAIN + 0.6), {
+      size: 11, weight: 500, align: 'right', color: SOFT, haloW: 0,
+    })
   }
 
   function caption(time, { L }) {
@@ -277,7 +688,7 @@
 
   conceptAnimation({
     seconds: END,
-    size: (view) => { setup(view); return [P.W, P.H] },
+    size: ({ narrow }) => (narrow ? [350, 520] : [722, 478]),
     setup,
     paint,
     caption,

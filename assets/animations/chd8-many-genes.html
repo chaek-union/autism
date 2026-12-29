@@ -12,282 +12,844 @@
 /*
  * 38장. CHD8의 양이 줄면 변화가 여러 유전자로 번진다.
  *
- * 왼쪽 위의 CHD8 유전자 두 벌 가운데 한 벌이 멈추면 CHD8 단백질이 줄고, CHD8이 앞에 붙던 유전자의 RNA가 먼저 달라진다.
+ * 왼쪽 위의 CHD8 유전자 카피 2개 가운데 1개가 멈추면 CHD8 단백질이 줄고 CHD8이 앞에 붙던 유전자의 RNA가 먼저 달라진다.
  * 그 가운데 하나(유전자 B)는 다른 유전자를 조절하는 단백질을 만든다. 그래서 CHD8이 붙지 않는 유전자도 이어서 달라진다.
  * 늘어나는 유전자도 줄어드는 유전자도 있고 그대로인 유전자도 있다.
  *
- * 끝의 네모는 Gompers et al. (2017)에서 검정한 유전자 11,936개다. 510개는 FDR 0.05 기준, 99.5%는 변화가 1.5배 미만이다.
+ * 끝의 네모는 Gompers et al. (2017)에서 검정한 유전자 11,936개다. 510개는 FDR 0.05 기준이며 99.5%는 변화가 1.5배 미만이다.
  * 위쪽 유전자 아홉 개와 RNA의 수, 네모에서 색칠한 자리는 설명을 위한 것이다.
  */
 (() => {
   const { clamp, mix, phase } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const MARK = [255, 205, 72]
-  const GENE = [58, 142, 128]
-  const REMODEL = [150, 112, 168]
-  const FACTOR = [92, 126, 178]
-  const CORD = [138, 156, 159]
-  const HISTONE = [226, 208, 168]
-  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
-  const dark = (c, k = 0.7) => c.map((v) => v * k)
-  const light = (c, k = 0.5) => c.map((v) => v + (255 - v) * k)
-  let FONT
-  function tag(pen, x, y, str, alpha = 1, { size = 13, weight = 600, align = 'center', color = INK, halo = '233,238,238' } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${FONT}`
-    pen.textAlign = align
-    pen.textBaseline = 'alphabetic'
-    pen.lineWidth = 4
-    pen.lineJoin = 'round'
-    pen.strokeStyle = `rgba(${halo},${0.9 * alpha})`
-    pen.strokeText(str, x, y)
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
-  /** 여러 타원을 하나의 덩어리로 그린다: [x, y, rx, ry, 기울기] */
-  function lump(pen, parts, color, { edge = 1.3, alpha = 1 } = {}) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    for (const [c, grow] of [[dark(color), edge], [color, 0]]) {
-      pen.fillStyle = rgba(c)
-      pen.beginPath()
-      for (const [x, y, rx, ry, turn = 0] of parts) {
-        pen.moveTo(x + (rx + grow) * Math.cos(turn), y + (rx + grow) * Math.sin(turn))
-        pen.ellipse(x, y, rx + grow, ry + grow, turn, 0, 2 * Math.PI)
-      }
-      pen.fill()
+  const TAU = 2 * Math.PI
+
+  // 38장 공통 저채도 파스텔 + 조화로운 진한 균일 윤곽선 팔레트
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const DNA_A = [76, 102, 134]
+  const DNA_B = [132, 156, 182]
+  const GENE_A = [46, 138, 120]
+  const GENE_B = [104, 186, 164]
+  const GENE_EDGE = [32, 96, 84]
+  const RNA_TONE = [50, 152, 132]
+  const CHD8_BODY = [178, 150, 210]
+  const CHD8_CLAW = [156, 122, 194]
+  const CHD8_EDGE = [94, 66, 124]
+  const FACTOR_BODY = [118, 156, 212]
+  const FACTOR_BACK = [148, 180, 226]
+  const FACTOR_EDGE = [54, 84, 132]
+  const CORAL = [224, 116, 94]
+  const CORAL_EDGE = [148, 62, 46]
+  const MARK = [255, 206, 76]
+  const SLATE = [184, 198, 206]
+  const SLATE_EDGE = [112, 132, 144]
+  const TILE_BASE = [200, 212, 216]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+
+  /** 점들을 지나는 매끄러운 닫힌 3차 베지어 곡선 */
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
     }
-    pen.restore()
+    path.closePath()
+    return path
   }
-  const RNA = [58, 142, 128]
-  const CHANGED = [214, 106, 84]
+
+  // chd8-histone-slide와 동일한 유기적 CHD8 및 파란 조절 단백질 이합체 실루엣
+  const CHD8_BACK = blob([
+    [-74, -18], [-64, -50], [-36, -62], [-4, -56], [16, -38],
+    [10, -10], [10, 14], [14, 42], [-10, 58], [-42, 60], [-68, 42], [-76, 14],
+  ])
+  const CHD8_TOP = blob([
+    [-36, -48], [-12, -60], [18, -53], [29, -32], [20, -14], [-6, -13], [-28, -24],
+  ])
+  const CHD8_BOT = blob([
+    [-34, 46], [-10, 58], [18, 52], [27, 32], [18, 14], [-6, 13], [-28, 24],
+  ])
+  const TF_SADDLE = blob([
+    [-16, -8], [0, -13], [16, -8], [15, 11], [0, 14], [-15, 11],
+  ])
+  const TF_LEFT = blob([
+    [-25, -24], [-18, -45], [-4, -43], [1, -22], [0, 4], [-8, 13], [-21, 8], [-27, -6],
+  ])
+  const TF_RIGHT = blob([
+    [25, -24], [18, -45], [4, -43], [-1, -22], [0, 4], [8, 13], [21, 8], [27, -6],
+  ])
+
+  // 시간표(초) 및 실측 수치(Gompers et al. 2017)
   const STOP = [6, 7]
   const FEWER = [7.2, 9]
   const DIRECT = [9.4, 11.4]
-  const SECOND = [13, 14.6] // 유전자 B가 만드는 단백질이 준다
+  const SECOND = [13, 14.6]
   const INDIRECT = [15, 17]
   const OUT = [19, 21.2]
   const FILL = [22, 26.5]
   const END = 28
   const TOTAL = 11936
   const HIT = 510
-  // 유전자마다 [CHD8이 붙는가, 처음 RNA, 나중 RNA, 달라지는 단계]
+
+  // 유전자마다 [이름, 앞 단백질(1=CHD8, 2=유전자B단백질), 처음 RNA, 나중 RNA, 달라지는 단계]
   const GENES = [
     ['A', 1, 5, 3, 1], ['B', 1, 5, 2, 1], ['C', 1, 3, 3, 0],
     ['D', 0, 4, 4, 0], ['E', 2, 5, 3, 2], ['F', 0, 3, 3, 0],
     ['G', 2, 2, 4, 2], ['H', 1, 4, 4, 0], ['I', 2, 4, 2, 2],
   ]
-  let P
 
+  let P
   function setup(view) {
-    const { narrow } = view
-    FONT = view.font
+    const { narrow, font } = view
     const W = narrow ? 350 : 722
-    const H = narrow ? 500 : 450
-    const left = narrow ? 14 : 170
-    const gap = narrow ? 10 : 14
-    const top = narrow ? 128 : 26
-    const w = (W - left - 14 - 2 * gap) / 3
-    const h = narrow ? 104 : 122
-    const cells = GENES.map((g, i) => ({ x: left + (i % 3) * (w + gap), y: top + Math.floor(i / 3) * (h + gap), w, h }))
-    // 유전자 네모
-    const cols = narrow ? 110 : 152
+    const H = narrow ? 514 : 464
+
+    // 3x3 유전자 카드 배치
+    const left = narrow ? 6 : 174
+    const top = narrow ? 128 : 10
+    const gap = narrow ? 8 : 10
+    const rightPad = narrow ? 6 : 10
+    const bottomPad = narrow ? 6 : 10
+    const cw = (W - left - rightPad - 2 * gap) / 3
+    const ch = (H - top - bottomPad - 2 * gap) / 3
+    const cells = GENES.map((_, i) => ({
+      x: left + (i % 3) * (cw + gap),
+      y: top + Math.floor(i / 3) * (ch + gap),
+      w: cw,
+      h: ch,
+    }))
+
+    // 마지막 11,936개 유전자 격자 배치(카드 안쪽 여백 확보)
+    const cols = narrow ? 106 : 152
     const rows = Math.ceil(TOTAL / cols)
-    const s = narrow ? 3 : 4.5
+    const s = narrow ? 2.95 : 4.35
+    const fx = (W - cols * s) / 2
+    const fy = narrow ? 24 : 28
     const rand = motion.seeded(38)
     const order = [...Array(TOTAL).keys()]
     for (let i = 0; i < HIT; i++) {
       const j = i + Math.floor(rand() * (TOTAL - i))
       ;[order[i], order[j]] = [order[j], order[i]]
     }
-    P = { narrow, W, H, cells, cols, rows, s, fx: (W - cols * s) / 2, fy: narrow ? 40 : 26, hits: order.slice(0, HIT), w, h }
+
+    P = { narrow, font, W, H, cells, cols, rows, s, fx, fy, hits: order.slice(0, HIT), cw, ch }
+  }
+
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.32), 0.85))
+    g.addColorStop(0.58, rgb(hue, 0.3))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function card(c, x, y, w, h, fn, { r = 12, border = '#d4dfe1', borderWidth = 1, tintTop = '#ffffff', tintBot = '#f1f5f7', shadow = true } = {}) {
+    if (shadow) {
+      c.save()
+      c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+      c.shadowBlur = 10
+      c.shadowOffsetY = 3
+      c.fillStyle = '#ffffff'
+      c.beginPath()
+      c.roundRect(x, y, w, h, r)
+      c.fill()
+      c.restore()
+    }
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const g = c.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, tintTop)
+    g.addColorStop(1, tintBot)
+    c.fillStyle = g
+    c.fillRect(x, y, w, h)
+    fn?.()
+    c.restore()
+
+    c.save()
+    c.strokeStyle = border
+    c.lineWidth = borderWidth
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.4) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.6)))
+    g.addColorStop(0.54, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.15)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  /** 입체 CHD8 리모델러 아이콘 */
+  function drawCHD8(c, x, y, sc, alpha = 1) {
+    if (alpha <= 0.004) return
+    const lw = 1.15 / Math.max(sc, 0.2)
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.translate(x + 24 * sc, y)
+    c.scale(sc, sc)
+    fillLobe(c, CHD8_BACK, CHD8_BODY, CHD8_EDGE, -28, 0, 76, lw)
+    fillLobe(c, CHD8_TOP, CHD8_CLAW, CHD8_EDGE, -4, -36, 38, lw)
+    fillLobe(c, CHD8_BOT, CHD8_CLAW, CHD8_EDGE, -4, 36, 38, lw)
+    c.restore()
+  }
+
+  /** 입체 파란 전사 조절 인자 이합체 */
+  function drawFactor(c, x, y, sc, alpha = 1) {
+    if (alpha <= 0.004) return
+    const lw = 1.15 / Math.max(sc, 0.22)
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.translate(x, y + 12 * sc)
+    c.scale(sc, sc)
+    fillLobe(c, TF_SADDLE, FACTOR_BACK, FACTOR_EDGE, 0, 2, 20, lw)
+    fillLobe(c, TF_LEFT, FACTOR_BODY, FACTOR_EDGE, -12, -18, 32, lw)
+    fillLobe(c, TF_RIGHT, FACTOR_BODY, FACTOR_EDGE, 12, -18, 32, lw)
+    c.restore()
+  }
+
+  /** 입체 염색체 카피 막대 */
+  function drawChromosome(c, x, y, w, h, bandY, bandH, off) {
+    // 부드러운 접촉 그림자
+    c.save()
+    c.fillStyle = 'rgba(38, 56, 58, 0.09)'
+    c.beginPath()
+    c.roundRect(x + 1.5, y + 2, w, h, w / 2)
+    c.fill()
+    c.restore()
+
+    // 염색체 원통 본체
+    const body = new Path2D()
+    body.roundRect(x, y, w, h, w / 2)
+    const g = c.createLinearGradient(x, 0, x + w, 0)
+    g.addColorStop(0, rgb(shade(SLATE, 0.86)))
+    g.addColorStop(0.32, rgb(tint(SLATE, WHITE, 0.56)))
+    g.addColorStop(0.7, rgb(SLATE))
+    g.addColorStop(1, rgb(shade(SLATE, 0.82)))
+    c.fillStyle = g
+    c.fill(body)
+
+    // 중심절 띠(살짝 오목한 음영)
+    const midY = y + h * 0.56
+    c.save()
+    c.clip(body)
+    c.fillStyle = rgb(SLATE_EDGE, 0.2)
+    c.fillRect(x, midY - 2, w, 4)
+
+    // CHD8 유전자 자리
+    if (off < 0.99) {
+      const bg = c.createLinearGradient(x, 0, x + w, 0)
+      bg.addColorStop(0, rgb(shade(CHD8_CLAW, 0.9), 1 - off))
+      bg.addColorStop(0.35, rgb(tint(CHD8_BODY, WHITE, 0.34), 1 - off))
+      bg.addColorStop(1, rgb(shade(CHD8_CLAW, 0.85), 1 - off))
+      c.fillStyle = bg
+      c.fillRect(x, bandY, w, bandH)
+      c.strokeStyle = rgb(CHD8_EDGE, 0.85 * (1 - off))
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(x, bandY)
+      c.lineTo(x + w, bandY)
+      c.moveTo(x, bandY + bandH)
+      c.lineTo(x + w, bandY + bandH)
+      c.stroke()
+    }
+    if (off > 0.01) {
+      c.fillStyle = `rgba(255,255,255,${0.95 * off})`
+      c.fillRect(x + 0.5, bandY, w - 1, bandH)
+    }
+    c.restore()
+
+    c.strokeStyle = rgb(SLATE_EDGE, 0.9)
+    c.lineWidth = 1.25
+    c.stroke(body)
+
+    // 멈춘 카피 점선 테두리
+    if (off > 0.01) {
+      c.save()
+      c.setLineDash([3, 2.2])
+      c.strokeStyle = rgb(INK, 0.85 * off)
+      c.lineWidth = 1.35
+      c.strokeRect(x - 0.5, bandY - 0.5, w + 1, bandH + 1)
+      c.setLineDash([])
+      c.restore()
+    }
+  }
+
+  /** 미니 2가닥 DNA 리본 */
+  function drawMiniDNA(c, x0, x1, y, amp = 2.6) {
+    const step = 2.2
+    const freq = 0.27
+    // 1) 염기쌍 가로대
+    c.strokeStyle = rgb(tint(DNA_B, WHITE, 0.25), 0.72)
+    c.lineWidth = 1
+    for (let x = x0 + 3; x < x1 - 2; x += 5.5) {
+      const y1 = y + amp * Math.sin(x * freq)
+      const y2 = y + amp * Math.sin(x * freq + 2.6)
+      c.beginPath()
+      c.moveTo(x, y1)
+      c.lineTo(x, y2)
+      c.stroke()
+    }
+    // 2) 두 가닥 외곽 + 본체
+    for (const [ph, col] of [[2.6, DNA_B], [0, DNA_A]]) {
+      const trace = () => {
+        c.beginPath()
+        for (let x = x0; x <= x1; x += step) {
+          const yy = y + amp * Math.sin(x * freq + ph)
+          c[x === x0 ? 'moveTo' : 'lineTo'](x, yy)
+        }
+        c.stroke()
+      }
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      c.strokeStyle = rgb(tint(col, INK, 0.52))
+      c.lineWidth = 2.7
+      trace()
+      c.strokeStyle = rgb(col)
+      c.lineWidth = 1.55
+      trace()
+    }
+  }
+
+  /** 입체 RNA 물결 가닥 */
+  function drawRNA(c, x, y, len, alpha, ghost = false) {
+    if (alpha <= 0.004) return
+    const amp = P.narrow ? 1.75 : 2.0
+    const freq = P.narrow ? 3.0 : 3.4
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    const trace = () => {
+      c.beginPath()
+      for (let s = 0; s <= len; s += 1.5) {
+        c[s === 0 ? 'moveTo' : 'lineTo'](x + s, y + amp * Math.sin(s / freq))
+      }
+      c.stroke()
+    }
+    if (ghost) {
+      c.setLineDash([3, 2.5])
+      c.strokeStyle = rgb([162, 178, 184], 0.75)
+      c.lineWidth = 1.45
+      trace()
+      c.setLineDash([])
+    } else {
+      c.strokeStyle = rgb(GENE_EDGE, 0.78)
+      c.lineWidth = P.narrow ? 3.0 : 3.4
+      trace()
+      c.strokeStyle = rgb(RNA_TONE)
+      c.lineWidth = P.narrow ? 1.8 : 2.1
+      trace()
+      c.strokeStyle = rgb(tint(RNA_TONE, WHITE, 0.56), 0.72)
+      c.lineWidth = 0.7
+      trace()
+    }
+    c.restore()
   }
 
   const amount = (g, time) => {
     const span = g[4] === 1 ? DIRECT : INDIRECT
     return g[4] ? mix(g[2], g[3], phase(time, ...span)) : g[2]
   }
-  function squiggle(pen, x, y, len, alpha, color = RNA) {
-    if (alpha <= 0) return
-    pen.strokeStyle = rgba(color, alpha)
-    pen.lineWidth = 2.2
-    pen.lineCap = 'round'
-    pen.beginPath()
-    for (let s = 0; s <= len; s += 1) pen.lineTo(x + s, y + 2.2 * Math.sin(s / 3.2))
-    pen.stroke()
-    pen.lineCap = 'butt'
-  }
-  const chd8 = (pen, x, y, k, alpha) => lump(pen, [[x - 6 * k, y, 6 * k, 9 * k], [x + 1 * k, y - 6.5 * k, 8 * k, 5 * k, 0.2], [x + 1 * k, y + 6.5 * k, 8 * k, 5 * k, -0.2]], REMODEL, { alpha })
-  const pair = (pen, x, y, k, alpha) => {
-    for (const s of [-1, 1]) lump(pen, [[x + s * 4.6 * k, y, 4.6 * k, 8 * k, s * 0.25]], FACTOR, { alpha })
-  }
 
-  function gene(pen, i, time) {
+  /** 개별 유전자 카드 (A~I) */
+  function drawGeneCard(c, i, time, L) {
     const g = GENES[i]
     const { x, y, w, h } = P.cells[i]
+    const { narrow } = P
     const span = g[4] === 1 ? DIRECT : INDIRECT
     const lit = g[4] ? phase(time, span[0], span[0] + 0.6) : 0
-    pen.save()
-    pen.shadowColor = 'rgba(60,80,84,0.16)'
-    pen.shadowBlur = 5
-    pen.shadowOffsetY = 1
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, 7)
-    pen.fill()
-    pen.restore()
-    if (lit > 0) {
-      pen.strokeStyle = rgba(CHANGED, lit)
-      pen.lineWidth = 2
-      pen.stroke()
-    }
-    const base = y + h - (P.narrow ? 24 : 28)
-    const start = x + w * 0.42
-    // DNA와 유전자
-    pen.strokeStyle = rgba(CORD)
-    pen.lineWidth = 3
-    pen.beginPath()
-    pen.moveTo(x + 8, base)
-    pen.lineTo(x + w - 8, base)
-    pen.stroke()
-    pen.fillStyle = rgba(GENE)
-    pen.fillRect(start, base - 5, w * 0.58 - 14, 10)
-    tag(pen, start + (w * 0.58 - 14) / 2, base + 19, `${P.view.L('유전자', 'Gene')} ${g[0]}`, 1, { size: P.narrow ? 11.5 : 12.5, halo: '255,255,255' })
-    // RNA
-    const n = amount(g, time)
-    const step = P.narrow ? 9.6 : 12
-    for (let k = 0; k < Math.max(g[2], Math.ceil(n)); k++) {
-      const len = Math.min(44, w * 0.42)
-      const yy = base - 15 - k * step
-      if (k < g[2]) squiggle(pen, start + 2, yy, len, 0.55 * (1 - clamp(n - k)), [196, 206, 208]) // 처음에 있던 RNA
-      squiggle(pen, start + 2, yy, len, clamp(n - k))
-    }
-    if (lit > 0) tag(pen, x + 10, y + (P.narrow ? 19 : 22), g[3] < g[2] ? P.view.L('줄었다', 'Less') : P.view.L('늘었다', 'More'), lit, { size: P.narrow ? 11 : 12.5, align: 'left', color: dark(CHANGED, 0.8), halo: '255,255,255' })
-    // 앞에 붙는 단백질
-    const k = P.narrow ? 0.78 : 1
-    const px = x + w * 0.24
-    if (g[1] === 1) {
-      const gone = i === 0 || i === 1 ? phase(time, ...FEWER) : 0
-      chd8(pen, px - 4 * gone, base - 2 - 26 * gone, k, 1 - gone)
-    }
-    if (g[1] === 2) {
-      const gone = i === 4 || i === 6 || i === 8 ? phase(time, ...SECOND) * (i === 6 ? 1 : 0.999) : 0
-      pair(pen, px, base - 3 - 26 * gone, k, (1 - gone) * phase(time, 4.8, 5))
-    }
-    return lit
-  }
-  /** CHD8 유전자 두 벌과 단백질 */
-  function source(pen, time, L) {
-    const { narrow } = P
-    const [x, y] = narrow ? [24, 22] : [54, 60]
-    const off = phase(time, ...STOP)
-    for (let c = 0; c < 2; c++) {
-      const cx = x + c * 30
-      pen.fillStyle = 'rgb(206,214,215)'
-      pen.beginPath()
-      pen.roundRect(cx, y, 14, narrow ? 62 : 74, 7)
-      pen.fill()
-      const gy = y + 18
-      pen.fillStyle = rgba(REMODEL, c ? 1 - off : 1)
-      pen.fillRect(cx, gy, 14, 14)
-      if (c && off > 0) {
-        pen.fillStyle = `rgba(255,255,255,${off})`
-        pen.fillRect(cx, gy, 14, 14)
-        pen.setLineDash([3, 2.5])
-        pen.strokeStyle = rgba(INK, off)
-        pen.lineWidth = 1.4
-        pen.strokeRect(cx - 0.5, gy - 0.5, 15, 15)
-        pen.setLineDash([])
+
+    const borderCol = lit > 0.01 ? rgb(tint([212, 223, 225], CORAL, lit)) : '#d4dfe1'
+    const topTint = lit > 0.01 ? rgb(tint(WHITE, [255, 245, 242], lit)) : '#ffffff'
+    const botTint = lit > 0.01 ? rgb(tint([241, 245, 247], [252, 238, 234], lit)) : '#f2f6f8'
+
+    card(c, x, y, w, h, () => {
+      const base = y + h - (narrow ? 26 : 32)
+      const geneX = x + w * (narrow ? 0.43 : 0.42)
+      const geneW = w - (geneX - x) - (narrow ? 8 : 11)
+
+      // 미니 2가닥 DNA
+      drawMiniDNA(c, x + 7, x + w - 7, base, narrow ? 2.1 : 2.6)
+
+      // 초록 입체 유전자 구간 + 전사 시작 화살표(첫 RNA 물결선과 여유 있게 분리)
+      const gh = narrow ? 10 : 12
+      const gg = c.createLinearGradient(0, base - gh / 2, 0, base + gh / 2)
+      gg.addColorStop(0, rgb(tint(GENE_B, WHITE, 0.34)))
+      gg.addColorStop(0.55, rgb(GENE_A))
+      gg.addColorStop(1, rgb(shade(GENE_A, 0.84)))
+      c.fillStyle = gg
+      c.beginPath()
+      c.roundRect(geneX, base - gh / 2, geneW, gh, 4)
+      c.fill()
+      c.strokeStyle = rgb(GENE_EDGE, 0.92)
+      c.lineWidth = 1.15
+      c.stroke()
+
+      // 전사 시작 화살표(TSS)
+      c.save()
+      c.strokeStyle = rgb(GENE_EDGE, 0.75)
+      c.fillStyle = rgb(GENE_EDGE, 0.75)
+      c.lineWidth = 1.15
+      const ty = base - gh / 2 - 1
+      const stemH = narrow ? 5.5 : 6.5
+      c.beginPath()
+      c.moveTo(geneX + 2.5, ty)
+      c.lineTo(geneX + 2.5, ty - stemH)
+      c.lineTo(geneX + 8.5, ty - stemH)
+      c.stroke()
+      c.beginPath()
+      c.moveTo(geneX + 11, ty - stemH)
+      c.lineTo(geneX + 7.4, ty - stemH - 2.1)
+      c.lineTo(geneX + 7.4, ty - stemH + 2.1)
+      c.closePath()
+      c.fill()
+      c.restore()
+
+      // 유전자 이름표
+      note(c, geneX + geneW / 2, base + (narrow ? 15.5 : 19), `${L('유전자', 'Gene')} ${g[0]}`, 1, {
+        size: narrow ? 11.5 : 12.5,
+        weight: 700,
+        color: GENE_EDGE,
+      })
+
+      // RNA 물결선(처음 RNA 유령선 + 현재 RNA, TSS 화살촉 위로 4px 이상 이격)
+      const n = amount(g, time)
+      const step = narrow ? 9.8 : 11.6
+      const rnaX = geneX + (narrow ? 6 : 8)
+      const rnaLen = Math.min(narrow ? 40 : 62, geneW - (narrow ? 10 : 12))
+      const maxK = Math.max(g[2], Math.ceil(n))
+      for (let k = 0; k < maxK; k++) {
+        const yy = base - (narrow ? 21.5 : 24.5) - k * step
+        if (k < g[2]) {
+          const ghostA = 0.72 * (1 - clamp(n - k))
+          if (ghostA > 0.02) drawRNA(c, rnaX, yy, rnaLen, ghostA, true)
+        }
+        const curA = clamp(n - k)
+        if (curA > 0.01) {
+          if (k >= g[2]) {
+            halo(c, rnaX + rnaLen * 0.5, yy, narrow ? 17 : 22, [110, 214, 186], 0.34 * curA)
+          }
+          drawRNA(c, rnaX, yy, rnaLen, curA, false)
+        }
       }
-    }
-    const size = narrow ? 12.5 : 13.5
-    tag(pen, x + 22, y + (narrow ? 80 : 94), L('CHD8 유전자', 'CHD8 gene'), 1, { size, color: dark(REMODEL, 0.78) })
-    const label = off < 0.5 ? L('카피 2개 작동', 'Two working copies') : L('카피 1개만 작동', 'One working copy')
-    if (narrow) tag(pen, 122, 18 + 12, label, Math.abs(2 * off - 1), { size, align: 'left' })
-    else tag(pen, x + 22, 40, label, Math.abs(2 * off - 1), { size })
-    // 단백질: 여덟 개에서 네 개로
-    const fewer = phase(time, ...FEWER)
-    for (let i = 0; i < 8; i++) {
-      const [px, py] = narrow ? [136 + (i % 8) * 25, 60] : [36 + (i % 4) * 28, 196 + Math.floor(i / 4) * 32]
-      chd8(pen, px, py, narrow ? 0.85 : 0.95, i % 2 ? 1 - fewer : 1)
-    }
-    tag(pen, narrow ? 122 : x + 22, narrow ? 94 : 262, L('CHD8 단백질', 'CHD8 protein'), 1, { size, align: narrow ? 'left' : 'center', color: dark(REMODEL, 0.78) })
-    // 유전자 B가 만드는 단백질
-    if (!narrow) {
-      const less = phase(time, ...SECOND)
-      const show = phase(time, 2.4, 3.2)
-      for (let i = 0; i < 4; i++) pair(pen, 38 + i * 26, 322, 0.95, show * (i % 2 ? 1 - less : 1))
-      tag(pen, x + 22, 354, L('유전자 B의 단백질', 'Protein from gene B'), show, { size: 12.5, color: dark(FACTOR, 0.78) })
-    }
+
+      // 변화 상태 배지(줄었다 / 늘었다)
+      if (lit > 0.01) {
+        const label = g[3] < g[2] ? L('줄었다', 'Less') : L('늘었다', 'More')
+        const bw = narrow ? 42 : 52
+        const bh = narrow ? 18 : 21
+        const bx0 = x + (narrow ? 6 : 9)
+        const by0 = y + (narrow ? 6 : 9)
+        c.save()
+        c.globalAlpha *= lit
+        c.fillStyle = rgb(tint(CORAL, WHITE, 0.84))
+        c.strokeStyle = rgb(CORAL, 0.75)
+        c.lineWidth = 1.1
+        c.beginPath()
+        c.roundRect(bx0, by0, bw, bh, bh / 2)
+        c.fill()
+        c.stroke()
+        c.restore()
+        note(c, bx0 + bw / 2, by0 + bh / 2, label, lit, {
+          size: narrow ? 11 : 12,
+          weight: 700,
+          color: CORAL_EDGE,
+          haloColor: 'rgba(255,255,255,0)',
+        })
+      }
+
+      // 앞에 붙는 단백질(보라 CHD8 또는 파란 유전자 B 단백질)
+      const px = x + w * (narrow ? 0.23 : 0.23)
+      if (g[1] === 1) {
+        const gone = i === 0 || i === 1 ? phase(time, ...FEWER) : 0
+        drawCHD8(c, px - 5 * gone, base - 2 - 24 * gone, narrow ? 0.195 : 0.25, 1 - gone)
+      }
+      if (g[1] === 2) {
+        const gone = i === 4 || i === 6 || i === 8 ? phase(time, ...SECOND) : 0
+        const arrived = phase(time, 4.8, 5.05)
+        drawFactor(c, px, base - 2 - 24 * gone, narrow ? 0.39 : 0.48, (1 - gone) * arrived)
+      }
+    }, { r: narrow ? 9 : 11, border: borderCol, borderWidth: lit > 0.01 ? 1.85 : 1, tintTop: topTint, tintBot: botTint })
   }
-  /** 유전자 B의 단백질이 다른 유전자 앞으로 간다 */
-  function link(pen, time) {
+
+  /** 왼쪽(넓은) 또는 위쪽(좁은) CHD8 유전자 카피 2개와 단백질 카드 */
+  function drawSourceCard(c, time, L) {
+    const { narrow, H } = P
+    const [sx, sy, sw, sh] = narrow ? [6, 6, 338, 114] : [10, 10, 154, H - 20]
+    const off = phase(time, ...STOP)
+    const fewer = phase(time, ...FEWER)
+
+    card(c, sx, sy, sw, sh, () => {
+      const label = off < 0.5 ? L('카피 2개 작동', 'Two working copies') : L('카피 1개만 작동', 'One working copy')
+      const badgeA = Math.abs(2 * off - 1)
+      const isOne = off >= 0.5
+
+      if (narrow) {
+        // 왼쪽: 염색체 2개
+        const cx0 = sx + 18
+        const cy0 = sy + 14
+        drawChromosome(c, cx0, cy0, 14, 62, cy0 + 16, 15, 0)
+        drawChromosome(c, cx0 + 26, cy0, 14, 62, cy0 + 16, 15, off)
+        note(c, cx0 + 20, sy + 94, L('CHD8 유전자', 'CHD8 gene'), 1, { size: 11.5, color: CHD8_EDGE })
+
+        // 구분선
+        c.strokeStyle = '#dde6e9'
+        c.lineWidth = 1
+        c.beginPath()
+        c.moveTo(sx + 88, sy + 14)
+        c.lineTo(sx + 88, sy + sh - 14)
+        c.stroke()
+
+        // 오른쪽 위: 작동 카피 상태 배지(글자 폭에 맞춰 여백 확보)
+        c.save()
+        c.font = `700 11.5px ${P.font}`
+        const bw = Math.min(226, Math.max(122, c.measureText(label).width + 22))
+        c.restore()
+        const bx = sx + 100
+        const by = sy + 12
+        const bh = 22
+        c.save()
+        c.globalAlpha *= badgeA
+        c.fillStyle = isOne ? rgb(tint(CORAL, WHITE, 0.85)) : rgb(tint(CHD8_BODY, WHITE, 0.82))
+        c.strokeStyle = isOne ? rgb(CORAL, 0.72) : rgb(CHD8_CLAW, 0.72)
+        c.lineWidth = 1
+        c.beginPath()
+        c.roundRect(bx, by, bw, bh, 11)
+        c.fill()
+        c.stroke()
+        c.restore()
+        note(c, bx + bw / 2, by + bh / 2, label, badgeA, {
+          size: 11.5,
+          weight: 700,
+          color: isOne ? CORAL_EDGE : CHD8_EDGE,
+          haloColor: 'rgba(255,255,255,0)',
+        })
+
+        // 오른쪽 가운데: CHD8 단백질 8개 -> 4개
+        for (let i = 0; i < 8; i++) {
+          const px = sx + 111 + i * 28
+          const py = sy + 64
+          const alpha = i % 2 ? 1 - fewer : 1
+          drawCHD8(c, px, py, 0.185, alpha)
+        }
+        note(c, sx + 100, sy + 96, L('CHD8 단백질', 'CHD8 protein'), 1, { size: 11.5, align: 'left', color: CHD8_EDGE })
+      } else {
+        const cxMid = sx + sw / 2
+
+        // 상단 작동 상태 배지
+        const bw = sw - 18
+        const bh = 26
+        c.save()
+        c.globalAlpha *= badgeA
+        c.fillStyle = isOne ? rgb(tint(CORAL, WHITE, 0.85)) : rgb(tint(CHD8_BODY, WHITE, 0.82))
+        c.strokeStyle = isOne ? rgb(CORAL, 0.72) : rgb(CHD8_CLAW, 0.72)
+        c.lineWidth = 1.1
+        c.beginPath()
+        c.roundRect(sx + 9, sy + 18, bw, bh, 13)
+        c.fill()
+        c.stroke()
+        c.restore()
+        note(c, cxMid, sy + 31, label, badgeA, {
+          size: 12.5,
+          weight: 700,
+          color: isOne ? CORAL_EDGE : CHD8_EDGE,
+          haloColor: 'rgba(255,255,255,0)',
+        })
+
+        // CHD8 유전자 염색체 2개
+        const cy0 = sy + 62
+        drawChromosome(c, cxMid - 26, cy0, 16, 76, cy0 + 18, 16, 0)
+        drawChromosome(c, cxMid + 10, cy0, 16, 76, cy0 + 18, 16, off)
+        note(c, cxMid, cy0 + 96, L('CHD8 유전자', 'CHD8 gene'), 1, { size: 13, color: CHD8_EDGE })
+
+        // 구분선 1
+        c.strokeStyle = '#dde6e9'
+        c.lineWidth = 1
+        c.beginPath()
+        c.moveTo(sx + 14, sy + 180)
+        c.lineTo(sx + sw - 14, sy + 180)
+        c.stroke()
+
+        // CHD8 단백질 8개 -> 4개 (2줄 x 4개)
+        for (let i = 0; i < 8; i++) {
+          const px = sx + 28 + (i % 4) * 32
+          const py = sy + 214 + Math.floor(i / 4) * 38
+          const alpha = i % 2 ? 1 - fewer : 1
+          drawCHD8(c, px, py, 0.24, alpha)
+        }
+        note(c, cxMid, sy + 286, L('CHD8 단백질', 'CHD8 protein'), 1, { size: 13, color: CHD8_EDGE })
+
+        // 구분선 2
+        const showB = phase(time, 2.4, 3.2)
+        if (showB > 0.01) {
+          c.save()
+          c.globalAlpha *= showB
+          c.strokeStyle = '#dde6e9'
+          c.lineWidth = 1
+          c.beginPath()
+          c.moveTo(sx + 14, sy + 312)
+          c.lineTo(sx + sw - 14, sy + 312)
+          c.stroke()
+          c.restore()
+
+          const lessB = phase(time, ...SECOND)
+          for (let i = 0; i < 4; i++) {
+            drawFactor(c, sx + 30 + i * 31, sy + 362, 0.48, showB * (i % 2 ? 1 - lessB : 1))
+          }
+          note(c, cxMid, sy + 402, L('유전자 B의 단백질', 'Protein from gene B'), showB, { size: 12.5, color: FACTOR_EDGE })
+        }
+      }
+    }, { r: narrow ? 10 : 12 })
+  }
+
+  /** 유전자 B의 파란 단백질이 유전자 E, G, I 앞으로 날아가는 궤적 */
+  function drawLink(c, time) {
     const from = P.cells[1]
     const go = clamp((time - 2.6) / 2.4)
     if (go <= 0 || go >= 1) return
+    const { narrow } = P
+    const e = phase(go, 0, 1)
     for (const i of [4, 6, 8]) {
-      const c = P.cells[i]
-      const e = phase(go, 0, 1)
-      const a = [from.x + from.w * 0.6, from.y + from.h - 34]
-      const b = [c.x + c.w * 0.24, c.y + c.h - (P.narrow ? 27 : 31)]
-      pair(pen, mix(a[0], b[0], e), mix(a[1], b[1], e) - 20 * Math.sin(Math.PI * e), P.narrow ? 0.78 : 1, 1)
+      const target = P.cells[i]
+      const ax = from.x + from.w * 0.62
+      const ay = from.y + from.h - (narrow ? 34 : 40)
+      const bx = target.x + target.w * (narrow ? 0.22 : 0.23)
+      const by = target.y + target.h - (narrow ? 30 : 36)
+      const px = mix(ax, bx, e)
+      const py = mix(ay, by, e) - 22 * Math.sin(Math.PI * e)
+
+      // 은은한 점선 경로 안내
+      c.save()
+      c.globalAlpha *= 0.38 * Math.sin(Math.PI * e)
+      c.setLineDash([4, 4])
+      c.strokeStyle = rgb(FACTOR_EDGE)
+      c.lineWidth = 1.3
+      c.beginPath()
+      c.moveTo(ax, ay)
+      c.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 - 44, bx, by)
+      c.stroke()
+      c.setLineDash([])
+      c.restore()
+
+      halo(c, px, py, narrow ? 15 : 20, FACTOR_BODY, 0.45)
+      drawFactor(c, px, py, narrow ? 0.4 : 0.48, 1)
     }
-  }
-  function field(pen, time, L) {
-    const { s, cols, fx, fy, hits, rows, W, narrow } = P
-    const show = phase(time, OUT[0] + 0.8, OUT[1])
-    if (!show) return
-    pen.save()
-    pen.globalAlpha = show
-    pen.fillStyle = 'rgb(190,201,203)'
-    for (let i = 0; i < TOTAL; i++) pen.fillRect(fx + (i % cols) * s, fy + Math.floor(i / cols) * s, s - 1, s - 1)
-    const n = Math.round(HIT * phase(time, ...FILL))
-    pen.fillStyle = rgba(CHANGED)
-    for (let i = 0; i < n; i++) pen.fillRect(fx + (hits[i] % cols) * s - 0.4, fy + Math.floor(hits[i] / cols) * s - 0.4, s - 0.2, s - 0.2)
-    pen.restore()
-    const y = fy + rows * s
-    const a = show
-    const size = narrow ? 12.5 : 14
-    const sw = (x, yy, c) => {
-      pen.fillStyle = rgba(c, a)
-      pen.fillRect(x, yy - 9, 9, 9)
-    }
-    sw(fx, y + 25, [190, 201, 203])
-    tag(pen, fx + 16, y + 25, L('네모 하나가 유전자 하나, 모두 11,936개', 'One square is one gene, 11,936 in all'), a, { size, align: 'left', weight: 400 })
-    sw(fx, y + 52, CHANGED)
-    tag(pen, fx + 16, y + 52, L(`발현이 달라진 유전자 ${n}개`, `${n} genes with changed expression`), a, { size: size + 2, align: 'left', color: dark(CHANGED, 0.8) })
-    tag(pen, narrow ? fx : W - fx, y + (narrow ? 76 : 25), L('CHD8 카피 1개만 작동하는 마우스의 앞뇌', 'Forebrain of mice with one working copy of CHD8'), a, { size: narrow ? 12 : 13, align: narrow ? 'left' : 'right', weight: 400 })
   }
 
-  function paint(pen, time, view) {
-    P.view = view
+  /** 마지막 11,936개 생쥐 앞뇌 유전자 격자 카드 */
+  function drawFieldCard(c, time, L) {
+    const { s, cols, rows, fx, fy, hits, W, H, narrow } = P
+    const show = phase(time, OUT[0] + 0.8, OUT[1])
+    if (show <= 0.004) return
+
+    const [cx0, cy0, cw, ch] = narrow ? [6, 6, W - 12, H - 12] : [10, 10, W - 20, H - 20]
+    const gridW = cols * s
+    const gridH = rows * s
+
+    c.save()
+    c.globalAlpha *= show
+    card(c, cx0, cy0, cw, ch, () => {
+      // 격자 트레이 배경
+      const pad = narrow ? 5 : 7
+      c.fillStyle = '#ecf2f4'
+      c.beginPath()
+      c.roundRect(fx - pad, fy - pad, gridW + 2 * pad, gridH + 2 * pad, 8)
+      c.fill()
+      c.strokeStyle = '#d6e1e5'
+      c.lineWidth = 1
+      c.stroke()
+
+      // 전체 11,936개 유전자 네모
+      const tile = s - (narrow ? 0.8 : 1.0)
+      c.fillStyle = rgb(TILE_BASE)
+      for (let i = 0; i < TOTAL; i++) {
+        c.fillRect(fx + (i % cols) * s, fy + Math.floor(i / cols) * s, tile, tile)
+      }
+
+      // 발현이 달라진 510개 유전자(붉은 코랄 + 미세 윤곽)
+      const prog = phase(time, ...FILL)
+      const exactN = HIT * prog
+      const n = Math.round(exactN)
+      const hitSize = tile + (narrow ? 0.45 : 0.65)
+      const hitOff = (hitSize - tile) / 2
+
+      // 새로 켜지는 유전자에 미세한 온기 광채
+      if (prog > 0 && prog < 0.995) {
+        const recentStart = Math.max(0, n - 18)
+        for (let i = recentStart; i < n; i++) {
+          const idx = hits[i]
+          const gx = fx + (idx % cols) * s + tile / 2
+          const gy = fy + Math.floor(idx / cols) * s + tile / 2
+          const age = 1 - (n - i) / 18
+          halo(c, gx, gy, narrow ? 6 : 9, MARK, 0.35 * age)
+        }
+      }
+
+      c.fillStyle = rgb(CORAL_EDGE, 0.85)
+      for (let i = 0; i < n; i++) {
+        const idx = hits[i]
+        c.fillRect(fx + (idx % cols) * s - hitOff - 0.3, fy + Math.floor(idx / cols) * s - hitOff - 0.3, hitSize + 0.6, hitSize + 0.6)
+      }
+      c.fillStyle = rgb(CORAL)
+      for (let i = 0; i < n; i++) {
+        const idx = hits[i]
+        c.fillRect(fx + (idx % cols) * s - hitOff, fy + Math.floor(idx / cols) * s - hitOff, hitSize, hitSize)
+      }
+
+      // 하단 범례와 출처 표기
+      const baseY = fy + gridH + pad
+      const swatch = (sx, sy, fill, edge) => {
+        c.fillStyle = rgb(fill)
+        c.strokeStyle = rgb(edge)
+        c.lineWidth = 1.1
+        c.beginPath()
+        c.roundRect(sx, sy - 5.5, 11, 11, 1.8)
+        c.fill()
+        c.stroke()
+      }
+
+      if (narrow) {
+        const lx = fx - 2
+        swatch(lx, baseY + 24, TILE_BASE, SLATE_EDGE)
+        note(c, lx + 17, baseY + 24, L('네모 하나가 유전자 하나, 모두 11,936개', 'One square is one gene, 11,936 in all'), 1, {
+          size: 12,
+          weight: 500,
+          align: 'left',
+          color: INK,
+        })
+
+        swatch(lx, baseY + 52, CORAL, CORAL_EDGE)
+        note(c, lx + 17, baseY + 52, L(`발현이 달라진 유전자 ${n}개`, `${n} genes with changed expression`), 1, {
+          size: 13.5,
+          weight: 700,
+          align: 'left',
+          color: CORAL_EDGE,
+        })
+
+        // 하단 미세 구분선 + 맥락 라벨
+        c.strokeStyle = '#dde6e9'
+        c.lineWidth = 1
+        c.beginPath()
+        c.moveTo(lx, baseY + 72)
+        c.lineTo(W - lx, baseY + 72)
+        c.stroke()
+        note(c, lx, baseY + 90, L('CHD8 카피 1개만 작동하는 생쥐의 앞뇌', 'Forebrain of mice with one working copy of CHD8'), 1, {
+          size: 11.5,
+          weight: 600,
+          align: 'left',
+          color: MUTED,
+        })
+      } else {
+        const lx = fx
+        swatch(lx, baseY + 22, TILE_BASE, SLATE_EDGE)
+        note(c, lx + 18, baseY + 22, L('네모 하나가 유전자 하나, 모두 11,936개', 'One square is one gene, 11,936 in all'), 1, {
+          size: 13.5,
+          weight: 500,
+          align: 'left',
+          color: INK,
+        })
+
+        swatch(lx, baseY + 48, CORAL, CORAL_EDGE)
+        note(c, lx + 18, baseY + 48, L(`발현이 달라진 유전자 ${n}개`, `${n} genes with changed expression`), 1, {
+          size: 15,
+          weight: 700,
+          align: 'left',
+          color: CORAL_EDGE,
+        })
+
+        // 오른쪽 맥락 배지
+        const subText = L('CHD8 카피 1개만 작동하는 생쥐의 앞뇌', 'Forebrain of mice with one working copy of CHD8')
+        note(c, fx + gridW, baseY + 22, subText, 1, {
+          size: 12.5,
+          weight: 600,
+          align: 'right',
+          color: MUTED,
+        })
+      }
+    }, { r: narrow ? 10 : 12 })
+    c.restore()
+  }
+
+  function paint(c, time, view) {
+    const { L } = view
     const { W, H } = P
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
+
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
     const out = phase(time, ...OUT)
     if (out < 1) {
-      // 유전자 아홉 개가 작아져 전체 유전자 속으로 들어간다
+      // 유전자 아홉 개가 작아져 전체 유전자 격자 속으로 들어간다
       const z = mix(1, 0.05, out)
-      const c = [W / 2, P.fy + (P.rows * P.s) / 2]
-      pen.save()
-      pen.globalAlpha = 1 - phase(time, OUT[0] + 1.2, OUT[1])
-      pen.translate(c[0], c[1])
-      pen.scale(z, z)
-      pen.translate(-c[0], -c[1])
-      source(pen, time, view.L)
-      GENES.forEach((_, i) => gene(pen, i, time))
-      link(pen, time)
-      pen.restore()
+      const cx = W / 2
+      const cy = P.fy + (P.rows * P.s) / 2
+      c.save()
+      c.globalAlpha = 1 - phase(time, OUT[0] + 1.2, OUT[1])
+      c.translate(cx, cy)
+      c.scale(z, z)
+      c.translate(-cx, -cy)
+      drawSourceCard(c, time, L)
+      GENES.forEach((_, i) => drawGeneCard(c, i, time, L))
+      drawLink(c, time)
+      c.restore()
     }
-    field(pen, time, view.L)
+
+    drawFieldCard(c, time, L)
   }
 
   conceptAnimation({
     seconds: END,
-    size: () => (innerWidth < 560 ? [350, 500] : [722, 450]),
-    setup, paint,
+    size: ({ narrow }) => (narrow ? [350, 514] : [722, 464]),
+    setup,
+    paint,
     caption(time, { L }) {
       if (time < 2.6) return L('가상의 유전자 A부터 I까지 살펴봅시다. 물결선은 각 유전자에서 나온 RNA입니다.', 'Suppose we have nine imaginary genes, A through I. Each wavy line represents RNA from a gene.')
       if (time < 6) return L('유전자 B에서 만드는 파란 단백질이 다른 유전자를 조절합니다.', 'Some genes that CHD8 sits on make proteins that control other genes. Here that is gene B.')

@@ -21,15 +21,52 @@
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const SOFT = [84, 102, 105]
-  const ION = [72, 108, 166]
-  const GABA = [138, 98, 160]
-  const RECEPTOR = [58, 142, 128]
-  const LET_IN = [200, 138, 24]
-  const LET_OUT = [120, 138, 141]
-  const DRUG = [206, 92, 70]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const TAU = 2 * Math.PI
+
+  // 본문 색상 약속: 초록색 GABA 통로, 노란 들여오는 펌프, 회색 내보내는 펌프,
+  // 파란 염소 이온, 보라 GABA, 코랄 부메타나이드
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SOFT = [88, 112, 116]
+  const ION = [82, 126, 192]
+  const ION_EDGE = [44, 72, 122]
+  const GABA = [164, 126, 200]
+  const GABA_EDGE = [90, 62, 120]
+  const RECEPTOR = [82, 166, 148]
+  const RECEPTOR_EDGE = [34, 96, 86]
+  const LET_IN = [234, 180, 64]
+  const LET_IN_EDGE = [138, 92, 16]
+  const LET_OUT = [156, 172, 180]
+  const LET_OUT_EDGE = [76, 94, 102]
+  const DRUG = [224, 112, 90]
+  const DRUG_EDGE = [142, 56, 40]
+  const PLACEBO = [140, 158, 166]
+  const PLACEBO_EDGE = [74, 92, 100]
+  const MARK = [255, 206, 76]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [30, 92, 80]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+
+  /** 점들을 지나는 매끄러운 닫힌 3차 베지어 곡선 */
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
+  }
 
   // 칸마다의 시각(초): 나타남, 이온이 옮겨지는 때, GABA가 나옴
   const PANEL = [
@@ -44,157 +81,502 @@
   const END = 32
 
   const random = seeded(41)
-  // 이온의 자리(0~1). 바깥 12개, 안쪽 2개에서 11개까지
-  const spots = (n, cols) => Array.from({ length: n }, (_, i) => ({
-    u: ((i % cols) + 0.5 + 0.44 * (random() - 0.5)) / cols,
-    v: (Math.floor(i / cols) + 0.5 + 0.4 * (random() - 0.5)) / Math.ceil(n / cols),
-    turn: random() * 6.28,
-  }))
-  const OUT = spots(12, 6)
-  const IN = spots(12, 6)
-  const ORDER = [1, 9, 4, 6, 11, 2, 7, 0, 5, 10, 3] // 안쪽 자리가 차는 순서
   const FLOW = Array.from({ length: 4 }, (_, i) => ({ from: random(), to: random(), offset: i / 4 }))
+  const OUT_TURNS = Array.from({ length: 12 }, () => random() * TAU)
+  const IN_TURNS = Array.from({ length: 11 }, () => random() * TAU)
+
+  /** 결정적 이온 배치: 모든 이온 쌍과 라벨/단백질 장애물 사이의 간격을 수학적으로 보장한다. */
+  function packIons(seeds, bounds, obstacles, pad, minSep) {
+    const pts = seeds.map(([x, y]) => [x, y])
+    const [xMin, yMin, xMax, yMax] = bounds
+    const pushOut = (p) => {
+      for (const [rx0, ry0, rx1, ry1] of obstacles) {
+        const a = rx0 - pad, b = ry0 - pad, c = rx1 + pad, d = ry1 + pad
+        if (p[0] > a && p[0] < c && p[1] > b && p[1] < d) {
+          const dl = p[0] - a, dr = c - p[0], dt = p[1] - b, db = d - p[1]
+          const m = Math.min(dl, dr, dt, db)
+          if (m === dl) p[0] = a
+          else if (m === dr) p[0] = c
+          else if (m === dt) p[1] = b
+          else p[1] = d
+        }
+      }
+      p[0] = Math.max(xMin, Math.min(xMax, p[0]))
+      p[1] = Math.max(yMin, Math.min(yMax, p[1]))
+    }
+    for (let iter = 0; iter < 90; iter++) {
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          let dx = pts[j][0] - pts[i][0]
+          let dy = pts[j][1] - pts[i][1]
+          let d = Math.hypot(dx, dy)
+          if (d < 0.01) { dx = 0.5; dy = 0.5; d = 0.71 }
+          if (d < minSep) {
+            const push = (minSep - d) * 0.54
+            const ux = dx / d, uy = dy / d
+            pts[i][0] -= ux * push; pts[i][1] -= uy * push
+            pts[j][0] += ux * push; pts[j][1] += uy * push
+          }
+        }
+      }
+      for (const p of pts) pushOut(p)
+    }
+    return pts
+  }
+
+  function buildPanelIons(view, narrow) {
+    const { w, out, mem, inn } = view
+    const H = out + mem + inn
+    const r = narrow ? 4.6 : 5.1
+    const wob = 0.9
+    const pad = r + wob + 1.4
+    const minSep = 2 * (r + wob) + 2.8
+
+    return [0, 1, 2].map((k) => {
+      const xr = w * (k === 0 ? 0.31 : 0.23)
+      const xi = w * 0.58
+      const xo = w * (k === 0 ? 0.76 : 0.87)
+
+      // 세포 밖 장애물: 시냅스 말단, GABA 라벨, 뉴런 밖/Outside 라벨, 수용체 상단, 화살표, 3칸 부메타나이드
+      const outObs = [
+        [xr - 27, 0, xr + 27, 30],
+        [xr + 26, 0, xr + 74, 21],
+        [w - 58, 0, w, 21],
+        [xr - 22, out - 20, xr + 22, out],
+        [xr + 15, out - 16, xr + 32, out],
+      ]
+      if (k === 2) {
+        outObs.push([xi - 37, out - 33, xi + 37, out])
+      }
+
+      // 12개 바깥 이온의 초기 자리(상단 라벨 y<=21 아래, 장애물 바깥)
+      const outSeeds = k === 2
+        ? [
+          [13, out * 0.52], [15, out - 16],
+          [xr + 33, 28], [xr + 52, 33], [xr + 70, 27], [xr + 89, 32], [xr + 107, 27], [xr + 125, 32], [w - 13, 28],
+          [xi + 46, out - 30], [w - 11, out - 29], [w - 16, out - 14],
+        ]
+        : [
+          [14, out * 0.56], [16, out - 15],
+          [xr + 34, 30], [xr + 54, 29], [xr + 74, 31], [xr + 94, 29], [w - 22, 30],
+          [xr + 42, out - 17], [xr + 64, out - 16], [xr + 86, out - 18], [xr + 108, out - 16], [w - 14, out - 17],
+        ]
+      const outPts = packIons(outSeeds, [r + 4, 26, w - r - 4, out - r - 9], outObs, pad, minSep)
+
+      // 세포 안 장애물: 뉴런 안/Inside 라벨, 수용체 하단과 화살표, 펌프 이름표
+      const inObs = [
+        [w - 54, H - 18, w, H],
+        [xr - 18, out + mem, xr + 32, out + mem + 15],
+      ]
+      if (k === 0) inObs.push([xo - 42, out + mem + 9, xo + 42, out + mem + 27])
+      else inObs.push([xi - 44, out + mem + 9, xi + 44, out + mem + 28])
+
+      const yTop = out + mem + 18
+      const yMid = out + mem + inn * 0.56
+      const yBot = H - 14
+      const inSeeds = k === 0
+        ? [
+          [w * 0.49, out + mem + inn * 0.54],
+          [w * 0.42, H - 22],
+        ]
+        : [
+          [15, yTop + 6], [68, yTop + 18], [w - 16, yTop + 6],
+          [20, yMid + 2], [62, yMid + 2], [100, yMid + 1], [138, yMid - 1], [w - 16, yMid + 2],
+          [18, yBot], [66, yBot - 1], [116, yBot],
+        ]
+      const inPts = packIons(inSeeds, [r + 4, out + mem + r + 8, w - r - 4, H - r - 5], inObs, pad, minSep)
+      return { outPts, inPts }
+    })
+  }
 
   let P
   function setup({ narrow, font }) {
     if (narrow) {
-      const c = { w: 212, out: 56, mem: 19, inn: 65 }
-      const step = 169
-      P = { W: 350, H: 730, narrow, font, c, at: [0, 1, 2].map((i) => [8, 27 + i * step]), title: -8, trace: [224, 26, 110, 58], word: [279, 106], people: { y: 558, w: 334, cols: 43, rows: 5, dy: 10.6, s: 0.4 } }
-    } else {
-      const c = { w: 226, out: 78, mem: 22, inn: 88 }
-      P = { W: 722, H: 464, narrow, font, c, at: [0, 1, 2].map((i) => [8 + i * 240, 32]), title: -11, trace: [0, 197, 226, 52], word: [113, 267], people: { y: 349, w: 346, cols: 43, rows: 5, dy: 14, s: 0.46 } }
-    }
-  }
-
-  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'left', color = INK, halo = 0 } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    if (halo) {
-      pen.strokeStyle = `rgba(255,255,255,${0.85 * alpha})`
-      pen.lineWidth = halo
-      pen.lineJoin = 'round'
-      pen.strokeText(str, x, y)
-    }
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
-  function disc(pen, x, y, r, fill) {
-    pen.beginPath()
-    pen.arc(x, y, r, 0, Math.PI * 2)
-    pen.fillStyle = fill
-    pen.fill()
-  }
-  function ion(pen, x, y, alpha) {
-    if (alpha <= 0) return
-    disc(pen, x, y, 5.6, rgba(ION, alpha))
-    pen.fillStyle = `rgba(255,255,255,${alpha})`
-    pen.fillRect(x - 2.7, y - 0.75, 5.4, 1.5)
-  }
-  function person(pen, x, y, s, color) {
-    pen.fillStyle = color
-    pen.beginPath()
-    pen.arc(x, y, 5 * s, 0, 7)
-    pen.fill()
-    pen.beginPath()
-    pen.moveTo(x - 8 * s, y + 19 * s)
-    pen.lineTo(x - 8 * s, y + 14 * s)
-    pen.arc(x, y + 14 * s, 8 * s, Math.PI, 0)
-    pen.lineTo(x + 8 * s, y + 19 * s)
-    pen.closePath()
-    pen.fill()
-  }
-
-  /** 인지질 두 겹의 막. gaps에는 단백질이 박혀 있어 그리지 않는다. */
-  function membrane(pen, y, gaps) {
-    const { w, mem } = P.c
-    pen.fillStyle = 'rgb(236,226,204)'
-    pen.fillRect(0, y, w, mem)
-    pen.strokeStyle = 'rgba(178,156,108,0.7)'
-    pen.lineWidth = 0.9
-    for (let x = 3.6; x < w; x += 7.2) {
-      if (gaps.some(([a, b]) => x > a && x < b)) continue
-      pen.beginPath()
-      for (const d of [-1.4, 1.4]) {
-        pen.moveTo(x + d, y + 3)
-        pen.lineTo(x + d, y + mem / 2 - 0.8)
-        pen.moveTo(x + d, y + mem - 3)
-        pen.lineTo(x + d, y + mem / 2 + 0.8)
+      const card = { w: 338, h: 204 }
+      const step = 212
+      const view = { x: 8, y: 28, w: 204, out: 76, mem: 18, inn: 74 }
+      P = {
+        W: 350, H: 868, narrow, font,
+        card, step, view,
+        at: [0, 1, 2].map((i) => [6, 6 + i * step]),
+        trace: [220, 44, 110, 76],
+        word: [275, 144],
+        trialCard: [6, 644, 338, 202],
+        people: { cols: 43, rows: 5, dy: 10.9, s: 0.4 },
+        ions: buildPanelIons(view, true),
       }
-      pen.stroke()
-      disc(pen, x, y + 1.6, 2.9, 'rgb(206,184,136)')
-      disc(pen, x, y + mem - 1.6, 2.9, 'rgb(206,184,136)')
+    } else {
+      const card = { w: 228, h: 318 }
+      const view = { x: 8, y: 30, w: 212, out: 82, mem: 22, inn: 90 }
+      P = {
+        W: 722, H: 500, narrow, font,
+        card, step: 237, view,
+        at: [0, 1, 2].map((i) => [10 + i * 237, 10]),
+        trace: [8, 232, 212, 54],
+        word: [114, 302],
+        trialCard: [10, 338, 702, 138],
+        people: { cols: 43, rows: 5, dy: 14, s: 0.45 },
+        ions: buildPanelIons(view, false),
+      }
     }
   }
-  function shape(pen, path, color, alpha = 1) {
-    pen.fillStyle = rgba(color.map((v) => mix(v, 255, 0.45)), alpha)
-    pen.fill(path)
-    pen.strokeStyle = rgba(color.map((v) => v * 0.8), alpha)
-    pen.lineWidth = 1.4
-    pen.stroke(path)
+
+  /* ---- 공통 입체 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.8)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.34), 0.86))
+    g.addColorStop(0.58, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
-  /** GABA 수용체. 두 기둥 사이가 이온의 통로다. */
-  function receptor(pen, x, y, open) {
-    const { mem } = P.c
+
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 700, align = 'left', color = INK, haloColor = '#ffffffe4', haloW = 3.8 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    if (haloW > 0) {
+      c.lineJoin = 'round'
+      c.lineWidth = haloW
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.3) {
+    const g = c.createRadialGradient(gx - 0.3 * r, gy - 0.38 * r, r * 0.08, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+    g.addColorStop(0.56, rgb(tint(hue, WHITE, 0.1)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge, 0.94)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function stageCard(c, x, y, w, h, fn, { r = P.narrow ? 10 : 12, alpha = 1 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn(c)
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function pillBadge(c, x, y, str, alpha, { hue = TEAL, edge = TEAL_EDGE, align = 'right', size = 12 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `700 ${size}px ${P.font}`
+    const tw = c.measureText(str).width
+    const bw = tw + 16
+    const bh = size + 9
+    const bx = align === 'right' ? x - bw : align === 'center' ? x - bw / 2 : x
+    const by = y - bh / 2
+    const g = c.createLinearGradient(0, by, 0, by + bh)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.88)))
+    g.addColorStop(1, rgb(tint(hue, WHITE, 0.78)))
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(bx, by, bw, bh, bh / 2)
+    c.fill()
+    c.strokeStyle = rgb(tint(edge, WHITE, 0.5), 0.9)
+    c.lineWidth = 1
+    c.stroke()
+    c.fillStyle = rgb(edge)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(str, bx + bw / 2, y + 0.5)
+    c.restore()
+  }
+
+  /** 입체 염소 이온 구슬 */
+  function ion(c, x, y, alpha) {
+    if (alpha <= 0.004) return
+    const r = P.narrow ? 4.6 : 5.1
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.08, x, y, r)
+    g.addColorStop(0, rgb(tint(ION, WHITE, 0.65)))
+    g.addColorStop(0.55, rgb(ION))
+    g.addColorStop(1, rgb(tint(ION, INK, 0.28)))
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = rgb(ION_EDGE, 0.9)
+    c.lineWidth = 0.95
+    c.stroke()
+    c.fillStyle = '#ffffff'
+    c.fillRect(x - r * 0.46, y - 0.75, r * 0.92, 1.5)
+    c.restore()
+  }
+
+  /** 입체 GABA 분자 구슬 */
+  function gabaBead(c, x, y, r, alpha = 1) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const g = c.createRadialGradient(x - r * 0.34, y - r * 0.34, r * 0.08, x, y, r)
+    g.addColorStop(0, rgb(tint(GABA, WHITE, 0.68)))
+    g.addColorStop(0.6, rgb(GABA))
+    g.addColorStop(1, rgb(tint(GABA, INK, 0.22)))
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = rgb(GABA_EDGE, 0.9)
+    c.lineWidth = 0.85
+    c.stroke()
+    c.restore()
+  }
+
+  /** 단정한 입체 사람 실루엣 */
+  function person(c, x, y, s, baseHue, edgeHue, alpha = 1) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const lw = 0.62
+    const body = new Path2D()
+    body.moveTo(x - 7.8 * s, y + 18.8 * s)
+    body.lineTo(x - 7.8 * s, y + 14.2 * s)
+    body.arc(x, y + 14.2 * s, 7.8 * s, Math.PI, 0)
+    body.lineTo(x + 7.8 * s, y + 18.8 * s)
+    body.closePath()
+    const bg = c.createLinearGradient(x, y + 6.4 * s, x, y + 19 * s)
+    bg.addColorStop(0, rgb(tint(baseHue, WHITE, 0.32)))
+    bg.addColorStop(0.6, rgb(baseHue))
+    bg.addColorStop(1, rgb(tint(baseHue, INK, 0.16)))
+    c.fillStyle = bg
+    c.fill(body)
+    c.strokeStyle = rgb(edgeHue, 0.85)
+    c.lineWidth = lw
+    c.stroke(body)
+
+    const hr = 4.9 * s
+    const hg = c.createRadialGradient(x - 1.4 * s, y - 1.6 * s, hr * 0.1, x, y, hr * 1.1)
+    hg.addColorStop(0, rgb(tint(baseHue, WHITE, 0.45)))
+    hg.addColorStop(0.65, rgb(baseHue))
+    hg.addColorStop(1, rgb(tint(baseHue, INK, 0.16)))
+    c.beginPath()
+    c.arc(x, y, hr, 0, TAU)
+    c.fillStyle = hg
+    c.fill()
+    c.strokeStyle = rgb(edgeHue, 0.85)
+    c.lineWidth = lw
+    c.stroke()
+    c.restore()
+  }
+
+  /** 입체 인지질 이중층 세포막 */
+  function membrane(c, y, gaps) {
+    const { w, mem } = P.view
+    const bg = c.createLinearGradient(0, y, 0, y + mem)
+    bg.addColorStop(0, '#eee2c9')
+    bg.addColorStop(0.5, '#e2d2b1')
+    bg.addColorStop(1, '#eee2c9')
+    c.fillStyle = bg
+    c.fillRect(0, y, w, mem)
+
+    c.strokeStyle = 'rgba(166, 140, 92, 0.72)'
+    c.lineWidth = 0.85
+    for (let x = 3.8; x < w; x += 7.1) {
+      if (gaps.some(([a, b]) => x > a && x < b)) continue
+      c.beginPath()
+      for (const d of [-1.4, 1.4]) {
+        c.moveTo(x + d, y + 3.2)
+        c.quadraticCurveTo(x + d * 1.4, y + mem * 0.28, x + d * 0.7, y + mem / 2 - 0.8)
+        c.moveTo(x + d, y + mem - 3.2)
+        c.quadraticCurveTo(x + d * 1.4, y + mem * 0.72, x + d * 0.7, y + mem / 2 + 0.8)
+      }
+      c.stroke()
+
+      for (const hy of [y + 1.8, y + mem - 1.8]) {
+        const hg = c.createRadialGradient(x - 0.9, hy - 0.9, 0.2, x, hy, 3.0)
+        hg.addColorStop(0, '#f3e5c4')
+        hg.addColorStop(0.6, '#d0b682')
+        hg.addColorStop(1, '#a88c56')
+        c.beginPath()
+        c.arc(x, hy, 2.85, 0, TAU)
+        c.fillStyle = hg
+        c.fill()
+        c.strokeStyle = 'rgba(130, 104, 58, 0.65)'
+        c.lineWidth = 0.6
+        c.stroke()
+      }
+    }
+  }
+
+  /** 입체 GABA 수용체 (뒤쪽 통로 내벽 + 앞쪽 유기적 2소단위) */
+  function receptor(c, x, y, open, layer) {
+    const { mem } = P.view
+    const gap = mix(1.4, 7.4, open)
+    if (layer === 'back') {
+      const lumen = new Path2D()
+      lumen.roundRect(x - gap - 4, y - 6, (gap + 4) * 2, mem + 12, 5)
+      const g = c.createLinearGradient(x - gap - 4, 0, x + gap + 4, 0)
+      g.addColorStop(0, rgb(RECEPTOR_EDGE, 0.42))
+      g.addColorStop(0.5, rgb(tint(RECEPTOR, WHITE, 0.42), 0.22 + 0.2 * open))
+      g.addColorStop(1, rgb(RECEPTOR_EDGE, 0.42))
+      c.fillStyle = g
+      c.fill(lumen)
+      return
+    }
     for (const side of [-1, 1]) {
-      const p = new Path2D()
-      const a = x + side * mix(1.2, 7.4, open)
-      const b = a + side * 9
-      const top = x + side * 9.5
-      p.moveTo(top, y - 13)
-      p.quadraticCurveTo(top + side * 12, y - 16, top + side * 11, y - 5)
-      p.lineTo(b, y + 3)
-      p.lineTo(b, y + mem + 4)
-      p.quadraticCurveTo(b - side * 4, y + mem + 8, a, y + mem + 4)
-      p.lineTo(a, y + 2)
-      p.closePath()
-      shape(pen, p, RECEPTOR)
+      const a = x + side * gap
+      const b = a + side * 8.6
+      const topIn = x + side * mix(4.2, 8.8, open)
+      const topOut = topIn + side * 9.8
+      const lobe = blob([
+        [topIn, y - 12],
+        [topIn + side * 5.2, y - 15.5],
+        [topOut, y - 10],
+        [b + side * 1.2, y + 2],
+        [b, y + mem + 4.5],
+        [(a + b) / 2, y + mem + 7.5],
+        [a, y + mem + 3.5],
+        [a, y + 1],
+      ])
+      fillLobe(c, lobe, RECEPTOR, RECEPTOR_EDGE, (a + b) / 2, y + mem * 0.35, 19, 1.3)
     }
   }
-  /** 막을 사이에 두고 이온을 나르는 펌프. dir 1은 안으로, -1은 밖으로 */
-  function pump(pen, x, y, color, tilt) {
-    const { mem } = P.c
+
+  /** 입체 막 수송 펌프 (노란 NKCC1 / 회색 KCC2) */
+  function pump(c, x, y, hue, edge, tilt, layer) {
+    const { mem } = P.view
+    const top = 6.8 + 2.8 * tilt
+    const bot = 6.8 - 2.8 * tilt
+    if (layer === 'back') {
+      const pore = new Path2D()
+      pore.roundRect(x - 10, y - 4, 20, mem + 8, 5)
+      c.fillStyle = rgb(edge, 0.22)
+      c.fill(pore)
+      return
+    }
     for (const side of [-1, 1]) {
-      const p = new Path2D()
-      const top = 7.5 + 3 * tilt
-      const bottom = 7.5 - 3 * tilt
-      p.moveTo(x + side * top, y - 7)
-      p.quadraticCurveTo(x + side * 20, y - 8, x + side * 17, y + mem / 2)
-      p.quadraticCurveTo(x + side * 20, y + mem + 8, x + side * bottom, y + mem + 7)
-      p.quadraticCurveTo(x + side * 3, y + mem / 2, x + side * top, y - 7)
-      shape(pen, p, color)
+      const lobe = blob([
+        [x + side * top, y - 7.5],
+        [x + side * (top + 8.5), y - 7],
+        [x + side * 16.5, y + mem * 0.5],
+        [x + side * (bot + 8.5), y + mem + 7],
+        [x + side * bot, y + mem + 7.5],
+        [x + side * 3.8, y + mem * 0.5],
+      ])
+      fillLobe(c, lobe, hue, edge, x + side * 10.5, y + mem * 0.45, 18, 1.3)
     }
   }
-  function arrow(pen, x, y0, y1, color, alpha) {
-    if (alpha <= 0) return
+
+  /** 입체 부메타나이드 차단 분자 */
+  function blockerPlug(c, x, y, rot) {
+    c.save()
+    c.translate(x, y)
+    c.rotate(rot)
+    const plug = blob([
+      [-7.6, -5.6], [0, -8.2], [7.6, -5.6], [8.2, 2.5], [4.5, 7.6], [-4.5, 7.6], [-8.2, 2.5],
+    ])
+    fillLobe(c, plug, DRUG, DRUG_EDGE, 0, -1, 12, 1.3)
+    c.restore()
+  }
+
+  function flowArrow(c, x, y0, y1, color, alpha) {
+    if (alpha <= 0.004) return
     const d = Math.sign(y1 - y0)
-    pen.fillStyle = rgba(color, alpha)
-    pen.beginPath()
-    pen.moveTo(x - 2.4, y0)
-    pen.lineTo(x + 2.4, y0)
-    pen.lineTo(x + 2.4, y1 - 8 * d)
-    pen.lineTo(x + 6.6, y1 - 8 * d)
-    pen.lineTo(x, y1)
-    pen.lineTo(x - 6.6, y1 - 8 * d)
-    pen.lineTo(x - 2.4, y1 - 8 * d)
-    pen.closePath()
-    pen.fill()
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.beginPath()
+    c.moveTo(x - 2.3, y0)
+    c.lineTo(x + 2.3, y0)
+    c.lineTo(x + 2.3, y1 - 8 * d)
+    c.lineTo(x + 6.4, y1 - 8 * d)
+    c.lineTo(x, y1)
+    c.lineTo(x - 6.4, y1 - 8 * d)
+    c.lineTo(x - 2.3, y1 - 8 * d)
+    c.closePath()
+    c.strokeStyle = 'rgba(255,255,255,0.88)'
+    c.lineWidth = 2.6
+    c.lineJoin = 'round'
+    c.stroke()
+    const g = c.createLinearGradient(0, y0, 0, y1)
+    g.addColorStop(0, rgb(tint(color, WHITE, 0.22)))
+    g.addColorStop(1, rgb(tint(color, INK, 0.14)))
+    c.fillStyle = g
+    c.fill()
+    c.restore()
   }
-  /** GABA를 내보내는 앞 뉴런의 끝 */
-  function terminal(pen, x, time, start) {
+
+  /** 입체 시냅스 전 뉴런 말단과 소포 */
+  function terminal(c, x, time, start) {
     const p = new Path2D()
-    p.moveTo(x - 9, -2)
-    p.bezierCurveTo(x - 9, 8, x - 27, 6, x - 26, 18)
-    p.bezierCurveTo(x - 25, 30, x + 25, 30, x + 26, 18)
-    p.bezierCurveTo(x + 27, 6, x + 9, 8, x + 9, -2)
-    pen.fillStyle = 'rgb(222,228,228)'
-    pen.fill(p)
-    pen.strokeStyle = rgba(INK, 0.42)
-    pen.lineWidth = 1.3
-    pen.stroke(p)
-    ;[[-15, 17], [-6, 13], [5, 14], [14, 18], [0, 21]].forEach(([dx, dy], i) => {
-      if (i < 4 || time < start) disc(pen, x + dx, dy, 3, rgba(GABA, 0.85))
+    p.moveTo(x - 9.5, -2)
+    p.bezierCurveTo(x - 9.5, 8, x - 27, 6, x - 26, 17.5)
+    p.bezierCurveTo(x - 25, 29, x + 25, 29, x + 26, 17.5)
+    p.bezierCurveTo(x + 27, 6, x + 9.5, 8, x + 9.5, -2)
+    p.closePath()
+
+    const g = c.createRadialGradient(x - 8, 8, 2, x, 14, 30)
+    g.addColorStop(0, '#f3f7f8')
+    g.addColorStop(0.65, '#dce5e7')
+    g.addColorStop(1, '#c3d0d4')
+    c.fillStyle = g
+    c.fill(p)
+    c.strokeStyle = rgb([86, 108, 114], 0.78)
+    c.lineWidth = 1.3
+    c.stroke(p)
+
+    // 시냅스 소포와 GABA 분자
+    ;[[-14, 16.5], [-5.5, 12], [5.5, 12.5], [14, 16.8], [0, 20.5]].forEach(([dx, dy], i) => {
+      if (i === 4 && time >= start) return
+      c.save()
+      c.fillStyle = 'rgba(255,255,255,0.52)'
+      c.strokeStyle = rgb(GABA_EDGE, 0.34)
+      c.lineWidth = 0.8
+      c.beginPath()
+      c.arc(x + dx, dy, 4.4, 0, TAU)
+      c.fill()
+      c.stroke()
+      c.restore()
+      gabaBead(c, x + dx, dy, 2.7, 0.94)
     })
   }
 
@@ -211,174 +593,347 @@
     return v
   }
 
-  function trace(pen, k, time, L) {
+  /** 깊은 청록 다크 오실로스코프 신호 파형 패널 */
+  function trace(c, k, time, L) {
     const [x, y, w, h] = P.trace
     const { gaba } = PANEL[k]
-    pen.fillStyle = 'rgba(255,255,255,0.8)'
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, 5)
-    pen.fill()
     const u = clamp((time - gaba - TRACE[0]) / (TRACE[1] - TRACE[0]))
-    const shade = phase(u, 0.34, 0.42)
-    pen.fillStyle = rgba(GABA, 0.16 * shade)
-    pen.fillRect(x + w * 0.42, y, w * 0.58 * clamp((u - 0.42) / 0.58), h)
-    text(pen, x + w * 0.42 + 4, k === 1 ? y + h - 4 : y + 13, 'GABA', shade * clamp((u - 0.55) / 0.1), { size: 11, color: GABA })
-    if (u <= 0) return
-    const base = y + h * (k === 1 ? 0.74 : 0.66)
-    pen.strokeStyle = rgba(INK, 0.9)
-    pen.lineWidth = 1.5
-    pen.lineJoin = 'round'
-    pen.beginPath()
-    for (let s = 0; s <= u + 1e-6; s += 0.0025) pen.lineTo(x + 5 + (w - 10) * s, base - voltage(k, s) * h * 0.58)
-    pen.stroke()
-    if (u < 1) disc(pen, x + 5 + (w - 10) * u, base - voltage(k, u) * h * 0.58, 3.4, 'rgb(255,205,72)')
+    const shadeOn = phase(u, 0.34, 0.42)
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, 7)
+    c.clip()
+
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#1d333b')
+    bg.addColorStop(1, '#101d23')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+
+    // 계기 눈금선
+    c.strokeStyle = 'rgba(170, 214, 220, 0.11)'
+    c.lineWidth = 0.9
+    for (let i = 1; i <= 3; i++) {
+      const gy = y + (h * i) / 4
+      c.beginPath()
+      c.moveTo(x, gy)
+      c.lineTo(x + w, gy)
+      c.stroke()
+    }
+    for (let i = 1; i <= 4; i++) {
+      const gx = x + (w * i) / 5
+      c.beginPath()
+      c.moveTo(gx, y)
+      c.lineTo(gx, y + h)
+      c.stroke()
+    }
+
+    // GABA 적용 구간
+    if (shadeOn > 0.01 && u > 0.42) {
+      const gx = x + w * 0.42
+      const gw = w * 0.58 * clamp((u - 0.42) / 0.58)
+      const gg = c.createLinearGradient(0, y, 0, y + h)
+      gg.addColorStop(0, rgb(GABA, 0.32 * shadeOn))
+      gg.addColorStop(1, rgb(GABA, 0.14 * shadeOn))
+      c.fillStyle = gg
+      c.fillRect(gx, y, gw, h)
+      c.strokeStyle = rgb(tint(GABA, WHITE, 0.4), 0.5 * shadeOn)
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(gx, y)
+      c.lineTo(gx, y + h)
+      c.stroke()
+    }
+
+    note(c, x + w * 0.42 + 5, k === 1 ? y + h - 8.5 : y + 10, 'GABA', shadeOn * clamp((u - 0.55) / 0.1), {
+      size: 11, weight: 700, color: [224, 200, 246], haloW: 0,
+    })
+
+    if (u > 0) {
+      const base = y + h * (k === 1 ? 0.67 : 0.66)
+      const amp = h * (k === 1 ? 0.49 : 0.56)
+      const tracePath = () => {
+        c.beginPath()
+        for (let s = 0; s <= u + 1e-6; s += 0.0025) {
+          const px = x + 5 + (w - 10) * s
+          const py = base - voltage(k, s) * amp
+          c[s === 0 ? 'moveTo' : 'lineTo'](px, py)
+        }
+        c.stroke()
+      }
+      c.lineJoin = 'round'
+      c.lineCap = 'round'
+      const waveGlow = k === 1 ? [246, 156, 132] : [110, 224, 200]
+      const waveCore = k === 1 ? [255, 226, 214] : [222, 252, 246]
+      c.strokeStyle = rgb(waveGlow, 0.38)
+      c.lineWidth = 3.8
+      tracePath()
+      c.strokeStyle = rgb(waveCore, 0.96)
+      c.lineWidth = 1.6
+      tracePath()
+
+      if (u < 1) {
+        const tx = x + 5 + (w - 10) * u
+        const ty = base - voltage(k, u) * amp
+        halo(c, tx, ty, 12, MARK, 0.85)
+        c.beginPath()
+        c.arc(tx, ty, 2.8, 0, TAU)
+        c.fillStyle = '#fff9d6'
+        c.fill()
+      }
+    }
+    c.restore()
+
+    c.strokeStyle = '#334e57'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, 7)
+    c.stroke()
+
     const words = k === 1 ? L('GABA에 신호가 늘어난다', 'GABA: more signals') : L('GABA에 신호가 멎는다', 'GABA: signals stop')
     const short = k === 1 ? L('신호가 늘어난다', 'More signals') : L('신호가 멎는다', 'Signals stop')
-    text(pen, ...P.word, P.narrow ? short : words, phase(u, 0.72, 0.9), { size: 13, align: 'center' })
-  }
-
-  function panel(pen, k, time, L) {
-    const { show, pump: moving, gaba, drug } = PANEL[k]
-    const alpha = phase(time, show, show + 0.7)
-    if (alpha <= 0) return
-    const { c, narrow } = P
-    // 넓은 화면은 나온 칸을 가운데에 모으고, 좁은 화면은 새 칸을 설명 문구 가까이에 둔다
-    const [px, py] = P.at[k].map((v, i) => v + slide(time)[i])
-    const { w, out, mem, inn } = c
-    const xr = w * (k === 0 ? 0.32 : 0.24)
-    const xi = w * 0.58
-    const xo = w * (k === 0 ? 0.76 : 0.86)
-    const H = out + mem + inn
-    pen.save()
-    pen.globalAlpha = alpha
-    pen.translate(px, py)
-    const title = [
-      L('뉴런 안에 염소 이온이 적다', 'Little chloride inside'),
-      L('가설: 염소 이온이 쌓여 있다', 'Hypothesis: chloride builds up'),
-      L('발상: 들여오는 펌프를 막는다', 'Idea: block the inward pump'),
-    ][k]
-    text(pen, 1, P.title, title, 1, { size: 14 })
-
-    pen.save()
-    pen.beginPath()
-    pen.roundRect(0, 0, w, H, 7)
-    pen.clip()
-    pen.fillStyle = '#fff'
-    pen.fillRect(0, 0, w, out + 4)
-    pen.fillStyle = 'rgb(247,238,222)'
-    pen.fillRect(0, out + mem - 4, w, inn + 4)
-    membrane(pen, out, [[xr - 19, xr + 19], [xo - 19, xo + 19], ...(k ? [[xi - 19, xi + 19]] : [])])
-    text(pen, w - 6, 14, L('뉴런 밖', 'Outside'), 1, { size: 11.5, weight: 400, align: 'right', color: SOFT })
-    text(pen, w - 6, H - 6, L('뉴런 안', 'Inside'), 1, { size: 11.5, weight: 400, align: 'right', color: SOFT })
-
-    // 이온
-    const near = (p, top, h) => [8 + (w - 16) * p.u + 1.6 * Math.sin(time * 1.3 + p.turn), top + h * p.v + 1.6 * Math.cos(time * 1.1 + p.turn * 1.7)]
-    const outside = (p) => near({ ...p, u: mix(0.34, 0.99, p.u) }, 18, out - 32)
-    const inside = (p) => near(p, out + mem + 24, inn - 45)
-    OUT.forEach((p) => { const [x, y] = outside(p); if (Math.abs(x - xr) > 30 || y > 46) ion(pen, x, y, 0.95) })
-    /** 펌프를 지나는 이온의 자리. e는 0에서 1 */
-    const through = (a, x, b, e) => {
-      const pts = [a, [x, out - 12], [x, out + mem + 12], b]
-      const [i, f] = e < 0.35 ? [0, e / 0.35] : e < 0.65 ? [1, (e - 0.35) / 0.3] : [2, (e - 0.65) / 0.35]
-      return [mix(pts[i][0], pts[i + 1][0], f), mix(pts[i][1], pts[i + 1][1], f)]
-    }
-    const full = k === 0 ? 2 : 11
-    let work = 0
-    for (let i = 0; i < full; i++) {
-      const home = inside(IN[ORDER[i]])
-      if (k === 0 || i < 2) { ion(pen, ...home, 0.95); continue }
-      const share = k === 1 ? (i - 2) / 9 : (10 - i) / 9
-      const t0 = moving[0] + (moving[1] - moving[0] - 0.9) * share
-      const e = clamp((time - t0) / 0.9)
-      if (k === 1 && e > 0) ion(pen, ...through([xi + 24 * Math.sin(i * 2.4), 8], xi, home, e), clamp(e / 0.15))
-      if (k === 2 && e < 1) ion(pen, ...through([xo + 14 * Math.sin(i * 2.4), 10], xo, home, 1 - e), 0.95 * clamp((1 - e) / 0.2))
-      if (e > 0 && e < 1) work = Math.sin(time * 14)
-    }
-
-    // 단백질
-    const open = phase(time, gaba + OPEN - 0.2, gaba + OPEN + 0.2)
-    const flowIn = k !== 1
-    if (open > 0) for (const f of FLOW) {
-      const e = ((time - gaba - OPEN) / 2.1 + f.offset) % 1
-      const age = time - gaba - OPEN - e * 2.1
-      if (age < -0.05) continue
-      const top = [xr + 26 + 16 * f.from, out - 22]
-      const bottom = [xr + 44 * (f.to - 0.5), out + mem + inn * 0.62]
-      const [x, y] = flowIn ? through(top, xr, bottom, e) : through(top, xr, bottom, 1 - e)
-      ion(pen, x, y, open * clamp(e / 0.14) * clamp((1 - e) / 0.16))
-    }
-    receptor(pen, xr, out, open)
-    if (k) pump(pen, xi, out, LET_IN, k === 1 && work ? work : 1)
-    pump(pen, xo, out, LET_OUT, k === 2 && work ? work : -1)
-    if (drug) {
-      const e = phase(time, ...drug)
-      const x = mix(w + 20, xi, e)
-      const y = mix(6, out - 6, e) - 16 * Math.sin(Math.PI * e)
-      pen.save()
-      pen.translate(x, y)
-      pen.rotate(mix(1.4, 0, e))
-      pen.beginPath()
-      pen.roundRect(-7.5, -8, 15, 15, 5)
-      pen.fillStyle = rgba(DRUG, 1)
-      pen.fill()
-      pen.restore()
-      text(pen, xi, out - 21, L('부메타나이드', 'Bumetanide'), phase(time, drug[1] - 0.2, drug[1] + 0.3), { size: 12, align: 'center', color: DRUG.map((v) => v * 0.86), halo: 4 })
-    }
-
-    // GABA
-    terminal(pen, xr, time, gaba)
-    ;[-1, 1].forEach((side, i) => {
-      const e = phase(time, gaba + i * 0.12, gaba + 0.75 + i * 0.12)
-      if (e > 0) disc(pen, xr + side * mix(2, 13, e), mix(22, out - 17, e), 3.6, rgba(GABA, 1))
+    note(c, ...P.word, P.narrow ? short : words, phase(u, 0.72, 0.9), {
+      size: P.narrow ? 12 : 12.8,
+      weight: 700,
+      align: 'center',
+      color: k === 1 ? DRUG_EDGE : TEAL_EDGE,
+      haloW: 0,
     })
-    arrow(pen, xr + (k ? 26 : 28), flowIn ? out - 8 : out + mem + 9, flowIn ? out + mem + 12 : out - 13, ION, phase(time, gaba + OPEN + 0.4, gaba + OPEN + 0.9))
-    text(pen, xr + 31, 15, 'GABA', phase(time, gaba - 0.8, gaba - 0.3), { size: 12, color: GABA, halo: 3.5 })
-    const label = (x, str, color) => text(pen, x, out + mem + 20, str, 1, { size: 11.5, align: 'center', color: color.map((v) => v * 0.72), halo: 4 })
-    if (k === 0) {
-      const [x, y] = inside(IN[ORDER[1]])
-      text(pen, x + 10, y + 4, L('염소 이온', 'Chloride'), 1, { size: 12, color: ION, halo: 3 })
-      label(xo, L('내보내는 펌프', 'Outward pump'), LET_OUT)
-    }
-    if (k === 1) label(xi, L('들여오는 펌프', 'Inward pump'), LET_IN)
-    pen.restore()
-    trace(pen, k, time, L)
-    pen.restore()
   }
 
   function slide(time) {
     const more = phase(time, PANEL[1].show - 0.6, PANEL[1].show + 0.3) + phase(time, PANEL[2].show - 0.6, PANEL[2].show + 0.3)
     const below = 1 - phase(time, PEOPLE - 0.9, PEOPLE + 0.1)
-    return P.narrow ? [0, 169 * (2 - more) + 165 * below] : [120 * (2 - more), 62 * below]
+    return P.narrow ? [0, P.step * (2 - more) + 210 * below] : [P.step * 0.5 * (2 - more), 72 * below]
   }
 
-  function trial(pen, time, L) {
-    const come = phase(time, PEOPLE, PEOPLE + 0.6)
-    if (come <= 0) return
-    const { narrow, people: q } = P
-    const arms = [[214, DRUG, L('부메타나이드를 받은 사람', 'Given bumetanide')], [208, [118, 136, 139], L('위약을 받은 사람', 'Given placebo')]]
-    pen.fillStyle = rgba(INK, 0.16 * come)
-    pen.fillRect(8, q.y - 40, P.W - 16, 1)
-    text(pen, 9, q.y - 20, L('3상 시험 2건, 합해 422명', 'Two phase 3 trials, 422 people'), come, { size: 14 })
-    text(pen, P.W - 9, q.y - 20, L('2건 모두 차이 없음', narrow ? 'No difference' : 'No difference in either trial'), phase(time, RESULT, RESULT + 0.6), { size: 14, align: 'right', color: [45, 106, 106] })
-    arms.forEach(([n, color, name], g) => {
-      const x0 = narrow ? 8 : 8 + g * 360
-      const y0 = q.y + (narrow ? g * 80 : 0)
-      const dx = q.w / q.cols
-      text(pen, x0 + 1, y0 + 2, name, come, { size: 12.5, color: color.map((v) => v * 0.82) })
-      for (let i = 0; i < n; i++) {
-        const a = phase(time, PEOPLE + 0.3 + 0.006 * i, PEOPLE + 0.7 + 0.006 * i)
-        if (a > 0) person(pen, x0 + dx * ((i % q.cols) + 0.5), y0 + 14 + q.dy * Math.floor(i / q.cols), q.s, rgba(color, 0.92 * a))
+  function panel(c, k, time, L) {
+    const { show, pump: moving, gaba, drug } = PANEL[k]
+    const alpha = phase(time, show, show + 0.7)
+    if (alpha <= 0.004) return
+    const { card, view, narrow } = P
+    const [px, py] = P.at[k].map((v, i) => v + slide(time)[i])
+    const { x: vx, y: vy, w, out, mem, inn } = view
+    const H = out + mem + inn
+    const xr = w * (k === 0 ? 0.31 : 0.23)
+    const xi = w * 0.58
+    const xo = w * (k === 0 ? 0.76 : 0.87)
+
+    stageCard(c, px, py, card.w, card.h, (pen) => {
+      pen.save()
+      pen.translate(px, py)
+
+      const title = [
+        L('뉴런 안에 염소 이온이 적다', 'Little chloride inside'),
+        L('가설: 염소 이온이 쌓여 있다', 'Hypothesis: chloride builds up'),
+        L('발상: 들여오는 펌프를 막는다', 'Idea: block the inward pump'),
+      ][k]
+      note(pen, 10, 17, title, 1, { size: narrow ? 13 : L(13.4, 12.2), weight: 700, color: INK, haloW: 0 })
+
+      // 세포막 단면 뷰포트
+      pen.save()
+      pen.translate(vx, vy)
+      pen.save()
+      pen.beginPath()
+      pen.roundRect(0, 0, w, H, 7)
+      pen.clip()
+
+      // 뉴런 밖 / 안 입체 그라데이션 바탕
+      const outG = pen.createLinearGradient(0, 0, 0, out + 4)
+      outG.addColorStop(0, '#f8fbfc')
+      outG.addColorStop(1, '#eef5f7')
+      pen.fillStyle = outG
+      pen.fillRect(0, 0, w, out + 4)
+
+      const inG = pen.createLinearGradient(0, out + mem - 4, 0, H)
+      inG.addColorStop(0, '#fbf3e4')
+      inG.addColorStop(1, '#f0e1c6')
+      pen.fillStyle = inG
+      pen.fillRect(0, out + mem - 4, w, inn + 4)
+
+      membrane(pen, out, [[xr - 18, xr + 18], [xo - 18, xo + 18], ...(k ? [[xi - 18, xi + 18]] : [])])
+
+      note(pen, w - 6, 11, L('뉴런 밖', 'Outside'), 1, { size: 11, weight: 500, align: 'right', color: SOFT, haloColor: '#f8fbfcd8', haloW: 3 })
+      note(pen, w - 6, H - 9, L('뉴런 안', 'Inside'), 1, { size: 11, weight: 500, align: 'right', color: SOFT, haloColor: '#f3e6cfd8', haloW: 3 })
+
+      // 이온 위치 계산 (겹침 없이 배치된 좌표에 미세한 열운동만 더한다)
+      const { outPts, inPts } = P.ions[k]
+      const bob = (pt, turn) => [pt[0] + 0.9 * Math.sin(time * 1.3 + turn), pt[1] + 0.9 * Math.cos(time * 1.1 + turn * 1.7)]
+      const through = (a, x, b, e) => {
+        const pts = [a, [x, out - 11], [x, out + mem + 11], b]
+        const [i, f] = e < 0.35 ? [0, e / 0.35] : e < 0.65 ? [1, (e - 0.35) / 0.3] : [2, (e - 0.65) / 0.35]
+        return [mix(pts[i][0], pts[i + 1][0], f), mix(pts[i][1], pts[i + 1][1], f)]
       }
-    })
+
+      const open = phase(time, gaba + OPEN - 0.2, gaba + OPEN + 0.2)
+      const flowIn = k !== 1
+
+      // 1) 뒤쪽 단백질 내벽 층
+      receptor(pen, xr, out, open, 'back')
+      if (k) pump(pen, xi, out, LET_IN, LET_IN_EDGE, 1, 'back')
+      pump(pen, xo, out, LET_OUT, LET_OUT_EDGE, -1, 'back')
+
+      // 2) 바깥 이온 + 안쪽 이온 + 펌프/통로를 통과하는 이온
+      outPts.forEach((pt, idx) => {
+        const [x, y] = bob(pt, OUT_TURNS[idx])
+        ion(pen, x, y, 0.96)
+      })
+
+      const full = k === 0 ? 2 : 11
+      let work = 0
+      for (let i = 0; i < full; i++) {
+        const home = bob(inPts[i], IN_TURNS[i])
+        if (k === 0 || i < 2) { ion(pen, ...home, 0.96); continue }
+        const share = k === 1 ? (i - 2) / 9 : (10 - i) / 9
+        const t0 = moving[0] + (moving[1] - moving[0] - 0.9) * share
+        const e = clamp((time - t0) / 0.9)
+        if (k === 1 && e > 0) ion(pen, ...through([xi + 18 * Math.sin(i * 2.4), 10], xi, home, e), clamp(e / 0.15))
+        if (k === 2 && e < 1) ion(pen, ...through([xo + 11 * Math.sin(i * 2.4), 10], xo, home, 1 - e), 0.96 * clamp((1 - e) / 0.2))
+        if (e > 0 && e < 1) work = Math.sin(time * 14)
+      }
+
+      if (open > 0.01) {
+        for (const f of FLOW) {
+          const e = ((time - gaba - OPEN) / 2.1 + f.offset) % 1
+          const age = time - gaba - OPEN - e * 2.1
+          if (age < -0.05) continue
+          // 수용체 입구 바로 위쪽과 왼쪽으로 유입/유출 경로를 잡아 부메타나이드 라벨과 겹치지 않게 한다
+          const topPt = [xr - 12 + 18 * f.from, out - 21]
+          const botPt = [xr - 10 + 24 * f.to, out + mem + inn * 0.56]
+          const [ix, iy] = flowIn ? through(topPt, xr, botPt, e) : through(topPt, xr, botPt, 1 - e)
+          ion(pen, ix, iy, open * clamp(e / 0.14) * clamp((1 - e) / 0.16))
+        }
+      }
+
+      // 3) 앞쪽 입체 단백질 층 (이온이 통로를 실제로 통과하는 입체감)
+      receptor(pen, xr, out, open, 'front')
+      if (k) pump(pen, xi, out, LET_IN, LET_IN_EDGE, k === 1 && work ? work : 1, 'front')
+      pump(pen, xo, out, LET_OUT, LET_OUT_EDGE, k === 2 && work ? work : -1, 'front')
+
+      if (drug) {
+        const e = phase(time, ...drug)
+        const dx = mix(w + 20, xi, e)
+        const dy = mix(8, out - 7, e) - 16 * Math.sin(Math.PI * e)
+        if (e > 0.85) halo(pen, xi, out - 7, 19, DRUG, 0.45 * ((e - 0.85) / 0.15))
+        blockerPlug(pen, dx, dy, mix(1.4, 0, e))
+        note(pen, xi, out - 23, L('부메타나이드', 'Bumetanide'), phase(time, drug[1] - 0.2, drug[1] + 0.3), {
+          size: 11.5, weight: 700, align: 'center', color: DRUG_EDGE, haloColor: '#ffffffec', haloW: 4,
+        })
+      }
+
+      // 4) 시냅스 말단 + GABA 분자 도킹
+      terminal(pen, xr, time, gaba)
+      ;[-1, 1].forEach((side, i) => {
+        const e = phase(time, gaba + i * 0.12, gaba + 0.75 + i * 0.12)
+        if (e > 0.01) {
+          const gx = xr + side * mix(2, 12.2, e)
+          const gy = mix(21, out - 14.5, e)
+          if (e > 0.85) halo(pen, gx, gy, 10, GABA, 0.55 * ((e - 0.85) / 0.15))
+          gabaBead(pen, gx, gy, 3.6, 1)
+        }
+      })
+
+      flowArrow(
+        pen,
+        xr + (k ? 24 : 27),
+        flowIn ? out - 8 : out + mem + 9,
+        flowIn ? out + mem + 12 : out - 13,
+        ION,
+        phase(time, gaba + OPEN + 0.4, gaba + OPEN + 0.9)
+      )
+
+      note(pen, xr + 29, 12, 'GABA', phase(time, gaba - 0.8, gaba - 0.3), {
+        size: 11.5, weight: 700, color: GABA_EDGE, haloColor: '#ffffffe6', haloW: 3.6,
+      })
+
+      const pumpLabel = (lx, str, edge) => note(pen, lx, out + mem + 19, str, 1, {
+        size: 11.2, weight: 700, align: 'center', color: edge, haloColor: '#fbf3e4ec', haloW: 3.8,
+      })
+      if (k === 0) {
+        const [ix, iy] = bob(inPts[1], IN_TURNS[1])
+        note(pen, ix + 9, iy + 0.5, L('염소 이온', 'Chloride'), 1, {
+          size: 11.5, weight: 700, color: ION_EDGE, haloColor: '#f6ead4ec', haloW: 3.6,
+        })
+        pumpLabel(xo, L('내보내는 펌프', 'Outward pump'), LET_OUT_EDGE)
+      }
+      if (k === 1) pumpLabel(xi, L('들여오는 펌프', 'Inward pump'), LET_IN_EDGE)
+
+      pen.restore()
+      pen.strokeStyle = '#d8e3e6'
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.roundRect(0, 0, w, H, 7)
+      pen.stroke()
+      pen.restore()
+
+      // 5) 오실로스코프 신호 파형
+      trace(pen, k, time, L)
+      pen.restore()
+    }, { alpha })
   }
 
-  function paint(pen, time, { L }) {
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
-    for (let k = 0; k < 3; k++) panel(pen, k, time, L)
-    trial(pen, time, L)
-    if (!P.narrow) text(pen, P.W - 9, P.H - 9, L('이온의 수와 신호의 모양은 모식이다', 'Ion numbers and signals are schematic'), phase(time, 0.3, 1), { size: 11, weight: 400, align: 'right', color: SOFT })
-    else text(pen, P.W - 9, P.H - 7, L('이온의 수와 신호의 모양은 모식이다', 'Ion numbers and signals are schematic'), phase(time, 0.3, 1), { size: 11, weight: 400, align: 'right', color: SOFT })
+  function trial(c, time, L) {
+    const come = phase(time, PEOPLE, PEOPLE + 0.6)
+    if (come <= 0.004) return
+    const { narrow, people: q, trialCard: [tx, ty, tw, th] } = P
+    const arms = [
+      [214, DRUG, DRUG_EDGE, L('부메타나이드를 받은 사람', 'Given bumetanide')],
+      [208, PLACEBO, PLACEBO_EDGE, L('위약을 받은 사람', 'Given placebo')],
+    ]
+
+    stageCard(c, tx, ty, tw, th, (pen) => {
+      const hy = ty + 20
+      note(pen, tx + (narrow ? 10 : 14), hy, L('3상 시험 2건, 합해 422명', 'Two phase 3 trials, 422 people'), 1, {
+        size: narrow ? 13 : 13.8, weight: 700, color: INK, haloW: 0,
+      })
+      pillBadge(
+        pen,
+        tx + tw - (narrow ? 10 : 14),
+        hy,
+        L('2건 모두 차이 없음', narrow ? 'No difference' : 'No difference in either trial'),
+        phase(time, RESULT, RESULT + 0.6),
+        { size: narrow ? 11.2 : 12.2 }
+      )
+
+      // 구분선
+      pen.strokeStyle = '#e5eef0'
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.moveTo(tx + 12, ty + 35)
+      pen.lineTo(tx + tw - 12, ty + 35)
+      pen.stroke()
+
+      arms.forEach(([n, hue, edge, name], g) => {
+        const padX = narrow ? 10 : 14
+        const subW = narrow ? tw - 20 : (tw - 42) / 2
+        const x0 = narrow ? tx + padX : tx + padX + g * (subW + 14)
+        const y0 = narrow ? ty + 47 + g * 77 : ty + 48
+        const dx = subW / q.cols
+
+        note(pen, x0, y0, name, 1, { size: narrow ? 11.8 : 12.4, weight: 700, color: edge, haloW: 0 })
+        for (let i = 0; i < n; i++) {
+          const a = phase(time, PEOPLE + 0.3 + 0.006 * i, PEOPLE + 0.7 + 0.006 * i)
+          if (a > 0.004) {
+            person(pen, x0 + dx * ((i % q.cols) + 0.5), y0 + 13 + q.dy * Math.floor(i / q.cols), q.s, hue, edge, 0.96 * a)
+          }
+        }
+      })
+    }, { alpha: come })
+  }
+
+  function paint(c, time, { L }) {
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+
+    for (let k = 0; k < 3; k++) panel(c, k, time, L)
+    trial(c, time, L)
+
+    note(c, P.W - (P.narrow ? 8 : 12), P.H - (P.narrow ? 10 : 12), L('이온의 수와 신호의 모양은 모식이다', 'Ion numbers and signals are schematic'), phase(time, 0.3, 1), {
+      size: 11, weight: 500, align: 'right', color: SOFT, haloW: 0,
+    })
   }
 
   function caption(time, { L }) {
@@ -394,7 +949,7 @@
 
   conceptAnimation({
     seconds: END,
-    size: (view) => { setup(view); return [P.W, P.H] },
+    size: ({ narrow }) => (narrow ? [350, 868] : [722, 500]),
     setup,
     paint,
     caption,

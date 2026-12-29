@@ -18,7 +18,7 @@ SCN2A가 만드는 나트륨 채널 역시 세포막에 박혀 나트륨 통로�
 
 머리둘레가 큰 아이가 많다는 관찰은 16p11.2 결실 연구 이전부터 자폐 분야에서 이어져 왔습니다. 자폐 진단을 받은 아이들을 모아 머리둘레를 잰 조사들 가운데 거대두증이 또래보다 흔하다는 보고가 있었습니다. 머리둘레가 큰 집단에서 자폐 진단도 더 흔하다면 16p11.2 결실 쪽의 진단 비율이 중복 쪽보다 높아야 합니다. 이 가설을 검토하려고 유럽과 미국 여러 연구의 자료에서 두 집단의 자폐 진단 비율을 비교했습니다([Niarchou et al. 2019](https://doi.org/10.1038/s41398-018-0339-8)). 사이먼즈 VIP를 비롯한 코호트에서 결실 아이 217명과 중복 아이 114명의 기록을 모았습니다. 임상가들은 아이의 발달과 행동을 평가한 자료를 바탕으로 자폐 진단 기준에 해당하는지 판단했습니다. 집계된 자폐 진단 비율은 결실 쪽이 22%, 중복 쪽이 26%였습니다([Niarchou et al. 2019](https://doi.org/10.1038/s41398-018-0339-8)). 예상과 달리 중복 쪽 숫자가 조금 더 컸습니다.
 
-<iframe src="../assets/animations/one-two-three-copies.html?v=4" title="16p11.2 영역의 유전자 카피가 1개, 2개, 3개일 때 단백질 양과 머리둘레, 자폐 진단 비율을 비교하는 과정" loading="lazy" style="display:block;width:100%;height:558px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/one-two-three-copies.html?v=5" title="16p11.2 영역의 유전자 카피가 1개, 2개, 3개일 때 단백질 양과 머리둘레, 자폐 진단 비율을 비교하는 과정" loading="lazy" style="display:block;width:100%;height:568px;margin:1.5em 0 1em;border:0">
 
 ![16p11.2 영역의 카피가 1개일 때 머리둘레 평균이 크고 3개일 때 조금 작으며 자폐 진단은 100명당 각각 22명과 26명으로 양쪽에 모두 나타나는 모습](../assets/animations/one-two-three-copies.png)
 
@@ -40,7 +40,7 @@ SCN2A가 만드는 나트륨 채널 역시 세포막에 박혀 나트륨 통로�
 
 세포가 자라라는 신호를 밖에서 받으면 세포를 둘러싼 막의 안쪽에서 작은 변화가 생깁니다. 막을 이루는 지질 분자 가운데 하나에 인산기(phosphate group)가 새로 붙습니다. 인산기가 붙은 자리에 신호 단백질이 모여듭니다. 그런데 인산기가 붙은 지 얼마 지나지 않아 PTEN 단백질이 그 인산기를 도로 떼어 낼 수 있습니다([DeSpenza et al. 2021](https://doi.org/10.1016/j.tins.2021.08.007)). 이번에는 두 세포에 똑같은 간격으로 성장 신호를 주되 한쪽에서만 PTEN 2카피 가운데 1카피가 멈춰 단백질 양이 절반으로 줄었다고 합시다. 막에 인산기가 붙는 횟수가 같아도 시간이 지나면 두 세포의 막 안쪽은 다르게 바뀝니다.
 
-<iframe src="../assets/animations/pten-and-mtor.html?v=5" title="PTEN 카피 1개만 일하는 세포에서 성장 신호가 커지고 세포가 더 많이 늘어나는 과정" loading="lazy" style="display:block;width:100%;height:477px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/pten-and-mtor.html?v=6" title="PTEN 카피 1개만 일하는 세포에서 성장 신호가 커지고 세포가 더 많이 늘어나는 과정" loading="lazy" style="display:block;width:100%;height:466px;margin:1.5em 0 1em;border:0">
 
 ![PTEN 카피 1개만 일하는 세포에서 세포막에 인산기가 더 많이 쌓여 mTOR 신호가 커지고 세포가 더 많이 늘어나는 모습](../assets/animations/pten-and-mtor.png)
 
@@ -78,7 +78,7 @@ SCN2A가 만드는 나트륨 채널 역시 세포막에 박혀 나트륨 통로�
 
 같은 단백질 4개가 한데 모여야 비로소 일을 할 수 있다고 합시다. 4개가 모인 1묶음이 복합체(complex)입니다. 2카피에서 같은 단백질을 32개씩 만들면 16묶음이 나오고 1카피가 멈추면 8묶음이 나옵니다. 8묶음으로는 세포가 할 일을 다 못 한다고 합시다. 이번에는 다른 세포에서 처음부터 두 종류의 단백질을 섞어 새로 복합체를 만듭니다. 1카피에서는 전과 같은 단백질이 나오고 다른 1카피에서는 아미노산 1개가 달라진 단백질이 나옵니다. 달라진 단백질도 복합체에 잘 들어가지만 1개라도 섞이면 그 복합체는 일을 못 합니다. 두 종류를 같은 비율로 섞어 16묶음을 조립하면 실제로 일하는 묶음은 크게 줄어듭니다.
 
-<iframe src="../assets/animations/mixed-complexes.html?v=5" title="단백질 4개로 이루어진 복합체에 변이 단백질이 끼어들어 일하는 복합체가 줄어드는 과정" loading="lazy" style="display:block;width:100%;height:518px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/mixed-complexes.html?v=6" title="단백질 4개로 이루어진 복합체에 변이 단백질이 끼어들어 일하는 복합체가 줄어드는 과정" loading="lazy" style="display:block;width:100%;height:505px;margin:1.5em 0 1em;border:0">
 
 ![단백질 4개가 모인 복합체에서 카피 2개가 모두 일할 때 16개, 카피 1개가 멈출 때 8개, 변이 단백질이 섞일 때 1개만 작동하는 모습](../assets/animations/mixed-complexes.png)
 
@@ -98,7 +98,7 @@ SCN2A가 만드는 나트륨 채널 역시 세포막에 박혀 나트륨 통로�
 
 같은 유전자에 서로 다른 변이가 생겨 일하는 복합체가 모자라는 두 세포를 나란히 놓았다고 합시다. 한 세포에서는 1카피가 멈춰 8묶음이 일하고 다른 세포에서는 변이 단백질이 섞여 1묶음만 일합니다. 8묶음으로는 세포가 할 일을 다 못 합니다. 1카피가 멈춘 세포에는 변이 없는 카피를 하나 보태는 유전자 보충(gene replacement)을 생각해 볼 수 있습니다. 이미 있는 카피를 더 많이 읽게 하는 방법도 함께 연구되고 있습니다([Carvill et al. 2021](https://doi.org/10.1007/s13311-021-01137-z)). 하지만 양쪽 카피를 구별하지 않고 발현을 높이면 두 세포의 결과는 크게 갈립니다.
 
-<iframe src="../assets/animations/raise-or-silence.html?v=5" title="2가지 치료 방향이 반수 불충분과 우성 음성에서 다른 결과를 내는 과정" loading="lazy" style="display:block;width:100%;height:605px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/raise-or-silence.html?v=6" title="2가지 치료 방향이 반수 불충분과 우성 음성에서 다른 결과를 내는 과정" loading="lazy" style="display:block;width:100%;height:590px;margin:1.5em 0 1em;border:0">
 
 ![반수 불충분에서 발현을 2배로 높일 때 일하는 복합체가 8개에서 16개로 늘고 우성 음성에서 변이 카피만 끌 때 1개에서 8개로 늘어나는 모습](../assets/animations/raise-or-silence.png)
 
