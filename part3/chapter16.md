@@ -14,7 +14,7 @@ HTT라는 유전자의 앞부분에는 CAGCAGCAG처럼 C, A, G 3글자가 줄지
 
 세포가 DNA를 베낄 때도 비슷한 어긋남이 일어납니다. DNA는 두 가닥이 마주 붙은 실이고 한쪽의 C는 맞은편의 G와, A는 T와 짝을 짓습니다. 베끼는 효소는 원래 가닥의 글자를 하나씩 따라가며 짝이 되는 글자를 이어 붙여 새 가닥을 만듭니다. 그러다 효소가 잠깐 멈추면 갓 만든 새 가닥의 끝이 원래 가닥에서 떨어지기도 합니다. 떨어진 끝은 글자가 짝이 맞는 곳을 찾아 다시 붙고 효소는 거기서부터 이어 적습니다([Ellegren 2004](https://doi.org/10.1038/nrg1348)). 글자의 순서가 자리마다 다른 일반 구간에서는 짝이 맞는 곳이 본래 자리 1곳뿐입니다. 하지만 CAG가 10번 이어진 반복 구간에서는 사정이 달라집니다.
 
-<iframe src="../assets/animations/repeat-slippage.html?v=3" title="DNA를 복사하는 도중에 가닥이 CAG 1개만큼 어긋나 10번이 11번이나 9번이 되는 과정" loading="lazy" style="display:block;width:100%;height:495px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/repeat-slippage.html?v=4" title="DNA를 복사하는 도중에 가닥이 CAG 1개만큼 어긋나 10번이 11번이나 9번이 되는 과정" loading="lazy" style="display:block;width:100%;height:571px;margin:1.5em 0 1em;border:0">
 
 ![DNA를 복사하는 도중에 가닥이 CAG 1개만큼 어긋나 10번이 11번이나 9번이 되는 과정](../assets/animations/repeat-slippage.png)
 
@@ -40,7 +40,7 @@ FMR1의 CGG는 단백질을 만드는 구간보다 앞쪽에 놓여 있습니다
 
 DMPK처럼 세어야 할 자리를 미리 알면 그곳만 따로 검사할 수 있습니다. 그러나 유전체 곳곳의 단축 반복을 한꺼번에 조사하려면 유전체 전체를 읽은 자료에서 횟수를 세어야 합니다. 단백질 설계 구간인 1.5%만 읽는 엑솜 시퀀싱(exome sequencing)은 단축 반복이 있는 자리를 대부분 지나칩니다. 전장 유전체 시퀀싱(whole-genome sequencing)은 그 구간까지 모두 읽지만 읽는 방식에 제약이 있습니다. 지금까지 가장 널리 쓰인 장비는 DNA를 잘게 자른 뒤 한 번에 150글자쯤 되는 짧은 조각을 읽습니다. 이런 방식을 숏리드 시퀀싱(short-read sequencing)이라고 합니다. 컴퓨터는 수억 개의 조각을 참조 유전체(reference genome)와 맞대어 저마다 어디서 나온 조각인지 찾아냅니다. 똑같은 글자만 길게 되풀이되는 곳에서 나온 조각은 일반 서열처럼 맞춰 넣기 어렵습니다.
 
-<iframe src="../assets/animations/buried-read.html?v=3" title="읽은 조각에 담긴 CAG를 세는 과정: 20번 이어진 구간은 조각 1개에 다 들어가고 100번 이어진 구간에서는 조각이 반복 안에 묻히는 모습" loading="lazy" style="display:block;width:100%;height:565px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/buried-read.html?v=4" title="읽은 조각에 담긴 CAG를 세는 과정: 20번 이어진 구간은 조각 1개에 다 들어가고 100번 이어진 구간에서는 조각이 반복 안에 묻히는 모습" loading="lazy" style="display:block;width:100%;height:609px;margin:1.5em 0 1em;border:0">
 
 ![읽은 조각에 담긴 CAG를 세는 과정: 20번 이어진 구간은 조각 1개에 다 들어가고 100번 이어진 구간에서는 조각이 반복 안에 묻히는 모습](../assets/animations/buried-read.png)
 

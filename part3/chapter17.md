@@ -34,7 +34,7 @@ PAH 유전자도 다른 상염색체 유전자처럼 카피가 2개입니다. �
 
 보인자끼리 만나 가족을 이루는 일도 흔합니다. 두 사람이 지닌 열성 변이는 대개 서로 다른 유전자에 놓여 있습니다. 아버지에게서 PAH의 변이를 받고 어머니에게서 다른 유전자의 변이를 받은 아이는 두 유전자 모두 온전한 카피를 1개씩 지니게 됩니다. 이 아이 역시 부모처럼 보인자가 될 뿐 질환은 나타나지 않습니다. 반면 두 사람이 우연히 같은 유전자의 보인자일 때는 아이에게 전해지는 카피 조합이 달라집니다.
 
-<iframe src="../assets/animations/two-carriers.html?v=4" title="변이를 1개씩 가진 양쪽 부모에게서 아이가 받을 수 있는 4가지 유전자 카피의 짝과 단백질의 양" loading="lazy" style="display:block;width:100%;height:581px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/two-carriers.html?v=5" title="변이를 1개씩 가진 양쪽 부모에게서 아이가 받을 수 있는 4가지 유전자 카피의 짝과 단백질의 양" loading="lazy" style="display:block;width:100%;height:605px;margin:1.5em 0 1em;border:0">
 
 ![변이를 1개씩 가진 양쪽 부모에게서 아이가 받을 수 있는 4가지 유전자 카피의 짝과 단백질의 양](../assets/animations/two-carriers.png)
 
@@ -72,7 +72,7 @@ PAH 유전자도 다른 상염색체 유전자처럼 카피가 2개입니다. �
 
 사촌이 함께 물려받는 것은 변이 1개에 그치지 않습니다. 정자와 난자를 만드는 세포는 부모에게서 받은 두 염색체의 조각을 맞바꾸어 새 염색체를 만듭니다. 이때 옮겨 가는 조각은 큼직해서 한 조각 안에 이웃한 글자들은 덩어리째 함께 움직입니다. 따라서 할머니의 염색체에 있던 변이가 손주에게 전해졌다면 그 둘레의 글자들도 함께 따라옵니다. 같은 선조에게서 갈라져 내려온 조각이 아버지와 어머니를 거쳐 아이에게서 다시 만나면 긴 일치 구간이 생깁니다.
 
-<iframe src="../assets/animations/ancestral-segment.html?v=4" title="같은 선조의 염색체 조각이 아버지와 어머니를 거쳐 아이에게서 만나 동형접합 구간이 되는 과정" loading="lazy" style="display:block;width:100%;height:565px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/ancestral-segment.html?v=5" title="같은 선조의 염색체 조각이 아버지와 어머니를 거쳐 아이에게서 만나 동형접합 구간이 되는 과정" loading="lazy" style="display:block;width:100%;height:618px;margin:1.5em 0 1em;border:0">
 
 ![같은 선조의 염색체 조각이 아버지와 어머니를 거쳐 아이에게서 만나 동형접합 구간이 되는 과정](../assets/animations/ancestral-segment.png)
 

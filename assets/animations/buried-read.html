@@ -6,7 +6,7 @@
 <title>반복 구간에 묻힌 조각</title>
 </head>
 <body>
-<noscript><img src="buried-read.png" alt="CAG가 20번 이어진 구간은 조각 하나에 다 들어가고, 100번 이어진 구간에서는 조각이 반복 안에 묻힙니다" style="width:100%"></noscript>
+<noscript><img src="buried-read.png" alt="CAG가 20번 이어진 구간은 조각 하나에 다 들어가고 100번 이어진 구간에서는 조각이 반복 안에 묻힙니다" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -15,18 +15,34 @@
  * CAG가 20번 이어진 DNA(60글자)에서 나온 조각은 반복의 앞뒤 글자까지 담으므로 횟수를 셀 수 있다.
  * 100번 이어진 DNA(300글자)에서는 시작만 걸친 조각, 끝만 걸친 조각, 반복 안에 묻힌 조각이 나오고
  * 시작과 끝을 함께 담은 조각은 없다. 묻힌 조각의 글자를 펼치면 CAG만 50번이다. DNA와 조각은 같은
- * 축척이고, 펼친 글자는 그 조각의 실제 자리에서 읽는다. 마지막의 어림값도 묻힌 조각의 수로 계산한다.
+ * 축척이고 펼친 글자는 그 조각의 실제 자리에서 읽는다. 마지막의 어림값도 묻힌 조각의 수로 계산한다.
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const DEEP = [45, 106, 106]
-  const MARK = [255, 205, 72]
-  const REP = [150, 112, 168]
-  const OTHER = [142, 160, 162]
-  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
-  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+  const TAU = 2 * Math.PI
+
+  // 입체 디자인 규격 팔레트 (저채도 파스텔 + 조화로운 진한 균일 윤곽선 + 고정 염기 색)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_DARK = [34, 100, 88]
+  const GOLD = [242, 186, 56]
+  const GOLD_EDGE = [148, 98, 14]
+  const MARK = [255, 206, 76]
+  const REP = [164, 126, 198]
+  const REP_EDGE = [94, 62, 124]
+  const OTHER = [132, 154, 174]
+  const OTHER_EDGE = [66, 86, 106]
+  const BASE = {
+    A: [58, 142, 128],
+    C: [92, 126, 178],
+    G: [214, 150, 20],
+    T: [214, 106, 84],
+  }
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
 
   const READ = 150 // 조각 하나의 글자 수
   const SIDE = 90 // 반복의 앞뒤로 그리는 글자 수
@@ -66,125 +82,344 @@
   }
   const A = make(20, [3, 21, 33, 66, 81, 45], 45)
   const B = make(100, [3, 21, 33, 48, 66, 78, 96, 111, 123, 141, 156, 171, 183, 201, 216, 231, 246, 264, 276, 291, 306, 321], 231)
-  // 조각이 고르게 나온다고 보고, 묻힌 조각의 수로 반복의 길이를 어림한다.
+  // 조각이 고르게 나온다고 보고 묻힌 조각의 수로 반복의 길이를 어림한다.
   const buried = B.reads.filter((r) => r.kind === 'buried')
   const perLetter = B.reads.length / (B.total - READ + 1)
   const guess = Math.round((READ + buried.length / perLetter) / 3 / 10) * 10
 
   let P
   function setup(view) {
-    const { narrow } = view
+    const { narrow, font } = view
     const W = narrow ? 350 : 722
-    const H = narrow ? 548 : 466
-    const k = narrow ? 0.5 : 1
-    const x0 = narrow ? 10 : 27
+    const H = narrow ? 620 : 510
+    const k = narrow ? 0.48 : 1
+    const x0 = narrow ? 14 : 26
     const right = W - x0
-    const cell = narrow ? 10.6 : 12
-    const row = narrow ? 15 : 17
+    const cell = narrow ? 10.2 : 11.4
+    const row = narrow ? 15.5 : 17.2
     const pad = narrow ? 6 : 8
-    const paper = { w: LINE * cell + 2 * pad, h: (READ / LINE) * row + 2 * pad - 1 }
-    P = {
-      W, H, k, x0, right, cell, row, pad, paper, narrow, font: view.font,
-      a: narrow ? { label: 20, bar: 34, reads: 53, x: x0, sheet: [(W - paper.w) / 2, 116] } : { label: 24, bar: 41, reads: 63, x: x0, sheet: [right - paper.w, 26] },
-      b: narrow ? { label: 254, bar: 268, names: 294, reads: 306, x: x0, sheet: [(W - paper.w) / 2, 401] } : { label: 189, bar: 206, names: 239, reads: 252, x: x0, sheet: [(W - paper.w) / 2, 348] },
-    }
+    const paper = { w: LINE * cell + 2 * pad, h: (READ / LINE) * row + 2 * pad }
+    const cards = narrow
+      ? {
+          a: { x: 6, y: 6, w: 338, h: 262, r: 10 },
+          b: { x: 6, y: 278, w: 338, h: 336, r: 10 },
+        }
+      : {
+          a: { x: 10, y: 10, w: 702, h: 172, r: 12 },
+          b: { x: 10, y: 192, w: 702, h: 308, r: 12 },
+        }
+
+    const a = narrow
+      ? { label: 24, bar: 43, ruler: 61, reads: 72, pitch: 8.4, x: x0, sheet: [(W - paper.w) / 2, 142] }
+      : { label: 33, bar: 55, reads: 75, pitch: 9.0, x: x0, sheet: [right - paper.w, 24] }
+    const b = narrow
+      ? { label: 298, bar: 317, names: 341, reads: 355, pitch: 8.0, x: x0, sheet: [(W - paper.w) / 2, 452] }
+      : { label: 216, bar: 238, names: 270, reads: 284, pitch: 8.4, x: x0, sheet: [(W - paper.w) / 2, 384] }
+
     // 묻힌 조각은 서로 구별되지 않으므로 한자리에 포갠다.
     const middle = x0 + (SIDE + READ) * k + (right - x0 - (2 * (SIDE + READ) + READ) * k) / 2
-    P.b.at = { start: () => 0, buried: (r) => middle - (x0 + r.start * k), end: () => right - (x0 + B.total * k) }
-    P.b.middle = middle
+    b.at = {
+      start: () => 0,
+      buried: (r) => middle - (x0 + r.start * k),
+      end: () => right - (x0 + B.total * k),
+    }
+    b.middle = middle
+
     const rows = { start: 0, buried: 0, end: 0, both: 0 }
     for (const r of B.reads) r.row = rows[r.kind]++
     for (const r of A.reads) r.row = rows.both++
+
+    P = { W, H, k, x0, right, cell, row, pad, paper, narrow, font, cards, a, b }
   }
 
-  function text(pen, x, y, str, alpha, { size = 12, weight = 600, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return 0
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-    return pen.measureText(str).width
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.88))
+    g.addColorStop(0.55, rgb(hue, 0.36))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  /** 글자 from부터 to까지를 띠로 그린다. 줄무늬 하나가 CAG 하나다. */
-  function ribbon(pen, dna, from, to, x, y, h, alpha) {
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return 0
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4.0
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    const w = c.measureText(str).width
+    c.restore()
+    return w
+  }
+
+  function card(c, rect, alpha, fn) {
+    if (alpha <= 0.004) return
+    const { x, y, w, h, r } = rect
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function calloutBox(c, x, y, w, h, alpha, fillTop, fillBot, strokeHue) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const g = c.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, fillTop)
+    g.addColorStop(1, fillBot)
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(x, y, w, h, 8)
+    c.fill()
+    c.strokeStyle = rgb(strokeHue, 0.45)
+    c.lineWidth = 1.1
+    c.stroke()
+    c.restore()
+  }
+
+  /** 글자 from부터 to까지를 입체 원통 DNA 띠로 그린다. 줄무늬 하나가 CAG 하나다. */
+  function ribbon(c, dna, from, to, x, y, h, alpha, isMain = false) {
     const { k } = P
+    const len = (to - from) * k
+    if (len <= 0.2 || alpha <= 0.004) return
     const a = SIDE
     const b = SIDE + dna.length
-    pen.save()
-    pen.globalAlpha = alpha
-    pen.beginPath()
-    pen.roundRect(x, y - h / 2, (to - from) * k, h, h > 9 ? 2.5 : 1.5)
-    pen.clip()
-    pen.fillStyle = rgba(OTHER, 1)
-    pen.fillRect(x, y - h / 2, (to - from) * k, h)
+    const r = isMain ? 4.5 : 2.2
+    const y0 = y - h / 2
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    if (isMain) {
+      c.save()
+      c.shadowColor = 'rgba(34, 52, 56, 0.16)'
+      c.shadowBlur = 5
+      c.shadowOffsetY = 2
+      c.fillStyle = rgb(OTHER)
+      c.beginPath()
+      c.roundRect(x, y0, len, h, r)
+      c.fill()
+      c.restore()
+    }
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y0, len, h, r)
+    c.clip()
+
+    // 바깥쪽 고유 서열 바탕
+    c.fillStyle = rgb(OTHER)
+    c.fillRect(x, y0, len, h)
+
+    // 반복 구간 CAG 줄무늬 (한 마디마다 밝고 진한 라벤더 교대)
     for (let i = 0; i < dna.times; i++) {
       const p = a + 3 * i
       if (p + 3 <= from || p >= to) continue
-      pen.fillStyle = rgba(i % 2 ? blend(REP, [255, 255, 255], 0.42) : REP, 1)
-      pen.fillRect(x + (p - from) * k, y - h / 2, 3 * k + 0.02, h)
+      c.fillStyle = rgb(i % 2 ? tint(REP, WHITE, 0.36) : REP)
+      c.fillRect(x + (p - from) * k, y0, 3 * k + 0.08, h)
     }
-    pen.restore()
-    return [x + (a - from) * k, x + (b - from) * k]
+
+    // 입체 원통 수직 광택과 아랫면 음영
+    const gloss = c.createLinearGradient(0, y0, 0, y0 + h)
+    gloss.addColorStop(0, 'rgba(255,255,255,0.44)')
+    gloss.addColorStop(0.28, 'rgba(255,255,255,0.16)')
+    gloss.addColorStop(0.62, 'rgba(255,255,255,0)')
+    gloss.addColorStop(1, 'rgba(34,42,58,0.22)')
+    c.fillStyle = gloss
+    c.fillRect(x, y0, len, h)
+
+    // 반복 시작과 끝 경계선 (원본 DNA 막대와 조각에서 반복 경계를 또렷이 보여 준다)
+    c.strokeStyle = rgb(REP_EDGE, isMain ? 0.6 : 0.42)
+    c.lineWidth = isMain ? 1.1 : 0.8
+    for (const edge of [a, b]) {
+      if (edge > from && edge < to) {
+        const ex = x + (edge - from) * k
+        c.beginPath()
+        c.moveTo(ex, y0)
+        c.lineTo(ex, y0 + h)
+        c.stroke()
+      }
+    }
+    c.restore()
+
+    // 조화로운 진한 균일 외곽선
+    const purelyRepeat = from >= a && to <= b
+    c.strokeStyle = rgb(purelyRepeat ? REP_EDGE : OTHER_EDGE, isMain ? 0.78 : 0.55)
+    c.lineWidth = isMain ? 1.15 : 0.75
+    c.beginPath()
+    c.roundRect(x, y0, len, h, r)
+    c.stroke()
+    c.restore()
   }
 
-  function readBox(dna, lane, r, time, cut) {
+  function readBox(dna, ln, r, time, cut) {
     const { k, x0 } = P
     const e = phase(time, cut + 0.045 * r.start * (dna === A ? 0.2 : 0.06), cut + 1.3 + 0.045 * r.start * (dna === A ? 0.2 : 0.06))
     const slide = dna === B ? P.b.at[r.kind](r) * phase(time, cut + 1.5, cut + 2.9) : 0
-    return { x: x0 + r.start * k + slide, y: mix(lane.bar, lane.reads + 8 * r.row + 3, e), w: READ * k, e }
+    // 강조 조각은 금빛 테두리가 바로 위 조각과 여유 있게 떨어지도록 아래로 1.8px 더 내린다
+    const heroExtra = r === dna.hero ? 1.8 : 0
+    return { x: x0 + r.start * k + slide, y: mix(ln.bar, ln.reads + ln.pitch * r.row + 3 + heroExtra, e), w: READ * k, e }
   }
 
-  function unfold(lane, box, time, open) {
+  function unfold(ln, box, time, open) {
     const e = phase(time, open, open + 1)
-    const [sx, sy] = lane.sheet
+    const [sx, sy] = ln.sheet
     return { e, x: mix(box.x, sx, e), y: mix(box.y - 3, sy, e), w: mix(box.w, P.paper.w, e), h: mix(6, P.paper.h, e) }
   }
-  /** 조각에서 종이로 이어지는 확대 표시. 다른 조각과 글자를 덮지 않게 먼저 그린다. */
-  function beam(pen, lane, box, time, open) {
-    const { e, x, y, w, h } = unfold(lane, box, time, open)
-    if (e <= 0) return
-    const sy = lane.sheet[1]
+
+  /** 조각에서 펼친 카드로 이어지는 빛 확대 원뿔 */
+  function beam(c, ln, box, time, open) {
+    const { e, x, y, w, h } = unfold(ln, box, time, open)
+    if (e <= 0.004) return
+    const sy = ln.sheet[1]
     const below = sy > box.y
-    pen.fillStyle = rgba(MARK, 0.3 * e)
-    pen.beginPath()
+    c.save()
+    c.beginPath()
+    let g
     if (below) {
-      pen.moveTo(box.x, box.y + 4)
-      pen.lineTo(box.x + box.w, box.y + 4)
-      pen.lineTo(x + w, y)
-      pen.lineTo(x, y)
+      c.moveTo(box.x - 1, box.y + 4)
+      c.lineTo(box.x + box.w + 1, box.y + 4)
+      c.lineTo(x + w - 4, y + 2)
+      c.lineTo(x + 4, y + 2)
+      g = c.createLinearGradient(0, box.y + 4, 0, y)
     } else {
-      pen.moveTo(box.x + box.w, box.y - 4)
-      pen.lineTo(x, y)
-      pen.lineTo(x, y + h)
-      pen.lineTo(box.x + box.w, box.y + 4)
+      c.moveTo(box.x + box.w, box.y - 4.5)
+      c.lineTo(x + 2, y + 4)
+      c.lineTo(x + 2, y + h - 4)
+      c.lineTo(box.x + box.w, box.y + 4.5)
+      g = c.createLinearGradient(box.x + box.w, 0, x, 0)
     }
-    pen.fill()
+    c.closePath()
+    g.addColorStop(0, rgb(MARK, 0.36 * e))
+    g.addColorStop(1, rgb(MARK, 0.08 * e))
+    c.fillStyle = g
+    c.fill()
+
+    // 양옆 광학 안내선
+    c.strokeStyle = rgb(GOLD_EDGE, (P.narrow ? 0.2 : 0.28) * e)
+    c.lineWidth = 1
+    c.beginPath()
+    if (below) {
+      c.moveTo(box.x - 1, box.y + 4)
+      c.lineTo(x + 4, y + 2)
+      c.moveTo(box.x + box.w + 1, box.y + 4)
+      c.lineTo(x + w - 4, y + 2)
+    } else {
+      c.moveTo(box.x + box.w, box.y - 4.5)
+      c.lineTo(x + 2, y + 4)
+      c.moveTo(box.x + box.w, box.y + 4.5)
+      c.lineTo(x + 2, y + h - 4)
+    }
+    c.stroke()
+    c.restore()
   }
 
-  /** 조각 하나에 적힌 150글자를 펼친 종이 */
-  function sheet(pen, dna, lane, box, time, open, count) {
-    const { e, x, y, w, h } = unfold(lane, box, time, open)
-    if (e <= 0) return
+  /** 조각 하나에 적힌 150글자를 펼친 입체 시퀀스 카드 */
+  function sheet(c, dna, ln, box, time, open, count) {
+    const { e, x, y, w, h } = unfold(ln, box, time, open)
+    if (e <= 0.004) return
     const { cell, row, pad } = P
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,0.2)'
-    pen.shadowBlur = 14
-    pen.shadowOffsetY = 3
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, 3)
-    pen.fill()
-    pen.restore()
+
+    c.save()
+    c.shadowColor = 'rgba(34, 54, 58, 0.2)'
+    c.shadowBlur = 12
+    c.shadowOffsetY = 3
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f7fafb')
+    c.fillStyle = bg
+    c.beginPath()
+    c.roundRect(x, y, w, h, 7)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.strokeStyle = '#c9d7dc'
+    c.lineWidth = 1.15
+    c.beginPath()
+    c.roundRect(x, y, w, h, 7)
+    c.stroke()
+    c.restore()
+
     const show = phase(time, open + 0.95, open + 1.35)
-    if (show <= 0) return
+    if (show <= 0.004) return
     const from = dna.hero.start
     const units = Math.floor((Math.min(from + READ, SIDE + dna.length) - Math.max(from, SIDE)) / 3)
     const done = units * clamp((time - count[0]) / (count[1] - count[0]))
-    pen.save()
-    pen.globalAlpha = show
-    pen.textAlign = 'center'
-    pen.font = `700 11px ui-monospace, Menlo, Consolas, monospace`
+
+    c.save()
+    c.globalAlpha *= show
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.font = `700 11px ui-monospace, Menlo, Consolas, monospace`
+
+    const th = row - 2.6
+    // 지금 세고 있는 CAG 한 마디 뒤에 부드러운 통합 금빛 강조 띠를 먼저 깐다
+    const activeUnit = done < units && time > count[0] ? Math.floor(done) : -1
+    if (activeUnit >= 0) {
+      const startP = Math.max(from, SIDE) + 3 * activeUnit
+      const i0 = startP - from
+      const r0 = Math.floor(i0 / LINE)
+      const r2 = Math.floor((i0 + 2) / LINE)
+      for (let rr = r0; rr <= r2; rr++) {
+        const sIdx = Math.max(i0, rr * LINE)
+        const eIdx = Math.min(i0 + 2, (rr + 1) * LINE - 1)
+        const bx = x + pad + (sIdx % LINE) * cell - 1.4
+        const by = y + pad + rr * row - 1.8
+        const bw = (eIdx - sIdx + 1) * cell + 1.2
+        c.fillStyle = rgb(MARK, 0.96)
+        c.beginPath()
+        c.roundRect(bx, by, bw, th + 3.6, 3.2)
+        c.fill()
+        c.strokeStyle = rgb(GOLD_EDGE, 0.72)
+        c.lineWidth = 0.9
+        c.stroke()
+      }
+    }
+
     for (let i = 0; i < READ; i++) {
       const p = from + i
       const letter = dna.letters[p]
@@ -193,119 +428,214 @@
       const lit = inside && done >= unit + 1 ? 1 : 0
       const cx = x + pad + (i % LINE) * cell
       const cy = y + pad + Math.floor(i / LINE) * row
-      const now = inside && done < units && unit === Math.floor(done) && time > count[0]
-      if (now) {
-        pen.fillStyle = rgba(MARK, 1)
-        pen.fillRect(cx - 1.5, cy - 2.5, cell + 3, row + 2)
-      }
-      const edge = inside && (p - SIDE) % 3 === 2 ? 1.6 : 0.4
+      const now = inside && unit === activeUnit
+      const edge = inside && (p - SIDE) % 3 === 2 ? 1.7 : 0.45
+      const tw = cell - edge
+      const hue = BASE[letter]
+
       if (!now) {
-        pen.fillStyle = rgba(BASE[letter], mix(0.17, 1, lit))
-        pen.fillRect(cx + 0.2, cy, cell - edge, row - 2.5)
+        const tg = c.createLinearGradient(0, cy, 0, cy + th)
+        if (lit) {
+          tg.addColorStop(0, rgb(tint(hue, WHITE, 0.24)))
+          tg.addColorStop(0.52, rgb(hue))
+          tg.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+        } else {
+          tg.addColorStop(0, rgb(tint(hue, WHITE, 0.84)))
+          tg.addColorStop(1, rgb(tint(hue, WHITE, 0.73)))
+        }
+        c.fillStyle = tg
+        c.beginPath()
+        c.roundRect(cx + 0.2, cy, tw, th, 2)
+        c.fill()
+
+        c.strokeStyle = lit ? rgb(tint(hue, INK, 0.42), 0.72) : rgb(tint(hue, WHITE, 0.42), 0.62)
+        c.lineWidth = lit ? 0.75 : 0.55
+        c.stroke()
       }
-      pen.fillStyle = now ? rgba(INK, 1) : rgba(blend(BASE[letter].map((v) => v * 0.72), [255, 255, 255], lit), 1)
-      pen.fillText(letter, cx + cell / 2 - 0.3, cy + (row - 2.5) / 2 + 4)
+
+      c.fillStyle = now ? rgb(INK) : lit ? '#ffffff' : rgb(tint(hue, INK, 0.3))
+      c.fillText(letter, cx + tw / 2 + 0.2, cy + th / 2 + 0.6)
     }
-    pen.restore()
+    c.restore()
     return { done: Math.floor(done + 1e-6) }
   }
 
-  function lane(pen, dna, lane, time, born, cut, open, count, view) {
+  function lane(c, dna, ln, time, born, cut, open, view) {
     const { L } = view
-    const { k, x0, narrow } = P
+    const { x0, narrow } = P
     const alpha = phase(time, born, born + 0.7)
-    if (alpha <= 0) return
-    text(pen, x0, lane.label, L(`CAG가 ${dna.times}번(${dna.length}글자) 이어진 DNA`, `DNA with ${dna.times} CAG repeats (${dna.length} letters)`), alpha, { size: narrow ? 12.5 : 13.5 })
-    ribbon(pen, dna, 0, dna.total * phase(time, born, born + 1.2), x0, lane.bar, 14, alpha)
+    if (alpha <= 0.004) return
+
+    note(
+      c,
+      x0,
+      ln.label,
+      L(`CAG가 ${dna.times}번(${dna.length}글자) 이어진 DNA`, `DNA with ${dna.times} CAG repeats (${dna.length} letters)`),
+      alpha,
+      { size: narrow ? 12.5 : 14, weight: 700, align: 'left', color: INK }
+    )
+    ribbon(c, dna, 0, dna.total * phase(time, born, born + 1.2), x0, ln.bar, narrow ? 14 : 16, alpha, true)
+
     const lit = phase(time, open - 0.7, open - 0.2)
+    const readH = narrow ? 4.8 : 5.4
+    const bezelH = narrow ? 8.2 : 9.0
     for (const r of dna.reads) {
       if (time < cut) break
-      const b = readBox(dna, lane, r, time, cut)
-      if (r === dna.hero && lit > 0) {
-        pen.fillStyle = rgba(MARK, lit)
-        pen.beginPath()
-        pen.roundRect(b.x - 3, b.y - 5.5, b.w + 6, 11, 3)
-        pen.fill()
+      const b = readBox(dna, ln, r, time, cut)
+      const isHero = r === dna.hero
+      if (isHero && lit > 0.01) {
+        halo(c, b.x + b.w / 2, b.y, narrow ? 18 : 26, MARK, 0.52 * lit)
+        c.save()
+        c.globalAlpha *= lit
+        const hg = c.createLinearGradient(0, b.y - bezelH / 2, 0, b.y + bezelH / 2)
+        hg.addColorStop(0, '#fff2bc')
+        hg.addColorStop(1, '#f2ba38')
+        c.fillStyle = hg
+        c.beginPath()
+        c.roundRect(b.x - 3.0, b.y - bezelH / 2, b.w + 6.0, bezelH, 3.2)
+        c.fill()
+        c.strokeStyle = rgb(GOLD_EDGE, 0.85)
+        c.lineWidth = 0.9
+        c.stroke()
+        c.restore()
       }
-      ribbon(pen, dna, r.start, r.start + READ, b.x, b.y, 5.6, Math.min(1, 4 * b.e))
+      ribbon(c, dna, r.start, r.start + READ, b.x, b.y, readH, Math.min(1, 4 * b.e), false)
     }
   }
 
-  function paint(pen, time, view) {
-    const { W, H, k, x0, narrow, a, b } = P
+  function paint(c, time, view) {
+    const { W, H, k, x0, right, narrow, cards, a, b } = P
     const { L } = view
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    const small = { size: narrow ? 11.5 : 12 }
+    c.globalAlpha = 1
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
+    const small = { size: narrow ? 11.5 : 12, weight: 600 }
     const strong = { size: narrow ? 13 : 14.5, weight: 700 }
 
-    // 둘째 DNA가 나오기 전에는 첫째 DNA를 화면 가운데에 둔다.
-    pen.save()
-    pen.translate(0, (narrow ? 130 : 128) * (1 - phase(time, SHOW_B - 1, SHOW_B + 0.2)))
-    beam(pen, a, readBox(A, a, A.hero, time, CUT_A), time, OPEN_A)
-    lane(pen, A, a, time, 0, CUT_A, OPEN_A, COUNT_A, view)
-    // 조각의 길이를 재는 자. 맨 아래 조각에 맞춘다.
-    const last = A.reads[A.reads.length - 1]
-    const ruler = phase(time, CUT_A + 1.6, CUT_A + 2.2)
-    if (ruler > 0) {
-      const x = x0 + last.start * k
-      const y = a.reads + 8 * last.row + 12
-      pen.strokeStyle = rgba(INK, 0.6 * ruler)
-      pen.lineWidth = 1
-      pen.beginPath()
-      pen.moveTo(x + 0.5, y - 3)
-      pen.lineTo(x + 0.5, y + 3)
-      pen.moveTo(x, y)
-      pen.lineTo(x + READ * k, y)
-      pen.moveTo(x + READ * k - 0.5, y - 3)
-      pen.lineTo(x + READ * k - 0.5, y + 3)
-      pen.stroke()
-      if (narrow) text(pen, x + READ * k + 8, y + 4, L('읽은 조각 하나, 약 150글자', 'one read, about 150 letters'), ruler, small)
-      else text(pen, x + (READ * k) / 2, y + 16, L('읽은 조각 하나, 약 150글자', 'one read, about 150 letters'), ruler, { ...small, align: 'center' })
-    }
-    const seen = sheet(pen, A, a, readBox(A, a, A.hero, time, CUT_A), time, OPEN_A, COUNT_A)
-    if (seen && time > COUNT_A[0]) {
-      const ok = phase(time, COUNT_A[1], COUNT_A[1] + 0.5)
-      const [sx, sy] = a.sheet
-      const tail = L('시작과 끝이 모두 보입니다', 'both ends are in view')
-      const y = narrow ? sy + P.paper.h + 17 : sy + P.paper.h + 21
-      const w = text(pen, sx + 1, y, L(`CAG ${seen.done}번`, `CAG × ${seen.done}`), 1, { ...strong, color: DEEP })
-      text(pen, sx + 1 + w + 10, y, tail, ok, small)
-    }
-    pen.restore()
+    // 1) 상단 카드 (짧은 반복: CAG 20번). 둘째 DNA가 나오기 전에는 세로 가운데에 둔다
+    const shiftA = ((H - cards.a.h) / 2 - cards.a.y) * (1 - phase(time, SHOW_B - 1, SHOW_B + 0.2))
+    c.save()
+    c.translate(0, shiftA)
+    card(c, cards.a, 1, () => {
+      const heroBoxA = readBox(A, a, A.hero, time, CUT_A)
+      beam(c, a, heroBoxA, time, OPEN_A)
+      lane(c, A, a, time, 0, CUT_A, OPEN_A, view)
 
-    beam(pen, b, readBox(B, b, B.hero, time, CUT_B), time, OPEN_B)
-    lane(pen, B, b, time, SHOW_B, CUT_B, OPEN_B, COUNT_B, view)
-    const named = phase(time, CUT_B + 2.8, CUT_B + 3.5)
-    text(pen, x0, b.names, L('시작만 걸친 조각', narrow ? 'start only' : 'reads with only the start'), named, small)
-    text(pen, b.middle + (READ * k) / 2, b.names, L(narrow ? '묻힌 조각' : '반복에 묻힌 조각', narrow ? 'buried' : 'buried reads'), named, { ...small, align: 'center', color: REP.map((v) => v * 0.75) })
-    text(pen, P.right, b.names, L('끝만 걸친 조각', narrow ? 'end only' : 'reads with only the end'), named, { ...small, align: 'right' })
-    const lost = sheet(pen, B, b, readBox(B, b, B.hero, time, CUT_B), time, OPEN_B, COUNT_B)
-    if (lost && time > COUNT_B[0]) {
-      const no = phase(time, COUNT_B[1], COUNT_B[1] + 0.6)
-      const more = phase(time, GUESS, GUESS + 0.7)
-      const [sx, sy] = b.sheet
-      const color = REP.map((v) => v * 0.75)
-      if (narrow) {
-        const y = sy + P.paper.h + 18
-        const w = text(pen, sx + 1, y, L(`CAG ${lost.done}번 + ?`, `CAG × ${lost.done} + ?`), 1, { ...strong, color })
-        text(pen, sx + 1 + w + 10, y, L('시작도 끝도 안 보입니다', 'neither end is in view'), no, small)
-        text(pen, sx + 1, y + 20, L(`묻힌 조각 ${buried.length}개로 어림하면 약 ${guess}번`, `From ${buried.length} buried reads: about ${guess} times`), more, { size: 12.5, weight: 700, color: DEEP })
-      } else {
-        const x = sx - 14
-        text(pen, x, sy + 34, L(`CAG ${lost.done}번 + ?`, `CAG × ${lost.done} + ?`), 1, { ...strong, align: 'right', color })
-        text(pen, x, sy + 54, L('시작도 끝도 안 보입니다', 'neither end is in view'), no, { ...small, align: 'right' })
-        const x2 = sx + P.paper.w + 14
-        text(pen, x2, sy + 34, L(`묻힌 조각 ${buried.length}개로`, `From ${buried.length} buried reads:`), more, small)
-        text(pen, x2, sy + 55, L(`어림하면 약 ${guess}번`, `about ${guess} times`), more, { ...strong, color: DEEP })
+      // 조각의 길이를 재는 자 (좁은 배치에서는 맨 위 조각 바로 위에 두어 아래쪽 확대 원뿔과 겹치지 않게 한다)
+      const refRead = narrow ? A.reads[0] : A.reads[A.reads.length - 1]
+      const ruler = phase(time, CUT_A + 1.6, CUT_A + 2.2)
+      if (ruler > 0.004) {
+        const rx = x0 + refRead.start * k
+        const ry = narrow ? a.ruler : a.reads + a.pitch * refRead.row + 3 + 1.8 + 13
+        c.save()
+        c.globalAlpha *= ruler
+        c.strokeStyle = rgb(SUB, 0.88)
+        c.lineWidth = 1.2
+        c.beginPath()
+        c.moveTo(rx + 0.5, ry - 3.5)
+        c.lineTo(rx + 0.5, ry + 3.5)
+        c.moveTo(rx, ry)
+        c.lineTo(rx + READ * k, ry)
+        c.moveTo(rx + READ * k - 0.5, ry - 3.5)
+        c.lineTo(rx + READ * k - 0.5, ry + 3.5)
+        c.stroke()
+        c.restore()
+        if (narrow) {
+          note(c, rx + READ * k + 8, ry, L('읽은 조각 하나, 약 150글자', 'one read, about 150 letters'), ruler, { ...small, color: SUB })
+        } else {
+          note(c, rx + (READ * k) / 2, ry + 16, L('읽은 조각 하나, 약 150글자', 'one read, about 150 letters'), ruler, { ...small, align: 'center', color: SUB })
+        }
       }
-    }
+
+      const seen = sheet(c, A, a, heroBoxA, time, OPEN_A, COUNT_A)
+      if (seen && time > COUNT_A[0]) {
+        const ok = phase(time, COUNT_A[1], COUNT_A[1] + 0.5)
+        const [sx, sy] = a.sheet
+        const ry = sy + P.paper.h + (narrow ? 18 : 22)
+        const w = note(c, sx + 2, ry, L(`CAG ${seen.done}번`, `CAG × ${seen.done}`), 1, { ...strong, color: TEAL_DARK })
+        note(c, sx + 2 + w + 10, ry, L('시작과 끝이 모두 보입니다', 'both ends are in view'), ok, { ...small, color: INK })
+      }
+    })
+    c.restore()
+
+    // 2) 하단 카드 (긴 반복: CAG 100번)
+    const alphaB = phase(time, SHOW_B, SHOW_B + 0.7)
+    card(c, cards.b, alphaB, () => {
+      const heroBoxB = readBox(B, b, B.hero, time, CUT_B)
+      beam(c, b, heroBoxB, time, OPEN_B)
+      lane(c, B, b, time, SHOW_B, CUT_B, OPEN_B, view)
+
+      const named = phase(time, CUT_B + 2.8, CUT_B + 3.5)
+      note(c, x0, b.names, L('시작만 걸친 조각', narrow ? 'start only' : 'reads with only the start'), named, { ...small, color: SUB })
+      note(c, b.middle + (READ * k) / 2, b.names, L(narrow ? '묻힌 조각' : '반복에 묻힌 조각', narrow ? 'buried' : 'buried reads'), named, {
+        ...small,
+        weight: 700,
+        align: 'center',
+        color: REP_EDGE,
+      })
+      note(c, right, b.names, L('끝만 걸친 조각', narrow ? 'end only' : 'reads with only the end'), named, { ...small, align: 'right', color: SUB })
+
+      const lost = sheet(c, B, b, heroBoxB, time, OPEN_B, COUNT_B)
+      if (lost && time > COUNT_B[0]) {
+        const no = phase(time, COUNT_B[1], COUNT_B[1] + 0.6)
+        const more = phase(time, GUESS, GUESS + 0.7)
+        const [sx, sy] = b.sheet
+        if (narrow) {
+          const y1 = sy + P.paper.h + 20
+          const w = note(c, sx + 2, y1, L(`CAG ${lost.done}번 + ?`, `CAG × ${lost.done} + ?`), 1, { ...strong, color: REP_EDGE })
+          note(c, sx + 2 + w + 9, y1, L('시작도 끝도 안 보입니다', 'neither end is in view'), no, { ...small, color: INK })
+          const y2 = y1 + 26
+          calloutBox(c, sx, y2 - 13, P.paper.w, 26, more, '#f5fbf9', '#e5f3ef', TEAL)
+          note(c, sx + P.paper.w / 2, y2, L(`묻힌 조각 ${buried.length}개로 어림하면 약 ${guess}번`, `From ${buried.length} buried reads: about ${guess} times`), more, {
+            size: 12,
+            weight: 700,
+            align: 'center',
+            color: TEAL_DARK,
+          })
+        } else {
+          const boxH = 62
+          const boxY = sy + (P.paper.h - boxH) / 2
+          // 왼쪽 결과 상자 (시작도 끝도 안 보임)
+          const leftBoxX = 22
+          const leftBoxW = sx - leftBoxX - 14
+          calloutBox(c, leftBoxX, boxY, leftBoxW, boxH, Math.max(0.85, no), '#fbf8fd', '#f1e9f8', REP)
+          note(c, leftBoxX + leftBoxW / 2, mix(boxY + boxH / 2, boxY + 21, no), L(`CAG ${lost.done}번 + ?`, `CAG × ${lost.done} + ?`), 1, {
+            ...strong,
+            align: 'center',
+            color: REP_EDGE,
+          })
+          note(c, leftBoxX + leftBoxW / 2, boxY + 43, L('시작도 끝도 안 보입니다', 'neither end is in view'), no, {
+            size: 11.5,
+            weight: 600,
+            align: 'center',
+            color: INK,
+          })
+
+          // 오른쪽 추정 상자 (묻힌 조각 수로 어림)
+          const rightBoxX = sx + P.paper.w + 14
+          const rightBoxW = cards.b.x + cards.b.w - 12 - rightBoxX
+          calloutBox(c, rightBoxX, boxY, rightBoxW, boxH, more, '#f5fbf9', '#e5f3ef', TEAL)
+          note(c, rightBoxX + rightBoxW / 2, boxY + 21, L(`묻힌 조각 ${buried.length}개로`, `From ${buried.length} buried reads:`), more, {
+            size: 11.5,
+            weight: 600,
+            align: 'center',
+            color: INK,
+          })
+          note(c, rightBoxX + rightBoxW / 2, boxY + 43, L(`어림하면 약 ${guess}번`, `about ${guess} times`), more, {
+            size: 14,
+            weight: 700,
+            align: 'center',
+            color: TEAL_DARK,
+          })
+        }
+      }
+    })
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 548] : [722, 466]),
+    size: ({ narrow }) => (narrow ? [350, 620] : [722, 510]),
     setup,
     paint,
     caption(time, { L }) {
@@ -319,7 +649,7 @@
     },
     alt: ({ L }) =>
       L(
-        'CAG가 20번 이어진 DNA에서 나온 약 150글자 조각에는 반복의 시작과 끝이 모두 들어 있어 20번이라고 셀 수 있습니다. CAG가 100번 이어진 DNA에서는 조각이 반복 안에 묻혀 CAG만 50번 보이고, 묻힌 조각의 수로 전체 횟수를 어림합니다.',
+        'CAG가 20번 이어진 DNA에서 나온 약 150글자 조각에는 반복의 시작과 끝이 모두 들어 있어 20번이라고 셀 수 있습니다. CAG가 100번 이어진 DNA에서는 조각이 반복 안에 묻혀 CAG만 50번 보이고 묻힌 조각의 수로 전체 횟수를 어림합니다.',
         'A read of about 150 letters from DNA with 20 CAG repeats holds both ends of the repeat, so the repeats can be counted. In DNA with 100 repeats, reads are buried and show only 50 CAGs, and the total is estimated from the number of buried reads.'
       ),
   })

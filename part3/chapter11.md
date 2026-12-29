@@ -14,7 +14,7 @@ SCN2A 유전자의 한가운데쯤에는 GGA라는 3글자가 놓여 있습니�
 
 기계는 엑솜을 처음부터 끝까지 한 줄로 읽지 못합니다. 대신 DNA를 짧은 조각으로 끊어 읽은 다음 조각마다 참조 유전체의 맞는 자리를 찾아 놓습니다. 조각 1개는 아버지에게서 받은 카피에서 나왔을 수도 있고 어머니에게서 받은 카피에서 나왔을 수도 있지만 어느 쪽을 읽을지 고를 수는 없습니다. 그래서 같은 자리를 여러 조각으로 거듭 읽습니다. 아이의 1,013번째 자리에 놓인 조각이 20개라면 10개쯤에는 T가, 나머지 10개쯤에는 원래의 G가 보일 것입니다. T가 절반쯤 차지하면 카피 2개 가운데 1개만 바뀌었다는 뜻입니다.
 
-<iframe src="../assets/animations/family-exome.html?v=4" title="네 식구의 SCN2A 서열을 비교해 자녀에게만 있는 글자 하나를 찾은 모습" loading="lazy" style="display:block;width:100%;height:600px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/family-exome.html?v=5" title="네 식구의 SCN2A 서열을 비교해 자녀에게만 있는 글자 하나를 찾은 모습" loading="lazy" style="display:block;width:100%;height:622px;margin:1.5em 0 1em;border:0">
 
 ![네 식구의 SCN2A 서열을 비교해 자녀에게만 있는 글자 하나를 찾은 모습](../assets/animations/family-exome.png)
 
@@ -60,7 +60,7 @@ T를 찾았다고 해서 그 T가 자폐와 관련이 있다고 단정할 수는
 
 카피가 1개만 일하면 단백질은 절반쯤만 만들어집니다. 이 절반으로는 세포가 할 일을 다 하지 못하는 현상을 반수 불충분(haploinsufficiency)이라고 합니다. 통로를 만드는 유전자에서만 생기는 일은 아닙니다. CHD8 단백질처럼 다른 유전자를 켜고 끄는 데 관여하는 단백질에서도 같은 현상이 나타납니다. 얼굴의 뼈와 연골이 될 세포에서 이런 조절 단백질의 양을 줄여 무슨 일이 생기는지 자세히 시험한 연구가 있습니다([Naqvi et al. 2023](https://doi.org/10.1038/s41588-023-01366-2)). SOX9라는 단백질의 양을 조금씩 줄여 가자 SOX9가 조절하는 유전자 대부분은 한동안 그대로였지만 일부 유전자는 조금만 줄어도 크게 달라졌습니다. 연골을 만드는 일에 쓰이는 유전자가 그 민감한 쪽에 많았습니다.
 
-<iframe src="../assets/animations/haploinsufficiency.html?v=4" title="유전자 카피 하나만 작동할 때 필요한 단백질의 양을 채우는 유전자와 채우지 못하는 유전자" loading="lazy" style="display:block;width:100%;height:526px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/haploinsufficiency.html?v=5" title="유전자 카피 하나만 작동할 때 필요한 단백질의 양을 채우는 유전자와 채우지 못하는 유전자" loading="lazy" style="display:block;width:100%;height:544px;margin:1.5em 0 1em;border:0">
 
 ![유전자 카피 하나만 작동할 때 필요한 단백질의 양을 채우는 유전자와 채우지 못하는 유전자](../assets/animations/haploinsufficiency.png)
 
@@ -94,7 +94,7 @@ SCN2A에서는 동의 변이가 계산한 만큼 모두 나타났으므로 새 �
 
 제약이 강한 유전자는 3,000개가 넘지만 pLI 점수로는 그 가운데 어느 유전자가 자폐와 관련이 있는지 가려낼 수 없습니다. 어느 유전자가 자폐와 관련이 있다고 말하려면 서로 다른 아이들의 같은 유전자에서 새 변이가 우연보다 자주 나와야 합니다. SCN2A는 아이 2명의 결과만으로 자폐 유전자로 꼽혔습니다. 238가족 가운데 넌센스 변이가 겹친 유전자가 1개뿐이었고 넌센스 변이는 우연히 생기는 일이 적기 때문입니다. 하지만 가족이 늘면 겹치는 유전자도 늘고 우연히 겹친 유전자도 그 안에 섞입니다.
 
-<iframe src="../assets/animations/recurrent-genes.html?v=3" title="신생 변이가 우연으로 쌓일 높이보다 많이 쌓인 유전자 세 개" loading="lazy" style="display:block;width:100%;height:505px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/recurrent-genes.html?v=4" title="신생 변이가 우연으로 쌓일 높이보다 많이 쌓인 유전자 세 개" loading="lazy" style="display:block;width:100%;height:536px;margin:1.5em 0 1em;border:0">
 
 ![신생 변이가 우연으로 쌓일 높이보다 많이 쌓인 유전자 세 개](../assets/animations/recurrent-genes.png)
 

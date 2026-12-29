@@ -42,7 +42,7 @@ CHD8 유전자의 카피 하나가 제 기능을 멈춘 채 태어난 아이가 
 
 이렇게 작은 효과들이 모여 사람들 사이의 20센티미터 넘는 차이를 만드는 과정을 숫자를 정해 계산해 봅시다. 키와 관련된 자리가 2,000곳 있고 자리마다 카피가 2개여서 한 사람이 지닌 글자는 모두 4,000개라고 합시다. 글자 하나는 키를 1밀리미터 높이거나 1밀리미터 낮춘다고 가정해 봅시다. 높이는 글자와 낮추는 글자가 2,000개씩이면 그 사람의 키는 170센티미터가 됩니다. 음식이나 건강 같은 환경의 영향은 이 계산에서 잠시 빼 두었습니다.
 
-<iframe src="../assets/animations/height-from-many-variants.html?v=4" title="키를 1mm씩 높이거나 낮추는 변이 수천 개가 더해져 한 사람의 키가 되고 여러 사람의 키가 종 모양 분포를 이루는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/height-from-many-variants.html?v=5" title="키를 1mm씩 높이거나 낮추는 변이 수천 개가 더해져 한 사람의 키가 되고 여러 사람의 키가 종 모양 분포를 이루는 과정" loading="lazy" style="display:block;width:100%;height:567px;margin:1.5em 0 1em;border:0">
 
 ![키를 1mm씩 높이거나 낮추는 변이 수천 개가 더해져 한 사람의 키가 되고 여러 사람의 키가 종 모양 분포를 이루는 과정](../assets/animations/height-from-many-variants.png)
 
@@ -98,7 +98,7 @@ CHD8 유전자의 카피 하나가 제 기능을 멈춘 채 태어난 아이가 
 
 결국 기준선 아래의 신호를 끌어올리려면 참여하는 사람을 훨씬 더 많이 모아야 했습니다. 조현병 연구에서는 대규모 표본의 효과가 이미 입증되어 있었습니다. 2014년 조현병 연구에서는 진단군 약 3만 7천 명과 대조군 약 11만 3천 명을 비교해 108곳을 한꺼번에 찾았습니다([Schizophrenia Working Group of the PGC 2014](https://doi.org/10.1038/nature13595)). 자폐 연구에서는 덴마크에 오래전부터 보관된 신생아 혈액 자료가 돌파구를 열었습니다. 덴마크는 갓 태어난 아기의 건강을 검사하려고 뽑은 피를 종이에 묻혀 말린 채로 보관해 왔습니다. 연구진은 전국의 등록부에서 자폐 진단을 받은 사람과 받지 않은 사람을 찾아 그들이 아기였을 때 보관해 둔 말린 피에서 DNA를 꺼냈습니다. 여기에 다른 나라에서 모은 가족을 합치자 자폐 진단을 받은 사람이 18,381명, 비교군이 27,969명에 이르렀습니다([Grove et al. 2019](https://doi.org/10.1038/s41588-019-0344-8)).
 
-<iframe src="../assets/animations/gwas-sample-size.html?v=4" title="두 집단의 DNA 글자를 자리마다 비교하고 사람이 늘어나면서 실제로 차이가 있는 5개 자리가 기준선을 넘는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/gwas-sample-size.html?v=5" title="두 집단의 DNA 글자를 자리마다 비교하고 사람이 늘어나면서 실제로 차이가 있는 5개 자리가 기준선을 넘는 과정" loading="lazy" style="display:block;width:100%;height:571px;margin:1.5em 0 1em;border:0">
 
 ![두 집단의 DNA 글자를 자리마다 비교하고 사람이 늘어나면서 실제로 차이가 있는 5개 자리가 기준선을 넘는 과정](../assets/animations/gwas-sample-size.png)
 
@@ -130,7 +130,7 @@ CHD8 유전자의 카피 하나가 제 기능을 멈춘 채 태어난 아이가 
 
 2017년에는 6,454가족을 대상으로 이 비교를 수행한 연구가 발표되었습니다([Weiner et al. 2017](https://doi.org/10.1038/ng.3863)). 자폐 점수의 배점은 이 가족들이 들어 있지 않은 덴마크 자료에서 가져왔습니다. 자폐 진단을 받은 아이들의 자폐 점수는 평균하면 부모의 한가운데보다 높았습니다. 조현병 점수와 교육 수준 점수도 같은 쪽으로 치우쳐 있었습니다. 함께 조사한 진단 없는 형제자매 2,091명의 평균은 한가운데와 다르지 않았습니다. 같은 부모에게서 태어났는데 한쪽만 치우친 것입니다. 연구진은 방법이 잘못되어 무엇이든 높게 나오는 것은 아닌지도 확인했습니다. 자폐와 관련이 없는 체질량지수의 점수로 똑같이 계산하자 어느 쪽에서도 치우침이 없었습니다.
 
-<iframe src="../assets/animations/transmission-across-families.html?v=3" title="가족마다 부모의 평균에서 자녀의 양적유전점수가 떨어진 정도를 측정해 쌓으면 두 분포가 거의 겹치고 평균에서만 작은 차이가 보이는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/transmission-across-families.html?v=4" title="가족마다 부모의 평균에서 자녀의 양적유전점수가 떨어진 정도를 측정해 쌓으면 두 분포가 거의 겹치고 평균에서만 작은 차이가 보이는 과정" loading="lazy" style="display:block;width:100%;height:587px;margin:1.5em 0 1em;border:0">
 
 ![가족마다 부모의 평균에서 자녀의 양적유전점수가 떨어진 정도를 측정해 쌓으면 두 분포가 거의 겹치고 평균에서만 작은 차이가 보이는 과정](../assets/animations/transmission-across-families.png)
 
@@ -152,7 +152,7 @@ CHD8 유전자의 카피 하나가 제 기능을 멈춘 채 태어난 아이가 
 
 아이들의 평균이 부모의 한가운데라고 해도 부모의 점수가 모두 높은 집에서 아이들의 점수가 전부 높게 나오는 것은 아닙니다. 정자와 난자가 만들어질 때 한 쌍의 염색체는 서로 조각을 맞바꿉니다. 조각을 맞바꾸고 나면 2개 가운데 1개만 아이에게 전달됩니다. 점수를 높이는 글자도 이 조각을 따라 움직이므로 어떤 것은 아이에게 건네지고 어떤 것은 건네지지 않습니다. 어머니와 아버지에게서 저마다 이런 과정이 일어나며 성별과 관련된 1쌍을 뺀 염색체 22쌍에서 모두 따로 진행됩니다.
 
-<iframe src="../assets/animations/same-parents-different-scores.html?v=4" title="부모의 염색체가 조각을 맞바꾸어 하나씩 자녀에게 전달되고 같은 부모에게서 나온 12가지 조합의 점수가 부모 평균의 양쪽으로 퍼지는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/same-parents-different-scores.html?v=5" title="부모의 염색체가 조각을 맞바꾸어 하나씩 자녀에게 전달되고 같은 부모에게서 나온 12가지 조합의 점수가 부모 평균의 양쪽으로 퍼지는 과정" loading="lazy" style="display:block;width:100%;height:571px;margin:1.5em 0 1em;border:0">
 
 ![부모의 염색체가 조각을 맞바꾸어 하나씩 자녀에게 전달되고 같은 부모에게서 나온 12가지 조합의 점수가 부모 평균의 양쪽으로 퍼지는 과정](../assets/animations/same-parents-different-scores.png)
 

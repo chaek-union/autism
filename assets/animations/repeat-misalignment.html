@@ -10,21 +10,33 @@
 <script src="player.js"></script>
 <script>
 /*
- * 10장 반복되는 좌위들. 16p11.2에서 결실과 중복이 거듭 생기는 까닭.
+ * 10장 반복되는 구간. 16p11.2에서 결실과 중복이 거듭 생기는 이유.
  *
  * 구간의 양쪽 끝에 거의 같은 서열이 있다. 염색체 한 쌍이 나란히 서서 조각을 맞바꿀 때 제자리끼리 짝지으면
- * 길이가 그대로이고, 한쪽의 오른쪽 서열이 다른 쪽의 왼쪽 서열과 짝지으면 한 염색체에는 구간이 두 번 들어가고
+ * 길이가 그대로이고 한쪽의 오른쪽 서열이 다른 쪽의 왼쪽 서열과 짝지으면 한 염색체에는 구간이 두 번 들어가고
  * 다른 염색체에서는 빠진다. 자르는 자리와 붙는 자리는 같은 x좌표이므로 결과의 길이가 그대로 계산된다.
  * 염색체의 길이와 자리는 GRCh37(16번 90.35 Mb, 동원체 34.6~38.6 Mb, 구간 29.6~30.2 Mb)을 따른다.
  */
 (() => {
   const { mix, phase, clamp, seeded } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const ONE = [58, 142, 128]
-  const TWO = [150, 112, 168]
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
-  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
+  const TAU = 2 * Math.PI
+
+  // 공통 입체 파스텔 팔레트 + 조화로운 진한 균일 윤곽선
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB_INK = [88, 112, 116]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [164, 110, 16]
+  const ONE = [46, 138, 120]       // 첫째 염색체: 청록
+  const ONE_EDGE = [32, 92, 82]
+  const TWO = [158, 122, 194]      // 둘째 염색체: 라벤더 플럼
+  const TWO_EDGE = [90, 62, 120]
+  const CORAL = [214, 108, 86]     // 16p11.2 강조: 코랄
+  const CORAL_EDGE = [148, 66, 48]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   const MB = 90.35
   const CEN = [34.6, 38.6]
@@ -42,6 +54,7 @@
     return out
   })()
   const GENES = [[0.05, 0.1], [0.19, 0.07], [0.3, 0.13], [0.47, 0.08], [0.59, 0.12], [0.75, 0.06], [0.85, 0.1]]
+  const CHR_BANDS = [[0.06, 0.05], [0.15, 0.06], [0.24, 0.04], [0.48, 0.06], [0.59, 0.07], [0.72, 0.05], [0.85, 0.06]]
 
   // 시각(초)
   const ZOOM = [0.8, 2.2]
@@ -55,255 +68,582 @@
   const END = 29
 
   let P
-  function setup({ narrow }) {
-    const W = narrow ? 350 : 722
-    const FL = narrow ? 13 : 34
-    const RP = narrow ? 45 : 68
-    const GN = narrow ? 81 : 136
-    const unit = RP + GN
-    const len = 2 * FL + 2 * RP + GN
-    const x0 = narrow ? (W - len - unit) / 2 : 128
-    P = {
-      W, H: narrow ? 404 : 384, FL, RP, GN, unit, len, x0, narrow,
-      th: narrow ? 24 : 28,
-      chr: narrow ? { x: 16, y: 34, w: 318, h: 14 } : { x: 128, y: 32, w: 538, h: 16 },
-      one: narrow ? 172 : 168,
-      pair: narrow ? [160, 248] : [158, 240],
-      rows: narrow ? [148, 241, 334] : [140, 226, 312],
-      cut: FL + RP / 2,
+  function setup(view) {
+    const { narrow, font } = view
+    if (narrow) {
+      const W = 350, H = 432
+      const FL = 12, RP = 44, GN = 78
+      const unit = RP + GN
+      const len = 2 * FL + 2 * RP + GN
+      const x0 = Math.round((W - len - unit) / 2)
+      P = {
+        W, H, narrow, font, FL, RP, GN, unit, len, x0,
+        card: { x: 6, y: 6, w: 338, h: H - 12 },
+        shelfY: 78,
+        th: 24,
+        chr: { x: 20, y: 52, w: 310, h: 14 },
+        one: 206,
+        pair: [182, 272],
+        rows: [148, 246, 344],
+        cut: FL + RP / 2,
+      }
+    } else {
+      const W = 722, H = 412
+      const FL = 30, RP = 64, GN = 126
+      const unit = RP + GN
+      const len = 2 * FL + 2 * RP + GN
+      const x0 = 162
+      P = {
+        W, H, narrow, font, FL, RP, GN, unit, len, x0,
+        card: { x: 10, y: 10, w: 702, h: H - 20 },
+        shelfY: 84,
+        th: 28,
+        chr: { x: 162, y: 52, w: 524, h: 16 },
+        one: 214,
+        pair: [184, 272],
+        rows: [152, 244, 336],
+        cut: FL + RP / 2,
+      }
     }
   }
 
-  /** 염색체 가닥 한 줄. from~to(가닥 안의 좌표)만 그린다. */
-  function chromatid(pen, x, y, colour, alpha, from = 0, to = P.len) {
-    if (alpha <= 0 || to <= from) return
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.84)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.34), 0.86))
+    g.addColorStop(0.58, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    if (haloColor) {
+      c.lineWidth = 4
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function stageCard(c, box, fn) {
+    const { x, y, w, h } = box
+    const r = P.narrow ? 10 : 12
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  function badgePill(c, x, y, txt, tone, edge, alpha, align = 'left') {
+    if (alpha <= 0.004) return
+    const fs = P.narrow ? 11.5 : 12
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `700 ${fs}px ${P.font}`
+    const tw = c.measureText(txt).width
+    const bw = tw + 14
+    const bh = 20
+    const bx = align === 'center' ? x - bw / 2 : x
+    c.beginPath()
+    c.roundRect(bx, y - bh / 2, bw, bh, bh / 2)
+    const g = c.createLinearGradient(0, y - bh / 2, 0, y + bh / 2)
+    g.addColorStop(0, rgb(tint(tone, WHITE, 0.85)))
+    g.addColorStop(1, rgb(tint(tone, WHITE, 0.72)))
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = rgb(edge, 0.65)
+    c.lineWidth = 1.1
+    c.stroke()
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(edge)
+    c.fillText(txt, bx + bw / 2, y + 0.5)
+    c.restore()
+  }
+
+  /** 입체 원통형 염색체 가닥 한 줄. from~to(가닥 안의 좌표)만 그린다. */
+  function chromatid(c, x, y, colour, edgeCol, alpha, from = 0, to = P.len) {
+    if (alpha <= 0.004 || to <= from) return
     const { FL, RP, GN, len, th } = P
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.beginPath()
-    pen.rect(x + from - (from <= 0 ? 20 : 0), y - th, to - from + (from <= 0 ? 20 : 0) + (to >= len ? 20 : 0), th * 2)
-    pen.clip()
-    // 양 끝은 이어지는 염색체이므로 흐려진다.
-    const fade = pen.createLinearGradient(x - 12, 0, x + len + 12, 0)
-    const edge = (FL * 0.8 + 12) / (len + 24)
-    const base = blend(colour, [255, 255, 255], 0.35)
-    fade.addColorStop(0, rgba(base, 0))
-    fade.addColorStop(edge, rgba(base))
-    fade.addColorStop(1 - edge, rgba(base))
-    fade.addColorStop(1, rgba(base, 0))
-    pen.fillStyle = fade
-    pen.fillRect(x - 12, y - th / 2, len + 24, th)
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.beginPath()
+    c.rect(
+      x + from - (from <= 0 ? 18 : 0),
+      y - th,
+      to - from + (from <= 0 ? 18 : 0) + (to >= len ? 18 : 0),
+      th * 2
+    )
+    c.clip()
+
+    // 1) 본체 리본 (양 끝은 이어지는 염색체이므로 부드럽게 흐려짐)
+    const baseTop = tint(colour, WHITE, 0.6)
+    const baseMid = tint(colour, WHITE, 0.34)
+    const baseBot = tint(colour, INK, 0.08)
+
+    // 수직 입체 음영 먼저 그린 뒤 양끝 페이드를 얹기 위해 오프스크린 대신 3줄 그라데이션 밴드
+    const xStart = x - 12
+    const xEnd = x + len + 12
+    const edgeStop = (FL * 0.82 + 12) / (len + 24)
+    const bandFill = (y0, h, col) => {
+      const g = c.createLinearGradient(xStart, 0, xEnd, 0)
+      g.addColorStop(0, rgb(col, 0))
+      g.addColorStop(edgeStop, rgb(col, 1))
+      g.addColorStop(1 - edgeStop, rgb(col, 1))
+      g.addColorStop(1, rgb(col, 0))
+      c.fillStyle = g
+      c.fillRect(xStart, y0, len + 24, h)
+    }
+    bandFill(y - th / 2, th * 0.34, baseTop)
+    bandFill(y - th / 2 + th * 0.34, th * 0.42, baseMid)
+    bandFill(y - th / 2 + th * 0.76, th * 0.24, baseBot)
+
+    // 위아래 부드러운 외곽선 (양끝 흐려짐)
+    const edgeGrad = c.createLinearGradient(xStart, 0, xEnd, 0)
+    edgeGrad.addColorStop(0, rgb(edgeCol, 0))
+    edgeGrad.addColorStop(edgeStop, rgb(edgeCol, 0.85))
+    edgeGrad.addColorStop(1 - edgeStop, rgb(edgeCol, 0.85))
+    edgeGrad.addColorStop(1, rgb(edgeCol, 0))
+    c.strokeStyle = edgeGrad
+    c.lineWidth = 1.25
+    c.beginPath()
+    c.moveTo(xStart, y - th / 2 + 0.6)
+    c.lineTo(xEnd, y - th / 2 + 0.6)
+    c.moveTo(xStart, y + th / 2 - 0.6)
+    c.lineTo(xEnd, y + th / 2 - 0.6)
+    c.stroke()
+
+    // 2) 양쪽 끝 비슷한 서열(줄무늬) 블록: 입체 베벨 + 유리 광택
     for (const at of [FL, FL + RP + GN]) {
-      pen.fillStyle = '#fff'
-      pen.fillRect(x + at, y - th / 2, RP, th)
-      pen.fillStyle = rgba(blend(colour, INK, 0.25))
-      for (const [s, w] of stripes) pen.fillRect(x + at + s * RP, y - th / 2, w * RP, th)
-      pen.strokeStyle = rgba(blend(colour, INK, 0.25))
-      pen.lineWidth = 1.4
-      pen.strokeRect(x + at, y - th / 2, RP, th)
+      const bx = x + at
+      const by = y - th / 2
+      c.save()
+      c.beginPath()
+      c.roundRect(bx, by, RP, th, 3.5)
+      const bg = c.createLinearGradient(0, by, 0, by + th)
+      bg.addColorStop(0, '#ffffff')
+      bg.addColorStop(1, '#eef3f5')
+      c.fillStyle = bg
+      c.fill()
+      c.clip()
+
+      // 줄무늬(2톤 입체 음영)
+      const sg = c.createLinearGradient(0, by, 0, by + th)
+      sg.addColorStop(0, rgb(tint(colour, WHITE, 0.14)))
+      sg.addColorStop(0.5, rgb(tint(colour, INK, 0.18)))
+      sg.addColorStop(1, rgb(edgeCol))
+      c.fillStyle = sg
+      for (const [s, w] of stripes) {
+        c.fillRect(bx + s * RP, by, w * RP, th)
+      }
+
+      // 상단 투명 광택 띠
+      c.fillStyle = 'rgba(255, 255, 255, 0.28)'
+      c.fillRect(bx, by + 1, RP, th * 0.28)
+      c.restore()
+
+      c.strokeStyle = rgb(edgeCol)
+      c.lineWidth = 1.4
+      c.beginPath()
+      c.roundRect(bx, by, RP, th, 3.5)
+      c.stroke()
     }
-    pen.fillStyle = rgba(blend(colour, INK, 0.35))
+
+    // 3) 가운데 구간의 입체 유전자 캡슐들
     for (const [s, w] of GENES) {
-      pen.beginPath()
-      pen.roundRect(x + FL + RP + s * GN, y - th * 0.24, w * GN, th * 0.48, 2.5)
-      pen.fill()
+      const gx = x + FL + RP + s * GN
+      const gy = y - th * 0.27
+      const gw = w * GN
+      const gh = th * 0.54
+      const gg = c.createLinearGradient(0, gy, 0, gy + gh)
+      gg.addColorStop(0, rgb(tint(colour, WHITE, 0.16)))
+      gg.addColorStop(0.55, rgb(tint(colour, INK, 0.22)))
+      gg.addColorStop(1, rgb(edgeCol))
+      c.fillStyle = gg
+      c.beginPath()
+      c.roundRect(gx, gy, gw, gh, 3)
+      c.fill()
+      c.strokeStyle = rgb(edgeCol, 0.92)
+      c.lineWidth = 0.95
+      c.stroke()
     }
-    pen.restore()
+    c.restore()
   }
 
-  function glow(pen, x, y, w, alpha) {
-    if (alpha <= 0) return
-    pen.fillStyle = rgba(MARK, 0.85 * alpha)
-    pen.beginPath()
-    pen.roundRect(x - 5, y - P.th / 2 - 5, w + 10, P.th + 10, 5)
-    pen.fill()
+  function glow(c, x, y, w, alpha) {
+    if (alpha <= 0.004) return
+    halo(c, x + w / 2, y, Math.max(w * 0.8, 36), MARK, 0.52 * alpha)
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.fillStyle = rgb(MARK, 0.45)
+    c.beginPath()
+    c.roundRect(x - 5, y - P.th / 2 - 5, w + 10, P.th + 10, 7)
+    c.fill()
+    c.strokeStyle = rgb(GOLD_EDGE, 0.85)
+    c.lineWidth = 1.6
+    c.stroke()
+    c.restore()
   }
 
-  function text(pen, view, s, x, y, alpha, { size = 13, bold = false, align = 'center', colour = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${bold ? 600 : 400} ${size}px ${view.font}`
-    pen.textAlign = align
-    pen.textBaseline = 'middle'
-    pen.fillStyle = rgba(colour, alpha)
-    pen.fillText(s, x, y)
-  }
-
-  /** 맞바꾸는 두 조각. 하나는 앞으로 나와 크게 비켜 지나가므로 엇갈리는 순간에도 둘 다 보인다. */
-  function swap(pen, s, back, front) {
+  /** 맞바꾸는 두 조각 (앞쪽 조각은 위로 떠서 입체 그림자와 함께 지나간다) */
+  function swap(c, s, back, front) {
     const lift = Math.sin(Math.PI * s)
-    chromatid(pen, back.x + 6 * lift, mix(back.y, back.to, s), back.colour, back.alpha, back.from)
-    const x = front.x + 30 * lift
+    chromatid(c, back.x + 6 * lift, mix(back.y, back.to, s), back.colour, back.edge, back.alpha, back.from)
+    const x = front.x + 28 * lift
     const y = mix(front.y, front.to, s) + 10 * lift
     if (lift > 0.01) {
-      // 그림자는 띠 하나에만 준다. 줄무늬마다 주면 느려진다.
-      pen.save()
-      pen.globalAlpha *= front.alpha
-      pen.shadowColor = `rgba(28,52,56,${0.35 * lift})`
-      pen.shadowBlur = 12
-      pen.shadowOffsetY = 4
-      pen.fillStyle = '#fff'
-      pen.fillRect(x + front.from, y - P.th / 2, P.len - P.FL - front.from, P.th)
-      pen.restore()
+      c.save()
+      c.globalAlpha *= front.alpha
+      c.shadowColor = `rgba(30, 52, 56, ${0.32 * lift})`
+      c.shadowBlur = 12
+      c.shadowOffsetY = 5
+      c.fillStyle = '#ffffff'
+      c.fillRect(x + front.from, y - P.th / 2 + 2, P.len - P.FL - front.from, P.th - 4)
+      c.restore()
     }
-    chromatid(pen, x, y, front.colour, front.alpha, front.from)
+    chromatid(c, x, y, front.colour, front.edge, front.alpha, front.from)
   }
 
-  /** 짝지은 두 서열 사이를 잇는 짧은 선 */
-  function rungs(pen, x, y1, y2, alpha) {
-    if (alpha <= 0) return
-    pen.strokeStyle = rgba(INK, 0.5 * alpha)
-    pen.lineWidth = 1.2
+  /** 짝지은 두 서열 사이를 잇는 입체 짝짓기 눈금선 */
+  function rungs(c, x, y1, y2, alpha) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.strokeStyle = rgb(GOLD_EDGE, 0.72)
+    c.lineWidth = 1.35
+    c.setLineDash([3, 2.5])
     for (const [s, w] of stripes) {
-      pen.beginPath()
-      pen.moveTo(x + (s + w / 2) * P.RP, y1 + P.th / 2 + 6)
-      pen.lineTo(x + (s + w / 2) * P.RP, y2 - P.th / 2 - 6)
-      pen.stroke()
+      const rx = x + (s + w / 2) * P.RP
+      c.beginPath()
+      c.moveTo(rx, y1 + P.th / 2 + 5)
+      c.lineTo(rx, y2 - P.th / 2 - 5)
+      c.stroke()
     }
+    c.setLineDash([])
+    c.restore()
   }
 
-  function chromosome(pen, view, time) {
+  /** 16번 염색체 상단 헤더 선반과 16p11.2 확대 원뿔 */
+  function chromosome(c, view, time) {
     const { x, y, w, h } = P.chr
     const at = (mb) => x + (w * mb) / MB
-    const { L } = view
-    pen.save()
-    // 짧은 팔과 긴 팔
-    pen.fillStyle = '#b9c9ca'
+    const { L, narrow } = view
+
+    // 상단 헤더 선반 바탕
+    c.fillStyle = '#f3f7f9'
+    c.fillRect(P.card.x, P.card.y, P.card.w, P.shelfY - P.card.y)
+    c.strokeStyle = '#dbe5e8'
+    c.lineWidth = 1
+    c.beginPath()
+    c.moveTo(P.card.x, P.shelfY)
+    c.lineTo(P.card.x + P.card.w, P.shelfY)
+    c.stroke()
+
     const mid = at((CEN[0] + CEN[1]) / 2)
-    pen.beginPath()
-    pen.roundRect(x, y - h / 2, mid - x, h, h / 2)
-    pen.fill()
-    pen.beginPath()
-    pen.roundRect(mid, y - h / 2, x + w - mid, h, h / 2)
-    pen.fill()
+    for (const [x0, x1] of [[x, mid - 1], [mid + 1, x + w]]) {
+      const arm = new Path2D()
+      arm.roundRect(x0, y - h / 2, x1 - x0, h, h / 2)
+      const cg = c.createLinearGradient(0, y - h / 2, 0, y + h / 2)
+      cg.addColorStop(0, '#dde7e9')
+      cg.addColorStop(0.36, '#c2d2d6')
+      cg.addColorStop(1, '#9ab0b5')
+      c.fillStyle = cg
+      c.fill(arm)
+
+      c.save()
+      c.clip(arm)
+      c.fillStyle = 'rgba(72, 96, 102, 0.14)'
+      for (const [u, bw] of CHR_BANDS) {
+        c.fillRect(x + u * w, y - h / 2, bw * w, h)
+      }
+      c.fillStyle = 'rgba(255,255,255,0.34)'
+      c.fillRect(x0, y - h / 2 + 1.5, x1 - x0, h * 0.28)
+      c.restore()
+
+      c.strokeStyle = '#6d858b'
+      c.lineWidth = 1.15
+      c.stroke(arm)
+    }
+
+    // 16p11.2 위치 강조 마커
     const a = phase(time, 0.4, 1)
     const cx = at((SPOT[0] + SPOT[1]) / 2)
-    pen.fillStyle = rgba([176, 74, 54], a)
-    pen.fillRect(at(SPOT[0]) - 0.5, y - h / 2 - 3, Math.max(3, at(SPOT[1]) - at(SPOT[0]) + 1), h + 6)
-    const name = L('16번 염색체', 'Chromosome 16')
-    if (P.narrow) text(pen, view, name, x + w, y - 18, 1, { bold: true, align: 'right' })
-    else text(pen, view, name, 14, y, 1, { bold: true, align: 'left', size: 13.5 })
-    text(pen, view, '16p11.2', cx, y - 18, a, { bold: true, colour: [176, 74, 54] })
-    // 확대
-    const z = phase(time, ...ZOOM) * (1 - phase(time, PAIR - 0.6, PAIR))
-    if (z > 0) {
-      const top = P.one - P.th / 2 - 48
-      const foot = P.one + P.th / 2 + 34
-      const sx = (P.W - P.len) / 2 + (P.narrow ? 0 : 26)
-      pen.fillStyle = `rgba(255,255,255,${0.6 * z})`
-      pen.beginPath()
-      pen.moveTo(cx - 2, y + h / 2 + 4)
-      pen.lineTo(cx + 2, y + h / 2 + 4)
-      pen.lineTo(mix(cx, sx + P.len + 6, z), mix(y + h, top, z))
-      pen.lineTo(mix(cx, sx + P.len + 6, z), mix(y + h, foot, z))
-      pen.lineTo(mix(cx, sx - 6, z), mix(y + h, foot, z))
-      pen.lineTo(mix(cx, sx - 6, z), mix(y + h, top, z))
-      pen.fill()
+    if (a > 0.004) {
+      halo(c, cx, y, 18, CORAL, 0.45 * a)
+      c.save()
+      c.globalAlpha *= a
+      const mw = Math.max(4.5, at(SPOT[1]) - at(SPOT[0]) + 1.5)
+      c.fillStyle = rgb(CORAL)
+      c.beginPath()
+      c.roundRect(cx - mw / 2, y - h / 2 - 3, mw, h + 6, 2)
+      c.fill()
+      c.strokeStyle = rgb(CORAL_EDGE)
+      c.lineWidth = 1.1
+      c.stroke()
+      c.restore()
     }
-    pen.restore()
+
+    const name = L('16번 염색체', 'Chromosome 16')
+    if (narrow) {
+      note(c, x + w, y - 24, name, 1, { size: 12.5, weight: 700, align: 'right', color: INK, haloColor: '#f3f7f9d8' })
+      note(c, cx, y - 24, '16p11.2', a, { size: 12.5, weight: 700, align: 'center', color: CORAL_EDGE, haloColor: '#f3f7f9d8' })
+    } else {
+      note(c, 28, y, name, 1, { size: 13.5, weight: 700, align: 'left', color: INK, haloColor: '#f3f7f9d8' })
+      note(c, cx, y - 22, '16p11.2', a, { size: 13, weight: 700, align: 'center', color: CORAL_EDGE, haloColor: '#f3f7f9d8' })
+    }
+
+    // 확대 투영 원뿔
+    const z = phase(time, ...ZOOM) * (1 - phase(time, PAIR - 0.6, PAIR))
+    if (z > 0.004) {
+      const top = P.one - P.th / 2 - 68
+      const foot = P.one + P.th / 2 + 40
+      const sx = (P.W - P.len) / 2 + (narrow ? 0 : 28)
+      const coneG = c.createLinearGradient(0, y + h / 2, 0, foot)
+      coneG.addColorStop(0, `rgba(214, 108, 86, ${0.14 * z})`)
+      coneG.addColorStop(0.45, `rgba(46, 138, 120, ${0.08 * z})`)
+      coneG.addColorStop(1, `rgba(46, 138, 120, ${0.02 * z})`)
+      c.save()
+      c.fillStyle = coneG
+      c.beginPath()
+      c.moveTo(cx - 2.5, y + h / 2 + 3)
+      c.lineTo(cx + 2.5, y + h / 2 + 3)
+      c.lineTo(mix(cx, sx + P.len + 8, z), mix(y + h, top, z))
+      c.lineTo(mix(cx, sx + P.len + 8, z), mix(y + h, foot, z))
+      c.lineTo(mix(cx, sx - 8, z), mix(y + h, foot, z))
+      c.lineTo(mix(cx, sx - 8, z), mix(y + h, top, z))
+      c.closePath()
+      c.fill()
+      c.strokeStyle = `rgba(120, 152, 156, ${0.32 * z})`
+      c.lineWidth = 1.1
+      c.setLineDash([4, 4])
+      c.beginPath()
+      c.moveTo(cx - 2.5, y + h / 2 + 4)
+      c.lineTo(mix(cx, sx - 8, z), mix(y + h, top, z))
+      c.moveTo(cx + 2.5, y + h / 2 + 4)
+      c.lineTo(mix(cx, sx + P.len + 8, z), mix(y + h, top, z))
+      c.stroke()
+      c.setLineDash([])
+      c.restore()
+    }
+  }
+
+  /** 구간이 들어 있는 자리를 가리키는 입체 코랄 브래킷 막대 */
+  function regionBar(c, gx, y, gw, alpha) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.fillStyle = rgb(CORAL)
+    c.beginPath()
+    c.roundRect(gx + 2, y, gw - 4, 4.2, 2.1)
+    c.fill()
+    c.strokeStyle = rgb(CORAL_EDGE, 0.85)
+    c.lineWidth = 0.8
+    c.stroke()
+    c.restore()
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 404] : [722, 384]),
+    size: ({ narrow }) => (narrow ? [350, 432] : [722, 412]),
     setup,
-    paint(pen, time, view) {
+    paint(c, time, view) {
       const { L } = view
       const { FL, RP, GN, unit, len, x0, th, cut, pair, rows, narrow } = P
-      pen.fillStyle = '#e9eeee'
-      pen.fillRect(0, 0, P.W, P.H)
-      chromosome(pen, view, time)
+      c.globalAlpha = 1
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      c.fillStyle = '#e9eeee'
+      c.fillRect(0, 0, P.W, P.H)
 
-      // 1. 구간의 모습: 한 줄
-      const seen = phase(time, ZOOM[0] + 0.5, ZOOM[1])
-      const single = seen * (1 - phase(time, PAIR - 0.6, PAIR))
-      const sx = (P.W - len) / 2 + (narrow ? 0 : 26)
-      if (single > 0) {
-        const y = P.one
-        const go = phase(time, ...MATCH)
-        const on = phase(time, MATCH[1] - 0.2, MATCH[1] + 0.2)
-        const lift = phase(time, MATCH[0] - 0.7, MATCH[0])
-        glow(pen, sx + FL + unit, y, RP, on * single)
-        chromatid(pen, sx, y, ONE, single)
-        // 왼쪽 서열의 사본이 오른쪽 서열 위로 옮겨 간다.
-        const gx = sx + go * unit
-        const gy = y + lift * (th + 9)
-        pen.save()
-        glow(pen, gx + FL, gy, RP, on * single)
-        chromatid(pen, gx, gy, ONE, single * lift, FL, FL + RP)
-        pen.restore()
-        const lab = phase(time, ZOOM[1], ZOOM[1] + 0.6) * single
-        text(pen, view, L('비슷한 서열', 'Similar sequence'), sx + FL + RP / 2 - (narrow ? 14 : 0), y - th / 2 - (narrow ? 12 : 14), lab, { size: narrow ? 12 : 13 })
-        text(pen, view, L('비슷한 서열', 'Similar sequence'), sx + FL + unit + RP / 2 + (narrow ? 14 : 0), y - th / 2 - (narrow ? 12 : 14), lab, { size: narrow ? 12 : 13 })
-        text(pen, view, L('유전자가 있는 구간', 'Region with genes'), sx + len / 2, y - th / 2 - (narrow ? 34 : 14), lab, { bold: true, size: narrow ? 12.5 : 13 })
-        text(pen, view, L('약 60만 글자', 'about 600,000 letters'), sx + len / 2, y + th / 2 + 15, lab * (narrow ? 1 - phase(time, MATCH[0] - 0.7, MATCH[0]) : 1), { size: 12.5 })
-      }
+      stageCard(c, P.card, () => {
+        chromosome(c, view, time)
 
-      // 2. 제자리에서 짝지어 맞바꾸는 경우
-      const xc = x0 + unit / 2
-      const wrong = time >= RESET[1]
-      const both = phase(time, PAIR, PAIR + 0.7) * (wrong ? 1 : 1 - phase(time, ...RESET))
-      const [yu, yl] = pair
-      if (!wrong && both > 0) {
-        const s = phase(time, ...SWAP1)
-        const g = both * phase(time, PAIR + 0.9, PAIR + 1.4) * (1 - phase(time, SWAP1[0] - 0.3, SWAP1[0] + 0.1))
-        for (const at of [FL, FL + unit]) {
-          glow(pen, xc + at, yu, RP, g)
-          glow(pen, xc + at, yl, RP, g)
-          rungs(pen, xc + at, yu, yl, g)
-        }
-        chromatid(pen, xc, yu, ONE, both, 0, cut)
-        chromatid(pen, xc, yl, TWO, both, 0, cut)
-        swap(pen, s, { x: xc, y: yl, to: yu, colour: TWO, alpha: both, from: cut }, { x: xc, y: yu, to: yl, colour: ONE, alpha: both, from: cut })
-        if (!narrow) text(pen, view, L('염색체 한 쌍', 'A pair of'), 14, (yu + yl) / 2 - (view.lang === 'en' ? 9 : 0), both, { bold: true, align: 'left' })
-        if (!narrow && view.lang === 'en') text(pen, view, 'chromosomes', 14, (yu + yl) / 2 + 9, both, { bold: true, align: 'left' })
-        text(pen, view, L('같은 자리끼리 짝지음', 'Matching positions pair up'), xc + len / 2, yl + th / 2 + 24, phase(time, PAIR + 0.9, PAIR + 1.4) * both, { bold: true, size: 13.5 })
-      }
+        // 1. 구간의 모습: 한 줄 확대
+        const seen = phase(time, ZOOM[0] + 0.5, ZOOM[1])
+        const single = seen * (1 - phase(time, PAIR - 0.6, PAIR))
+        const sx = (P.W - len) / 2 + (narrow ? 0 : 28)
+        if (single > 0.004) {
+          const y = P.one
+          const go = phase(time, ...MATCH)
+          const on = phase(time, MATCH[1] - 0.2, MATCH[1] + 0.2)
+          const lift = phase(time, MATCH[0] - 0.7, MATCH[0])
+          glow(c, sx + FL + unit, y, RP, on * single)
+          chromatid(c, sx, y, ONE, ONE_EDGE, single)
+          // 왼쪽 서열의 복제 조각이 오른쪽 서열 아래로 옮겨 가 무늬를 대조한다
+          const gx = sx + go * unit
+          const gy = y + lift * (th + 10)
+          glow(c, gx + FL, gy, RP, on * single)
+          chromatid(c, gx, gy, ONE, ONE_EDGE, single * lift, FL, FL + RP)
 
-      // 3. 어긋나 짝짓는 경우
-      if (wrong) {
-        const on = phase(time, RESET[1], RESET[1] + 0.3)
-        const sl = phase(time, ...SLIDE)
-        const s = phase(time, ...SWAP2)
-        const part = phase(time, ...PART)
-        const xu = xc - (unit / 2) * sl
-        const xl = xc + (unit / 2) * sl
-        const [r0, r1, r2] = rows
-        const y1 = mix(yu, r1, part)
-        const y2 = mix(yl, r2, part)
-        const g = phase(time, SLIDE[1] - 0.2, SLIDE[1] + 0.3) * (1 - phase(time, SWAP2[0] - 0.3, SWAP2[0] + 0.1))
-        glow(pen, xu + FL + unit, yu, RP, g)
-        glow(pen, xl + FL, yl, RP, g)
-        rungs(pen, xl + FL, yu, yl, g)
-        // 위: 첫째 염색체의 앞부분 + 둘째 염색체의 뒷부분 = 구간이 두 번
-        // 아래: 둘째 염색체의 앞부분 + 첫째 염색체의 뒷부분 = 구간이 빠짐
-        const back = unit * part
-        chromatid(pen, xu, y1, ONE, on, 0, unit + cut)
-        chromatid(pen, xl - back, y2, TWO, on, 0, cut)
-        swap(pen, s, { x: xl, y: yl, to: y1, colour: TWO, alpha: on, from: cut }, { x: xu - back, y: yu, to: y2, colour: ONE, alpha: on, from: unit + cut })
-        text(pen, view, L('어긋난 자리끼리 짝지음', 'Mismatched positions pair up'), x0 + (len + unit) / 2, yl + th / 2 + 24, phase(time, SLIDE[1] - 0.4, SLIDE[1] + 0.2) * (1 - phase(time, PART[0] - 0.8, PART[0] - 0.2)), { bold: true, size: 13.5 })
-
-        // 4. 견주어 보기
-        const fin = phase(time, PART[1] - 0.6, PART[1] + 0.2)
-        chromatid(pen, x0, r0, ONE, fin)
-        const names = [[L('원래', 'Original'), L('구간 1번', 'one copy')], [L('중복', 'Duplication'), L('구간 2번', 'two copies')], [L('결실', 'Deletion'), L('구간 없음', 'no copy')]]
-        rows.forEach((y, k) => {
-          const [a, b] = names[k]
+          const lab = phase(time, ZOOM[1], ZOOM[1] + 0.6) * single
           if (narrow) {
-            text(pen, view, a, x0, y - th / 2 - 14, fin, { bold: true, align: 'left', size: 14 })
-            const w = pen.measureText(a).width
-            text(pen, view, b, x0 + w + 9, y - th / 2 - 14, fin, { align: 'left', size: 12.5 })
+            note(c, sx + FL + RP / 2 - 18, y - th / 2 - 16, L('비슷한 서열', 'Similar sequence'), lab, { size: 11.5, weight: 600, color: ONE_EDGE })
+            note(c, sx + FL + unit + RP / 2 + 18, y - th / 2 - 16, L('비슷한 서열', 'Similar sequence'), lab, { size: 11.5, weight: 600, color: ONE_EDGE })
+            note(c, sx + len / 2, y - th / 2 - 44, L('유전자가 있는 구간', 'Region with genes'), lab, { size: 12.5, weight: 700, color: INK })
           } else {
-            text(pen, view, a, 14, y - 9, fin, { bold: true, align: 'left', size: 14.5 })
-            text(pen, view, b, 14, y + 10, fin, { align: 'left', size: 12.5 })
+            note(c, sx + FL + RP / 2 - 14, y - th / 2 - 18, L('비슷한 서열', 'Similar sequence'), lab, { size: 12.5, weight: 600, color: ONE_EDGE })
+            note(c, sx + FL + unit + RP / 2 + 14, y - th / 2 - 18, L('비슷한 서열', 'Similar sequence'), lab, { size: 12.5, weight: 600, color: ONE_EDGE })
+            if (lab > 0.01) {
+              c.save()
+              c.globalAlpha *= lab * 0.7
+              c.strokeStyle = rgb(SUB_INK)
+              c.lineWidth = 1.2
+              c.beginPath()
+              c.moveTo(sx + len / 2, y - th / 2 - 36)
+              c.lineTo(sx + len / 2, y - th / 2 - 6)
+              c.stroke()
+              c.restore()
+            }
+            note(c, sx + len / 2, y - th / 2 - 48, L('유전자가 있는 구간', 'Region with genes'), lab, { size: 13, weight: 700, color: INK })
           }
-          // 구간이 들어 있는 자리마다 밑줄
-          for (const n of [[0], [0, 1], []][k]) {
-            const gx = x0 + FL + RP + n * unit
-            pen.fillStyle = rgba([176, 74, 54], 0.85 * fin)
-            pen.fillRect(gx + 2, y + th / 2 + 6, GN - 4, 3)
+          note(c, sx + len / 2, y + th / 2 + 19, L('약 60만 글자', 'about 600,000 letters'),
+            lab * (1 - phase(time, MATCH[0] - 0.7, MATCH[0])), {
+              size: 12, weight: 600, color: SUB_INK,
+            })
+        }
+
+        // 2. 제자리에서 짝지어 맞바꾸는 경우
+        const xc = x0 + unit / 2
+        const wrong = time >= RESET[1]
+        const both = phase(time, PAIR, PAIR + 0.7) * (wrong ? 1 : 1 - phase(time, ...RESET))
+        const [yu, yl] = pair
+        if (!wrong && both > 0.004) {
+          const s = phase(time, ...SWAP1)
+          const g = both * phase(time, PAIR + 0.9, PAIR + 1.4) * (1 - phase(time, SWAP1[0] - 0.3, SWAP1[0] + 0.1))
+          for (const at of [FL, FL + unit]) {
+            glow(c, xc + at, yu, RP, g)
+            glow(c, xc + at, yl, RP, g)
+            rungs(c, xc + at, yu, yl, g)
           }
-        })
-      }
+          chromatid(c, xc, yu, ONE, ONE_EDGE, both, 0, cut)
+          chromatid(c, xc, yl, TWO, TWO_EDGE, both, 0, cut)
+          swap(c, s,
+            { x: xc, y: yl, to: yu, colour: TWO, edge: TWO_EDGE, alpha: both, from: cut },
+            { x: xc, y: yu, to: yl, colour: ONE, edge: ONE_EDGE, alpha: both, from: cut })
+
+          if (!narrow) {
+            if (view.lang === 'en') {
+              note(c, 28, (yu + yl) / 2 - 9, 'A pair of', both, { size: 13.5, weight: 700, align: 'left', color: INK })
+              note(c, 28, (yu + yl) / 2 + 9, 'chromosomes', both, { size: 13.5, weight: 700, align: 'left', color: INK })
+            } else {
+              note(c, 28, (yu + yl) / 2, '염색체 한 쌍', both, { size: 13.5, weight: 700, align: 'left', color: INK })
+            }
+          }
+          const mA = phase(time, PAIR + 0.9, PAIR + 1.4) * both
+          badgePill(c, xc + len / 2, yl + th / 2 + 30, L('같은 자리끼리 짝지음', 'Matching positions pair up'), ONE, ONE_EDGE, mA, 'center')
+        }
+
+        // 3. 어긋나 짝짓는 경우
+        if (wrong) {
+          const on = phase(time, RESET[1], RESET[1] + 0.3)
+          const sl = phase(time, ...SLIDE)
+          const s = phase(time, ...SWAP2)
+          const part = phase(time, ...PART)
+          const xu = xc - (unit / 2) * sl
+          const xl = xc + (unit / 2) * sl
+          const [r0, r1, r2] = rows
+          const y1 = mix(yu, r1, part)
+          const y2 = mix(yl, r2, part)
+          const g = phase(time, SLIDE[1] - 0.2, SLIDE[1] + 0.3) * (1 - phase(time, SWAP2[0] - 0.3, SWAP2[0] + 0.1))
+
+          // 최종 3행 비교 구획선 (부드러운 수평선)
+          const fin = phase(time, PART[1] - 0.6, PART[1] + 0.2)
+          if (fin > 0.01) {
+            c.save()
+            c.globalAlpha *= fin * 0.65
+            c.strokeStyle = '#dde7ea'
+            c.lineWidth = 1
+            for (const divY of [(r0 + r1) / 2 - (narrow ? 6 : 0), (r1 + r2) / 2 - (narrow ? 6 : 0)]) {
+              c.beginPath()
+              c.moveTo(P.card.x + 14, divY)
+              c.lineTo(P.card.x + P.card.w - 14, divY)
+              c.stroke()
+            }
+            c.restore()
+          }
+
+          glow(c, xu + FL + unit, yu, RP, g)
+          glow(c, xl + FL, yl, RP, g)
+          rungs(c, xl + FL, yu, yl, g)
+
+          const back = unit * part
+          chromatid(c, xu, y1, ONE, ONE_EDGE, on, 0, unit + cut)
+          chromatid(c, xl - back, y2, TWO, TWO_EDGE, on, 0, cut)
+          swap(c, s,
+            { x: xl, y: yl, to: y1, colour: TWO, edge: TWO_EDGE, alpha: on, from: cut },
+            { x: xu - back, y: yu, to: y2, colour: ONE, edge: ONE_EDGE, alpha: on, from: unit + cut })
+
+          const misA = phase(time, SLIDE[1] - 0.4, SLIDE[1] + 0.2) * (1 - phase(time, PART[0] - 0.8, PART[0] - 0.2))
+          badgePill(c, x0 + (len + unit) / 2, yl + th / 2 + 30, L('어긋난 자리끼리 짝지음', 'Mismatched positions pair up'), CORAL, CORAL_EDGE, misA, 'center')
+
+          // 4. 최종 3행 비교해 보기
+          chromatid(c, x0, r0, ONE, ONE_EDGE, fin)
+          const names = [
+            [L('원래', 'Original'), L('구간 1번', 'one copy'), ONE, ONE_EDGE],
+            [L('중복', 'Duplication'), L('구간 2번', 'two copies'), TWO, TWO_EDGE],
+            [L('결실', 'Deletion'), L('구간 없음', 'no copy'), CORAL, CORAL_EDGE],
+          ]
+          rows.forEach((y, k) => {
+            const [a, b, tone, edge] = names[k]
+            if (narrow) {
+              const ly = y - th / 2 - 18
+              note(c, x0, ly, a, fin, { size: 13.5, weight: 700, align: 'left', color: INK })
+              c.font = `700 13.5px ${view.font}`
+              const aw = c.measureText(a).width
+              badgePill(c, x0 + aw + 8, ly, b, tone, edge, fin, 'left')
+            } else {
+              note(c, 28, y - 10, a, fin, { size: 14, weight: 700, align: 'left', color: INK })
+              badgePill(c, 28, y + 12, b, tone, edge, fin, 'left')
+            }
+            // 구간이 들어 있는 자리마다 입체 강조 막대
+            for (const n of [[0], [0, 1], []][k]) {
+              const gx = x0 + FL + RP + n * unit
+              regionBar(c, gx, y + th / 2 + 7, GN, fin)
+            }
+          })
+        }
+      })
     },
     caption(time, { L }) {
       if (time < MATCH[0] - 0.7) return L('16p11.2는 16번 염색체의 짧은 팔에 있는 약 60만 글자의 구간입니다.', '16p11.2 is a region of about 600,000 letters on the short arm of chromosome 16.')

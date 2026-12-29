@@ -18,7 +18,7 @@
 
 유전자에서 멀리 떨어져 있으면서 그 유전자가 더 많이 쓰이게 하는 스위치는 인핸서(enhancer)라고 합니다. DNA가 접히면 수십만 글자 떨어진 곳끼리도 맞닿기 때문에 멀리 있는 인핸서도 유전자의 작동에 영향을 줍니다. 프로모터는 첫 번째 엑손 가까이에 있지만 인핸서는 유전자와 유전자 사이의 긴 구간에도 놓입니다. 사람의 2번 염색체에서 글자 100만 개가 이어진 구간을 펼치면 엑손이 차지하는 좁은 폭과 바깥의 넓은 구간이 그대로 보입니다. 화면의 유전자와 엑손은 실제 자리와 길이 비율을 따랐습니다. 이 구간에 서로 다른 변이 4개를 놓고 두 방법으로 읽어 봅니다.
 
-<iframe src="../assets/animations/exome-genome-range.html?v=3" title="엑솜 시퀀싱과 전장 유전체 시퀀싱이 읽는 범위" loading="lazy" style="display:block;width:100%;height:607px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/exome-genome-range.html?v=4" title="엑솜 시퀀싱과 전장 유전체 시퀀싱이 읽는 범위" loading="lazy" style="display:block;width:100%;height:710px;margin:1.5em 0 1em;border:0">
 
 ![엑솜 시퀀싱과 전장 유전체 시퀀싱이 읽는 범위](../assets/animations/exome-genome-range.png)
 
@@ -90,7 +90,7 @@ SCN2A 유전자의 사례처럼 구간이 뒤집힌 변이에서는 글자가 �
 
 MSSNG 연구에서 자폐 진단을 받은 사람 100명 가운데 약 14명에게서 자폐와 연관된 희귀변이(rare variant)가 나왔고 약 86명에게서는 나오지 않았습니다. 검사를 받고 연관된 변이가 나오지 않았다는 말을 들은 가족은 유전과 관계가 없다는 뜻으로 받아들이기 쉽습니다. 검사가 무엇을 빠뜨렸는지 묻는 가족도 있을 것입니다. 앞에서 보았듯이 읽지 못한 구간도 있고 읽었지만 뜻을 모르는 변이도 있으니 실제로 그럴 수 있습니다. 변이가 나온 14명과 나오지 않은 86명에서 한 사람씩 골라 염색체를 나란히 펼쳐 비교해 볼 수 있습니다. 화면에 표시된 변이의 자리는 원리를 설명하려고 정한 예입니다.
 
-<iframe src="../assets/animations/diagnostic-yield.html?v=3" title="자폐 진단을 받은 100명 가운데 자폐와 연관된 희귀변이가 나온 사람" loading="lazy" style="display:block;width:100%;height:565px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/diagnostic-yield.html?v=4" title="자폐 진단을 받은 100명 가운데 자폐와 연관된 희귀변이가 나온 사람" loading="lazy" style="display:block;width:100%;height:579px;margin:1.5em 0 1em;border:0">
 
 ![자폐 진단을 받은 100명 가운데 자폐와 연관된 희귀변이가 나온 사람](../assets/animations/diagnostic-yield.png)
 

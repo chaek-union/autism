@@ -12,31 +12,55 @@
 /*
  * 12장. 멀티플렉스 가족.
  *
- * 부모는 염색체를 두 복사본씩 가진다. 자녀가 받는 복사본은 그 두 복사본의 조각이 이어진 것이다.
+ * 부모는 염색체를 카피 2개씩 가진다. 자녀가 받는 카피는 그 카피 2개의 조각이 이어진 것이다.
  * 그래서 부모의 희귀변이 가운데 어떤 것을 받는지는 자녀마다 다르다. 자폐 진단을 받은 두 자녀에게는
- * 있고 진단을 받지 않은 자녀에게는 없는 변이만 남기고, 다른 가족의 후보와 같은 자리에 맞춰 놓는다.
+ * 있고 진단을 받지 않은 자녀에게는 없는 변이만 남기고 다른 가족의 후보와 같은 자리에 맞춰 놓는다.
  * 누가 어떤 변이를 받았는지는 아래 조각에서 계산한다. 변이의 자리와 가족은 모의 자료다.
  */
 (() => {
-  const { mix, phase } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const TEAL = [45, 106, 106]
-  const VAR = [128, 84, 150]
-  const DX = [58, 142, 128] // 자폐 진단을 받은 사람
-  const NODX = [146, 160, 162] // 자폐 진단을 받지 않은 사람
-  // 부모의 네 복사본. 아버지 둘, 어머니 둘
-  const COPY = [[142, 170, 206], [205, 219, 236], [214, 184, 128], [240, 226, 198]]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const { clamp, mix, phase } = motion
+  const TAU = 2 * Math.PI
 
-  // 자녀가 받은 조각: [부모의 복사본, 끝나는 자리]. 앞은 아버지에게서, 뒤는 어머니에게서 받은 복사본
+  // 공통 입체 디자인 팔레트 + 12장 색상 약속(아버지 파랑 쌍, 어머니 모래금 쌍, 보라 희귀변이, 노랑 강조, 청록 진단)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const TEAL_DARK = [34, 96, 86]
+  const DX_BODY = [82, 166, 148]
+  const DX_EDGE = [34, 98, 86]
+  const NODX_BODY = [156, 172, 180]
+  const NODX_EDGE = [82, 100, 110]
+  const VAR_BODY = [158, 114, 196]
+  const VAR_EDGE = [82, 48, 114]
+  const MARK = [255, 206, 76]
+  const GOLD = [242, 186, 56]
+  const GOLD_EDGE = [148, 98, 14]
+  const TRACK_BAR = [174, 192, 198]
+  const TRACK_EDGE = [110, 130, 138]
+
+  // 부모의 네 카피(아버지 0과 1 파란 계열, 어머니 2와 3 따뜻한 모래 계열)와 조화로운 진한 윤곽선
+  const COPY = [
+    { body: [128, 164, 214], edge: [58, 86, 134] },
+    { body: [194, 214, 238], edge: [96, 120, 156] },
+    { body: [218, 184, 122], edge: [128, 96, 46] },
+    { body: [240, 224, 188], edge: [148, 124, 78] },
+  ]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+
+  // 자녀가 받은 조각: [부모의 카피, 끝나는 자리]. 앞은 아버지에게서, 뒤는 어머니에게서 받은 카피
   const KIDS = [
     [[[0, 0.63], [1, 1]], [[3, 0.36], [2, 1]]],
     [[[1, 0.215], [0, 1]], [[3, 0.575], [2, 1]]],
     [[[1, 0.435], [0, 1]], [[2, 0.29], [3, 1]]],
   ]
-  // 부모의 희귀변이: [자리, 부모의 복사본]
-  const VARIANTS = [[0.04, 2], [0.11, 0], [0.18, 1], [0.25, 2], [0.33, 0], [0.4, 1], [0.47, 3], [0.54, 0], [0.61, 3], [0.68, 2], [0.75, 1], [0.82, 0], [0.89, 3], [0.96, 0]]
+  // 부모의 희귀변이: [자리, 부모의 카피]
+  const VARIANTS = [
+    [0.04, 2], [0.11, 0], [0.18, 1], [0.25, 2], [0.33, 0], [0.4, 1], [0.47, 3],
+    [0.54, 0], [0.61, 3], [0.68, 2], [0.75, 1], [0.82, 0], [0.89, 3], [0.96, 0],
+  ]
   const holds = (kid, copy, at) => KIDS[kid][copy < 2 ? 0 : 1].find(([, end]) => at < end)[0] === copy
   const kept = VARIANTS.map(([at, copy]) => holds(0, copy, at) && holds(1, copy, at) && !holds(2, copy, at))
   // 다른 멀티플렉스 가족에서 같은 방법으로 남은 후보. 0.68 근처가 같은 유전자다.
@@ -52,204 +76,532 @@
   const END = 34
   const each = (SCAN[1] - SCAN[0]) / VARIANTS.length
 
+  /** 점들을 지나는 매끄러운 닫힌 3차 베지어 곡선 */
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
+  }
+
+  // 단정한 사람 상반신 실루엣
+  const TORSO = blob([
+    [0, -4.4], [6.2, -4.0], [10.4, 0.2], [11.0, 9.5], [10.2, 17.6],
+    [6.0, 19.2], [0, 19.4], [-6.0, 19.2], [-10.2, 17.6], [-11.0, 9.5],
+    [-10.4, 0.2], [-6.2, -4.0],
+  ])
+
   let P
-  function setup({ narrow, L }) {
+  function setup({ narrow, L, font }) {
     P = {
       W: narrow ? 350 : 722,
-      H: narrow ? 556 : 484,
+      H: narrow ? 594 : 516,
       narrow,
       L,
-      x0: narrow ? 14 : 172,
-      x1: narrow ? 336 : 700,
-      bar: narrow ? 11 : 13,
+      font,
+      pad: narrow ? 6 : 10,
+      gapCards: narrow ? 8 : 10,
+      x0: narrow ? 18 : 180,
+      x1: narrow ? 332 : 696,
+      bar: narrow ? 10 : 12.5,
       // 다섯 사람의 줄: 처음에는 넓게, 다른 가족이 들어올 때 좁혀진다
-      wide: narrow ? [30, 106] : [52, 94],
-      tight: narrow ? [22, 67] : [34, 59],
-      low: narrow ? 388 : 334,
-      step: narrow ? 23 : 21,
+      wide: narrow ? [42, 108] : [56, 96],
+      tight: narrow ? [30, 70] : [42, 59],
+      topCardTightH: narrow ? 364 : 304,
+      botCardY: narrow ? 378 : 324,
+      botCardH: narrow ? 210 : 182,
+      low: narrow ? 399 : 345,
+      step: narrow ? 24.5 : 21.5,
     }
   }
   const X = (at) => mix(P.x0, P.x1, at)
 
-  function text(pen, x, y, str, alpha, { size = 12.5, weight = 400, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
-  function box(pen, x, y, w, h, r, fill) {
-    pen.fillStyle = fill
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, r)
-    pen.fill()
-  }
-  function person(pen, x, y, s, color) {
-    pen.fillStyle = rgba(color, 1)
-    pen.beginPath()
-    pen.arc(x, y - 13 * s, 7 * s, 0, 7)
-    pen.fill()
-    pen.beginPath()
-    pen.roundRect(x - 11 * s, y - 4 * s, 22 * s, 24 * s, [11 * s, 11 * s, 3 * s, 3 * s])
-    pen.fill()
-  }
-  /** 염색체의 한 조각. 염색체의 끝은 둥글다. */
-  function piece(pen, y, from, to, color, alpha = 1, edge = 0) {
-    const h = P.bar
-    const l = from <= 0 ? h / 2 : 0
-    const r = to >= 1 ? h / 2 : 0
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.beginPath()
-    pen.roundRect(X(from), y - h / 2, X(to) - X(from), h, [l, r, r, l])
-    pen.fillStyle = rgba(color, 1)
-    pen.fill()
-    if (edge > 0) {
-      pen.strokeStyle = rgba(INK, 0.45 * edge)
-      pen.lineWidth = 0.9
-      pen.stroke()
-    }
-    pen.restore()
-  }
-  function mark(pen, y, at, alpha, big = 0) {
-    if (alpha <= 0) return
-    const w = 4.4 + 1.2 * big
-    const h = P.bar + 3 + 2 * big
-    box(pen, X(at) - w / 2, y - h / 2, w, h, 1.6, rgba(VAR, alpha))
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.26, rgb(tint(hue, WHITE, 0.34), 0.86))
+    g.addColorStop(0.58, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  function paint(pen, time) {
-    const { W, H, narrow, x0, x1, bar, L } = P
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 600, align = 'left', color = INK, haloColor = '#ffffffea' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = P.narrow ? 4.4 : 3.8
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.35) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.4 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.58)))
+    g.addColorStop(0.54, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.15)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function card(c, x, y, w, h, alpha, fn, { r = P.narrow ? 10 : 12 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn(c)
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  /** 단정한 2톤 입체 사람 실루엣 */
+  function person(c, x, y, s, isDx) {
+    const body = isDx ? DX_BODY : NODX_BODY
+    const edge = isDx ? DX_EDGE : NODX_EDGE
+    const lw = 1.2 / Math.max(s, 0.62)
+    c.save()
+    c.translate(x, y)
+    c.scale(s, s)
+
+    const sh = c.createRadialGradient(0, 19.5, 1, 0, 19.5, 12)
+    sh.addColorStop(0, 'rgba(34, 50, 54, 0.13)')
+    sh.addColorStop(1, 'rgba(34, 50, 54, 0)')
+    c.fillStyle = sh
+    c.beginPath()
+    c.ellipse(0, 19.5, 11.5, 3, 0, 0, TAU)
+    c.fill()
+
+    fillLobe(c, TORSO, body, edge, 0, 7, 16, lw)
+
+    const hr = 6.7
+    const hy = -12.6
+    const head = new Path2D()
+    head.arc(0, hy, hr, 0, TAU)
+    fillLobe(c, head, body, edge, 0, hy, hr * 1.35, lw)
+
+    c.restore()
+  }
+
+  /** 오목한 빈 자녀 염색체 자리 */
+  function emptySlot(c, y) {
+    const h = P.bar
+    const x0 = X(0)
+    const w = X(1) - x0
+    c.save()
+    const p = new Path2D()
+    p.roundRect(x0, y - h / 2, w, h, h / 2)
+    const g = c.createLinearGradient(0, y - h / 2, 0, y + h / 2)
+    g.addColorStop(0, '#e9eff2')
+    g.addColorStop(1, '#f7fafb')
+    c.fillStyle = g
+    c.fill(p)
+    c.strokeStyle = 'rgba(138, 160, 168, 0.42)'
+    c.setLineDash([3.5, 3])
+    c.lineWidth = 1
+    c.stroke(p)
+    c.setLineDash([])
+    c.restore()
+  }
+
+  /** 입체 원통형 염색체 조각. 끝은 둥글고 재조합 이음매가 또렷하다. */
+  function piece(c, y, from, to, palette, alpha = 1, lift = 0) {
+    if (alpha <= 0.004) return
+    const h = P.bar
+    const x0 = X(from)
+    const x1 = X(to)
+    const w = x1 - x0
+    const l = from <= 0 ? h / 2 : 0
+    const r = to >= 1 ? h / 2 : 0
+    const p = new Path2D()
+    p.roundRect(x0, y - h / 2, w, h, [l, r, r, l])
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    // 이동 중일 때 부드러운 부유 그림자
+    if (lift > 0.02) {
+      c.save()
+      c.shadowColor = `rgba(34, 50, 54, ${0.18 * lift})`
+      c.shadowBlur = 7 * lift
+      c.shadowOffsetY = 2.5 * lift
+      c.fillStyle = '#ffffff'
+      c.fill(p)
+      c.restore()
+    }
+
+    // 3단 수직 원통형 파스텔 입체 그라데이션
+    const g = c.createLinearGradient(0, y - h / 2, 0, y + h / 2)
+    g.addColorStop(0, rgb(tint(palette.body, WHITE, 0.48)))
+    g.addColorStop(0.36, rgb(tint(palette.body, WHITE, 0.14)))
+    g.addColorStop(0.72, rgb(palette.body))
+    g.addColorStop(1, rgb(tint(palette.body, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(p)
+
+    // 상단 얇은 광택 줄
+    c.save()
+    c.clip(p)
+    c.fillStyle = 'rgba(255, 255, 255, 0.48)'
+    c.fillRect(x0 + 1, y - h * 0.34, Math.max(0, w - 2), h * 0.17)
+    c.restore()
+
+    // 조화로운 진한 윤곽선
+    c.strokeStyle = rgb(palette.edge, 0.85 + 0.12 * lift)
+    c.lineWidth = 1.05 + 0.25 * lift
+    c.stroke(p)
+
+    c.restore()
+  }
+
+  /** 입체 보라색 희귀변이 표지 핀 */
+  function markAt(c, x, y, alpha, big = 0, barH = P.bar) {
+    if (alpha <= 0.004) return
+    const w = (P.narrow ? 5.0 : 5.6) + 1.3 * big
+    const h = barH + (P.narrow ? 2.8 : 3.2) + (P.narrow ? 1.2 : 1.5) * big
+    const r = Math.min(w / 2, 2.5)
+    const p = new Path2D()
+    p.roundRect(x - w / 2, y - h / 2, w, h, r)
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    if (big > 0.15) halo(c, x, y, 13 * big, VAR_BODY, 0.38 * big)
+
+    const g = c.createLinearGradient(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+    g.addColorStop(0, rgb(tint(VAR_BODY, WHITE, 0.44)))
+    g.addColorStop(0.45, rgb(VAR_BODY))
+    g.addColorStop(1, rgb(shade(VAR_BODY, 0.72)))
+    c.fillStyle = g
+    c.fill(p)
+
+    c.strokeStyle = rgb(VAR_EDGE, 0.94)
+    c.lineWidth = 1.05
+    c.stroke(p)
+    c.restore()
+  }
+
+  /** 하단 가족별 요약 막대 */
+  function summaryBar(c, x0, y, w, h, alpha) {
+    if (alpha <= 0.004 || w <= 1) return
+    const p = new Path2D()
+    p.roundRect(x0, y - h / 2, w, h, h / 2)
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const g = c.createLinearGradient(0, y - h / 2, 0, y + h / 2)
+    g.addColorStop(0, rgb(tint(TRACK_BAR, WHITE, 0.46)))
+    g.addColorStop(0.5, rgb(TRACK_BAR))
+    g.addColorStop(1, rgb(tint(TRACK_BAR, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(p)
+    c.strokeStyle = rgb(TRACK_EDGE, 0.75)
+    c.lineWidth = 0.95
+    c.stroke(p)
+    c.restore()
+  }
+
+  /** 세로 황금 강조 띠 */
+  function goldColumn(c, x, y, w, h, alpha, borderAlpha = 0.5) {
+    if (alpha <= 0.004) return
+    const p = new Path2D()
+    p.roundRect(x, y, w, h, 6)
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const g = c.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, rgb(tint(MARK, WHITE, 0.22), 0.72))
+    g.addColorStop(0.5, rgb(MARK, 0.86))
+    g.addColorStop(1, rgb(GOLD, 0.68))
+    c.fillStyle = g
+    c.fill(p)
+    c.strokeStyle = rgb(GOLD_EDGE, borderAlpha)
+    c.lineWidth = 1.1
+    c.stroke(p)
+    c.restore()
+  }
+
+  function paint(c, time) {
+    const { W, H, narrow, pad, x0, x1, bar, L } = P
+
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
 
     const tight = phase(time, ...MOVE)
     const top = mix(P.wide[0], P.tight[0], tight)
     const gap = mix(P.wide[1], P.tight[1], tight)
     const rowY = (i) => top + gap * i
-    const apart = narrow ? 8 : mix(10.5, 8.5, tight)
-    // 사람 i(0 아버지, 1 어머니, 2~4 자녀)의 j번째 복사본
-    const lane = (i, j) => rowY(i) + (narrow ? 17 : 0) + (j ? apart : -apart)
+    const apart = narrow ? 7.8 : mix(11.0, 9.5, tight)
+    // 사람 i(0 아버지, 1 어머니, 2~4 자녀)의 j번째 카피
+    const lane = (i, j) => rowY(i) + (narrow ? 24.5 : 0) + (j ? apart : -apart)
 
     const appear = phase(time, 3.4, 4.6) // 희귀변이가 보인다
     const known = (i) => phase(time, SCAN[0] + each * (i + 0.45), SCAN[0] + each * (i + 0.95))
     const strong = (i) => (kept[i] ? 1 : 1 - 0.84 * known(i))
     const tell = phase(time, TELL, TELL + 0.8)
 
-    /* 노란 띠: 남은 후보와 지금 견주는 자리 */
-    const colW = narrow ? 14 : 20
-    const band = (at, from, alpha) => {
-      const y0 = lane(from, 0) - bar / 2 - 5
-      box(pen, X(at) - colW / 2, y0, colW, lane(4, 1) + bar / 2 + 5 - y0, 4, rgba(MARK, alpha))
-    }
-    VARIANTS.forEach(([at, copy], i) => {
-      if (!kept[i]) return
-      const gene = at > GENE[0] && at < GENE[1]
-      band(at, copy >> 1, 0.7 * known(i) * (gene ? 1 : 1 - 0.8 * tell))
-    })
-    if (time > SCAN[0] - 0.3 && time < SCAN[1]) {
-      const f = Math.max(0, (time - SCAN[0]) / each)
-      const i = Math.min(VARIANTS.length - 1, Math.floor(f))
-      const at = i ? mix(VARIANTS[i - 1][0], VARIANTS[i][0], phase(f - i, 0, 0.3)) : VARIANTS[0][0]
-      band(at, 2, 0.85 * phase(time, SCAN[0] - 0.3, SCAN[0]) * (1 - phase(time, SCAN[1] - 0.2, SCAN[1])))
-    }
+    const cardW = W - pad * 2
+    const topCardH = mix(H - pad * 2, P.topCardTightH, tight)
 
-    /* 사람과 이름표 */
-    const people = [
-      [L('아버지', 'Father'), 0],
-      [L('어머니', 'Mother'), 0],
-      [L('자녀 1', 'Child 1'), 1],
-      [L('자녀 2', 'Child 2'), 1],
-      [L('자녀 3', 'Child 3'), 0],
-    ]
-    people.forEach(([name, dx], i) => {
-      const y = rowY(i)
-      const note = dx ? L('자폐 진단', 'autism diagnosis') : L('자폐 진단 없음', 'no autism diagnosis')
-      const color = dx ? DX.map((v) => v * 0.8) : INK
-      if (narrow) {
-        person(pen, x0 + 7, y - 9, 0.5, dx ? DX : NODX)
-        text(pen, x0 + 20, y - 4, name, 1, { size: 12.5, weight: 600 })
-        text(pen, x0 + L(66, 72), y - 4, note, 1, { size: 12, color })
-      } else {
-        person(pen, 28, y - 2, 0.95, dx ? DX : NODX)
-        text(pen, 47, y - 2, name, 1, { size: 13.5, weight: 600 })
-        text(pen, 47, y + 14, note, 1, { size: 12, color })
+    /* ==== 상단 카드: 멀티플렉스 가족 5명의 염색체 조각과 필터링 ==== */
+    card(c, pad, pad, cardW, topCardH, 1, () => {
+      // 부모(0,1)와 자녀(2,3,4) 사이 부드러운 세대 구분선
+      const divY = narrow
+        ? (lane(1, 1) + bar / 2 + rowY(2) - 13) / 2
+        : (lane(1, 1) + bar / 2 + lane(2, 0) - bar / 2) / 2
+      c.save()
+      c.strokeStyle = 'rgba(130, 152, 160, 0.28)'
+      c.setLineDash([4, 4])
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(pad + 12, divY)
+      c.lineTo(W - pad - 12, divY)
+      c.stroke()
+      c.setLineDash([])
+      c.restore()
+
+      // 노란 강조 띠: 남은 후보 2개와 스캔 중인 자리
+      // 좁은 배치에서는 사람 이름과 진단 라벨 행을 관통하지 않도록 각 사람의 염색체 쌍 구간별로 끊어 그린다
+      const colW = narrow ? 16 : 22
+      const band = (at, from, alpha) => {
+        if (narrow) {
+          for (let row = from; row <= 4; row++) {
+            const sy0 = lane(row, 0) - bar / 2 - 3
+            const sy1 = lane(row, 1) + bar / 2 + 3
+            goldColumn(c, X(at) - colW / 2, sy0, colW, sy1 - sy0, alpha, 0.45)
+          }
+          return
+        }
+        const y0 = lane(from, 0) - bar / 2 - 5
+        const y1 = lane(4, 1) + bar / 2 + 5
+        goldColumn(c, X(at) - colW / 2, y0, colW, y1 - y0, alpha, 0.45)
+      }
+      VARIANTS.forEach(([at, copy], i) => {
+        if (!kept[i]) return
+        const isGene = at > GENE[0] && at < GENE[1]
+        band(at, copy >> 1, 0.78 * known(i) * (isGene ? 1 : 1 - 0.78 * tell))
+      })
+      if (time > SCAN[0] - 0.3 && time < SCAN[1]) {
+        const f = Math.max(0, (time - SCAN[0]) / each)
+        const i = Math.min(VARIANTS.length - 1, Math.floor(f))
+        const at = i ? mix(VARIANTS[i - 1][0], VARIANTS[i][0], phase(f - i, 0, 0.3)) : VARIANTS[0][0]
+        const scanAlpha = 0.88 * phase(time, SCAN[0] - 0.3, SCAN[0]) * (1 - phase(time, SCAN[1] - 0.2, SCAN[1]))
+        band(at, 2, scanAlpha)
+        if (narrow) {
+          halo(c, X(at), (lane(2, 0) + lane(2, 1)) / 2, 14, MARK, 0.4 * scanAlpha)
+        } else {
+          halo(c, X(at), lane(2, 0), 26, MARK, 0.45 * scanAlpha)
+        }
+      }
+
+      // 사람 실루엣과 이름표
+      const people = [
+        [L('아버지', 'Father'), 0],
+        [L('어머니', 'Mother'), 0],
+        [L('자녀 1', 'Child 1'), 1],
+        [L('자녀 2', 'Child 2'), 1],
+        [L('자녀 3', 'Child 3'), 0],
+      ]
+      people.forEach(([name, dx], i) => {
+        const y = rowY(i)
+        const isDx = dx === 1
+        const sub = isDx ? L('자폐 진단', 'autism diagnosis') : L('자폐 진단 없음', 'no autism diagnosis')
+        const subColor = isDx ? DX_EDGE : MUTED
+        if (narrow) {
+          person(c, x0 + 6.5, y - 4, 0.48, isDx)
+          note(c, x0 + 19, y - 1.5, name, 1, { size: 12, weight: 700, align: 'left', color: INK })
+          note(c, x0 + L(66, 74), y - 1.5, sub, 1, { size: 11.5, weight: isDx ? 700 : 500, align: 'left', color: subColor })
+        } else {
+          const ps = mix(0.94, 0.86, tight)
+          person(c, 34, y - 1, ps, isDx)
+          note(c, 55, y - 7, name, 1, { size: 13.5, weight: 700, align: 'left', color: INK })
+          note(c, 55, y + 10, sub, 1, { size: 12, weight: isDx ? 700 : 500, align: 'left', color: subColor })
+        }
+      })
+
+      // 부모의 카피 4개와 희귀변이
+      COPY.forEach((pal, idx) => piece(c, lane(idx >> 1, idx % 2), 0, 1, pal, 1, 0))
+      VARIANTS.forEach(([at, idx], i) => {
+        const ly = lane(idx >> 1, idx % 2)
+        if (appear > 0.05 && appear < 0.98) halo(c, X(at), ly, 12, VAR_BODY, 0.45 * Math.sin(appear * Math.PI))
+        markAt(c, X(at), ly, appear * strong(i), kept[i] ? known(i) : 0)
+      })
+
+      // 자녀의 빈 염색체 자리
+      for (let i = 2; i < 5; i++) for (const j of [0, 1]) emptySlot(c, lane(i, j))
+
+      // 자녀에게 내려오는 염색체 조각과 동반 희귀변이
+      KIDS.forEach((kid, k) =>
+        kid.forEach((pieces, j) => {
+          const a = DROP + 1.6 * k + 0.35 * j
+          const e = phase(time, a, a + 1.5)
+          if (e <= 0) return
+          const lift = Math.sin(e * Math.PI)
+          let from = 0
+          for (const [copyIdx, end] of pieces) {
+            const y = mix(lane(copyIdx >> 1, copyIdx % 2), lane(2 + k, j), e)
+            piece(c, y, from, end, COPY[copyIdx], 1, lift)
+            VARIANTS.forEach(([at, idx], i) => {
+              if (idx === copyIdx && at >= from && at < end) {
+                markAt(c, X(at), y, strong(i), kept[i] ? known(i) : 0)
+              }
+            })
+            from = end
+          }
+        })
+      )
+
+      // 초반(하단 카드 등장 전) 모의 자료 표기
+      if (tight < 0.99) {
+        note(c, x1, pad + topCardH - 12, L('모의 자료', 'Simulated data'), (1 - tight) * 0.85, {
+          size: 11,
+          weight: 500,
+          align: 'right',
+          color: MUTED,
+          haloColor: '#ffffff00',
+        })
       }
     })
 
-    /* 부모의 복사본 */
-    COPY.forEach((color, c) => piece(pen, lane(c >> 1, c % 2), 0, 1, color))
-    VARIANTS.forEach(([at, c], i) => mark(pen, lane(c >> 1, c % 2), at, appear * strong(i), kept[i] ? known(i) : 0))
+    /* ==== 하단 카드: 여러 멀티플렉스 가족의 후보 비교 ==== */
+    const show = phase(time, MOVE[0] + 0.5, MOVE[1])
+    const down = phase(time, MOVE[1] - 0.4, JOIN + 0.6)
+    const left = narrow ? 74 : x0
+    const Z = (at) => mix(left, x1, at)
+    const rowBotY = (f) => P.low + (narrow ? 26 : 25) + P.step * f
+    const rows = [VARIANTS.filter((_, i) => kept[i]).map(([at]) => at), ...OTHERS]
 
-    /* 자녀의 복사본이 놓일 자리 */
-    for (let i = 2; i < 5; i++) for (const j of [0, 1]) piece(pen, lane(i, j), 0, 1, [255, 255, 255], 0.55)
+    if (show > 0.004) {
+      card(c, pad, P.botCardY, cardW, P.botCardH, show, () => {
+        // 소제목
+        note(c, narrow ? x0 : 26, P.low, L('가족마다 남은 후보', narrow ? 'Candidates by family' : 'Candidates in each family'), 1, {
+          size: narrow ? 12 : 13,
+          weight: 700,
+          align: 'left',
+          color: TEAL_DARK,
+        })
 
-    /* 자녀에게 가는 조각. 그 조각에 있던 변이도 함께 간다. */
-    KIDS.forEach((kid, k) =>
-      kid.forEach((pieces, j) => {
-        const a = DROP + 1.6 * k + 0.35 * j
-        const e = phase(time, a, a + 1.5)
-        if (e <= 0) return
-        let from = 0
-        for (const [copy, end] of pieces) {
-          const y = mix(lane(copy >> 1, copy % 2), lane(2 + k, j), e)
-          piece(pen, y, from, end, COPY[copy], 1, 1 - phase(e, 0.85, 1))
-          VARIANTS.forEach(([at, c], i) => {
-            if (c === copy && at >= from && at < end) mark(pen, y, at, strong(i), kept[i] ? known(i) : 0)
+        // 같은 유전자 황금 강조 띠 + 라벨
+        if (tell > 0.004) {
+          const g0 = Z(GENE[0]) - 5
+          const g1 = Z(GENE[1]) + 5
+          const gy0 = rowBotY(0) - 11
+          const gy1 = rowBotY(5) + 11
+          halo(c, (g0 + g1) / 2, (gy0 + gy1) / 2, Math.max(g1 - g0, gy1 - gy0) * 0.72, MARK, 0.45 * tell)
+          goldColumn(c, g0, gy0, g1 - g0, gy1 - gy0, 0.86 * tell, 0.6)
+          note(c, (g0 + g1) / 2, P.low, L('같은 유전자', 'same gene'), tell, {
+            size: narrow ? 11.5 : 12.5,
+            weight: 700,
+            align: 'center',
+            color: GOLD_EDGE,
           })
-          from = end
         }
-      })
-    )
 
-    /* 여러 가족의 후보 */
-    if (tight > 0) {
-      const head = P.low
-      const y = (f) => head + 22 + P.step * f
-      const left = narrow ? x0 + 54 : x0
-      const Z = (at) => mix(left, x1, at)
-      const show = phase(time, MOVE[0] + 0.5, MOVE[1])
-      const down = phase(time, MOVE[1] - 0.4, JOIN + 0.6)
-      pen.strokeStyle = rgba(INK, 0.2 * show)
-      pen.lineWidth = 1
-      pen.beginPath()
-      pen.moveTo(14, head - 17)
-      pen.lineTo(W - 14, head - 17)
-      pen.stroke()
-      text(pen, 14, head + 2, L('가족마다 남은 후보', narrow ? 'Candidates by family' : 'Candidates in each family'), show, { size: 12.5, weight: 600, color: TEAL })
-      if (tell > 0) {
-        const g0 = Z(GENE[0]) - 4
-        const g1 = Z(GENE[1]) + 4
-        box(pen, g0, y(0) - 11, g1 - g0, y(5) - y(0) + 22, 4, rgba(MARK, 0.75 * tell))
-        text(pen, (g0 + g1) / 2, head + 3, L('같은 유전자', 'same gene'), tell, { size: 12.5, weight: 600, align: 'center' })
-      }
-      const rows = [VARIANTS.filter((_, i) => kept[i]).map(([at]) => at), ...OTHERS]
-      rows.forEach((list, f) => {
-        const a = f ? phase(time, JOIN + 0.55 * f, JOIN + 0.55 * f + 0.7) : show
-        if (a <= 0) return
-        text(pen, narrow ? 14 : 47, y(f) + 4, f ? L(`가족 ${f + 1}`, `Family ${f + 1}`) : L('위 가족', 'Above'), a, { size: 12 })
-        box(pen, left, y(f) - 3.5, (x1 - left) * a, 7, 3.5, rgba([178, 192, 194], a))
-        for (const at of list) {
-          const x = f ? Z(at) : mix(X(at), Z(at), down)
-          const yy = f ? y(f) : mix(lane(4, 1), y(0), down)
-          box(pen, x - 2.6, yy - 7, 5.2, 14, 1.6, rgba(VAR, f ? phase(a, 0.6, 1) : phase(time, MOVE[1] - 0.6, MOVE[1] - 0.4)))
-        }
+        // 6가족의 요약 막대와(가족 2~6) 변이 핀
+        rows.forEach((list, f) => {
+          const a = f ? phase(time, JOIN + 0.55 * f, JOIN + 0.55 * f + 0.7) : 1
+          if (a <= 0.004) return
+          const yy = rowBotY(f)
+          note(c, narrow ? x0 : 55, yy, f ? L(`가족 ${f + 1}`, `Family ${f + 1}`) : L('위 가족', 'Above'), a, {
+            size: narrow ? 11.5 : 12,
+            weight: f === 0 ? 700 : 500,
+            align: 'left',
+            color: f === 0 ? TEAL_DARK : INK,
+          })
+          summaryBar(c, left, yy, (x1 - left) * a, 7.5, a)
+
+          if (f > 0) {
+            const pinA = phase(a, 0.55, 1)
+            for (const at of list) {
+              const inGene = at >= GENE[0] && at <= GENE[1]
+              markAt(c, Z(at), yy, pinA, inGene ? tell * 0.9 : 0, 8.5)
+            }
+          }
+        })
+
+        // 모의 자료 표기
+        note(c, x1, P.botCardY + P.botCardH - 11, L('모의 자료', 'Simulated data'), 0.85, {
+          size: 11,
+          weight: 500,
+          align: 'right',
+          color: MUTED,
+          haloColor: '#ffffff00',
+        })
       })
+
+      // 위 가족(f=0)의 후보 2개가 상단 카드에서 하단 카드 첫 줄로 내려오는 부유 핀
+      const abovePinA = phase(time, MOVE[1] - 0.6, MOVE[1] - 0.35)
+      if (abovePinA > 0.004) {
+        for (const at of rows[0]) {
+          const x = mix(X(at), Z(at), down)
+          const yy = mix(lane(4, 1), rowBotY(0), down)
+          const inGene = at >= GENE[0] && at <= GENE[1]
+          markAt(c, x, yy, abovePinA, inGene ? Math.max(0.35, tell * 0.95) : 0.35 * (1 - 0.6 * tell), mix(bar, 8.5, down))
+        }
+      }
     }
-    text(pen, W - 14, H - 5, L('모의 자료', 'Simulated data'), 0.75, { size: 11, align: 'right' })
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 556] : [722, 484]),
-    setup(view) {
-      setup(view)
-      P.font = view.font
-    },
+    size: ({ narrow }) => (narrow ? [350, 594] : [722, 516]),
+    setup,
     paint,
     caption(time, { L }) {
       if (time < 3.2) return L('자녀 2명 이상이 자폐 진단을 받은 멀티플렉스 가족을 떠올려 봅시다. 이 가족의 부모는 둘 다 진단을 받지 않았다고 가정해 봅시다.', 'Imagine a multiplex family where two or more children have an autism diagnosis, while neither parent has one.')
-      if (time < DROP - 0.2) return L('부모는 염색체를 한 쌍씩 가지고 있고, 거기에 희귀변이(보라색)가 여럿 있습니다. 희귀변이는 누구에게나 있습니다.', 'Each parent carries a pair of chromosomes with several rare variants (purple) on them. Everyone carries rare variants.')
+      if (time < DROP - 0.2) return L('부모는 염색체를 한 쌍씩 가지고 있고 거기에 희귀변이(보라색)가 여럿 있습니다. 희귀변이는 누구에게나 있습니다.', 'Each parent carries a pair of chromosomes with several rare variants (purple) on them. Everyone carries rare variants.')
       if (time < SCAN[0] - 0.3) return L('자녀는 부모의 염색체 2개에서 조각을 이어 받습니다. 어느 조각을 받는지는 우연이어서 물려받은 변이도 자녀마다 다릅니다.', 'Each child receives stretches from each parent’s two chromosomes. Which stretches is a matter of chance, so the variants differ from child to child.')
       if (time < SCAN[1]) return L('변이마다 자녀 3명을 비교합니다. 진단을 받은 자녀 2명에게 모두 있고 진단을 받지 않은 자녀에게는 없는 변이만 남깁니다.', 'The three children are compared at every variant. Only variants found in both children with a diagnosis and not in the child without one are kept.')
       if (time < MOVE[0]) return L('이 가족에서는 2개가 남았습니다. 우연히 함께 물려받았을 수도 있으므로 아직 후보입니다.', 'Two are left in this family. They may have been inherited together by chance, so they are only candidates.')

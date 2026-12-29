@@ -13,17 +13,64 @@
  * 10장 삽입결실. 읽기 틀 이동과 읽기 틀 유지.
  *
  * 세 글자 칸은 제자리에 있고 글자만 당겨진다. 리보솜이 칸을 하나씩 지나며 아미노산을 잇는다.
- * 한 글자가 빠지면 뒤의 칸이 모두 다른 글자로 채워지고, 세 글자가 빠지면 칸 하나만큼만 당겨진다.
+ * 한 글자가 빠지면 뒤의 칸이 모두 다른 글자로 채워지고 세 글자가 빠지면 칸 하나만큼만 당겨진다.
  * 서열은 사람 헤모글로빈 베타 유전자(HBB, NM_000518)의 13번째 코돈부터이고 아미노산은 표준 유전 부호로 계산한다.
  */
 (() => {
   const { mix, phase, clamp } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const CORAL = [214, 106, 84]
-  const MARK = [255, 205, 72]
-  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const TAU = 2 * Math.PI
+
+  // 공통 입체 파스텔 팔레트 + 염기 고정 색
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB_INK = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [34, 96, 86]
+  const CORAL = [224, 124, 102]
+  const CORAL_EDGE = [148, 66, 48]
+  const MARK = [255, 206, 76]
+  const GOLD = [242, 186, 56]
+  const GOLD_EDGE = [148, 98, 14]
+  const SAND = [228, 206, 162]
+  const SAND_EDGE = [122, 95, 48]
+  const BASE = {
+    A: [58, 142, 128],
+    C: [92, 126, 178],
+    G: [214, 150, 20],
+    T: [214, 106, 84],
+  }
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+
+  /** 점들을 지나는 매끄러운 닫힌 3차 베지어 곡선 */
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
+  }
+
+  // 리보솜 입체 실루엣 (큰 소단위 뒤, 작은 소단위 아래)
+  const RIBO_BIG = blob([
+    [-54, 10], [-56, -12], [-38, -32], [-6, -37], [28, -34],
+    [52, -16], [56, 8], [44, 24], [12, 27], [-24, 26], [-48, 22],
+  ])
+  const RIBO_SMALL = blob([
+    [-46, -4], [-22, -11], [22, -11], [46, -4],
+    [44, 12], [20, 17], [-20, 17], [-44, 12],
+  ])
 
   /* ---- 서열과 유전 부호 ---- */
   const DNA = 'ACTGCCCTGTGGGGCAAGGTGAACGTGGAT'
@@ -56,195 +103,515 @@
     r.seq = DNA.slice(0, CUT) + DNA.slice(CUT + r.lost)
     r.chain = translate(r.seq)
     const skip = r.lost % 3 === 0 ? r.lost / 3 : 0
-    r.same = r.chain.map((a, i) => a === (skip && i >= CUT / 3 ? translate(DNA.slice(CUT + r.lost)) [i - CUT / 3] : whole[i]))
+    r.same = r.chain.map((a, i) => a === (skip && i >= CUT / 3 ? translate(DNA.slice(CUT + r.lost))[i - CUT / 3] : whole[i]))
     r.end = r.read + r.pace * r.chain.length
   }
   const END = 31.5
 
   let P
-  function setup({ narrow }) {
-    const W = narrow ? 350 : 722
-    const cw = narrow ? 47 : 91
-    P = { W, H: narrow ? 388 : 410, cw, x0: (W - SHOWN * cw) / 2, lw: cw / 3, size: narrow ? 15 : 21, top: narrow ? [26, 137, 266] : [28, 143, 278], bead: 38, tape: narrow ? 72 : 75, th: narrow ? 28 : 32 }
+  function setup(view) {
+    const { narrow, font } = view
+    if (narrow) {
+      const W = 350
+      const cw = 46
+      P = {
+        W, H: 474, narrow, font, cw,
+        x0: (W - SHOWN * cw) / 2,
+        step: 13.0,
+        cards: [
+          { x: 6, y: 6, w: 338, h: 130 },
+          { x: 6, y: 144, w: 338, h: 158 },
+          { x: 6, y: 310, w: 338, h: 158 },
+        ],
+        headOff: 20,
+        beadOff: 54,
+        tapeOff: 93,
+        th: 29,
+        tileW: 11.4,
+        tileH: 21,
+        fontSize: 11.5,
+      }
+    } else {
+      const W = 722
+      const cw = 94
+      P = {
+        W, H: 506, narrow, font, cw,
+        x0: (W - SHOWN * cw) / 2,
+        step: 27.6,
+        cards: [
+          { x: 10, y: 10, w: 702, h: 138 },
+          { x: 10, y: 158, w: 702, h: 164 },
+          { x: 10, y: 332, w: 702, h: 164 },
+        ],
+        headOff: 22,
+        beadOff: 58,
+        tapeOff: 100,
+        th: 34,
+        tileW: 24.4,
+        tileH: 24.5,
+        fontSize: 16.5,
+      }
+    }
   }
 
-  const slot = (i) => P.x0 + P.lw * (i + 0.5)
-
-  function letter(pen, ch, x, y, alpha, size = P.size) {
-    if (alpha <= 0) return
-    pen.font = `600 ${size}px ui-monospace, Menlo, Consolas, monospace`
-    pen.textAlign = 'center'
-    pen.textBaseline = 'middle'
-    pen.fillStyle = rgba(BASE[ch], alpha)
-    pen.fillText(ch, x, y + 1)
+  /** 코돈 칸 안쪽 여백을 지키며 연속 이동하는 염기 좌표 */
+  function slot(u) {
+    const c = Math.floor(u / 3)
+    const m = u - c * 3
+    const center = P.x0 + P.cw * (c + 0.5)
+    if (m <= 2) return center + (m - 1) * P.step
+    return center + P.step + (m - 2) * (P.cw - 2 * P.step)
   }
 
-  function ribosome(pen, x, y, alpha) {
-    if (alpha <= 0) return
-    const w = P.cw * 0.66
-    pen.save()
-    pen.globalAlpha = alpha
-    // 큰 덩어리는 사슬 쪽, 작은 덩어리는 서열 아래쪽에 있다.
-    pen.fillStyle = 'rgba(120,146,150,0.34)'
-    pen.beginPath()
-    pen.ellipse(x, y + P.bead + 1, w, 29, 0, 0, 7)
-    pen.fill()
-    pen.fillStyle = 'rgba(120,146,150,0.5)'
-    pen.beginPath()
-    pen.ellipse(x, y + P.tape + P.th / 2 + 1, w * 0.92, 11, 0, 0, 7)
-    pen.fill()
-    pen.restore()
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.34), 0.85))
+    g.addColorStop(0.58, rgb(hue, 0.32))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  function bead(pen, view, a, same, x, y, t) {
-    if (t <= 0) return
-    const s = 0.5 + 0.5 * t
-    const w = P.cw - (view.narrow ? 5 : 13)
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    if (haloColor) {
+      c.lineWidth = 4
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.4) {
+    const g = c.createRadialGradient(gx - 0.3 * r, gy - 0.4 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.62)))
+    g.addColorStop(0.54, rgb(tint(hue, WHITE, 0.16)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.14)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function card(c, box, alpha, shiftY, fn) {
+    const { x, y, w, h } = box
+    const yy = y - shiftY
+    const r = P.narrow ? 10 : 12
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.15)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, yy, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, yy, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, yy, 0, yy + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f2f6f8')
+    c.fillStyle = bg
+    c.fillRect(x, yy, w, h)
+    fn(yy)
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, yy, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  /** 파스텔 그라데이션 + 진한 테두리 + 글자 함께 표기하는 염기 타일 */
+  function baseTile(c, ch, x, y, alpha, scale = 1) {
+    if (alpha <= 0.004) return
+    const hue = BASE[ch]
+    const w = P.tileW * scale
+    const h = P.tileH * scale
+    const r = Math.max(3, Math.min(5.5, w * 0.24))
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.beginPath()
+    c.roundRect(x - w / 2, y - h / 2, w, h, r)
+    const g = c.createLinearGradient(0, y - h / 2, 0, y + h / 2)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.74)))
+    g.addColorStop(1, rgb(tint(hue, WHITE, 0.54)))
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = rgb(tint(hue, INK, 0.34), 0.92)
+    c.lineWidth = P.narrow ? 1.05 : 1.2
+    c.stroke()
+
+    const fs = Math.max(11, P.fontSize * scale)
+    c.font = `700 ${fs}px ui-monospace, Menlo, Consolas, monospace`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(tint(hue, INK, 0.52))
+    c.fillText(ch, x, y + 0.6)
+    c.restore()
+  }
+
+  /** 2층 입체 리보솜 */
+  function ribosome(c, x, topY, alpha, layer) {
+    if (alpha <= 0.004) return
+    const sx = (P.cw * 1.12) / 108
+    const sy = P.narrow ? 0.76 : 0.84
+    c.save()
+    c.globalAlpha *= clamp(alpha) * 0.9
+    if (layer === 'back') {
+      halo(c, x, topY + P.tapeOff, P.cw * 0.56, MARK, 0.34)
+      c.save()
+      c.translate(x, topY + P.beadOff + 9)
+      c.scale(sx, sy)
+      fillLobe(c, RIBO_BIG, tint(SAND, WHITE, 0.18), SAND_EDGE, 0, -4, 58, 1.35 / Math.max(sx, 0.5))
+      c.restore()
+    } else {
+      c.save()
+      c.translate(x, topY + P.tapeOff + P.th / 2 + (P.narrow ? 4.8 : 5.4))
+      c.scale(sx * 0.86, sy * 0.34)
+      fillLobe(c, RIBO_SMALL, SAND, SAND_EDGE, 0, 2, 46, 1.35 / Math.max(sx, 0.5))
+      c.restore()
+    }
+    c.restore()
+  }
+
+  /** 3D 광택 아미노산 캡슐 또는 종결 팔각형 */
+  function bead(c, view, a, same, x, y, t) {
+    if (t <= 0.004) return
+    const s = 0.52 + 0.48 * t
+    const w = P.cw - (view.narrow ? 3 : 14)
+    const h = view.narrow ? 28 : 29
+    const cornerR = view.narrow ? 7 : h / 2
     const text = view.lang === 'ko' ? NAME[a][0] : NAME[a][view.narrow ? 2 : 1]
-    pen.save()
-    pen.globalAlpha = t
-    pen.translate(x, y)
-    pen.scale(s, s)
-    pen.fillStyle = a === '*' ? rgba(INK) : rgba(same ? TEAL : CORAL)
-    pen.beginPath()
-    if (a === '*') {
-      for (let i = 0; i < 8; i++) pen.lineTo(19 * Math.cos(Math.PI * (i + 0.5) / 4), 19 * Math.sin(Math.PI * (i + 0.5) / 4))
-    } else pen.roundRect(-w / 2, -14, w, 28, 14)
-    pen.fill()
-    pen.fillStyle = '#fff'
-    pen.textAlign = 'center'
-    pen.textBaseline = 'middle'
-    pen.font = `600 ${view.narrow ? 11 : 12.5}px ${view.font}`
-    if (pen.measureText(text).width > w - 2) {
-      pen.fillText(text.slice(0, 3), 0, -5.5)
-      pen.fillText(text.slice(3), 0, 6.5)
-    } else pen.fillText(text, 0, 1)
-    pen.restore()
+    const isStop = a === '*'
+    const hue = isStop ? [54, 70, 76] : (same ? TEAL : CORAL)
+    const edge = isStop ? [22, 34, 38] : (same ? TEAL_EDGE : CORAL_EDGE)
+
+    c.save()
+    c.globalAlpha *= clamp(t)
+    c.translate(x, y)
+    c.scale(s, s)
+
+    // 바닥 은은한 그림자
+    c.fillStyle = 'rgba(34, 50, 54, 0.13)'
+    c.beginPath()
+    if (isStop) c.ellipse(0, 17, 15, 4, 0, 0, TAU)
+    else c.ellipse(0, h / 2 + 2.5, w * 0.42, 3.6, 0, 0, TAU)
+    c.fill()
+
+    if (isStop) {
+      halo(c, 0, 0, 28, CORAL, 0.25)
+      const rad = view.narrow ? 16.5 : 19
+      const oct = new Path2D()
+      for (let i = 0; i < 8; i++) {
+        const ang = (Math.PI * (i + 0.5)) / 4
+        const px = rad * Math.cos(ang)
+        const py = rad * Math.sin(ang)
+        i ? oct.lineTo(px, py) : oct.moveTo(px, py)
+      }
+      oct.closePath()
+      const g = c.createRadialGradient(-5, -7, 1, 0, 0, rad * 1.2)
+      g.addColorStop(0, rgb(tint(hue, WHITE, 0.34)))
+      g.addColorStop(0.6, rgb(hue))
+      g.addColorStop(1, rgb(edge))
+      c.fillStyle = g
+      c.fill(oct)
+      c.strokeStyle = rgb(edge)
+      c.lineWidth = 1.4
+      c.stroke(oct)
+
+      // 내부 미세 테두리
+      c.save()
+      c.scale(0.84, 0.84)
+      c.strokeStyle = 'rgba(255,255,255,0.34)'
+      c.lineWidth = 1.0
+      c.stroke(oct)
+      c.restore()
+    } else {
+      const cap = new Path2D()
+      cap.roundRect(-w / 2, -h / 2, w, h, cornerR)
+      const g = c.createLinearGradient(0, -h / 2, 0, h / 2)
+      g.addColorStop(0, rgb(tint(hue, WHITE, 0.34)))
+      g.addColorStop(0.45, rgb(hue))
+      g.addColorStop(1, rgb(shade(hue, 0.84)))
+      c.fillStyle = g
+      c.fill(cap)
+
+      // 상단 유리 광택 띠
+      c.save()
+      c.clip(cap)
+      c.fillStyle = 'rgba(255, 255, 255, 0.22)'
+      c.beginPath()
+      c.roundRect(-w / 2 + 3, -h / 2 + 2, w - 6, h * 0.34, Math.min(cornerR * 0.55, h * 0.18))
+      c.fill()
+      c.restore()
+
+      c.strokeStyle = rgb(edge)
+      c.lineWidth = 1.25
+      c.stroke(cap)
+    }
+
+    c.fillStyle = '#ffffff'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    const fs = view.narrow ? 11 : 12.5
+    c.font = `700 ${fs}px ${view.font}`
+    if (!isStop && c.measureText(text).width > w - 6) {
+      c.fillText(text.slice(0, 3), 0, -5.6)
+      c.fillText(text.slice(3), 0, 6.2)
+    } else {
+      c.fillText(text, 0, 0.8)
+    }
+    c.restore()
   }
 
-  function row(pen, view, time, k) {
+  function badgePill(c, x, y, text, tone, edge, alpha) {
+    if (alpha <= 0.004) return
+    const fs = P.narrow ? 11.5 : 12
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `700 ${fs}px ${P.font}`
+    const tw = c.measureText(text).width
+    const bw = tw + 16
+    const bh = 20
+    c.beginPath()
+    c.roundRect(x, y - bh / 2, bw, bh, bh / 2)
+    const g = c.createLinearGradient(0, y - bh / 2, 0, y + bh / 2)
+    g.addColorStop(0, rgb(tint(tone, WHITE, 0.84)))
+    g.addColorStop(1, rgb(tint(tone, WHITE, 0.72)))
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = rgb(edge, 0.65)
+    c.lineWidth = 1.1
+    c.stroke()
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(edge)
+    c.fillText(text, x + bw / 2, y + 0.5)
+    c.restore()
+  }
+
+  function row(c, view, time, k) {
     const { L, narrow } = view
     const r = ROWS[k]
     const alpha = k ? phase(time, r.born, r.born + 0.7) : 1
-    if (alpha <= 0) return
-    const top = P.top[k] - (1 - alpha) * 16
-    const y = top + P.tape
-    pen.save()
-    pen.globalAlpha = alpha
+    if (alpha <= 0.004) return
+    const shiftY = (1 - alpha) * 14
 
-    // 지금 읽는 칸
-    const at = (time - r.read) / r.pace
-    const n = r.chain.length
-    const step = Math.min(n - 1, Math.floor(Math.max(0, at)))
-    const pos = at < 0 ? 0 : step + (step < n - 1 ? phase(at - step, 0.68, 1) : 0)
-    const on = phase(time, r.read - 0.6, r.read) * (1 - phase(time, r.end + 0.3, r.end + 0.9))
+    card(c, P.cards[k], alpha, shiftY, (top) => {
+      const y = top + P.tapeOff
+      const by = top + P.beadOff
 
-    ribosome(pen, P.x0 + P.cw * (pos + 0.5), top, on * alpha)
+      // 지금 읽는 칸
+      const at = (time - r.read) / r.pace
+      const n = r.chain.length
+      const step = Math.min(n - 1, Math.floor(Math.max(0, at)))
+      const pos = at < 0 ? 0 : step + (step < n - 1 ? phase(at - step, 0.68, 1) : 0)
+      const on = phase(time, r.read - 0.6, r.read) * (1 - phase(time, r.end + 0.3, r.end + 0.9))
 
-    // 이름표
-    const label = [L('원래 서열', 'Original sequence'), L('1글자가 빠진 서열', 'One letter missing'), L('3글자가 빠진 서열', 'Three letters missing')][k]
-    const kind = ['', L('읽기 틀 이동', 'frameshift'), L('읽기 틀 유지', 'in-frame')][k]
-    pen.textBaseline = 'alphabetic'
-    pen.textAlign = 'left'
-    pen.font = `600 14px ${view.font}`
-    pen.fillStyle = rgba(INK)
-    pen.fillText(label, P.x0, top)
-    const w = pen.measureText(label).width
-    if (kind) {
-      pen.fillStyle = rgba(TEAL, phase(time, r.shift + 0.8, r.shift + 1.4))
-      pen.fillText(kind, P.x0 + w + 12, top)
-    } else if (!narrow || view.lang === 'ko') {
-      pen.font = `400 12px ${view.font}`
-      pen.fillStyle = rgba(INK, 0.7)
-      pen.fillText(L('헤모글로빈 유전자의 한 부분', 'part of a hemoglobin gene'), P.x0 + w + 12, top)
-    }
+      // 1) 리보솜 뒤층 (큰 소단위)
+      ribosome(c, P.x0 + P.cw * (pos + 0.5), top, on, 'back')
 
-    // 서열 띠와 세 글자 칸
-    const x1 = P.x0 - 8
-    const x2 = P.x0 + SHOWN * P.cw + 8
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,0.18)'
-    pen.shadowBlur = 9
-    pen.shadowOffsetY = 2
-    pen.fillStyle = '#fff'
-    pen.fillRect(x1, y - P.th / 2, x2 - x1, P.th)
-    pen.restore()
-    if (on > 0) {
-      pen.fillStyle = rgba(MARK, 0.6 * on)
-      pen.fillRect(P.x0 + P.cw * pos + 2, y - P.th / 2 + 2, P.cw - 4, P.th - 4)
-    }
-    pen.strokeStyle = rgba(INK, 0.42)
-    pen.lineWidth = 1.2
-    for (let i = 0; i < SHOWN; i++) {
-      pen.beginPath()
-      pen.roundRect(P.x0 + P.cw * i + 2, y - P.th / 2 + 2, P.cw - 4, P.th - 4, 4)
-      pen.stroke()
-    }
-
-    // 글자. 빠진 자리 뒤의 글자가 왼쪽으로 당겨진다.
-    const pull = r.lost ? phase(time, r.shift, r.shift + 1.3) : 0
-    const out = r.lost ? phase(time, r.pick + 0.8, r.pick + 1.6) : 0
-    pen.save()
-    pen.beginPath()
-    pen.rect(x1, y - P.th / 2, x2 - x1, P.th)
-    pen.clip()
-    for (let i = 0; i < DNA.length; i++) {
-      if (i >= CUT && i < CUT + r.lost) continue
-      const x = slot(i - (i >= CUT ? r.lost * pull : 0))
-      letter(pen, DNA[i], x, y, alpha * clamp((x2 - x) / 9))
-    }
-    pen.restore()
-    if (r.lost) {
-      // 빠진 글자는 띠 아래로 내려와 빠진 자리에 머문다.
-      const small = 14
-      const lit = phase(time, r.pick, r.pick + 0.3) * (1 - phase(time, r.shift, r.shift + 1))
-      const mid = P.x0 + P.lw * CUT
-      const py = y + P.th / 2 + 15
-      for (let i = 0; i < r.lost; i++) {
-        const x = mix(slot(CUT + i), mid + 13 * (i - (r.lost - 1) / 2), out)
-        const ly = mix(y, py, out)
-        pen.fillStyle = rgba(MARK, 0.8 * lit)
-        pen.fillRect(x - P.lw / 2 + 1, ly - P.th / 2 + 3, P.lw - 2, P.th - 6)
-        letter(pen, DNA[CUT + i], x, ly, alpha, mix(P.size, small, out))
+      // 2) 행 이름표와 상태 배지
+      const headY = top + P.headOff
+      const label = [L('원래 서열', 'Original sequence'), L('1글자가 빠진 서열', 'One letter missing'), L('3글자가 빠진 서열', 'Three letters missing')][k]
+      const kind = ['', L('읽기 틀 이동', 'frameshift'), L('읽기 틀 유지', 'in-frame')][k]
+      const headSize = narrow ? 13 : 14
+      c.font = `700 ${headSize}px ${view.font}`
+      const lw = c.measureText(label).width
+      note(c, P.x0, headY, label, 1, { size: headSize, weight: 700, color: INK })
+      if (kind) {
+        const ka = phase(time, r.shift + 0.8, r.shift + 1.4)
+        badgePill(c, P.x0 + lw + 10, headY, kind, k === 1 ? CORAL : TEAL, k === 1 ? CORAL_EDGE : TEAL_EDGE, ka)
+      } else if (!narrow || view.lang === 'ko') {
+        note(c, P.x0 + lw + 10, headY, L('헤모글로빈 유전자의 한 부분', 'part of a hemoglobin gene'), 0.85, {
+          size: narrow ? 11 : 12, weight: 600, color: SUB_INK,
+        })
       }
-      pen.strokeStyle = rgba(INK, 0.6 * out)
-      pen.lineWidth = 1.2
-      pen.beginPath()
-      pen.moveTo(mid, y + P.th / 2 + 1)
-      pen.lineTo(mid, y + P.th / 2 + 7)
-      pen.stroke()
-      pen.font = `400 12px ${view.font}`
-      pen.textAlign = 'left'
-      pen.textBaseline = 'middle'
-      pen.fillStyle = rgba(INK, 0.8 * out)
-      pen.fillText(L('빠짐', 'removed'), mid + 13 * r.lost / 2 + 6, py + 1)
-    }
 
-    // 아미노산 사슬
-    const by = top + P.bead - 6
-    const grown = (i) => phase(time, r.read + r.pace * i + 0.12, r.read + r.pace * i + 0.42)
-    const cx = (i) => P.x0 + P.cw * (i + 0.5)
-    for (let i = 1; i < n; i++) {
-      if (r.chain[i] === '*') break
-      pen.strokeStyle = rgba(INK, 0.55 * grown(i))
-      pen.lineWidth = 3
-      pen.beginPath()
-      pen.moveTo(cx(i - 1), by)
-      pen.lineTo(cx(i), by)
-      pen.stroke()
-    }
-    r.chain.forEach((a, i) => bead(pen, view, a, r.same[i], cx(i), by, alpha * grown(i)))
-    pen.restore()
+      // 3) 서열 띠 트랙과 3글자 읽기 틀 칸
+      const x1 = P.x0 - (narrow ? 4 : 7)
+      const x2 = P.x0 + SHOWN * P.cw + (narrow ? 4 : 7)
+      const trackG = c.createLinearGradient(0, y - P.th / 2, 0, y + P.th / 2)
+      trackG.addColorStop(0, '#e8f0f2')
+      trackG.addColorStop(1, '#f7fafb')
+      c.fillStyle = trackG
+      c.beginPath()
+      c.roundRect(x1, y - P.th / 2, x2 - x1, P.th, 7)
+      c.fill()
+      c.strokeStyle = '#c8d6da'
+      c.lineWidth = 1
+      c.stroke()
+
+      // 현재 읽는 코돈 칸의 황금 하이라이트
+      const padF = narrow ? 1.5 : 2
+      if (on > 0.01) {
+        const fx = P.x0 + P.cw * pos + padF
+        c.save()
+        c.globalAlpha *= on
+        c.fillStyle = rgb(MARK, 0.44)
+        c.beginPath()
+        c.roundRect(fx, y - P.th / 2 + 2, P.cw - padF * 2, P.th - 4, 5)
+        c.fill()
+        c.restore()
+      }
+
+      // 7개 고정 3글자 칸
+      for (let i = 0; i < SHOWN; i++) {
+        const sx = P.x0 + P.cw * i + padF
+        c.fillStyle = '#ffffffcc'
+        c.beginPath()
+        c.roundRect(sx, y - P.th / 2 + 2, P.cw - padF * 2, P.th - 4, 5)
+        c.fill()
+        c.strokeStyle = '#afc2c7'
+        c.lineWidth = 1.1
+        c.stroke()
+      }
+
+      // 4) 염기 타일들 (빠진 자리 뒤의 글자가 왼쪽으로 당겨진다)
+      const pull = r.lost ? phase(time, r.shift, r.shift + 1.3) : 0
+      const out = r.lost ? phase(time, r.pick + 0.8, r.pick + 1.6) : 0
+      c.save()
+      c.beginPath()
+      c.roundRect(x1 + 1, y - P.th / 2, x2 - x1 - 2, P.th, 6)
+      c.clip()
+      for (let i = 0; i < DNA.length; i++) {
+        if (i >= CUT && i < CUT + r.lost) continue
+        const tx = slot(i - (i >= CUT ? r.lost * pull : 0))
+        const vis = clamp((x2 - tx - 2) / 12)
+        if (vis > 0.02) baseTile(c, DNA[i], tx, y, vis, 1)
+      }
+      c.restore()
+
+      // 현재 읽는 코돈 칸의 황금 외곽선
+      if (on > 0.01) {
+        c.save()
+        c.globalAlpha *= on
+        c.strokeStyle = rgb(GOLD_EDGE, 0.92)
+        c.lineWidth = 1.75
+        c.beginPath()
+        c.roundRect(P.x0 + P.cw * pos + padF, y - P.th / 2 + 2, P.cw - padF * 2, P.th - 4, 5)
+        c.stroke()
+        c.restore()
+      }
+
+      // 5) 리보솜 앞층 (작은 소단위)
+      ribosome(c, P.x0 + P.cw * (pos + 0.5), top, on, 'front')
+
+      // 6) 빠진 글자 칩과 지시선
+      if (r.lost) {
+        const lit = phase(time, r.pick, r.pick + 0.3) * (1 - phase(time, r.shift, r.shift + 1))
+        const mid = P.x0 + P.cw * (CUT / 3)
+        const py = y + P.th / 2 + (narrow ? 25 : 26)
+        const pitch = narrow ? 14 : 21
+        const dropScale = narrow ? 0.92 : 0.78
+
+        if (lit > 0.01) {
+          const cxLit = slot(CUT + (r.lost - 1) / 2)
+          halo(c, cxLit, y, r.lost === 3 ? (narrow ? 28 : 48) : (narrow ? 18 : 26), MARK, 0.7 * lit)
+        }
+
+        // 빠진 자리 절단선
+        if (out > 0.02) {
+          c.save()
+          c.globalAlpha *= out
+          c.strokeStyle = rgb(CORAL_EDGE, 0.85)
+          c.lineWidth = 1.4
+          c.beginPath()
+          c.moveTo(mid, y + P.th / 2 - 1)
+          c.lineTo(mid, py - (P.tileH * dropScale) / 2 - 1)
+          c.stroke()
+          c.fillStyle = rgb(CORAL)
+          c.beginPath()
+          c.arc(mid, y + P.th / 2, 2.3, 0, TAU)
+          c.fill()
+          c.restore()
+        }
+
+        for (let i = 0; i < r.lost; i++) {
+          const tx = mix(slot(CUT + i), mid + pitch * (i - (r.lost - 1) / 2), out)
+          const ly = mix(y, py, out)
+          const sc = mix(1, dropScale, out)
+          if (lit > 0.01) {
+            c.save()
+            c.globalAlpha *= lit
+            c.fillStyle = rgb(MARK, 0.55)
+            c.beginPath()
+            c.roundRect(tx - P.tileW / 2 - 2, ly - P.tileH / 2 - 2, P.tileW + 4, P.tileH + 4, 6)
+            c.fill()
+            c.restore()
+          }
+          baseTile(c, DNA[CUT + i], tx, ly, 1, sc)
+        }
+
+        note(c, mid + (pitch * r.lost) / 2 + 8, py, L('빠짐', 'removed'), out, {
+          size: narrow ? 11.5 : 12, weight: 700, color: CORAL_EDGE,
+        })
+      }
+
+      // 7) 아미노산 사슬 (3D 펩타이드 연결 막대 + 광택 캡슐)
+      const grown = (i) => phase(time, r.read + r.pace * i + 0.12, r.read + r.pace * i + 0.42)
+      const cx = (i) => P.x0 + P.cw * (i + 0.5)
+      for (let i = 1; i < n; i++) {
+        if (r.chain[i] === '*') break
+        const ga = grown(i)
+        if (ga <= 0.01) continue
+        c.save()
+        c.globalAlpha *= ga
+        c.lineCap = 'round'
+        c.strokeStyle = rgb(INK, 0.58)
+        c.lineWidth = 4.6
+        c.beginPath()
+        c.moveTo(cx(i - 1), by)
+        c.lineTo(cx(i), by)
+        c.stroke()
+        c.strokeStyle = '#c8d6d9'
+        c.lineWidth = 2.4
+        c.beginPath()
+        c.moveTo(cx(i - 1), by)
+        c.lineTo(cx(i), by)
+        c.stroke()
+        c.restore()
+      }
+      r.chain.forEach((a, i) => bead(c, view, a, r.same[i], cx(i), by, grown(i)))
+    })
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 388] : [722, 410]),
+    size: ({ narrow }) => (narrow ? [350, 474] : [722, 506]),
     setup,
-    paint(pen, time, view) {
-      pen.fillStyle = '#e9eeee'
-      pen.fillRect(0, 0, P.W, P.H)
-      ROWS.forEach((_, k) => row(pen, view, time, k))
+    paint(c, time, view) {
+      c.globalAlpha = 1
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      c.fillStyle = '#e9eeee'
+      c.fillRect(0, 0, P.W, P.H)
+      ROWS.forEach((_, k) => row(c, view, time, k))
     },
     caption(time, { L }) {
       const [, one, three] = ROWS

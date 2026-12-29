@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>사람이 늘어나면 GWAS 봉우리가 솟는 과정</title>
+<title>사람이 늘어나면 GWAS 피크가 솟는 과정</title>
 </head>
 <body>
-<noscript><img src="gwas-sample-size.png" alt="자폐 진단군 18,381명과 대조군 27,969명을 비교한 모의 GWAS에서 기준선을 넘은 봉우리 5개" style="width:100%"></noscript>
+<noscript><img src="gwas-sample-size.png" alt="자폐 진단군 18,381명과 대조군 27,969명을 비교한 모의 GWAS에서 기준선을 넘은 피크 5개" style="width:100%"></noscript>
 <script src="player.js"></script>
 <script>
 /*
@@ -14,43 +14,68 @@
  *
  * 자폐 진단군과 대조군의 서열을 나란히 놓고 자리마다 글자를 견준다. 사람마다 글자가 다른 자리에서 A의 비율을
  * 세면 60%와 50%다. 열 명씩으로는 이만한 차이가 우연히도 자주 생기므로 점이 아래에 머문다. 같은 비교를
- * 염색체 22개의 모든 자리에서 하고 사람을 늘리면, 우연한 차이는 그대로 낮고 실제 차이가 있는 자리만 기준선을 넘는다.
+ * 염색체 22개의 모든 자리에서 하고 사람을 늘리면 우연한 차이는 그대로 낮고 실제 차이가 있는 자리만 기준선을 넘는다.
  *
  * 모의 데이터: 자리 5,200곳의 검정값을 z = B*sqrt(n) + W(n)/sqrt(n)으로 계산한다. n은 전체 인원에 대한 비율, B는 자리의
  *   효과, W는 사람이 늘수록 쌓이는 우연(브라운 운동)이다. 가까운 자리끼리는 효과와 우연이 이어진다. 효과가 큰 자리
- *   다섯 곳과 작은 자리 수십 곳을 두었다. 봉우리의 위치와 높이는 연구 결과가 아니다.
+ *   다섯 곳과 작은 자리 수십 곳을 두었다. 피크의 위치와 높이는 연구 결과가 아니다.
  * 실제 값: 기준선 5e-8, 자폐 진단군 18,381명과 대조군 27,969명(Grove et al. 2019). 이 연구의 5곳 가운데 3곳은
- *   이 규모의 분석에서, 2곳은 추가 집단의 결과를 더해 기준선을 넘었다. 장면의 다섯 봉우리는 모의 데이터다. 염색체 길이는 GRCh38.
+ *   이 규모의 분석에서 2곳은 추가 집단의 결과를 더해 기준선을 넘었다. 장면의 다섯 피크는 모의 데이터다. 염색체 길이는 GRCh38.
  *   첫 비교의 점 높이는 10개 중 6개와 5개를 견준 카이제곱 검정의 p = 0.65다.
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const MARK = [255, 205, 72]
-  const CASE = [150, 112, 168]
-  const CTRL = [104, 126, 130]
-  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const TAU = 2 * Math.PI
+
+  // 공통 입체 파스텔 + 조화로운 진한 윤곽선 팔레트
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [26, 86, 76]
+  const MARK = [255, 206, 76]
+  const GOLD = [242, 186, 56]
+  const GOLD_EDGE = [148, 98, 14]
+  const CASE = [166, 128, 198]
+  const CASE_TEXT = [110, 72, 146]
+  const CASE_EDGE = [88, 58, 118]
+  const CTRL = [116, 142, 152]
+  const CTRL_TEXT = [72, 96, 106]
+  const CTRL_EDGE = [52, 70, 82]
+  const SLATE = CTRL
+  const SLATE_EDGE = CTRL_EDGE
+  const CORAL = [216, 108, 86]
+  const CORAL_TEXT = [162, 66, 46]
+  const CORAL_EDGE = [148, 66, 48]
+  const BASE = {
+    A: [58, 142, 128],
+    C: [92, 126, 178],
+    G: [214, 150, 20],
+    T: [214, 106, 84],
+  }
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
   const comma = (n) => n.toLocaleString('en-US')
 
   // 시각(초)
-  const READ = 1.2 // 첫 열을 읽는 때
+  const READ = 1.2
   const COL = 0.24
-  const V = 8 // 사람마다 글자가 다른 열
+  const V = 8
   const STOP = READ + COL * V
-  const SORT = [STOP + 0.9, STOP + 2.4] // 글자를 모아 세는 때
-  const DOT = 8.4 // 비교 하나가 점 하나가 되는 때
-  const SWEEP = [11, 14.6] // 모든 자리를 견주는 때
-  const GROW = [15.6, 27] // 사람이 늘어나는 때
+  const SORT = [STOP + 0.9, STOP + 2.4]
+  const DOT = 8.4
+  const SWEEP = [11, 14.6]
+  const GROW = [15.6, 27]
   const END = 32
 
   const CASES = 18381
   const CONTROLS = 27969
   const EACH = 500
-  const START = 0.022 // 약 1,000명
+  const START = 0.022
 
-  /* ---- 두 묶음의 서열 ---- */
+  /* ---- 두 묶음의 서열 (시드 11과 호출 순서 그대로 유지) ---- */
   const random = seeded(11)
   const LEN = 17
   const seq = 'TGACCTGA?TCAGGTCA'.split('')
@@ -64,7 +89,7 @@
   }
   const rows = [mixUp(6), mixUp(5)]
 
-  /* ---- 모의 GWAS ---- */
+  /* ---- 모의 GWAS (원본 계산식과 난수 순서 그대로 유지) ---- */
   const MB = [248, 242, 198, 190, 182, 171, 159, 145, 138, 134, 135, 133, 114, 107, 102, 90, 83, 80, 59, 64, 47, 51]
   const total = MB.reduce((a, b) => a + b)
   const M = 5200
@@ -104,7 +129,6 @@
     }
     drift.push(now)
   }
-  /** 정규 분포의 양쪽 꼬리 확률을 -log10으로 바꾼다. */
   function height(z) {
     z = Math.abs(z)
     const t = 1 / (1 + 0.3275911 * (z / Math.SQRT2))
@@ -118,7 +142,7 @@
     return height(effect[i] * Math.sqrt(n) + w / Math.sqrt(n))
   }
   const LINE = -Math.log10(5e-8)
-  const TRACK = big[2] // 처음부터 따라가는 자리
+  const TRACK = big[2]
   const FIRST = -Math.log10(0.6547)
 
   function share(time) {
@@ -129,206 +153,627 @@
   let P
   function setup({ narrow, font }) {
     P = narrow
-      ? { W: 350, H: 640, cell: 17.2, row: 17, sheets: [{ x: 10, y: 36 }, { x: 10, y: 312 }], sw: 330, plot: { x: 30, w: 310, y: 596, unit: 27 }, crowd: [{ x: 12, y: 24 }, { x: 12, y: 84 }], dx: 8.6, per: [37, 38], fh: 15, dy: 17 }
-      : { W: 722, H: 460, cell: 16.6, row: 19.5, sheets: [{ x: 22, y: 58 }, { x: 374, y: 58 }], sw: 326, plot: { x: 46, w: 656, y: 420, unit: 18.6 }, crowd: [{ x: 22, y: 26 }, { x: 330, y: 26 }], dx: 13, per: [19, 28], fh: 18, dy: 21 }
+      ? {
+          W: 350,
+          H: 660,
+          crowdCard: [6, 6, 338, 152],
+          plotCard: [6, 166, 338, 488],
+          sheets: [
+            { x: 6, y: 6, w: 338, h: 228 },
+            { x: 6, y: 242, w: 338, h: 228 },
+          ],
+          cell: 17.2,
+          row: 15.2,
+          plot: { x: 38, w: 294, y: 604, unit: 24.8 },
+          crowd: [
+            { x: 18, y: 24 },
+            { x: 18, y: 92 },
+          ],
+          dx: 8.3,
+          per: [37, 37],
+          fh: 14.5,
+          dy: 17.5,
+        }
+      : {
+          W: 722,
+          H: 472,
+          crowdCard: [10, 10, 702, 108],
+          plotCard: [10, 128, 702, 334],
+          sheets: [
+            { x: 10, y: 10, w: 346, h: 296 },
+            { x: 366, y: 10, w: 346, h: 296 },
+          ],
+          cell: 17.0,
+          row: 20.0,
+          plot: { x: 52, w: 642, y: 414, unit: 18.0 },
+          crowd: [
+            { x: 26, y: 30 },
+            { x: 318, y: 30 },
+          ],
+          dx: 12.8,
+          per: [19, 29],
+          fh: 18,
+          dy: 21.5,
+        }
     P.narrow = narrow
     P.font = font
   }
 
-  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
-    if (a <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.textBaseline = 'middle'
-    pen.fillStyle = rgba(color, a)
-    pen.fillText(s, x, y)
-  }
-  function person(pen, x, y, h, color, a = 1) {
-    if (a <= 0) return
-    pen.fillStyle = rgba(color, a)
-    pen.beginPath()
-    pen.arc(x, y - h * 0.85, h * 0.15, 0, 7)
-    pen.fill()
-    pen.beginPath()
-    pen.roundRect(x - h * 0.2, y - h * 0.67, h * 0.4, h * 0.67, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
-    pen.fill()
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.85)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.35), 0.85))
+    g.addColorStop(0.62, rgb(hue, 0.32))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  /* ---- 서열을 나란히 놓고 읽기 ---- */
-  function sheet(pen, g, time, a, L) {
-    const { x, y } = P.sheets[g]
-    const { cell, row, sw } = P
-    const color = g ? CTRL : CASE
-    const h = row * 10 + 20
-    text(pen, g ? L('대조군', 'Controls') : L('자폐 진단군', 'Autism group'), x, y - 17, { size: 14, weight: 700, color, a })
-    pen.save()
-    pen.globalAlpha = a
-    pen.shadowColor = 'rgba(28,52,56,0.2)'
-    pen.shadowBlur = 14
-    pen.shadowOffsetY = 3
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(x, y, sw, h, 3)
-    pen.fill()
-    pen.restore()
-    const x0 = x + 32
-    const col = Math.min(V, (time - READ) / COL)
-    if (time > READ) {
-      pen.fillStyle = rgba(MARK, 0.85 * a)
-      pen.fillRect(x0 + Math.floor(col) * cell, y + 6, cell, h - 12)
-    }
-    const names = { A: 0, G: 0 }
-    const tray = y + h + 26
-    for (let r = 0; r < 10; r++) {
-      const cy = y + 10 + row * (r + 0.5)
-      person(pen, x + 17, cy + 7.5, 16, color, a)
-      for (let c = 0; c < LEN; c++) {
-        const b = c === V ? rows[g][r] : seq[c]
-        const seen = c < col + 0.01 || (c === V && time > STOP)
-        const main = c === V && time > STOP
-        text(pen, b, x0 + (c + 0.5) * cell, cy, { size: main ? 15 : 13, weight: main ? 700 : 400, color: BASE[b], a: a * (main ? 1 : seen ? 0.42 : 0.62), align: 'center' })
-      }
-      // 글자를 A와 G로 모은다
-      const b = rows[g][r]
-      const slot = b === 'A' ? names.A++ : rows[g].filter((v) => v === 'A').length + names.G++
-      const u = phase(time, SORT[0] + 0.07 * r, SORT[0] + 0.07 * r + 0.7)
-      if (u > 0) {
-        const tw = (sw - 74) / 10
-        const tx = mix(x0 + (V + 0.5) * cell, x + tw * (slot + 0.5), u)
-        const ty = mix(cy, tray, u)
-        pen.fillStyle = rgba(BASE[b], a * u * 0.95)
-        pen.fillRect(tx - tw / 2 + 0.8, ty - 11, tw - 1.6, 22)
-        text(pen, b, tx, ty, { size: 13, weight: 700, color: u > 0.5 ? [255, 255, 255] : BASE[b], a, align: 'center' })
-      }
-    }
-    text(pen, g ? 'A 50%' : 'A 60%', x + sw, tray, { size: 18, weight: 700, color: BASE.A, a: a * phase(time, SORT[1], SORT[1] + 0.4), align: 'right' })
+  function note(c, x, y, str, alpha = 1, { size = 12, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
   }
 
-  /* ---- 사람 수 ---- */
-  function crowd(pen, g, n, a, L) {
-    if (a <= 0) return
-    const { x, y } = P.crowd[g]
-    const color = g ? CTRL : CASE
-    const all = g ? CONTROLS : CASES
-    const people = Math.round(all * n)
-    text(pen, (g ? L('대조군 ', 'Controls ') : L('자폐 진단군 ', 'Autism group ')) + comma(people) + L('명', ''), x, y, { size: 13.5, weight: 700, color, a })
-    const figures = Math.round(all / EACH)
-    const have = (people / all) * figures
-    for (let i = 0; i < figures; i++) {
-      const k = clamp(have - i + (i === 0 ? 1 : 0))
-      const fx = x + 5 + (i % P.per[g]) * P.dx
-      const fy = y + 14 + P.fh + Math.floor(i / P.per[g]) * P.dy
-      person(pen, fx, fy - 6 * (1 - k), P.fh, k > 0 ? color : INK, a * (k > 0 ? 0.35 + 0.65 * k : 0.09))
-    }
+  function text(c, str, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
+    if (a <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(a)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
   }
 
-  function paint(pen, time, view) {
+  function stageCard(c, rect, fn, alpha = 1, r = P.narrow ? 10 : 12) {
+    if (alpha <= 0.004) return
+    const [x, y, w, h] = rect
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function pill(c, x, y, w, h, fill, stroke, a = 1, r = h / 2) {
+    if (a <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(a)
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    const g = c.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, rgb(tint(fill, WHITE, 0.72)))
+    g.addColorStop(1, rgb(tint(fill, WHITE, 0.42)))
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = rgb(stroke, 0.85)
+    c.lineWidth = 1.1
+    c.stroke()
+    c.restore()
+  }
+
+  function person(c, x, y, h, hue, edge, a = 1) {
+    if (a <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(a)
+    const body = new Path2D()
+    body.roundRect(x - h * 0.2, y - h * 0.67, h * 0.4, h * 0.67, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
+    const head = new Path2D()
+    head.arc(x, y - h * 0.85, h * 0.15, 0, TAU)
+    const g = c.createLinearGradient(x - h * 0.2, y - h, x + h * 0.2, y)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.42)))
+    g.addColorStop(0.55, rgb(hue))
+    g.addColorStop(1, rgb(shade(hue, 0.84)))
+    c.fillStyle = g
+    c.fill(body)
+    c.fill(head)
+    c.strokeStyle = rgb(edge, 0.78)
+    c.lineWidth = Math.max(0.75, h * 0.055)
+    c.stroke(body)
+    c.stroke(head)
+    c.restore()
+  }
+
+  function glossyDot(c, x, y, r, hue, edge, a = 1) {
+    if (a <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(a)
+    const g = c.createRadialGradient(x - r * 0.34, y - r * 0.34, r * 0.05, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.68)))
+    g.addColorStop(0.58, rgb(hue))
+    g.addColorStop(1, rgb(shade(hue, 0.78)))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(edge, 0.9)
+    c.lineWidth = 0.9
+    c.stroke()
+    c.restore()
+  }
+
+  /* ---- 초반 서열 비교 카드 (10명 vs 10명) ---- */
+  function sheet(c, g, time, a, L) {
+    const s = P.sheets[g]
+    const { cell, row } = P
+    const hue = g ? CTRL : CASE
+    const txtColor = g ? CTRL_TEXT : CASE_TEXT
+    const edge = g ? CTRL_EDGE : CASE_EDGE
+
+    stageCard(
+      c,
+      [s.x, s.y, s.w, s.h],
+      () => {
+        // 상단 헤더 + 색상 점
+        const hy = s.y + (P.narrow ? 18 : 22)
+        glossyDot(c, s.x + 18, hy, 5.2, hue, edge, 1)
+        text(c, g ? L('대조군', 'Controls') : L('자폐 진단군', 'Autism group'), s.x + 30, hy, {
+          size: P.narrow ? 13 : 14,
+          weight: 700,
+          color: txtColor,
+        })
+
+        // 서열 테이블 내부 패널
+        const gridY = s.y + (P.narrow ? 32 : 38)
+        const gridH = row * 10 + 10
+        const gridX = s.x + 10
+        const gridW = s.w - 20
+        c.beginPath()
+        c.roundRect(gridX, gridY, gridW, gridH, 8)
+        c.fillStyle = '#f6fafb'
+        c.fill()
+        c.strokeStyle = '#dde7ea'
+        c.lineWidth = 1
+        c.stroke()
+
+        const x0 = gridX + 26
+        const col = Math.min(V, (time - READ) / COL)
+        if (time > READ) {
+          const sx = x0 + Math.floor(col) * cell
+          const sg = c.createLinearGradient(sx, gridY + 3, sx, gridY + gridH - 3)
+          sg.addColorStop(0, rgb(tint(MARK, WHITE, 0.35), 0.72))
+          sg.addColorStop(1, rgb(MARK, 0.55))
+          c.fillStyle = sg
+          c.beginPath()
+          c.roundRect(sx - 0.5, gridY + 3, cell + 1, gridH - 6, 4)
+          c.fill()
+          c.strokeStyle = rgb(GOLD_EDGE, 0.7)
+          c.lineWidth = 1.15
+          c.stroke()
+        }
+
+        const names = { A: 0, G: 0 }
+        const trayY = gridY + gridH + (P.narrow ? 19 : 24)
+
+        for (let r = 0; r < 10; r++) {
+          const cy = gridY + 5 + row * (r + 0.5)
+          person(c, gridX + 13, cy + (P.narrow ? 6.5 : 7.5), P.narrow ? 13.5 : 15.5, hue, edge, 0.95)
+          for (let k = 0; k < LEN; k++) {
+            const b = k === V ? rows[g][r] : seq[k]
+            const seen = k < col + 0.01 || (k === V && time > STOP)
+            const main = k === V && time > STOP
+            text(c, b, x0 + (k + 0.5) * cell, cy, {
+              size: main ? (P.narrow ? 13.5 : 14.5) : P.narrow ? 11.5 : 12.5,
+              weight: main ? 700 : 500,
+              color: main ? tint(BASE[b], INK, 0.18) : BASE[b],
+              a: main ? 1 : seen ? 0.44 : 0.68,
+              align: 'center',
+            })
+          }
+
+          // A와 G 타일로 모아 집계
+          const b = rows[g][r]
+          const slot = b === 'A' ? names.A++ : rows[g].filter((v) => v === 'A').length + names.G++
+          const u = phase(time, SORT[0] + 0.07 * r, SORT[0] + 0.07 * r + 0.7)
+          if (u > 0.004) {
+            const tw = (gridW - 76) / 10
+            const tx = mix(x0 + (V + 0.5) * cell, gridX + tw * (slot + 0.5), u)
+            const ty = mix(cy, trayY, u)
+            const th = P.narrow ? 20 : 22
+            c.save()
+            c.globalAlpha *= clamp(u * 1.4)
+            c.beginPath()
+            c.roundRect(tx - tw / 2 + 1.2, ty - th / 2, tw - 2.4, th, 4.5)
+            const bg = c.createLinearGradient(0, ty - th / 2, 0, ty + th / 2)
+            bg.addColorStop(0, rgb(tint(BASE[b], WHITE, 0.22)))
+            bg.addColorStop(1, rgb(BASE[b]))
+            c.fillStyle = bg
+            c.fill()
+            c.strokeStyle = rgb(tint(BASE[b], INK, 0.42), 0.9)
+            c.lineWidth = 1
+            c.stroke()
+            c.restore()
+            text(c, b, tx, ty, {
+              size: 12,
+              weight: 700,
+              color: u > 0.5 ? WHITE : BASE[b],
+              align: 'center',
+            })
+          }
+        }
+
+        // 비율 결과 배지 (A 60% / A 50%)
+        const pctA = phase(time, SORT[1], SORT[1] + 0.4)
+        if (pctA > 0.004) {
+          const bw = 66
+          const bh = P.narrow ? 24 : 26
+          const bx = gridX + gridW - bw
+          pill(c, bx, trayY - bh / 2, bw, bh, BASE.A, TEAL_EDGE, pctA, 13)
+          text(c, g ? 'A 50%' : 'A 60%', bx + bw / 2, trayY, {
+            size: P.narrow ? 13.5 : 14.5,
+            weight: 700,
+            color: TEAL_EDGE,
+            align: 'center',
+            a: pctA,
+          })
+        }
+      },
+      a
+    )
+  }
+
+  /* ---- 상단 코호트 인원 수 카드 ---- */
+  function drawCrowdCard(c, n, a, L) {
+    if (a <= 0.004) return
+    const [cx0, cy0, cw, ch] = P.crowdCard
+    stageCard(
+      c,
+      P.crowdCard,
+      () => {
+        if (!P.narrow) {
+          // 넓은 배치 중앙 구분선
+          c.strokeStyle = '#dde7ea'
+          c.lineWidth = 1
+          c.beginPath()
+          c.moveTo(302, cy0 + 16)
+          c.lineTo(302, cy0 + ch - 16)
+          c.stroke()
+        }
+
+        // 사람 그림 1개 = 500명 범례 배지
+        const legendStr = L('사람 그림 하나가 500명', '1 figure = 500 people')
+        text(c, legendStr, cx0 + cw - (P.narrow ? 12 : 16), P.narrow ? cy0 + 18 : P.crowd[1].y, {
+          size: 11,
+          weight: 500,
+          color: MUTED,
+          align: 'right',
+        })
+
+        for (const g of [0, 1]) {
+          const { x, y } = P.crowd[g]
+          const hue = g ? CTRL : CASE
+          const txtColor = g ? CTRL_TEXT : CASE_TEXT
+          const edge = g ? CTRL_EDGE : CASE_EDGE
+          const all = g ? CONTROLS : CASES
+          const people = Math.round(all * n)
+          const title = (g ? L('대조군 ', 'Controls ') : L('자폐 진단군 ', 'Autism group ')) + comma(people) + L('명', '')
+
+          glossyDot(c, x + 5, y, 4.5, hue, edge, 1)
+          text(c, title, x + 15, y, { size: P.narrow ? 12.5 : 13.5, weight: 700, color: txtColor })
+
+          const figures = Math.round(all / EACH)
+          const have = (people / all) * figures
+          for (let i = 0; i < figures; i++) {
+            const k = clamp(have - i + (i === 0 ? 1 : 0))
+            const fx = x + 5 + (i % P.per[g]) * P.dx
+            const fy = y + 14 + P.fh + Math.floor(i / P.per[g]) * P.dy
+            if (k > 0) {
+              person(c, fx, fy - 5 * (1 - k), P.fh, hue, edge, 0.35 + 0.65 * k)
+            } else {
+              person(c, fx, fy - 5, P.fh, [196, 208, 212], [164, 178, 184], 0.22)
+            }
+          }
+        }
+      },
+      a
+    )
+  }
+
+  function paint(c, time, view) {
     const { L, narrow } = view
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+
     const { plot } = P
     const leave = phase(time, SWEEP[0] - 0.7, SWEEP[0] - 0.1)
     const near = phase(time, 0, 0.5) * (1 - leave)
-    if (near > 0) {
-      sheet(pen, 0, time, near, L)
-      sheet(pen, 1, time, near, L)
-    }
-
     const show = phase(time, DOT + 0.3, DOT + 1.1)
-    if (show <= 0) return
     const n = share(time)
     const X = (i) => plot.x + chrom[i].u * plot.w
     const Y = (v) => plot.y - v * plot.unit
 
-    crowd(pen, 0, n, phase(time, SWEEP[0] - 0.1, SWEEP[0] + 0.5), L)
-    crowd(pen, 1, n, phase(time, SWEEP[0] - 0.1, SWEEP[0] + 0.5), L)
+    /* ---- 1) 하단 맨해튼 플롯 카드 (DOT 이후 표시) ---- */
+    if (show > 0.004) {
+      // 초반 서열 카드가 화면 위쪽에 있을 때는 플롯 카드 외곽을 하단에서 부드럽게 펼친다
+      const fullOpen = phase(time, SWEEP[0] - 0.7, SWEEP[0] - 0.05)
+      const [px0, py0, pw, ph] = P.plotCard
+      const curY = mix(narrow ? 478 : 316, py0, fullOpen)
+      const curH = py0 + ph - curY
 
-    /* 염색체 */
-    pen.fillStyle = rgba(INK, 0.55 * show)
-    pen.fillRect(plot.x, plot.y + 3, plot.w, 1)
-    MB.forEach((_, c) => {
-      const from = plot.x + start[c] * plot.w
-      const to = plot.x + start[c + 1] * plot.w
-      pen.fillStyle = rgba(c % 2 ? [150, 168, 170] : [92, 116, 120], 0.8 * show)
-      pen.fillRect(from, plot.y + 4, to - from, 5)
-      if (narrow ? [0, 2, 4, 6, 9, 13, 18].includes(c) : c < 12 || c % 2 === 1) text(pen, String(c + 1), (from + to) / 2, plot.y + 18, { size: 11, align: 'center', a: 0.75 * show })
-    })
-    text(pen, L('염색체 번호', 'chromosome'), plot.x + plot.w, plot.y + 32 - (narrow ? 0 : 1), { size: 11, align: 'right', a: 0.75 * show })
-    const label = phase(time, SWEEP[0] - 0.2, SWEEP[0] + 0.4)
-    pen.save()
-    pen.translate(narrow ? 13 : 20, plot.y - LINE * plot.unit * 0.62)
-    pen.rotate(-Math.PI / 2)
-    text(pen, L('우연으로 보기 어려운 정도 →', 'harder to explain by chance →'), 0, 0, { size: 11.5, align: 'center', a: 0.8 * label })
-    pen.restore()
+      stageCard(
+        c,
+        [px0, curY, pw, curH],
+        () => {
+          const head = (time - SWEEP[0]) / (SWEEP[1] - SWEEP[0])
+          const plotAlpha = phase(time, SWEEP[0] - 0.2, SWEEP[0] + 0.4)
 
-    /* 기준선 */
-    const bar = phase(time, SWEEP[1] - 0.2, SWEEP[1] + 0.6)
-    if (bar > 0) {
-      pen.strokeStyle = rgba([196, 92, 60], 0.9)
-      pen.lineWidth = 1.4
-      pen.setLineDash([6, 4])
-      pen.beginPath()
-      pen.moveTo(plot.x, Y(LINE))
-      pen.lineTo(plot.x + plot.w * bar, Y(LINE))
-      pen.stroke()
-      pen.setLineDash([])
-      text(pen, narrow ? L('기준선', 'threshold') : L('기준선 p = 5 × 10⁻⁸', 'threshold p = 5 × 10⁻⁸'), plot.x + 0.5365 * plot.w, Y(LINE) - 10, { size: 11.5, weight: 600, color: [168, 74, 46], a: bar, align: 'center' })
+          // 은은한 수평 격자선
+          if (plotAlpha > 0.004) {
+            c.save()
+            c.globalAlpha *= plotAlpha
+            c.strokeStyle = '#e4ecef'
+            c.lineWidth = 1
+            c.setLineDash([3, 3])
+            for (let g = 2; g <= 10; g += 2) {
+              const gy = Y(g)
+              if (gy > py0 + (narrow ? 44 : 40)) {
+                c.beginPath()
+                c.moveTo(plot.x, gy)
+                c.lineTo(plot.x + plot.w, gy)
+                c.stroke()
+              }
+            }
+            c.setLineDash([])
+            c.restore()
+          }
+
+          // 염색체 22개 막대 축
+          c.save()
+          c.strokeStyle = rgb(SLATE_EDGE, 0.45)
+          c.lineWidth = 1.1
+          c.beginPath()
+          c.moveTo(plot.x, plot.y + 3)
+          c.lineTo(plot.x + plot.w, plot.y + 3)
+          c.stroke()
+
+          MB.forEach((_, ch) => {
+            const from = plot.x + start[ch] * plot.w
+            const to = plot.x + start[ch + 1] * plot.w
+            const odd = ch % 2
+            const barHue = odd ? [156, 174, 180] : [92, 120, 128]
+            const bg = c.createLinearGradient(0, plot.y + 4.5, 0, plot.y + 11.5)
+            bg.addColorStop(0, rgb(tint(barHue, WHITE, 0.28)))
+            bg.addColorStop(1, rgb(barHue))
+            c.fillStyle = bg
+            c.beginPath()
+            c.roundRect(from + 0.5, plot.y + 4.5, Math.max(1.5, to - from - 1), 6.5, 2.5)
+            c.fill()
+
+            const showNum = narrow ? [0, 2, 4, 6, 9, 13, 18].includes(ch) : ch < 12 || ch % 2 === 1
+            if (showNum) {
+              text(c, String(ch + 1), (from + to) / 2, plot.y + 21, {
+                size: 11,
+                weight: 500,
+                color: MUTED,
+                align: 'center',
+              })
+            }
+          })
+          c.restore()
+
+          text(c, L('염색체 번호', 'chromosome'), plot.x + plot.w, plot.y + 34, {
+            size: 11,
+            weight: 600,
+            color: MUTED,
+            align: 'right',
+          })
+
+          // Y축 제목
+          if (plotAlpha > 0.004) {
+            c.save()
+            c.translate(narrow ? 21 : 27, plot.y - LINE * plot.unit * 0.62)
+            c.rotate(-Math.PI / 2)
+            text(c, L('우연으로 보기 어려운 정도 →', 'harder to explain by chance →'), 0, 0, {
+              size: 11.5,
+              weight: 600,
+              color: MUTED,
+              align: 'center',
+              a: plotAlpha,
+            })
+            c.restore()
+          }
+
+          // 기준선 (p = 5 x 10^-8)
+          const bar = phase(time, SWEEP[1] - 0.2, SWEEP[1] + 0.6)
+          if (bar > 0.004) {
+            const ly = Y(LINE)
+            c.save()
+            c.strokeStyle = rgb(CORAL, 0.92)
+            c.lineWidth = 1.65
+            c.setLineDash([6, 4])
+            c.beginPath()
+            c.moveTo(plot.x, ly)
+            c.lineTo(plot.x + plot.w * bar, ly)
+            c.stroke()
+            c.setLineDash([])
+            c.restore()
+
+            const labelStr = narrow ? L('기준선', 'threshold') : L('기준선 p = 5 × 10⁻⁸', 'threshold p = 5 × 10⁻⁸')
+            const bxCenter = plot.x + (narrow ? 0.778 : 0.5365) * plot.w
+            const bw = narrow ? (view.lang === 'en' ? 60 : 46) : view.lang === 'en' ? 136 : 132
+            const bh = 21
+            pill(c, bxCenter - bw / 2, ly - bh - 5, bw, bh, CORAL, CORAL_EDGE, bar, 10.5)
+            text(c, labelStr, bxCenter, ly - bh / 2 - 5, {
+              size: view.lang === 'en' ? 11 : 11.2,
+              weight: 700,
+              color: CORAL_TEXT,
+              align: 'center',
+              a: bar,
+            })
+          }
+
+          // 5,200개 점 플롯
+          if (head > 0) {
+            const shades = [
+              [86, 114, 124],
+              [148, 168, 174],
+            ]
+            const over = []
+            for (const odd of [0, 1]) {
+              c.fillStyle = rgb(shades[odd], 0.9)
+              for (let i = 0; i < N; i++) {
+                if (chrom[i].c % 2 !== odd || chrom[i].u > head) continue
+                const v = test(i, n)
+                if (v > LINE) {
+                  over.push([i, v])
+                  continue
+                }
+                c.fillRect(X(i) - 1.2, Y(v) - 1.2, 2.4, 2.4)
+              }
+            }
+
+            // 기준선을 넘은 5개 피크의 은은한 청록 광채 + 입체 구슬 점
+            for (const b of big) {
+              if (chrom[b].u > head) continue
+              const peakV = test(b, n)
+              if (peakV > LINE) {
+                halo(c, X(b), Y(peakV), narrow ? 18 : 22, TEAL, 0.34)
+              }
+            }
+            for (const [i, v] of over) {
+              glossyDot(c, X(i), Y(v), 2.9, TEAL, TEAL_EDGE, 1)
+            }
+
+            // 스캔 막대 (SWEEP 동안)
+            if (head < 1) {
+              const sx = plot.x + head * plot.w
+              const scanH = LINE * plot.unit * 0.8 + 8
+              const sg = c.createLinearGradient(sx - 10, 0, sx + 4, 0)
+              sg.addColorStop(0, rgb(MARK, 0))
+              sg.addColorStop(0.75, rgb(MARK, 0.55))
+              sg.addColorStop(1, rgb(GOLD, 0.92))
+              c.fillStyle = sg
+              c.fillRect(sx - 10, plot.y - scanH + 8, 13, scanH)
+            }
+
+            // 플롯 카드 헤더: 기준선을 넘은 자리 N곳 배지 + 모의 데이터
+            const found = big.filter((b) => over.some(([i]) => Math.abs(i - b) < 60)).length
+            const say = phase(time, GROW[0], GROW[0] + 0.5)
+            const hy = py0 + (narrow ? 22 : 23)
+
+            if (say > 0.004) {
+              const str = L('기준선을 넘은 자리 ', 'Places above the line: ') + found + L('곳', '')
+              const bw = narrow ? (view.lang === 'en' ? 168 : 148) : view.lang === 'en' ? 182 : 162
+              pill(c, px0 + (narrow ? 12 : 16), hy - 13, bw, 26, found > 0 ? TEAL : SLATE, found > 0 ? TEAL_EDGE : CTRL_EDGE, say, 13)
+              text(c, str, px0 + (narrow ? 12 : 16) + bw / 2, hy, {
+                size: narrow ? 12.2 : 13,
+                weight: 700,
+                color: found > 0 ? TEAL_EDGE : INK,
+                align: 'center',
+                a: say,
+              })
+            }
+
+            text(c, L('모의 데이터', 'Simulated data'), px0 + pw - (narrow ? 12 : 16), hy, {
+              size: 11,
+              weight: 500,
+              color: MUTED,
+              align: 'right',
+              a: 0.9 * phase(time, SWEEP[0], SWEEP[0] + 0.5),
+            })
+          }
+
+          // 처음 비교한 자리를 끝까지 추적하는 황금 하이라이트 점
+          const u = phase(time, DOT, DOT + 1.3)
+          const small = head > chrom[TRACK].u ? test(TRACK, n) : FIRST
+          const ease = phase(
+            time,
+            SWEEP[0] + chrom[TRACK].u * (SWEEP[1] - SWEEP[0]),
+            SWEEP[0] + chrom[TRACK].u * (SWEEP[1] - SWEEP[0]) + 0.4
+          )
+          const from = narrow ? { x: 175, y: 552 } : { x: 361, y: 342 }
+          const tx = mix(from.x, X(TRACK), u)
+          const ty = mix(from.y, Y(mix(FIRST, small, ease)), u)
+
+          halo(c, tx, ty, mix(24, 18, u), MARK, 0.85)
+          c.save()
+          const rg = c.createRadialGradient(tx - 2, ty - 2, 0.5, tx, ty, mix(11, 7, u))
+          rg.addColorStop(0, rgb(tint(MARK, WHITE, 0.65)))
+          rg.addColorStop(0.65, rgb(MARK))
+          rg.addColorStop(1, rgb(GOLD))
+          c.fillStyle = rg
+          c.beginPath()
+          c.arc(tx, ty, mix(10.5, 6.8, u), 0, TAU)
+          c.fill()
+          c.strokeStyle = rgb(GOLD_EDGE, 0.85)
+          c.lineWidth = 1.2
+          c.stroke()
+          c.restore()
+
+          glossyDot(c, tx, ty, mix(5.5, 3.4, u), TEAL, TEAL_EDGE, 1)
+
+          note(c, tx, ty - 20, L('방금 비교한 자리', 'the place just compared'), u * (1 - phase(time, SWEEP[0], SWEEP[0] + 0.6)), {
+            size: 12,
+            weight: 700,
+            color: INK,
+          })
+        },
+        show
+      )
     }
 
-    /* 자리마다 점 하나 */
-    const head = (time - SWEEP[0]) / (SWEEP[1] - SWEEP[0])
-    if (head > 0) {
-      const shade = [[92, 116, 120], [150, 168, 170]]
-      const over = []
-      for (const odd of [0, 1]) {
-        pen.fillStyle = rgba(shade[odd], 0.95)
-        for (let i = 0; i < N; i++) {
-          if (chrom[i].c % 2 !== odd || chrom[i].u > head) continue
-          const v = test(i, n)
-          if (v > LINE) { over.push([i, v]); continue }
-          pen.fillRect(X(i) - 1.2, Y(v) - 1.2, 2.4, 2.4) // 점이 많아 동그라미 대신 작은 네모로 그린다
-        }
-      }
-      pen.fillStyle = rgba(TEAL)
-      for (const [i, v] of over) {
-        pen.beginPath()
-        pen.arc(X(i), Y(v), 2.7, 0, 7)
-        pen.fill()
-      }
-      if (head < 1) {
-        pen.fillStyle = rgba(MARK, 0.8)
-        pen.fillRect(plot.x + head * plot.w - 1.5, plot.y - LINE * plot.unit * 0.75, 3, LINE * plot.unit * 0.75 + 9)
-      }
-      const found = big.filter((b) => over.some(([i]) => Math.abs(i - b) < 60)).length
-      const right = plot.x + plot.w
-      const say = phase(time, GROW[0], GROW[0] + 0.5)
-      const y = narrow ? 160 : 144
-      text(pen, L('기준선을 넘은 자리 ', 'Places above the line: ') + found + L('곳', ''), narrow ? plot.x - 18 : plot.x + 2, y, { size: 13.5, weight: 700, color: TEAL, a: say })
-      text(pen, L('모의 데이터', 'Simulated data'), right, y, { size: 11, a: 0.75 * phase(time, SWEEP[0], SWEEP[0] + 0.5), align: 'right' })
-      text(pen, L('사람 그림 하나가 500명', 'one figure = 500 people'), narrow ? right : P.W - 20, narrow ? 24 : P.crowd[1].y, { size: 11, a: 0.75 * phase(time, SWEEP[0], SWEEP[0] + 0.5), align: 'right' })
-    }
+    /* ---- 2) 상단 코호트 인원 수 카드 (SWEEP 이후) ---- */
+    drawCrowdCard(c, n, phase(time, SWEEP[0] - 0.1, SWEEP[0] + 0.5), L)
 
-    /* 처음에 견준 자리를 끝까지 따라간다 */
-    const u = phase(time, DOT, DOT + 1.3)
-    const small = head > chrom[TRACK].u ? test(TRACK, n) : FIRST
-    const ease = phase(time, SWEEP[0] + chrom[TRACK].u * (SWEEP[1] - SWEEP[0]), SWEEP[0] + chrom[TRACK].u * (SWEEP[1] - SWEEP[0]) + 0.4)
-    const from = narrow ? { x: 175, y: 556 } : { x: 361, y: 300 }
-    const x = mix(from.x, X(TRACK), u)
-    const y = mix(from.y, Y(mix(FIRST, small, ease)), u)
-    pen.fillStyle = rgba(MARK)
-    pen.beginPath()
-    pen.arc(x, y, mix(11, 6.5, u), 0, 7)
-    pen.fill()
-    pen.fillStyle = rgba(TEAL)
-    pen.beginPath()
-    pen.arc(x, y, mix(6, 3.2, u), 0, 7)
-    pen.fill()
-    text(pen, L('방금 비교한 자리', 'the place just compared'), x, y - 20, { size: 12, weight: 600, align: 'center', a: u * (1 - phase(time, SWEEP[0], SWEEP[0] + 0.6)) })
+    /* ---- 3) 초반 서열 비교 카드 (SWEEP 이전) ---- */
+    if (near > 0.004) {
+      sheet(c, 0, time, near, L)
+      sheet(c, 1, time, near, L)
+    }
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 640] : [722, 460]),
+    size: ({ narrow }) => (narrow ? [350, 660] : [722, 472]),
     setup,
     paint,
     caption(time, { L }) {
@@ -336,7 +781,7 @@
       if (time < DOT) return L('사람마다 글자가 다른 자리에서는 2개 묶음의 비율을 셉니다. 10명 중 1명 차이는 우연히도 자주 생깁니다.', 'Where people differ, we count the letters in each group. A difference of one in ten often arises by chance.')
       if (time < SWEEP[0]) return L('비교 하나가 점 하나가 됩니다. 우연으로 보기 어려울수록 점이 높이 올라갑니다.', 'One comparison becomes one dot. The harder it is to explain by chance, the higher the dot.')
       if (time < GROW[0]) return L('이렇게 유전체 전체를 훑어 차이를 찾는 분석이 GWAS(전장유전체연관분석)입니다. 1,000명쯤으로는 우연과 구별되는 엄격한 기준선에 닿는 점이 없습니다.', 'Scanning the whole genome this way is called a GWAS (genome-wide association study). With about 1,000 people, no dot crosses the strict chance cutoff.')
-      if (time < GROW[1]) return L('사람이 늘어나면 우연한 차이는 낮게 남고, 실제로 차이가 있는 자리만 점점 솟아오릅니다.', 'As people are added, chance differences stay low and only the places with a real difference keep rising.')
+      if (time < GROW[1]) return L('사람이 늘어나면 우연한 차이는 낮게 남고 실제로 차이가 있는 자리만 점점 솟아오릅니다.', 'As people are added, chance differences stay low and only the places with a real difference keep rising.')
       return L('Grove et al. (2019) 연구는 이 규모에 추가 집단의 결과를 더해 처음으로 5곳을 찾았습니다. 기준선에 닿지 못한 작은 효과는 더 많은 사람이 모여야 보입니다.', 'At this size, plus results from follow-up groups, Grove et al. (2019) found five such places for the first time. Smaller effects below the line need even more people.')
     },
     alt: ({ L }) => L('2개 묶음의 DNA 글자를 자리마다 비교해 점으로 찍고 사람이 1,000명에서 46,350명으로 늘어나는 동안 실제 차이가 있는 5개 자리의 점이 기준선 위로 솟는 애니메이션', 'Animation comparing DNA letters between two groups at every place and plotting each as a dot; as people grow from 1,000 to 46,350, five places with real differences rise above the threshold'),

@@ -48,7 +48,7 @@ DNA의 글자가 전령 RNA로 전사되고 단백질로 번역되는 이 흐름
 
 상염색체에 나란히 놓인 두 카피는 대개 함께 일합니다. 아버지에게서 받은 카피와 어머니에게서 받은 카피가 저마다 전령 RNA로 전사되고 리보솜에서 단백질로 번역됩니다. 평소 세포 안에 있는 어떤 단백질의 양을 100%라고 하면 두 카피가 50%씩 채웁니다. 한쪽 카피가 단백질을 만들지 못하게 되면 다른 한 카피가 2배로 일해서 빈자리를 메워 주리라고 기대하기 쉽습니다. 그러나 대부분의 유전자에서는 다른 한 카피가 하던 만큼만 만들어 단백질의 양이 절반쯤으로 줄어듭니다. 이처럼 카피 1개가 단백질을 만들지 못하게 멈추는 변이를 기능 상실 변이(loss-of-function variant)라고 합니다.
 
-<iframe src="../assets/animations/central-dogma.html?v=2" title="분자생물학의 중심원리와 유전자 카피 두 개의 발현" loading="lazy" style="display:block;width:100%;height:538px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/central-dogma.html?v=3" title="분자생물학의 중심원리와 유전자 카피 두 개의 발현" loading="lazy" style="display:block;width:100%;height:542px;margin:1.5em 0 1em;border:0">
 
 ![분자생물학의 중심원리와 유전자 카피 두 개의 발현](../assets/animations/central-dogma.png)
 
@@ -66,7 +66,7 @@ DNA의 글자가 전령 RNA로 전사되고 단백질로 번역되는 이 흐름
 
 이번에는 한 글자를 더 빼는 대신 '당근을' 세 글자를 한꺼번에 빼 봅시다. '토끼가/맛있게/먹었다'가 됩니다. 무엇을 먹었는지는 알 수 없지만 나머지 말은 모두 그대로 읽힙니다. 3글자를 뺐을 때가 1글자를 뺐을 때보다 문장이 덜 흐트러진 것입니다. 끊어 읽는 자리가 3글자마다 있으므로 3글자나 6글자가 빠지면 뒤의 묶음은 제자리를 지킵니다. 그래서 유전자 안에서 글자가 빠지거나 끼어든 변이를 만나면 유전학자는 그 글자 수가 3으로 나누어떨어지는지부터 살핍니다. 헤모글로빈 유전자의 한 토막에서 글자 1개를 뺐을 때와 3개를 뺐을 때를 비교해 보면 이 차이가 뚜렷하게 드러납니다.
 
-<iframe src="../assets/animations/reading-frame.html?v=3" title="글자가 빠질 때 읽기 틀이 밀리는 과정" loading="lazy" style="display:block;width:100%;height:507px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/reading-frame.html?v=4" title="글자가 빠질 때 읽기 틀이 밀리는 과정" loading="lazy" style="display:block;width:100%;height:605px;margin:1.5em 0 1em;border:0">
 
 ![글자가 빠질 때 읽기 틀이 밀리는 과정](../assets/animations/reading-frame.png)
 
@@ -137,7 +137,7 @@ GAA에서 글자 1개를 바꾸었을 때 나타난 세 가지 결과에는 각�
 
 칩으로 아이의 결실을 찾았다고 해서 새로 생긴 결실이라고 말할 수는 없습니다. 구조 변이는 누구에게나 있고 대부분은 부모에게서 건네받은 것입니다. 그래서 연구진은 부모의 DNA도 같은 칩으로 읽었습니다. 부모에게도 있는 결실을 칩이 놓치면 새로 생긴 것으로 잘못 세게 됩니다. 연구진은 부모에게서 같은 결실을 찾을 때는 기준을 느슨하게 낮추어 희미한 흔적까지 다시 살폈습니다. 친자 관계를 확인하고 점이 훨씬 촘촘한 다른 칩으로도 한 번 더 읽었습니다.
 
-<iframe src="../assets/animations/de-novo-cnv.html?v=4" title="부모와 자녀를 비교해 신생 구조 변이를 찾는 과정" loading="lazy" style="display:block;width:100%;height:526px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/de-novo-cnv.html?v=5" title="부모와 자녀를 비교해 신생 구조 변이를 찾는 과정" loading="lazy" style="display:block;width:100%;height:546px;margin:1.5em 0 1em;border:0">
 
 ![부모와 자녀를 비교해 신생 구조 변이를 찾는 과정](../assets/animations/de-novo-cnv.png)
 
@@ -175,7 +175,7 @@ GAA에서 글자 1개를 바꾸었을 때 나타난 세 가지 결과에는 각�
 
 정자나 난자를 만드는 세포는 자신이 아버지에게서 받은 염색체와 어머니에게서 받은 염색체를 나란히 놓고 서로 조각을 맞바꿉니다. 우리가 부모에게서 받은 염색체 1개에 할아버지 쪽의 글과 할머니 쪽의 글이 섞여 있는 것은 이 맞바꾸기 덕분입니다. 조각을 제대로 맞바꾸려면 두 염색체의 같은 위치를 정확히 맞대야 합니다. 세포는 글자가 서로 같은지를 보고 짝지을 위치를 찾습니다. 그런데 똑같은 글이 앞뒤에 하나씩 있으면 한 염색체의 뒤쪽 글을 다른 염색체의 앞쪽 글과 잘못 맞대는 일이 드물게 일어납니다.
 
-<iframe src="../assets/animations/repeat-misalignment.html?v=2" title="비슷한 서열이 어긋나 짝지을 때 결실과 중복이 생기는 과정" loading="lazy" style="display:block;width:100%;height:458px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/repeat-misalignment.html?v=3" title="비슷한 서열이 어긋나 짝지을 때 결실과 중복이 생기는 과정" loading="lazy" style="display:block;width:100%;height:486px;margin:1.5em 0 1em;border:0">
 
 ![비슷한 서열이 어긋나 짝지을 때 결실과 중복이 생기는 과정](../assets/animations/repeat-misalignment.png)
 

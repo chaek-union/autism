@@ -13,17 +13,74 @@
  * 16장. 반복 횟수가 한 번 늘거나 줄어드는 과정.
  *
  * 효소가 원래 가닥(CAG 10번의 짝)을 따라가며 새 가닥을 적는다. 여섯 번째 CAG까지 적었을 때 새 가닥의
- * 끝이 떨어진다. 한 칸 앞에 다시 붙으면 새 가닥의 CAG 하나가 고리로 남아 11번이 되고, 원래 가닥의 한 칸이
+ * 끝이 떨어진다. 한 칸 앞에 다시 붙으면 새 가닥의 CAG 하나가 고리로 남아 11번이 되고 원래 가닥의 한 칸이
  * 고리로 빠지면 9번이 된다. 두 가닥의 글자는 모두 서열에서 짝을 계산해 그린다.
  */
 (() => {
   const { clamp, mix, phase } = motion
-  const INK = [38, 56, 58]
-  const DEEP = [45, 106, 106]
-  const MARK = [255, 205, 72]
-  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
+  const TAU = 2 * Math.PI
+
+  // 입체 디자인 규격 팔레트 (저채도 파스텔 + 조화로운 진한 균일 윤곽선 + 고정 염기 색)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const TEAL = [46, 138, 120]
+  const TEAL_DARK = [34, 100, 88]
+  const SLATE_A = [76, 102, 134]
+  const SLATE_B = [132, 154, 174]
+  const PURPLE = [156, 122, 192]
+  const PURPLE_EDGE = [90, 62, 120]
+  const CORAL = [224, 124, 102]
+  const CORAL_EDGE = [148, 66, 48]
+  const MARK = [255, 206, 76]
+  const POL_BODY = [118, 174, 164]
+  const POL_FINGER = [138, 192, 182]
+  const POL_FRONT = [96, 156, 146]
+  const POL_EDGE = [42, 88, 82]
+  const BASE = {
+    A: [58, 142, 128],
+    C: [92, 126, 178],
+    G: [214, 150, 20],
+    T: [214, 106, 84],
+  }
   const PAIR = { A: 'T', T: 'A', C: 'G', G: 'C' }
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+
+  /** 점들을 지나는 매끄러운 닫힌 3차 베지어 곡선 */
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
+  }
+
+  // DNA 중합효소 입체 실루엣 (원점 = 두 가닥 중심, 염기 타일과 번호 사이 틈에만 앞면 집게가 놓인다)
+  const POL_BACK = blob([
+    [-42, -10], [-34, -27], [-10, -30.5], [18, -29], [40, -16],
+    [44, 3], [36, 22], [14, 30.5], [-16, 30.5], [-38, 20], [-44, 4],
+  ])
+  const POL_CLEFT = blob([
+    [-40, -15], [42, -15], [42, 15], [-40, 15],
+  ])
+  // 앞면 윗집게와 아랫집게는 염기 타일(+-24.8) 바깥쪽과 번호(+-42.2) 안쪽 사이에 여유 있게 자리 잡는다
+  const POL_UPPER_LIP = blob([
+    [-21, -29.2], [-4, -30.8], [17, -29.8], [24, -26.2], [11, -25.4], [-10, -25.4], [-22, -26.4],
+  ])
+  const POL_LOWER_CLAMP = blob([
+    [-22, 26.4], [-10, 25.4], [11, 25.4], [24, 26.2], [17, 29.8], [-4, 30.8], [-21, 29.2],
+  ])
 
   const TIMES = 10 // 원래 가닥의 반복 횟수
   const WRITTEN = 6 // 끝이 떨어지기 전에 적은 CAG의 수
@@ -36,69 +93,166 @@
 
   let P
   function setup(view) {
-    const { narrow } = view
+    const { narrow, font } = view
     const W = narrow ? 350 : 722
-    const H = narrow ? 376 : 398
+    const H = narrow ? 482 : 472
     const flank = narrow ? 3 : 5
     const left = narrow ? 'TGA' : 'ATTGA'
     const right = narrow ? 'TCA' : 'TCATG'
     const cols = 2 * flank + 3 * TIMES
-    const p = narrow ? 9.2 : 16
-    P = { W, H, narrow, flank, left, right, cols, p, x0: (W - cols * p) / 2, th: narrow ? 15 : 18, gap: narrow ? 25 : 29, font: view.font, y: narrow ? [84, 258] : [88, 270] }
+    const p = narrow ? 9.0 : 16.5
+    const x0 = (W - cols * p) / 2
+    const th = narrow ? 15 : 18.5
+    const gap = narrow ? 25 : 31
+    const cards = narrow
+      ? [
+          { x: 6, y: 6, w: 338, h: 228, r: 10 },
+          { x: 6, y: 244, w: 338, h: 232, r: 10 },
+        ]
+      : [
+          { x: 10, y: 10, w: 702, h: 220, r: 12 },
+          { x: 10, y: 242, w: 702, h: 220, r: 12 },
+        ]
+    // 카드 상단 y0 기준으로 새 가닥의 세로 오프셋을 정한다
+    const freshOff = narrow ? [110, 80] : [112, 82]
+    P = { W, H, narrow, font, flank, left, right, cols, p, x0, th, gap, cards, freshOff }
   }
+
   const sense = (times) => P.left + 'CAG'.repeat(times) + P.right
   const X = (col) => P.x0 + (col + 0.5) * P.p
 
-  function text(pen, x, y, str, alpha, { size = 12, weight = 600, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return 0
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-    return pen.measureText(str).width
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.88))
+    g.addColorStop(0.55, rgb(hue, 0.36))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  /** 염기 하나. solid는 새 가닥, 아니면 원래 가닥 */
-  function tile(pen, letter, { x, y, turn = 0 }, solid, glow = 0) {
-    const { p, th, narrow } = P
-    const w = p - (narrow ? 0.7 : 1.4)
-    pen.save()
-    pen.translate(x, y)
-    pen.rotate(turn)
-    if (glow > 0) {
-      pen.fillStyle = rgba(MARK, glow)
-      pen.beginPath()
-      pen.roundRect(-w / 2 - 3, -th / 2 - 3, w + 6, th + 6, 4)
-      pen.fill()
-    }
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(-w / 2, -th / 2, w, th, 2)
-    pen.fill()
-    pen.fillStyle = rgba(BASE[letter], solid ? 1 : 0.26)
-    pen.fill()
-    pen.fillStyle = solid ? '#fff' : rgba(BASE[letter].map((v) => v * 0.66), 1)
-    pen.font = `700 ${narrow ? 11 : 13}px ui-monospace, Menlo, Consolas, monospace`
-    pen.textAlign = 'center'
-    pen.fillText(letter, 0, narrow ? 4 : 4.6)
-    pen.restore()
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return 0
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4.2
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    const w = c.measureText(str).width
+    c.restore()
+    return w
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.45) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.6)))
+    g.addColorStop(0.54, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.15)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function card(c, rect, alpha, fn) {
+    if (alpha <= 0.004) return
+    const { x, y, w, h, r } = rect
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function pill(c, x, y, str, alpha, { size = 12, align = 'right', fill = '#e9f5f2', stroke = TEAL, color = TEAL_DARK } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `700 ${size}px ${P.font}`
+    const tw = c.measureText(str).width
+    const px = P.narrow ? 8 : 10
+    const ph = P.narrow ? 21 : 23
+    const pw = tw + px * 2
+    const bx = align === 'right' ? x - pw : align === 'center' ? x - pw / 2 : x
+    const by = y - ph / 2
+    const g = c.createLinearGradient(0, by, 0, by + ph)
+    g.addColorStop(0, '#ffffff')
+    g.addColorStop(1, fill)
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(bx, by, pw, ph, ph / 2)
+    c.fill()
+    c.strokeStyle = rgb(stroke, 0.65)
+    c.lineWidth = 1.1
+    c.stroke()
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(color)
+    c.fillText(str, bx + pw / 2, y + 0.5)
+    c.restore()
   }
 
   /** 고리에 든 세 글자의 자리. dir이 -1이면 위로, 1이면 아래로 */
   function ring(i, col, y, dir) {
-    const { p, th, x0 } = P
+    const { p, th, x0, narrow } = P
     const neck = x0 + col * p
+    const spread = narrow ? 0.9 : 0.88
     return [
-      { x: neck - p * 0.86, y: y + dir * th * 1.12, turn: dir * 0.6 },
-      { x: neck, y: y + dir * th * 1.95, turn: 0 },
-      { x: neck + p * 0.86, y: y + dir * th * 1.12, turn: -dir * 0.6 },
+      { x: neck - p * spread, y: y + dir * th * 1.28, turn: dir * 0.54 },
+      { x: neck, y: y + dir * th * 2.06, turn: 0 },
+      { x: neck + p * spread, y: y + dir * th * 1.28, turn: -dir * 0.54 },
     ][i]
   }
   const between = (a, b, t) => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), turn: mix(a.turn || 0, b.turn || 0, t) })
+  const smooth = (from, to, v) => {
+    const t = clamp((v - from) / (to - from))
+    return t * t * (3 - 2 * t)
+  }
 
-  /** 그 시각의 두 가닥. 글자마다 자리와 적힌 정도를 준다. */
+  /** 그 시각의 두 가닥. 고리가 수직으로 먼저 솟거나 내려온 뒤 수평으로 미끄러져 전환 중 타일이 겹치지 않는다. */
   function strands(s, y, time) {
-    const { flank, gap, th } = P
+    const { flank, gap, th, narrow } = P
     const times = TIMES + (s.up ? 1 : -1)
     const loopAt = flank + 3 * LOOP
     const stop = flank + 3 * WRITTEN
@@ -109,128 +263,402 @@
     const rest = clamp((time - s.again[0]) / (s.again[1] - s.again[0])) * (all.length - stop)
     const wrote = first + rest
     const fresh = [...all].map((letter, j) => {
-      let at = { x: X(j), y }
+      let at = { x: X(j), y, turn: 0 }
       if (j >= loopAt) {
         const free = (j - loopAt + 1) / (stop - loopAt)
-        const lifted = { x: X(j) - 4 * free, y: y - th * 1.9 * free ** 1.3, turn: -0.3 * free }
-        const held = between(at, lifted, j < stop ? off : 0)
-        const after = !s.up ? at : j < loopAt + 3 ? ring(j - loopAt, loopAt, y, -1) : { x: X(j - 3), y }
-        at = j < stop ? between(held, after, on) : after
+        const lifted = {
+          x: X(j) - (narrow ? 0.8 : 1.8) * free,
+          y: y - th * 1.52 * free ** 1.35,
+          turn: -0.14 * free,
+        }
+        if (j < stop) {
+          const held = between(at, lifted, off)
+          if (!s.up) {
+            at = between(held, { x: X(j), y, turn: 0 }, on)
+          } else if (j < loopAt + 3) {
+            const idx = j - loopAt
+            const target = ring(idx, loopAt, y, -1)
+            const vProg = idx === 1 ? smooth(0.0, 0.28, on) : smooth(0.18, 0.50, on)
+            const hProg = smooth(0.38, 0.86, on)
+            const rProg = idx === 1 ? smooth(0.0, 0.22, on) : smooth(0.34, 0.78, on)
+            at = {
+              x: mix(held.x, target.x, hProg),
+              y: mix(held.y, target.y, vProg),
+              turn: mix(held.turn, target.turn, rProg),
+            }
+          } else {
+            const vLand = smooth(0.0, 0.40, on)
+            const hSlide = smooth(0.48, 1.0, on)
+            at = {
+              x: mix(held.x, X(j - 3), hSlide),
+              y: mix(held.y, y, vLand),
+              turn: mix(held.turn, 0, vLand),
+            }
+          }
+        } else {
+          at = s.up ? { x: X(j - 3), y, turn: 0 } : { x: X(j), y, turn: 0 }
+        }
       }
       return { letter, ...at, on: clamp(wrote - j) }
     })
     const old = [...sense(TIMES)].map((letter, j) => {
-      let at = { x: X(j), y: y + gap }
-      if (!s.up && j >= loopAt) at = between(at, j < loopAt + 3 ? ring(j - loopAt, loopAt, y + gap, 1) : { x: X(j - 3), y: y + gap }, on)
+      let at = { x: X(j), y: y + gap, turn: 0 }
+      if (!s.up && j >= loopAt) {
+        if (j < loopAt + 3) {
+          const idx = j - loopAt
+          const target = ring(idx, loopAt, y + gap, 1)
+          const vProg = idx === 1 ? smooth(0.0, 0.28, on) : smooth(0.16, 0.48, on)
+          const hProg = smooth(0.46, 0.96, on)
+          const rProg = idx === 1 ? smooth(0.0, 0.22, on) : smooth(0.34, 0.78, on)
+          at = {
+            x: mix(at.x, target.x, hProg),
+            y: mix(at.y, target.y, vProg),
+            turn: mix(0, target.turn, rProg),
+          }
+        } else {
+          const hSlide = smooth(0.50, 1.0, on)
+          at = { x: mix(X(j), X(j - 3), hSlide), y: y + gap, turn: 0 }
+        }
+      }
       return { letter: PAIR[letter], ...at }
     })
     return { fresh, old, wrote, off, on, times, total: all.length }
   }
 
-  function backbone(pen, list, alpha) {
+  /** 3중 입체 리본 DNA 당인산 골격 */
+  function backbone(c, list, hue, alpha) {
     if (list.length < 2) return
-    pen.strokeStyle = rgba(INK, alpha)
-    pen.lineWidth = 3
-    pen.lineJoin = 'round'
-    pen.beginPath()
-    list.forEach((t, i) => pen[i ? 'lineTo' : 'moveTo'](t.x, t.y))
-    pen.stroke()
+    const lw = P.narrow ? 3.4 : 4.8
+    const trace = () => {
+      c.beginPath()
+      c.moveTo(list[0].x, list[0].y)
+      for (let i = 1; i < list.length - 1; i++) {
+        const mx = (list[i].x + list[i + 1].x) / 2
+        const my = (list[i].y + list[i + 1].y) / 2
+        c.quadraticCurveTo(list[i].x, list[i].y, mx, my)
+      }
+      const last = list[list.length - 1]
+      c.lineTo(last.x, last.y)
+      c.stroke()
+    }
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    // 1) 진한 외곽선
+    c.strokeStyle = rgb(tint(hue, INK, 0.52))
+    c.lineWidth = lw * 1.48
+    trace()
+    // 2) 본체 색
+    c.strokeStyle = rgb(hue)
+    c.lineWidth = lw
+    trace()
+    // 3) 상단 밝은 광택
+    c.strokeStyle = rgb(tint(hue, WHITE, 0.58), 0.72)
+    c.lineWidth = lw * 0.28
+    c.save()
+    c.translate(0, -lw * 0.2)
+    trace()
+    c.restore()
+    c.restore()
   }
 
-  function lane(pen, s, y, time, view) {
+  /** 입체 염기 타일. solid는 새 가닥, 아니면 원래 가닥 */
+  function tile(c, letter, { x, y, turn = 0 }, solid, glow = 0, loopAccent = 0) {
+    const { p, th, narrow } = P
+    const w = p - (narrow ? 0.85 : 1.8)
+    const r = narrow ? 2.2 : 3.5
+    const hue = BASE[letter]
+    c.save()
+    c.translate(x, y)
+    c.rotate(turn)
+
+    if (glow > 0.01) {
+      halo(c, 0, 0, narrow ? 15 : 22, MARK, glow * 0.85)
+      c.fillStyle = rgb(MARK, 0.55 * glow)
+      c.beginPath()
+      c.roundRect(-w / 2 - 2.6, -th / 2 - 2.6, w + 5.2, th + 5.2, r + 1.8)
+      c.fill()
+    }
+
+    // 미세한 접촉 그림자
+    c.save()
+    c.fillStyle = 'rgba(34, 50, 54, 0.14)'
+    c.beginPath()
+    c.roundRect(-w / 2, -th / 2 + 1.2, w, th, r)
+    c.fill()
+    c.restore()
+
+    // 수직 3단 입체 그라데이션 본체
+    const g = c.createLinearGradient(0, -th / 2, 0, th / 2)
+    if (solid) {
+      g.addColorStop(0, rgb(tint(hue, WHITE, 0.28)))
+      g.addColorStop(0.5, rgb(hue))
+      g.addColorStop(1, rgb(tint(hue, INK, 0.18)))
+    } else {
+      g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+      g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.68)))
+      g.addColorStop(1, rgb(tint(hue, WHITE, 0.56)))
+    }
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(-w / 2, -th / 2, w, th, r)
+    c.fill()
+
+    // 상단 광택 반사선
+    c.save()
+    c.beginPath()
+    c.roundRect(-w / 2 + 0.8, -th / 2 + 0.8, w - 1.6, th * 0.34, r * 0.7)
+    c.fillStyle = solid ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.52)'
+    c.fill()
+    c.restore()
+
+    // 조화로운 진한 균일 윤곽선 (고리 강조 시 따뜻한 테라코타 림 살짝 가미)
+    const baseEdge = solid ? tint(hue, INK, 0.44) : tint(hue, INK, 0.24)
+    c.strokeStyle = loopAccent > 0.01 ? rgb(tint(baseEdge, CORAL_EDGE, 0.45 * loopAccent)) : rgb(baseEdge, solid ? 0.92 : 0.68)
+    c.lineWidth = narrow ? 0.9 : 1.15
+    c.beginPath()
+    c.roundRect(-w / 2, -th / 2, w, th, r)
+    c.stroke()
+
+    // 염기 글자 (11px 이상 유지)
+    c.fillStyle = solid ? '#ffffff' : rgb(tint(hue, INK, 0.34))
+    c.font = `700 ${narrow ? 11 : 12.5}px ui-monospace, Menlo, Consolas, monospace`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(letter, 0, 0.7)
+    c.restore()
+  }
+
+  /** 3층 유기적 입체 DNA 중합효소 */
+  function polymerase(c, ex, cy, alpha, pulse, layer) {
+    if (alpha <= 0.004) return
+    const scX = P.narrow ? 0.56 : 0.94
+    const scY = P.narrow ? 0.80 : 1.0
+    const lw = 1.35 / Math.max(Math.min(scX, scY), 0.55)
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.translate(ex, cy)
+    c.scale(scX, scY)
+
+    if (layer === 'back') {
+      c.save()
+      c.shadowColor = 'rgba(34, 58, 56, 0.16)'
+      c.shadowBlur = 7
+      c.shadowOffsetY = 2.5
+      fillLobe(c, POL_BACK, POL_BODY, POL_EDGE, -6, -4, 44, lw)
+      c.restore()
+      c.save()
+      c.clip(POL_BACK)
+      const cg = c.createRadialGradient(0, 0, 4, 0, 0, 38)
+      cg.addColorStop(0, rgb(POL_EDGE, 0.28))
+      cg.addColorStop(0.7, rgb(POL_EDGE, 0.11))
+      cg.addColorStop(1, rgb(POL_EDGE, 0))
+      c.fillStyle = cg
+      c.fill(POL_CLEFT)
+      c.restore()
+    } else {
+      c.save()
+      c.translate(0, -pulse * 0.55)
+      fillLobe(c, POL_UPPER_LIP, POL_FINGER, POL_EDGE, 2, -28, 22, lw)
+      c.restore()
+      c.save()
+      c.translate(0, pulse * 0.55)
+      fillLobe(c, POL_LOWER_CLAMP, POL_FRONT, POL_EDGE, 2, 28, 22, lw)
+      c.restore()
+    }
+    c.restore()
+  }
+
+  function lane(c, s, rect, freshOff, time, view) {
     const { L } = view
     const { flank, gap, p, th, narrow, x0, cols } = P
     const alpha = phase(time, s.born, s.born + 0.8)
-    if (alpha <= 0) return
+    if (alpha <= 0.004) return
+
+    const y = rect.y + freshOff
     const { fresh, old, wrote, off, on, times, total } = strands(s, y, time)
-    pen.save()
-    pen.globalAlpha = alpha
     const n = Math.min(total, Math.ceil(wrote))
     const shown = fresh.slice(0, n)
+    const loopAt = flank + 3 * LOOP
+    const looped = phase(time, s.on[0] + 0.75, s.on[1])
 
-    // 복사하는 효소. 새로 적는 글자를 따라가고, 끝이 떨어진 동안에는 비켜난다.
+    // 복사하는 효소 자리 계산 (카드 좌우 테두리 안쪽에 여유 있게 머물도록 제한한다)
     const tip = fresh[Math.min(total - 1, Math.max(0, n - 1))]
     const gone = phase(time, s.again[1] + 0.2, s.again[1] + 1)
     const away = off * (1 - phase(time, s.on[1] + 0.2, s.on[1] + 1))
-    const seat = wrote >= flank + 3 * WRITTEN - 0.001 ? (s.up ? X(flank + 3 * WRITTEN - 1 - 3 * on) : X(flank + 3 * WRITTEN - 1)) : X(wrote - 0.5)
-    const ex = (wrote > flank + 3 * WRITTEN ? tip.x : seat) + p * 0.6 + away * p * 4.5
-    if (gone < 1) {
-      pen.save()
-      pen.globalAlpha = alpha * (1 - gone)
-      pen.fillStyle = rgba(DEEP, 0.2)
-      pen.strokeStyle = rgba(DEEP, 0.55)
-      pen.lineWidth = 1.2
-      pen.beginPath()
-      pen.roundRect(ex - p * 2.4, y - th * 0.95, p * 4.8, gap + th * 1.9, 16)
-      pen.fill()
-      pen.stroke()
-      pen.restore()
-    }
+    const seat = wrote >= flank + 3 * WRITTEN - 0.001
+      ? (s.up ? X(flank + 3 * WRITTEN - 1 - 3 * on) : X(flank + 3 * WRITTEN - 1))
+      : X(wrote - 0.5)
+    const rawEx = (wrote > flank + 3 * WRITTEN ? tip.x : seat) + p * 0.6 + away * p * 4.5
+    const polPad = narrow ? 30 : 48
+    const ex = Math.max(rect.x + polPad, Math.min(rect.x + rect.w - polPad, rawEx))
+    const polAlpha = 1 - gone
+    const activeWrite = wrote < total && ((time > s.write[0] && time < s.write[1]) || (time > s.again[0] && time < s.again[1]))
+    const polPulse = activeWrite ? 0.5 + 0.5 * Math.sin(time * 16) : 0
+    const loopR = narrow ? 18.5 : 28.0
 
-    backbone(pen, old, 0.22)
-    backbone(pen, shown, 0.4)
-    // 짝이 맞은 자리
-    pen.strokeStyle = rgba(INK, 0.45)
-    pen.lineWidth = 1.2
-    for (const t of shown) {
-      const mate = old.find((o) => Math.abs(o.x - t.x) < 1.5 && Math.abs(o.y - y - gap) < 1)
-      if (!mate || Math.abs(t.y - y) > 1.5 || t.on < 1) continue
-      pen.beginPath()
-      pen.moveTo(t.x, y + th / 2)
-      pen.lineTo(t.x, y + gap - th / 2)
-      pen.stroke()
-    }
-    for (const t of old) tile(pen, t.letter, t, false)
-    // 어긋나 다시 붙는 칸과 고리를 밝힌다.
-    const loopAt = flank + 3 * LOOP
-    const note = on * (1 - phase(time, s.again[0] + 0.2, s.again[0] + 1.2))
-    shown.forEach((t, j) => {
-      const writing = j === n - 1 && wrote < total && (time > s.write[0] && time < s.write[1] || time > s.again[0] && time < s.again[1])
-      const back = j >= loopAt + (s.up ? 3 : 0) && j < flank + 3 * WRITTEN
-      pen.globalAlpha = alpha * t.on
-      tile(pen, t.letter, t, true, writing ? 1 : back ? note : 0)
+    card(c, rect, alpha, () => {
+      // 1) 고리가 형성되면 고리 세 타일을 넉넉히 감싸는 광채와 점선 원을 비춘다
+      if (looped > 0.01) {
+        const apex = (s.up ? fresh : old)[loopAt + 1]
+        const loopCy = apex.y + (s.up ? th * 0.45 : -th * 0.45)
+        halo(c, apex.x, loopCy, narrow ? 27 : 42, s.up ? CORAL : PURPLE, 0.34 * looped)
+        c.save()
+        c.globalAlpha *= 0.44 * looped
+        c.setLineDash([3.5, 3])
+        c.strokeStyle = rgb(s.up ? CORAL_EDGE : PURPLE_EDGE)
+        c.lineWidth = 1.15
+        c.beginPath()
+        c.arc(apex.x, loopCy, loopR, 0, TAU)
+        c.stroke()
+        c.setLineDash([])
+        c.restore()
+      }
+
+      // 2) 효소 뒤쪽 층
+      polymerase(c, ex, y + gap / 2, polAlpha, polPulse, 'back')
+
+      // 3) 3중 리본 당인산 골격
+      backbone(c, old, SLATE_B, 0.72)
+      backbone(c, shown, SLATE_A, 0.92)
+
+      // 4) 짝이 맞은 염기쌍의 수소결합 가로대
+      for (const t of shown) {
+        const mate = old.find((o) => Math.abs(o.x - t.x) < 1.5 && Math.abs(o.y - y - gap) < 1)
+        if (!mate || Math.abs(t.y - y) > 1.5 || t.on < 1) continue
+        const yTop = y + th / 2
+        const yBot = y + gap - th / 2
+        const ym = (yTop + yBot) / 2
+        c.lineWidth = narrow ? 1.5 : 2.1
+        c.lineCap = 'round'
+        c.strokeStyle = rgb(tint(BASE[t.letter], WHITE, 0.25), 0.78)
+        c.beginPath()
+        c.moveTo(t.x, yTop)
+        c.lineTo(t.x, ym)
+        c.stroke()
+        c.strokeStyle = rgb(tint(BASE[mate.letter], WHITE, 0.35), 0.72)
+        c.beginPath()
+        c.moveTo(t.x, ym)
+        c.lineTo(t.x, yBot)
+        c.stroke()
+      }
+
+      // 5) 원래 가닥과 새 가닥의 입체 염기 타일
+      old.forEach((t, j) => {
+        const inLoop = !s.up && j >= loopAt && j < loopAt + 3 ? looped : 0
+        tile(c, t.letter, t, false, 0, inLoop)
+      })
+
+      const rebindGlow = on * (1 - phase(time, s.again[0] + 0.2, s.again[0] + 1.2))
+      shown.forEach((t, j) => {
+        const writing = j === n - 1 && activeWrite
+        const back = j >= loopAt + (s.up ? 3 : 0) && j < flank + 3 * WRITTEN
+        const inLoop = s.up && j >= loopAt && j < loopAt + 3 ? looped : 0
+        c.save()
+        c.globalAlpha *= t.on
+        tile(c, t.letter, t, true, writing ? 1 : back ? rebindGlow * 0.85 : 0, inLoop)
+        c.restore()
+      })
+
+      // 6) 효소 앞쪽 집게 층 (글자 바깥쪽 골격만 부드럽게 감싼다)
+      polymerase(c, ex, y + gap / 2, polAlpha, polPulse, 'front')
+
+      // 7) 몇 번째 CAG인지 세는 번호 (흰 외곽 note, 11px 이상, 점선 원 바깥 여유 확보)
+      const numSize = narrow ? 11 : 12
+      const asideScale = narrow ? 1.50 : 1.15
+      const asideEase = phase(time, s.on[0] + 0.15, s.on[1] - 0.15)
+      const count = (list, k, dy, a, color) => {
+        const m = list[flank + 3 * k + 1]
+        const aside = (list === fresh) === s.up && Math.abs(k - LOOP) === 1 ? (k - LOOP) * asideScale * p * asideEase : 0
+        note(c, m.x + aside, m.y + dy, String(k + 1), a, { size: numSize, weight: 700, align: 'center', color })
+      }
+      const loopNumOff = loopR - th * 0.45 + (narrow ? 10.5 : 11.5)
+      for (let k = 0; k < TIMES; k++) {
+        const isLostLoop = !s.up && k === LOOP
+        const normalDy = th / 2 + (narrow ? 15.5 : 17.5)
+        const dy = isLostLoop ? mix(normalDy, loopNumOff, looped) : normalDy
+        count(old, k, dy, isLostLoop && looped > 0.5 ? 0.95 : 0.72, isLostLoop && looped > 0.5 ? PURPLE_EDGE : INK)
+      }
+      for (let k = 0; k < times; k++) {
+        const isGainLoop = s.up && k === LOOP
+        const normalDy = -th / 2 - (narrow ? 15.5 : 17.5)
+        const dy = isGainLoop ? mix(normalDy, -loopNumOff, looped) : normalDy
+        count(fresh, k, dy, clamp(wrote - flank - 3 * k - 2), isGainLoop && looped > 0.5 ? CORAL_EDGE : TEAL_DARK)
+      }
+
+      // 8) 가닥 이름, 횟수, 결과 배지
+      const headSize = narrow ? 12 : 13.5
+      const headerY = rect.y + 22
+      const leftX = rect.x + (narrow ? 10 : 18)
+      const rightX = rect.x + rect.w - (narrow ? 10 : 18)
+      const made = Math.max(0, Math.min(times, Math.floor((wrote - flank) / 3 + 1e-6)))
+
+      note(c, leftX, headerY, L(`새 가닥의 CAG ${made}번`, `New strand: ${made} CAG`), phase(time, s.write[0], s.write[0] + 0.5), {
+        size: headSize,
+        weight: 700,
+        align: 'left',
+        color: TEAL_DARK,
+      })
+
+      const bottomY = rect.y + rect.h - (narrow ? (s.up ? 36 : 18) : 18)
+      note(c, leftX, bottomY, L(`원래 가닥의 GTC ${TIMES}번`, `Original strand: ${TIMES} GTC`), 1, {
+        size: headSize,
+        weight: 700,
+        align: 'left',
+        color: INK,
+      })
+
+      const end = phase(time, s.again[1] + 0.3, s.again[1] + 1)
+      pill(
+        c,
+        rightX,
+        headerY,
+        s.up
+          ? L('CAG가 1번 늘었습니다', narrow ? 'one more CAG' : 'one more CAG than the original')
+          : L('CAG가 1번 줄었습니다', narrow ? 'one fewer CAG' : 'one fewer CAG than the original'),
+        end,
+        {
+          size: narrow ? 11.5 : 12.5,
+          align: 'right',
+          fill: s.up ? '#e7f5f1' : '#f1ecf7',
+          stroke: s.up ? TEAL : PURPLE,
+          color: s.up ? TEAL_DARK : PURPLE_EDGE,
+        }
+      )
+
+      if (s === GAIN) {
+        const name = L('DNA를 복사하는 효소', 'enzyme copying the DNA')
+        const introA = phase(time, 0.6, 1.1) * (1 - phase(time, 1.7, 2))
+        note(c, leftX, headerY, name, introA, { size: narrow ? 12 : 12.5, weight: 700, align: 'left', color: POL_EDGE })
+
+        const midA = phase(time, 4.4, 4.9) * (1 - phase(time, 6.8, 7.4))
+        if (midA > 0.004) {
+          const minWideX = leftX + L(245, 292)
+          const lx = narrow ? clamp((ex - 70) / 200) * 160 + 95 : Math.max(minWideX, Math.min(rightX - 95, ex))
+          const ly = narrow ? rect.y + rect.h - 16 : bottomY
+          note(c, lx, ly, name, midA, { size: narrow ? 11.5 : 12.5, weight: 700, align: 'center', color: POL_EDGE })
+        }
+      }
     })
-    pen.globalAlpha = alpha
-
-    // 몇 번째 CAG인지
-    const looped = phase(time, s.on[0] + 0.8, s.on[1])
-    const count = (list, k, dy, a, color) => {
-      const m = list[flank + 3 * k + 1]
-      // 고리의 양옆 숫자는 고리에 가리지 않게 비켜난다.
-      const aside = (list === fresh) === s.up && Math.abs(k - LOOP) === 1 ? (k - LOOP) * 0.95 * p * looped : 0
-      text(pen, m.x + aside, m.y + dy, String(k + 1), a, { size: narrow ? 11 : 12, weight: 700, align: 'center', color })
-    }
-    for (let k = 0; k < TIMES; k++) count(old, k, th / 2 + 13, 0.62, INK)
-    for (let k = 0; k < times; k++) count(fresh, k, -th / 2 - 5, clamp(wrote - flank - 3 * k - 2), s.up && k === LOOP && looped > 0.5 ? BASE.T.map((v) => v * 0.85) : DEEP)
-
-    // 가닥의 이름과 횟수
-    const size = narrow ? 12.5 : 13.5
-    const made = Math.max(0, Math.min(times, Math.floor((wrote - flank) / 3 + 1e-6)))
-    text(pen, x0, y - (narrow ? 40 : 42), L(`새 가닥의 CAG ${made}번`, `New strand: ${made} CAG`), phase(time, s.write[0], s.write[0] + 0.5), { size, weight: 700, color: DEEP })
-    text(pen, x0, y + gap + (narrow ? (s.up ? 42 : 68) : 44), L(`원래 가닥의 GTC ${TIMES}번`, `Original strand: ${TIMES} GTC`), 1, { size, weight: 700 })
-    const end = phase(time, s.again[1] + 0.3, s.again[1] + 1)
-    text(pen, x0 + cols * p, y - (narrow ? 40 : 42), s.up ? L('CAG가 1번 늘었습니다', narrow ? 'one more CAG' : 'one more CAG than the original') : L('CAG가 1번 줄었습니다', narrow ? 'one fewer CAG' : 'one fewer CAG than the original'), end, { size, weight: 700, align: 'right' })
-    if (s === GAIN) {
-      const name = L('DNA를 복사하는 효소', 'enzyme copying the DNA')
-      text(pen, x0, y - th * 0.95 - 9, name, phase(time, 0.6, 1.1) * (1 - phase(time, 1.7, 2)), { size: 12, color: DEEP })
-      text(pen, ex, y + gap + (narrow ? 62 : 44), name, phase(time, 4.4, 4.9) * (1 - phase(time, 6.8, 7.4)), { size: 12, color: DEEP })
-    }
-    pen.restore()
   }
 
-  function paint(pen, time, view) {
-    const { W, H, y } = P
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    // 둘째 가닥이 나오기 전에는 첫째를 화면 가운데에 둔다.
-    lane(pen, GAIN, y[0] + 84 * (1 - phase(time, LOSS.born - 0.9, LOSS.born + 0.3)), time, view)
-    lane(pen, LOSS, y[1], time, view)
+  function paint(c, time, view) {
+    const { W, H, cards, freshOff } = P
+    c.globalAlpha = 1
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
+    // 둘째 카드가 나오기 전에는 첫째 카드를 화면 세로 가운데에 둔다
+    const shift = ((H - cards[0].h) / 2 - cards[0].y) * (1 - phase(time, LOSS.born - 0.9, LOSS.born + 0.3))
+    const card0 = { ...cards[0], y: cards[0].y + shift }
+    lane(c, GAIN, card0, freshOff[0], time, view)
+    lane(c, LOSS, cards[1], freshOff[1], time, view)
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 376] : [722, 398]),
+    size: ({ narrow }) => (narrow ? [350, 482] : [722, 472]),
     setup,
     paint,
     caption(time, { L }) {

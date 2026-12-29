@@ -10,11 +10,11 @@
 <script src="player.js"></script>
 <script>
 /*
- * 13장. 양적유전 전달 불균형 검정(pTDT)이 하는 일.
+ * 13장. 양적유전 pTDT(polygenic transmission disequilibrium test)가 하는 일.
  *
- * 가족마다 어머니와 아버지의 점수 한가운데를 찾아 기준으로 삼고, 자녀의 점수가 기준에서 얼마나 떨어졌는지 잰다.
+ * 가족마다 어머니와 아버지의 점수 한가운데를 찾아 기준으로 삼고 자녀의 점수가 기준에서 얼마나 떨어졌는지 잰다.
  * 기준을 0에 맞추어 가족을 하나씩 쌓으면 자폐 진단을 받은 자녀도 양쪽으로 넓게 퍼진다. 6,454가족을 모으면 그
- * 평균이 0보다 조금 오른쪽에 있고, 진단을 받지 않은 형제자매의 평균은 0 근처에 있다. 두 분포는 거의 겹친다.
+ * 평균이 0보다 조금 오른쪽에 있고 진단을 받지 않은 형제자매의 평균은 0 근처에 있다. 두 분포는 거의 겹친다.
  *
  * 실제 값: 자폐 진단을 받은 자녀 6,454명, 형제자매 2,091명, 형제자매에서는 평균의 이동이 없음(Weiner et al. 2017).
  * 모의 데이터: 자녀마다의 차이는 정규 분포에서 뽑았다. 단위는 부모 평균의 표준편차이고 진단을 받은 쪽은 0.15만큼
@@ -22,26 +22,42 @@
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const CASE = [150, 112, 168]
-  const SIB = [104, 126, 130]
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const TAU = 2 * Math.PI
+
+  // 공통 입체 파스텔 + 조화로운 진한 윤곽선 팔레트
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [28, 88, 76]
+  const CASE = [166, 128, 198]
+  const CASE_TEXT = [110, 72, 146]
+  const CASE_EDGE = [86, 56, 116]
+  const SIB = [116, 142, 152]
+  const SIB_TEXT = [72, 96, 106]
+  const SIB_EDGE = [52, 70, 82]
+  const PARENT = [88, 108, 118]
+  const PARENT_EDGE = [44, 60, 68]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
   const comma = (n) => n.toLocaleString('en-US')
 
   const TOTAL = [6454, 2091]
   const SHIFT = 0.15
-  const EACH = 5 // 점 하나가 다섯 명
+  const EACH = 5
   const BIN = 0.25
   const EDGE = 3.25
 
   // 시각(초)
-  const TURN = [0.4, 7.2, 10.4] // 세 가족이 나타나는 때
+  const TURN = [0.4, 7.2, 10.4]
   const LEN = [6.6, 3, 2.6]
   const FLOW = [13, 24]
   const ZOOM = 25
   const END = 31
 
+  // 모의 데이터 생성 (원본 시드 320 및 호출 순서 100% 보존)
   const random = seeded(320)
   const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
   const first = [
@@ -53,8 +69,10 @@
     [...first.map((f) => f.kid), ...Array.from({ length: TOTAL[0] - 3 }, () => SHIFT + normal())],
     [...first.map((f) => f.sib), ...Array.from({ length: TOTAL[1] - 3 }, normal)],
   ]
-  // 앞에서부터 n명의 평균
-  const mean = value.map((list) => { let s = 0; return [0, ...list.map((v, i) => (s += v) / (i + 1))] })
+  const mean = value.map((list) => {
+    let s = 0
+    return [0, ...list.map((v, i) => (s += v) / (i + 1))]
+  })
   const landed = (i) => TURN[i] + LEN[i] - 0.5
   const U = (n, all) => FLOW[0] + (FLOW[1] - FLOW[0] - 0.7) * Math.pow((n - 3) / (all - 3), 0.5)
   function have(g, time) {
@@ -63,7 +81,6 @@
     if (time > FLOW[0]) n = Math.min(TOTAL[g], 3 + Math.floor((TOTAL[g] - 3) * clamp((time - FLOW[0] - 0.5) / (FLOW[1] - FLOW[0] - 0.7)) ** 2))
     return n
   }
-  // 같은 칸에 다섯 명이 모일 때마다 점 하나
   const dots = value.map((list, g) => {
     const box = {}
     const out = []
@@ -75,48 +92,228 @@
     })
     return out
   })
-  // 흐르는 동안 위쪽에서 스쳐 가는 가족
   const passing = Array.from({ length: 16 }, (_, i) => {
     const [a, b] = [normal(), normal()].map((v) => Math.max(-2.2, Math.min(2.2, 1.2 * v)))
     return { mom: a, dad: b, kid: value[0][3 + i], sib: value[1][3 + i], t: FLOW[0] - 0.2 + 0.72 * i }
   }).filter((f) => f.t < FLOW[1] - 0.6)
 
+  // 입체 구슬 스프라이트 캐시(1,700개 점을 60fps로 매끄럽게 그린다)
+  function makeBeadSprite(hue, edge) {
+    const S = 32
+    const cv = document.createElement('canvas')
+    cv.width = S
+    cv.height = S
+    const g = cv.getContext('2d')
+    const r = 12
+    const cx = S / 2
+    const cy = S / 2
+    const gr = g.createRadialGradient(cx - r * 0.36, cy - r * 0.36, r * 0.08, cx, cy, r)
+    gr.addColorStop(0, rgb(tint(hue, WHITE, 0.65)))
+    gr.addColorStop(0.58, rgb(hue))
+    gr.addColorStop(1, rgb(shade(hue, 0.82)))
+    g.fillStyle = gr
+    g.beginPath()
+    g.arc(cx, cy, r, 0, TAU)
+    g.fill()
+    g.strokeStyle = rgb(edge, 0.75)
+    g.lineWidth = 2.2
+    g.stroke()
+    return cv
+  }
+  const BEAD = [makeBeadSprite(CASE, CASE_EDGE), makeBeadSprite(SIB, SIB_EDGE)]
+
   let P
   function setup({ narrow, font }) {
     P = narrow
-      ? { W: 350, H: 640, cx: 175, s: 52, rows: [104, 178], h: 38, base: [452, 578], pitch: 4.3, per: 3, zoom: { x: 12, y: 40, w: 326, h: 168, s: 330 }, name: [262, 508] }
-      : { W: 722, H: 460, cx: 361, s: 105, rows: [92, 160], h: 42, base: [334, 424], pitch: 5.1, per: 5, zoom: { x: 90, y: 34, w: 542, h: 134, s: 700 }, name: [208, 378] }
+      ? {
+          W: 350,
+          H: 678,
+          topCard: [6, 6, 338, 216],
+          botCard: [6, 240, 338, 432],
+          cx: 175,
+          s: 49,
+          rows: [102, 174],
+          h: 36,
+          base: [470, 598],
+          pitch: 4.1,
+          per: 3,
+          zoom: { x: 16, y: 38, w: 318, h: 168, s: 440 },
+          name: [286, 520],
+        }
+      : {
+          W: 722,
+          H: 488,
+          topCard: [10, 10, 702, 168],
+          botCard: [10, 198, 702, 280],
+          cx: 361,
+          s: 100,
+          rows: [88, 148],
+          h: 38,
+          base: [344, 430],
+          pitch: 4.9,
+          per: 5,
+          zoom: { x: 92, y: 40, w: 538, h: 124, s: 680 },
+          name: [230, 382],
+        }
     P.narrow = narrow
     P.font = font
   }
   const X = (v) => P.cx + v * P.s
 
-  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
-    if (a <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.textBaseline = 'middle'
-    pen.fillStyle = rgba(color, a)
-    pen.fillText(s, x, y)
-  }
-  function person(pen, x, y, h, color, a = 1) {
-    if (a <= 0) return
-    pen.fillStyle = rgba(color, a)
-    pen.beginPath()
-    pen.arc(x, y - h * 0.85, h * 0.15, 0, 7)
-    pen.fill()
-    pen.beginPath()
-    pen.roundRect(x - h * 0.2, y - h * 0.67, h * 0.4, h * 0.67, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
-    pen.fill()
-  }
-  function bar(pen, x0, x1, y, color, a, w = 3) {
-    if (a <= 0 || Math.abs(x1 - x0) < 1) return
-    pen.fillStyle = rgba(color, a)
-    pen.fillRect(Math.min(x0, x1), y - w / 2, Math.abs(x1 - x0), w)
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.85)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.35), 0.85))
+    g.addColorStop(0.62, rgb(hue, 0.3))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  /** 한 가족. 부모의 한가운데를 찾고, 그 기준을 0에 맞춘 뒤, 자녀를 아래로 내린다. */
-  function family(pen, f, time, at, len, big, L) {
+  function note(c, x, y, str, alpha = 1, { size = 12, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function text(c, str, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
+    if (a <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(a)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function stageCard(c, rect, fn, r = P.narrow ? 10 : 12) {
+    const [x, y, w, h] = rect
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  function pill(c, x, y, w, h, fill, stroke, a = 1, r = h / 2) {
+    if (a <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(a)
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    const g = c.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, rgb(tint(fill, WHITE, 0.72)))
+    g.addColorStop(1, rgb(tint(fill, WHITE, 0.42)))
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = rgb(stroke, 0.85)
+    c.lineWidth = 1.1
+    c.stroke()
+    c.restore()
+  }
+
+  function person(c, x, y, h, hue, edge, a = 1) {
+    if (a <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(a)
+    const body = new Path2D()
+    body.roundRect(x - h * 0.2, y - h * 0.67, h * 0.4, h * 0.67, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
+    const head = new Path2D()
+    head.arc(x, y - h * 0.85, h * 0.15, 0, TAU)
+
+    const fillG = (cy, rad) => {
+      const g = c.createRadialGradient(x - rad * 0.34, cy - rad * 0.36, rad * 0.08, x, cy, rad)
+      g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+      g.addColorStop(0.55, rgb(hue))
+      g.addColorStop(1, rgb(shade(hue, 0.82)))
+      return g
+    }
+
+    c.fillStyle = fillG(y - h * 0.36, h * 0.42)
+    c.fill(body)
+    c.fillStyle = fillG(y - h * 0.85, h * 0.2)
+    c.fill(head)
+
+    c.strokeStyle = rgb(edge, 0.85)
+    c.lineWidth = Math.max(0.85, h * 0.036)
+    c.stroke(body)
+    c.stroke(head)
+    c.restore()
+  }
+
+  function glossyDot(c, x, y, r, hue, edge, a = 1) {
+    if (a <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(a)
+    const g = c.createRadialGradient(x - r * 0.34, y - r * 0.34, r * 0.08, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.7)))
+    g.addColorStop(0.55, rgb(hue))
+    g.addColorStop(1, rgb(shade(hue, 0.78)))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.strokeStyle = rgb(edge, 0.92)
+    c.lineWidth = 1.25
+    c.stroke()
+    c.restore()
+  }
+
+  function bar(c, x0, x1, y, hue, a, w = 3.4) {
+    if (a <= 0.004 || Math.abs(x1 - x0) < 1) return
+    c.save()
+    c.globalAlpha *= clamp(a)
+    c.beginPath()
+    c.roundRect(Math.min(x0, x1), y - w / 2, Math.abs(x1 - x0), w, w / 2)
+    c.fillStyle = rgb(hue)
+    c.fill()
+    c.restore()
+  }
+
+  /** 한 가족의 부모 한가운데와 자녀 점수(상단 카드 및 하단 낙하 궤적) */
+  function family(c, f, time, at, len, big, L, layer) {
     const u = (time - at) / len
     if (u < 0 || u >= 1) return
     const q = (a, b) => phase(u, a, b)
@@ -128,158 +325,418 @@
     const out = 1 - q(0.9, 1)
     const born = q(0, 0.08) * out
     const x = (v) => X(v + shift)
-    pen.fillStyle = rgba(INK, 0.35 * born)
-    pen.fillRect(X(-3.1), y0, X(3.1) - X(-3.1), 1)
-    person(pen, x(f.mom), y0, h, INK, born * 0.85)
-    person(pen, x(f.dad), y0, h, INK, born * 0.85)
-    if (big) {
-      const flip = f.mom > f.dad ? 1 : -1
-      text(pen, L('어머니', 'mother'), x(f.mom) + flip * h * 0.28, y0 - h * 0.45, { size: 12, a: born, align: flip > 0 ? 'left' : 'right' })
-      text(pen, L('아버지', 'father'), x(f.dad) - flip * h * 0.28, y0 - h * 0.45, { size: 12, a: born, align: flip > 0 ? 'right' : 'left' })
+
+    if (layer === 'top') {
+      // 부모 기준 레일
+      c.save()
+      c.strokeStyle = rgb(SIB_EDGE, 0.25 * born)
+      c.lineWidth = 1.3
+      c.beginPath()
+      c.moveTo(X(-3.0), y0)
+      c.lineTo(X(3.0), y0)
+      c.stroke()
+      c.restore()
+
+      // 부모 인물
+      person(c, x(f.mom), y0, h, PARENT, PARENT_EDGE, born * 0.95)
+      person(c, x(f.dad), y0, h, PARENT, PARENT_EDGE, born * 0.95)
+
+      if (big) {
+        const flip = f.mom > f.dad ? 1 : -1
+        note(c, x(f.mom) + flip * (h * 0.34), y0 - h * 0.45, L('어머니', 'mother'), born, {
+          size: 11.5,
+          weight: 600,
+          color: INK,
+          align: flip > 0 ? 'left' : 'right',
+        })
+        note(c, x(f.dad) - flip * (h * 0.34), y0 - h * 0.45, L('아버지', 'father'), born, {
+          size: 11.5,
+          weight: 600,
+          color: INK,
+          align: flip > 0 ? 'right' : 'left',
+        })
+      }
+
+      // 부모 한가운데 연결 막대와 세로 기준선
+      const found = q(0.12, 0.26)
+      bar(c, x(f.mom), x(mix(f.mom, mid, found)), y0 + 0.5, TEAL, born, 3.6)
+      bar(c, x(f.dad), x(mix(f.dad, mid, found)), y0 + 0.5, TEAL, born, 3.6)
+
+      const line = q(0.24, 0.32) * out
+      if (line > 0.004) {
+        halo(c, x(mid), y0 + 0.5, 12, TEAL, line * 0.6)
+        c.save()
+        c.strokeStyle = rgb(TEAL, line)
+        c.lineWidth = 2.2
+        c.beginPath()
+        c.moveTo(x(mid), y0 - 5)
+        c.lineTo(x(mid), mix(y0, y1 + 8, q(0.24, 0.36)))
+        c.stroke()
+        c.restore()
+        glossyDot(c, x(mid), y0 + 0.5, 4.2, TEAL, TEAL_EDGE, line)
+        if (big) {
+          note(c, x(mid), y1 + 20, L('부모의 평균', 'parents’ average'), line * (1 - slide), {
+            size: 11.5,
+            weight: 700,
+            color: TEAL_EDGE,
+          })
+        }
+      }
+
+      // 자녀 위치 편차 막대와 이름표
+      const list = [
+        [f.kid, CASE, CASE_TEXT, CASE_EDGE, 0],
+        [f.sib, SIB, SIB_TEXT, SIB_EDGE, 1],
+      ]
+      for (const [d, hue, txtHue, , g] of list) {
+        const show = q(0.34 + 0.08 * g, 0.42 + 0.08 * g)
+        bar(c, x(mid), x(mid + d * q(0.36 + 0.08 * g, 0.5 + 0.08 * g)), y1 + (g ? 5 : 1), hue, show * (1 - q(0.78, 0.84)), 3.6)
+        if (big && f !== first[2]) {
+          const lx = x(mid + d) + Math.sign(d) * (h * 0.34)
+          const labelStr = g
+            ? L('형제자매', 'sibling')
+            : L('자폐 진단을 받은 자녀', 'autism diagnosis')
+          note(c, lx, y1 - h * 0.42, labelStr, show * (1 - q(0.74, 0.8)), {
+            size: 11.5,
+            weight: 700,
+            color: txtHue,
+            align: d < 0 ? 'right' : 'left',
+          })
+        }
+      }
+      return
     }
-    // 한가운데
-    const found = q(0.12, 0.26)
-    bar(pen, x(f.mom), x(mix(f.mom, mid, found)), y0 + 0.5, TEAL, born, 3)
-    bar(pen, x(f.dad), x(mix(f.dad, mid, found)), y0 + 0.5, TEAL, born, 3)
-    const line = q(0.24, 0.32) * out
-    if (line > 0) {
-      pen.strokeStyle = rgba(TEAL, line)
-      pen.lineWidth = 2
-      pen.beginPath()
-      pen.moveTo(x(mid), y0 - 6)
-      pen.lineTo(x(mid), mix(y0, y1 + 8, q(0.24, 0.36)))
-      pen.stroke()
-      if (big) text(pen, L('부모의 평균', 'parents’ average'), x(mid), y1 + 20, { size: 12, weight: 700, color: TEAL, a: line * (1 - slide), align: 'center' })
-    }
-    // 자녀
-    const list = [[f.kid, CASE, 0], [f.sib, SIB, 1]]
-    for (const [d, color, g] of list) {
+
+    // layer === 'drop': 자녀 실루엣이 상단 카드에서 아래쪽 분포로 내려오는 동작 (카드 경계 위 오버레이)
+    const list = [
+      [f.kid, CASE, CASE_EDGE, 0],
+      [f.sib, SIB, SIB_EDGE, 1],
+    ]
+    for (const [d, hue, edge, g] of list) {
       const show = q(0.34 + 0.08 * g, 0.42 + 0.08 * g)
       const drop = q(0.8, 0.95)
       const ty = P.base[g] - 4
-      bar(pen, x(mid), x(mid + d * q(0.36 + 0.08 * g, 0.5 + 0.08 * g)), y1 + (g ? 5 : 1), color, show * (1 - q(0.78, 0.84)), 3)
-      if (big && f !== first[2]) text(pen, g ? L('형제자매', 'sibling') : L('자폐 진단을 받은 자녀', 'autism diagnosis'), x(mid + d) + Math.sign(d) * h * 0.3, y1 - h * 0.4, { size: 12, weight: 600, color, a: show * (1 - q(0.74, 0.8)), align: d < 0 ? 'right' : 'left' })
-      person(pen, x(mid + d), mix(y1, ty, drop), mix(h * 0.86, 6, drop), color, show * (1 - q(0.94, 1)))
+      person(c, x(mid + d), mix(y1, ty, drop), mix(h * 0.86, 7.5, drop), hue, edge, show * (1 - q(0.94, 1)))
     }
   }
 
-  function paint(pen, time, view) {
+  function paint(c, time, view) {
     const { L, narrow } = view
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+
     const end = phase(time, ZOOM - 0.6, ZOOM + 0.2)
-    const names = [L('자폐 진단을 받은 자녀', narrow ? 'Autism diagnosis' : 'Children with an autism diagnosis'), L('진단을 받지 않은 형제자매', narrow ? 'Siblings, no diagnosis' : 'Siblings without a diagnosis')]
-    const hue = [CASE, SIB]
+    const names = [
+      L('자폐 진단을 받은 자녀', narrow ? 'Autism diagnosis' : 'Children with an autism diagnosis'),
+      L('진단을 받지 않은 형제자매', narrow ? 'Siblings, no diagnosis' : 'Siblings without a diagnosis'),
+    ]
 
-    /* 위쪽: 가족 */
-    const head = phase(time, 0, 0.5) * (1 - phase(time, ZOOM - 1.1, ZOOM - 0.6))
-    text(pen, time < FLOW[0] - 0.4 ? L('한 가족의 양적유전점수', 'Polygenic scores in one family') : L('가족을 계속 더합니다', 'Adding more families'), 14, 20, { size: 13.5, weight: 700, a: head })
-    text(pen, L('← 낮음    높음 →', '← lower    higher →'), P.W - 14, 20, { size: 12, a: 0.85 * head, align: 'right' })
-    first.forEach((f, i) => family(pen, f, time, TURN[i], LEN[i], true, L))
-    for (const f of passing) family(pen, f, time, f.t, 0.72, false, L)
-
-    /* 아래쪽: 부모의 평균에서 떨어진 정도 */
-    const show = phase(time, TURN[0] + 2.6, TURN[0] + 3.4)
-    if (show <= 0) return
-    pen.fillStyle = rgba(TEAL, 0.9 * show)
-    pen.fillRect(P.cx - 1, P.name[0] - (narrow ? 14 : 12), 2, P.base[1] - P.name[0] + (narrow ? 14 : 12))
-    text(pen, narrow ? L('양쪽 부모의 평균 = 0', 'parents’ average = 0') : L('양쪽 부모의 평균 = 0', 'parents’ average = 0'), P.cx, P.base[1] + (narrow ? 22 : 24), { size: 12, weight: 700, color: TEAL, align: 'center', a: show })
-    text(pen, L('← 부모보다 낮음', '← below parents'), X(-3.1), P.base[1] + (narrow ? 42 : 24), { size: 12, a: 0.85 * show })
-    text(pen, L('부모보다 높음 →', 'above parents →'), X(3.1), P.base[1] + (narrow ? 42 : 24), { size: 12, a: 0.85 * show, align: 'right' })
-    for (const g of [0, 1]) {
-      const y = P.base[g]
-      const n = have(g, time)
-      pen.fillStyle = rgba(INK, 0.45 * show)
-      pen.fillRect(X(-3.28), y, X(3.28) - X(-3.28), 1)
-      text(pen, names[g], X(-3.1), P.name[g], { size: 12.5, weight: 700, color: g ? [84, 104, 108] : [122, 84, 142], a: show })
-      text(pen, comma(n) + L('명', ''), X(-3.1), P.name[g] + 17, { size: 12.5, weight: 700, color: g ? [84, 104, 108] : [122, 84, 142], a: show })
-      const wide = BIN * P.s
-      pen.fillStyle = rgba(hue[g], 0.85 * show)
-      for (const d of dots[g]) {
-        if (time < d.t + 0.35) continue
-        const u = phase(time, d.t + 0.35, d.t + 0.75)
-        const x = X(d.b * BIN) + wide / 2 + ((d.k % P.per) - (P.per - 1) / 2) * P.pitch
-        const ty = y - 2.6 - Math.floor(d.k / P.per) * P.pitch
-        const yy = mix(ty - 40, ty, u)
-        pen.beginPath()
-        pen.arc(x, yy, P.pitch * 0.43, 0, 7)
-        pen.fill()
-      }
-      // 지금까지의 평균
-      const flow = phase(time, FLOW[0] + 1, FLOW[0] + 1.8)
-      if (flow > 0 && n) {
-        const x = X(mean[g][n])
-        pen.fillStyle = rgba(g ? [66, 86, 90] : [108, 64, 130], flow)
-        pen.beginPath()
-        pen.moveTo(x, y + 2)
-        pen.lineTo(x - 6, y + 12)
-        pen.lineTo(x + 6, y + 12)
-        pen.fill()
-        text(pen, L('평균', 'mean'), x + 10, y + 9, { size: 11, weight: 700, color: g ? [66, 86, 90] : [108, 64, 130], a: flow * (g ? 0 : 1) })
-      }
-    }
-    const note = phase(time, FLOW[0], FLOW[0] + 0.6)
-    text(pen, L('점 1개가 5명, 모의 데이터', narrow ? 'dot = 5, simulated' : 'one dot = 5 children, simulated data'), X(3.1), P.name[0], { size: 11, a: 0.8 * note, align: 'right' })
-
-    /* 평균만 크게 본다 */
-    if (end > 0) {
+    /* ---- 0) 상단 확대 카드와 하단 카드 사이 여백(gutter) 안의 원근 연결 ---- */
+    if (end > 0.004) {
       const z = P.zoom
-      const Z = (v) => P.cx + v * z.s
-      pen.strokeStyle = rgba(INK, 0.22 * end)
-      pen.lineWidth = 1
+      const topY = P.topCard[1] + P.topCard[3]
+      const botY = P.botCard[1]
+      const halfBot = (z.w * P.s) / (2 * z.s)
+      const rayGrad = c.createLinearGradient(0, topY, 0, botY)
+      rayGrad.addColorStop(0, rgb(TEAL, 0.2 * end))
+      rayGrad.addColorStop(1, rgb(TEAL, 0.08 * end))
+      c.save()
+      c.fillStyle = rayGrad
+      c.beginPath()
+      c.moveTo(z.x + 8, topY - 2)
+      c.lineTo(z.x + z.w - 8, topY - 2)
+      c.lineTo(P.cx + halfBot, botY + 2)
+      c.lineTo(P.cx - halfBot, botY + 2)
+      c.closePath()
+      c.fill()
+
+      c.strokeStyle = rgb(TEAL_EDGE, 0.42 * end)
+      c.lineWidth = 1.2
+      c.setLineDash([4, 3])
       for (const k of [-1, 1]) {
-        pen.beginPath()
-        pen.moveTo(P.cx + (k * z.w) / 2, z.y + z.h)
-        pen.lineTo(P.cx + (k * z.w * P.s) / (2 * z.s), P.name[0] - 6)
-        pen.stroke()
+        c.beginPath()
+        c.moveTo(P.cx + (k * (z.w - 16)) / 2, topY)
+        c.lineTo(P.cx + k * halfBot, botY)
+        c.stroke()
       }
-      pen.save()
-      pen.globalAlpha = end
-      pen.shadowColor = 'rgba(28,52,56,0.2)'
-      pen.shadowBlur = 14
-      pen.shadowOffsetY = 3
-      pen.fillStyle = '#fff'
-      pen.beginPath()
-      pen.roundRect(z.x, z.y, z.w, z.h, 4)
-      pen.fill()
-      pen.restore()
-      text(pen, L('평균만 크게 보면', 'Zooming in on the averages'), z.x, z.y - 15, { size: 13.5, weight: 700, a: end })
-      pen.fillStyle = rgba(TEAL, 0.9 * end)
-      pen.fillRect(P.cx - 1, z.y, 2, z.h)
-      for (const g of [0, 1]) {
-        const a = phase(time, ZOOM + 0.2 + 0.7 * g, ZOOM + 0.9 + 0.7 * g)
-        const y = z.y + z.h * (g ? 0.76 : 0.32)
-        const m = mean[g][TOTAL[g]]
-        const half = 1.96 / Math.sqrt(TOTAL[g])
-        const x = mix(P.cx, Z(m), a)
-        const color = g ? [84, 104, 108] : [122, 84, 142]
-        pen.fillStyle = rgba(color, 0.35 * a)
-        pen.beginPath()
-        pen.roundRect(x - half * z.s, y - 4, 2 * half * z.s, 8, 4)
-        pen.fill()
-        pen.fillStyle = rgba(color, a)
-        pen.beginPath()
-        pen.arc(x, y, 6.5, 0, 7)
-        pen.fill()
-        if (narrow) text(pen, names[g], z.x + 12, y - 23, { size: 12, weight: 700, color, a })
-        else text(pen, names[g], z.x + 14, y, { size: 12.5, weight: 700, color, a })
-      }
+      c.setLineDash([])
+      c.restore()
     }
+
+    /* ---- 1) 하단 카드: 부모 평균에서 떨어진 정도의 누적 분포 ---- */
+    const show = phase(time, TURN[0] + 2.6, TURN[0] + 3.4)
+    stageCard(c, P.botCard, () => {
+      const [bx0, by0, bw] = P.botCard
+      if (show <= 0.004) return
+
+      // 은은한 세로 격자선(-2, -1, 1, 2)
+      c.save()
+      c.globalAlpha *= show
+      c.strokeStyle = '#e4ecef'
+      c.lineWidth = 1
+      c.setLineDash([3, 3])
+      for (const v of [-2, -1, 1, 2]) {
+        c.beginPath()
+        c.moveTo(X(v), by0 + 18)
+        c.lineTo(X(v), P.base[1])
+        c.stroke()
+      }
+      c.setLineDash([])
+      c.restore()
+
+      // 중앙 0 기준선 (부모의 평균)
+      c.save()
+      c.globalAlpha *= show
+      c.strokeStyle = rgb(TEAL, 0.92)
+      c.lineWidth = 2.2
+      c.beginPath()
+      c.moveTo(P.cx, by0 + 12)
+      c.lineTo(P.cx, P.base[1] + 2)
+      c.stroke()
+      c.restore()
+
+      // 상단 우측 범례 표시
+      const noteA = phase(time, FLOW[0], FLOW[0] + 0.6)
+      note(c, bx0 + bw - (narrow ? 12 : 16), by0 + (narrow ? 18 : 20), L('점 1개가 5명, 모의 데이터', narrow ? 'dot = 5, simulated' : 'one dot = 5 children, simulated data'), 0.9 * noteA, {
+        size: 11,
+        weight: 500,
+        color: MUTED,
+        align: 'right',
+      })
+
+      // 두 분포 트랙
+      for (const g of [0, 1]) {
+        const y = P.base[g]
+        const n = have(g, time)
+        const txtHue = g ? SIB_TEXT : CASE_TEXT
+        const dotHue = g ? SIB : CASE
+        const dotEdge = g ? SIB_EDGE : CASE_EDGE
+
+        // 축선
+        c.save()
+        c.globalAlpha *= show
+        c.strokeStyle = rgb(SIB_EDGE, 0.45)
+        c.lineWidth = 1.2
+        c.beginPath()
+        c.moveTo(X(-3.18), y)
+        c.lineTo(X(3.18), y)
+        c.stroke()
+        c.restore()
+
+        // 그룹 이름 + 인원수
+        const lx = bx0 + (narrow ? 12 : 18)
+        glossyDot(c, lx + 4.5, P.name[g], 4.2, dotHue, dotEdge, show)
+        text(c, names[g], lx + 14, P.name[g], { size: narrow ? 12 : 12.5, weight: 700, color: txtHue, a: show })
+        text(c, comma(n) + L('명', ''), lx + 14, P.name[g] + 17, { size: narrow ? 12 : 12.5, weight: 700, color: txtHue, a: show })
+
+        // 쌓인 입체 구슬 점들
+        const wide = BIN * P.s
+        const dSize = P.pitch * 1.12
+        const sprite = BEAD[g]
+        c.save()
+        c.globalAlpha *= 0.92 * show
+        for (const d of dots[g]) {
+          if (time < d.t + 0.35) continue
+          const u = phase(time, d.t + 0.35, d.t + 0.75)
+          const x = X(d.b * BIN) + wide / 2 + ((d.k % P.per) - (P.per - 1) / 2) * P.pitch
+          const ty = y - 2.6 - Math.floor(d.k / P.per) * P.pitch
+          const yy = mix(ty - 36, ty, u)
+          c.drawImage(sprite, x - dSize / 2, yy - dSize / 2, dSize, dSize)
+        }
+        c.restore()
+
+        // 평균 화살표 마커
+        const flow = phase(time, FLOW[0] + 1, FLOW[0] + 1.8)
+        if (flow > 0.004 && n) {
+          const mx = X(mean[g][n])
+          c.save()
+          c.globalAlpha *= flow
+          c.fillStyle = rgb(g ? SIB_TEXT : CASE_TEXT)
+          c.strokeStyle = '#ffffff'
+          c.lineWidth = 1.4
+          c.beginPath()
+          c.moveTo(mx, y + 1.5)
+          c.lineTo(mx - 6.5, y + 12.5)
+          c.lineTo(mx + 6.5, y + 12.5)
+          c.closePath()
+          c.fill()
+          c.stroke()
+          c.restore()
+          if (g === 0) {
+            note(c, mx + 10, y + 10, L('평균', 'mean'), flow, {
+              size: 11,
+              weight: 700,
+              color: CASE_TEXT,
+              align: 'left',
+            })
+          }
+        }
+      }
+
+      // 하단 기준선 배지와 방향 안내
+      const pillW = narrow ? 156 : 162
+      const pillH = 22
+      const pillY = P.base[1] + (narrow ? 14 : 15)
+      pill(c, P.cx - pillW / 2, pillY, pillW, pillH, TEAL, TEAL_EDGE, show, 11)
+      text(c, L('양쪽 부모의 평균 = 0', 'parents’ average = 0'), P.cx, pillY + pillH / 2, {
+        size: 11.5,
+        weight: 700,
+        color: TEAL_EDGE,
+        align: 'center',
+        a: show,
+      })
+
+      const sideY = narrow ? pillY + 34 : pillY + pillH / 2
+      text(c, L('← 부모보다 낮음', '← below parents'), bx0 + (narrow ? 12 : 18), sideY, {
+        size: 11.5,
+        weight: 600,
+        color: MUTED,
+        a: show,
+      })
+      text(c, L('부모보다 높음 →', 'above parents →'), bx0 + bw - (narrow ? 12 : 18), sideY, {
+        size: 11.5,
+        weight: 600,
+        color: MUTED,
+        align: 'right',
+        a: show,
+      })
+    })
+
+    /* ---- 2) 상단 카드: 가족별 측정 / 평균 확대 보기 ---- */
+    stageCard(c, P.topCard, () => {
+      const [tx0, ty0, tw] = P.topCard
+      const head = phase(time, 0, 0.5) * (1 - phase(time, ZOOM - 1.1, ZOOM - 0.6))
+
+      if (head > 0.004) {
+        text(c, time < FLOW[0] - 0.4 ? L('한 가족의 양적유전점수', 'Polygenic scores in one family') : L('가족을 계속 더합니다', 'Adding more families'), tx0 + (narrow ? 12 : 16), ty0 + 20, {
+          size: narrow ? 13 : 13.5,
+          weight: 700,
+          color: INK,
+          a: head,
+        })
+        text(c, L('← 낮음    높음 →', '← lower    higher →'), tx0 + tw - (narrow ? 12 : 16), ty0 + 20, {
+          size: 11.5,
+          weight: 600,
+          color: MUTED,
+          align: 'right',
+          a: head,
+        })
+      }
+
+      first.forEach((f, i) => family(c, f, time, TURN[i], LEN[i], true, L, 'top'))
+      for (const f of passing) family(c, f, time, f.t, 0.72, false, L, 'top')
+
+      // 마지막 확대 카드 내부
+      if (end > 0.004) {
+        const z = P.zoom
+        const Z = (v) => P.cx + v * z.s
+
+        text(c, L('평균만 크게 보면', 'Zooming in on the averages'), tx0 + (narrow ? 12 : 16), ty0 + 19, {
+          size: narrow ? 13 : 13.5,
+          weight: 700,
+          color: INK,
+          a: end,
+        })
+
+        // 확대 내부 스테이지
+        c.save()
+        c.globalAlpha *= end
+        c.beginPath()
+        c.roundRect(z.x, z.y, z.w, z.h, 10)
+        const zg = c.createLinearGradient(0, z.y, 0, z.y + z.h)
+        zg.addColorStop(0, '#ffffff')
+        zg.addColorStop(1, '#f4f8f9')
+        c.fillStyle = zg
+        c.fill()
+        c.strokeStyle = '#cfe0e3'
+        c.lineWidth = 1.15
+        c.stroke()
+
+        // 은은한 세로 보조선
+        c.strokeStyle = '#e5eef0'
+        c.lineWidth = 1
+        c.setLineDash([3, 3])
+        for (const v of [-0.2, -0.1, 0.1, 0.2, 0.3]) {
+          const gx = Z(v)
+          if (gx > z.x + 12 && gx < z.x + z.w - 12) {
+            c.beginPath()
+            c.moveTo(gx, z.y + 8)
+            c.lineTo(gx, z.y + z.h - 8)
+            c.stroke()
+          }
+        }
+        c.setLineDash([])
+
+        // 중앙 0 기준선
+        c.strokeStyle = rgb(TEAL, 0.92)
+        c.lineWidth = 2.2
+        c.beginPath()
+        c.moveTo(P.cx, z.y + 4)
+        c.lineTo(P.cx, z.y + z.h - 4)
+        c.stroke()
+        c.restore()
+
+        // 두 집단의 평균 + 95% 신뢰구간
+        for (const g of [0, 1]) {
+          const a = phase(time, ZOOM + 0.2 + 0.7 * g, ZOOM + 0.9 + 0.7 * g)
+          if (a <= 0.004) continue
+          const y = z.y + z.h * (narrow ? (g ? 0.77 : 0.35) : g ? 0.72 : 0.3)
+          const m = mean[g][TOTAL[g]]
+          const half = 1.96 / Math.sqrt(TOTAL[g])
+          const x = mix(P.cx, Z(m), a)
+          const hue = g ? SIB : CASE
+          const txtHue = g ? SIB_TEXT : CASE_TEXT
+          const edge = g ? SIB_EDGE : CASE_EDGE
+
+          // 95% 신뢰 구간 입체 캡슐
+          const ciW = 2 * half * z.s
+          c.save()
+          c.globalAlpha *= a
+          c.beginPath()
+          c.roundRect(x - ciW / 2, y - 5, ciW, 10, 5)
+          const cg = c.createLinearGradient(0, y - 5, 0, y + 5)
+          cg.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+          cg.addColorStop(1, rgb(tint(hue, WHITE, 0.28)))
+          c.fillStyle = cg
+          c.fill()
+          c.strokeStyle = rgb(edge, 0.6)
+          c.lineWidth = 1.05
+          c.stroke()
+          c.restore()
+
+          // 평균 광채 + 입체 구슬
+          halo(c, x, y, narrow ? 15 : 18, hue, 0.48 * a)
+          glossyDot(c, x, y, narrow ? 5.6 : 7.2, hue, edge, a)
+
+          if (narrow) {
+            note(c, z.x + 12, y - 24, names[g], a, { size: 12, weight: 700, color: txtHue, align: 'left' })
+          } else {
+            note(c, z.x + 16, y, names[g], a, { size: 12.5, weight: 700, color: txtHue, align: 'left' })
+          }
+        }
+      }
+    })
+
+    /* ---- 3) 상단에서 하단 분포로 떨어지는 자녀 실루엣 오버레이 ---- */
+    first.forEach((f, i) => family(c, f, time, TURN[i], LEN[i], true, L, 'drop'))
+    for (const f of passing) family(c, f, time, f.t, 0.72, false, L, 'drop')
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 640] : [722, 460]),
+    size: ({ narrow }) => (narrow ? [350, 678] : [722, 488]),
     setup,
     paint,
     caption(time, { L }) {
       if (time < TURN[0] + 2.1) return L('수천 개 작은 변이의 효과를 하나로 합한 양적유전점수를 한 가족에서 구해 봅시다. 먼저 어머니와 아버지 점수의 한가운데를 기준으로 삼습니다.', 'Let us calculate the polygenic score (the combined sum of thousands of small variant effects) in one family, using the midpoint of the two parents as a baseline.')
       if (time < TURN[1]) return L('자녀의 점수가 기준보다 높은지 낮은지 잽니다. 이 가족에서는 자폐 진단을 받은 자녀의 점수가 기준보다 낮습니다.', 'We measure whether each child’s score is above or below it. Here the child with an autism diagnosis is below.')
-      if (time < FLOW[0]) return L('가족마다 결과가 다릅니다. 진단을 받은 자녀가 더 높은 가족도 있고, 형제자매가 더 높은 가족도 있습니다.', 'Every family differs. In some the child with a diagnosis is higher, in others the sibling is.')
+      if (time < FLOW[0]) return L('가족마다 결과가 다릅니다. 진단을 받은 자녀가 더 높은 가족도 있고 형제자매가 더 높은 가족도 있습니다.', 'Every family differs. In some the child with a diagnosis is higher, in others the sibling is.')
       if (time < ZOOM - 0.4) return L('가족을 계속 더하면 2개 분포가 모두 양쪽으로 넓게 퍼지고 서로 거의 겹칩니다.', 'As families are added, both distributions spread widely and overlap almost entirely.')
       return L('6,454명의 평균에서야 진단을 받은 자녀 쪽이 조금 높은 것이 드러납니다. 점수 하나로 누가 진단을 받을지는 알 수 없습니다.', 'Only the average of 6,454 children reveals a slightly higher score with a diagnosis. A single score cannot tell who will have one.')
     },
-    alt: ({ L }) => L('가족마다 부모의 평균에서 자녀의 양적유전점수가 떨어진 정도를 재어 쌓으면, 자폐 진단을 받은 자녀와 형제자매의 분포가 거의 겹치고 수천 명의 평균에서만 작은 차이가 보이는 애니메이션', 'Animation measuring how far each child’s polygenic score lies from the parental average; the distributions of children with an autism diagnosis and their siblings almost overlap, and only the average over thousands shows a small difference'),
+    alt: ({ L }) => L('가족마다 부모의 평균에서 자녀의 양적유전점수가 떨어진 정도를 재어 쌓으면 자폐 진단을 받은 자녀와 형제자매의 분포가 거의 겹치고 수천 명의 평균에서만 작은 차이가 보이는 애니메이션', 'Animation measuring how far each child’s polygenic score lies from the parental average; the distributions of children with an autism diagnosis and their siblings almost overlap, and only the average over thousands shows a small difference'),
   })
 })()
 </script>

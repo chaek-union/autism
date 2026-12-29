@@ -12,489 +12,921 @@
 /*
  * 10장 'DNA에서 단백질까지: 분자생물학의 중심원리'.
  *
- * 왼쪽(좁은 배치에서는 위쪽)은 세포 하나다. 점선 테두리가 세포핵이고, 그 안의 같은 유전자 자리에
+ * 왼쪽(좁은 배치에서는 위쪽)은 세포 하나다. 이중 점선 테두리가 세포핵이고 그 안의 같은 유전자 자리에
  * 어머니 쪽과 아버지 쪽 유전자 카피 두 개가 나란히 놓인다. 전사(DNA -> mRNA)를 거쳐 나온 전령 RNA가
- * 핵 밖 세포질로 나가고, 리보솜이 이를 읽어 단백질로 번역한다.
+ * 핵 밖 세포질로 나가고 리보솜이 이를 읽어 단백질로 번역한다.
  * 오른쪽(좁은 배치에서는 아래쪽) 막대는 세포 안 단백질 발현량이다. 두 카피가 함께 작동하면 50%+50%=100%를
- * 채우지만, 한쪽 카피가 기능 상실 변이로 멈추면 남은 카피가 평소 속도로만 일해 절반(50%)에 그치고 50%의 부족분이 생긴다.
+ * 채우지만 한쪽 카피가 LoF 변이로 멈추면 남은 카피가 평소 속도로만 일해 절반(50%)에 그치고 50%의 부족분이 생긴다.
  */
 (() => {
   const { clamp, mix, phase, flash } = motion
-  const INK = [38, 56, 58]
-  const DEEP = [45, 106, 106]
-  const COPY = [[58, 142, 128], [92, 126, 178]]
-  const CORAL = [214, 106, 84]
-  const MARK = [255, 205, 72]
-  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
-  const dark = ([r, g, b], k = 0.72) => [r * k, g * k, b * k]
+  const TAU = 2 * Math.PI
 
-  // 시각(초)
+  // 공통 입체 파스텔 팔레트 + 조화로운 진한 균일 윤곽선
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB_INK = [88, 112, 116]
+  const DEEP = [38, 108, 102]
+  const TEAL = [46, 138, 120]
+  const MINT = [104, 186, 164]
+  const TEAL_EDGE = [34, 96, 86]
+  const BLUE = [96, 136, 194]
+  const SKY = [148, 182, 226]
+  const BLUE_EDGE = [50, 78, 126]
+  const CORAL = [224, 124, 102]
+  const CORAL_EDGE = [148, 66, 48]
+  const GOLD = [242, 186, 56]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [148, 98, 14]
+  const SAND = [228, 206, 162]
+  const SAND_EDGE = [122, 95, 48]
+
+  const COPY = [
+    { main: TEAL, light: MINT, edge: TEAL_EDGE },
+    { main: BLUE, light: SKY, edge: BLUE_EDGE },
+  ]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+
+  /** 점들을 지나는 매끄러운 닫힌 3차 베지어 곡선 */
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
+  }
+
+  // 리보솜 입체 소단위(큰 소단위 뒤층, 작은 소단위 앞층으로 mRNA가 사이를 지나간다)
+  const RIBO_LARGE = blob([
+    [-12, -2], [-13, -10], [-7, -15.5], [2, -16], [10.5, -12.5],
+    [13.5, -5.5], [12, 1], [4, 2.5], [-6, 2],
+  ])
+  const RIBO_SMALL = blob([
+    [-9.5, 1.5], [-4, -0.5], [4.5, -0.5], [10, 2],
+    [9.5, 7.2], [4, 9.5], [-4.5, 9.2], [-9.5, 6.5],
+  ])
+
+  // 접힌 입체 구상 단백질 실루엣
+  const PROT_BODY = blob([
+    [-10, -2], [-9, -8.5], [-3, -11], [3.5, -9.5], [9.5, -6],
+    [11, 1], [8.5, 8], [2, 10.5], [-5.5, 9.5], [-10.5, 5],
+  ])
+  const PROT_LOBE = blob([
+    [-4.5, -6.5], [1.5, -8], [7, -4], [7.5, 2], [2.5, 5.5], [-3.5, 3], [-6, -1.5],
+  ])
+
+  // 시간표(초)
   const T_TRANS = 5.2   // 전사 시작
   const T_TRANSL = 11.0 // 번역 시작 (단백질 조립 + 100% 막대 상승)
   const T_FULL = 17.0   // 100% 도달
-  const T_STOP = 18.4   // 카피 2 기능 상실 변이 발생
+  const T_STOP = 18.4   // 카피 2 LoF 변이 발생
   const T_HALF = 25.0   // 50% 막대 + 50% 부족분 표시
   const END = 32.0
 
   let P
-  function setup({ narrow }) {
+  function setup(view) {
+    const { narrow, font } = view
     if (narrow) {
       P = {
-        W: 350, H: 584, narrow,
-        cell: { x: 10, y: 12, w: 330, h: 334 },
-        nuc: { x: 22, y: 40, w: 306, h: 120 },
-        meter: { x: 10, y: 356, w: 330, h: 216 },
+        W: 350, H: 612, narrow, font,
+        cell: { x: 6, y: 6, w: 338, h: 366 },
+        mem: { x: 14, y: 14, w: 322, h: 350 },
+        nuc: { x: 24, y: 44, w: 302, h: 120 },
+        meter: { x: 6, y: 382, w: 338, h: 224 },
         helixW: 112,
       }
     } else {
       P = {
-        W: 722, H: 440, narrow,
-        cell: { x: 12, y: 14, w: 432, h: 412 },
-        nuc: { x: 28, y: 48, w: 400, h: 148 },
-        meter: { x: 456, y: 14, w: 254, h: 412 },
-        helixW: 152,
+        W: 722, H: 444, narrow, font,
+        cell: { x: 10, y: 10, w: 434, h: 424 },
+        mem: { x: 20, y: 20, w: 414, h: 404 },
+        nuc: { x: 34, y: 54, w: 386, h: 146 },
+        meter: { x: 456, y: 10, w: 256, h: 424 },
+        helixW: 148,
       }
     }
   }
 
-  function label(pen, text, x, y, { size = 12.5, weight = 400, color = INK, align = 'left', alpha = 1 } = {}, view) {
-    if (alpha <= 0.01) return
-    pen.save()
-    pen.font = `${weight} ${size}px ${view.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    String(text).split('\n').forEach((line, i) => pen.fillText(line, x, y + i * size * 1.32))
-    pen.restore()
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.84)))
+    g.addColorStop(0.26, rgb(tint(hue, WHITE, 0.36), 0.88))
+    g.addColorStop(0.56, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  function card(pen, { x, y, w, h }, r = 18) {
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,0.16)'
-    pen.shadowBlur = 12
-    pen.shadowOffsetY = 3
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, r)
-    pen.fill()
-    pen.restore()
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    const lines = String(str).split('\n')
+    const lh = size * 1.28
+    const startY = y - ((lines.length - 1) * lh) / 2
+    lines.forEach((line, i) => {
+      const ly = startY + i * lh + 0.5
+      if (haloColor) {
+        c.lineWidth = 4
+        c.strokeStyle = haloColor
+        c.strokeText(line, x, ly)
+      }
+      c.fillStyle = rgb(color)
+      c.fillText(line, x, ly)
+    })
+    c.restore()
   }
 
-  /** DNA 이중 나선 한 도막. change > 0 이면 가운데 부근에 기능 상실 변이 표시가 나타난다. */
-  function helix(pen, x, y, w, color, change, scanU) {
-    const amp = P.narrow ? 7.5 : 9.5
-    const turn = (P.narrow ? 22 : 27) / Math.PI
-    const at = (px, s) => y + s * amp * Math.sin(px / turn)
+  function card(c, { x, y, w, h }, fn, { r = 12 } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.35) {
+    const g = c.createRadialGradient(gx - 0.34 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.62)))
+    g.addColorStop(0.54, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function pill(c, x, y, w, h, fillTop, fillBot, edgeCol, alpha = 1) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.beginPath()
+    c.roundRect(x - w / 2, y - h / 2, w, h, h / 2)
+    const g = c.createLinearGradient(0, y - h / 2, 0, y + h / 2)
+    g.addColorStop(0, fillTop)
+    g.addColorStop(1, fillBot)
+    c.fillStyle = g
+    c.fill()
+    c.strokeStyle = edgeCol
+    c.lineWidth = 1.15
+    c.stroke()
+    c.restore()
+  }
+
+  /** 3중 리본 DNA 이중나선 (앞뒤 깊이 분리 + 투톤 염기쌍 + 변이 위치 강조) */
+  function helix(c, x, y, w, copyTone, change, scanU) {
+    const amp = P.narrow ? 7.8 : 9.8
+    const turn = (P.narrow ? 23 : 28) / Math.PI
+    const thick = P.narrow ? 2.5 : 3.0
     const step = P.narrow ? 4.8 : 5.6
-    const spot = Math.round((w * 0.48) / step)
+    const spotIdx = Math.round((w * 0.48) / step)
+    const spotX = x + spotIdx * step
+    const at = (px, s) => y + s * amp * Math.sin(px / turn)
+    const isFront = (px, s) => s * Math.cos(px / turn) >= 0
+
+    // 전사 중 읽는 위치의 은은한 황금 광채
     if (scanU > 0 && scanU < 1) {
-      const gx = x + scanU * w
-      pen.fillStyle = rgba(MARK, 0.55)
-      pen.beginPath()
-      pen.ellipse(gx, y, 16, amp + 6, 0, 0, Math.PI * 2)
-      pen.fill()
+      halo(c, x + scanU * w, y, P.narrow ? 18 : 24, MARK, 0.52)
     }
-    pen.lineCap = 'round'
+
+    const drawRibbonSide = (frontSide) => {
+      const segs = []
+      const specs = [[1, copyTone.main], [-1, copyTone.light]]
+      for (const [s, hue] of specs) {
+        let run = []
+        const flush = () => {
+          if (run.length > 1) segs.push({ pts: run, hue })
+          run = []
+        }
+        for (let px = 0; px <= w + 0.1; px += 1.5) {
+          const p = Math.min(w, px)
+          if (isFront(p, s) === frontSide) {
+            run.push([x + p, at(p, s)])
+          } else {
+            flush()
+          }
+        }
+        flush()
+      }
+
+      const strokePts = (pts) => {
+        c.beginPath()
+        pts.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px, py))
+        c.stroke()
+      }
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+
+      // 1) 진한 외곽선
+      for (const seg of segs) {
+        c.strokeStyle = rgb(tint(seg.hue, INK, 0.58))
+        c.lineWidth = thick * 1.48
+        strokePts(seg.pts)
+      }
+      // 2) 본체 색
+      for (const seg of segs) {
+        c.strokeStyle = rgb(frontSide ? seg.hue : tint(seg.hue, INK, 0.18))
+        c.lineWidth = thick
+        strokePts(seg.pts)
+      }
+      // 3) 앞면 광택 하이라이트
+      if (frontSide) {
+        for (const seg of segs) {
+          c.strokeStyle = rgb(tint(seg.hue, WHITE, 0.58), 0.78)
+          c.lineWidth = thick * 0.28
+          c.beginPath()
+          seg.pts.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px, py - thick * 0.22))
+          c.stroke()
+        }
+      }
+    }
+
+    drawRibbonSide(false)
+
+    // 투톤 염기쌍 가로대
+    c.lineCap = 'butt'
     for (let i = 0; i * step <= w; i++) {
       const px = i * step
-      const hit = i === spot && change > 0
-      pen.strokeStyle = hit ? rgba(CORAL, change) : rgba(color, 0.42)
-      pen.lineWidth = hit ? 3.8 : 1.3
-      pen.beginPath()
-      pen.moveTo(x + px, at(px, 1))
-      pen.lineTo(x + px, at(px, -1))
-      pen.stroke()
-    }
-    for (const s of [1, -1]) {
-      pen.strokeStyle = rgba(color, s > 0 ? 1 : 0.72)
-      pen.lineWidth = 2.6
-      pen.beginPath()
-      for (let px = 0; px <= w; px += 1.5) px ? pen.lineTo(x + px, at(px, s)) : pen.moveTo(x, at(0, s))
-      pen.stroke()
-    }
-    return x + spot * step
-  }
-
-  /** 접힌 단백질 분자 하나 */
-  function protein(pen, x, y, r, color, alpha = 1) {
-    if (r <= 0.3 || alpha <= 0.01) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.beginPath()
-    for (const [dx, dy, k] of [[-0.36, 0.16, 0.6], [0.3, 0.3, 0.6], [0.08, -0.34, 0.62]]) {
-      pen.moveTo(x + (dx + k) * r, y + dy * r)
-      pen.arc(x + dx * r, y + dy * r, k * r, 0, Math.PI * 2)
-    }
-    pen.strokeStyle = rgba(dark(color, 0.72))
-    pen.lineWidth = 1.8
-    pen.stroke()
-    pen.fillStyle = rgba(color)
-    pen.fill()
-    pen.restore()
-  }
-
-  /** 리보솜 */
-  function ribosome(pen, x, y, s, alpha, glow = 0) {
-    if (alpha <= 0.01) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    if (glow > 0.01) {
-      pen.fillStyle = rgba(MARK, 0.5 * glow)
-      pen.beginPath()
-      pen.ellipse(x, y, 16 * s, 14 * s, 0, 0, Math.PI * 2)
-      pen.fill()
-    }
-    pen.fillStyle = '#c9b98f'
-    pen.strokeStyle = 'rgba(110,92,50,0.8)'
-    pen.lineWidth = 0.9
-    pen.beginPath()
-    pen.ellipse(x, y - 6 * s, 10.5 * s, 7.2 * s, 0, 0, Math.PI * 2)
-    pen.fill()
-    pen.stroke()
-    pen.beginPath()
-    pen.ellipse(x, y + 4.4 * s, 8.2 * s, 4.4 * s, 0, 0, Math.PI * 2)
-    pen.fill()
-    pen.stroke()
-    pen.restore()
-  }
-
-  /** 아래로 향하는 단계 화살표 */
-  function downArrow(pen, x, y0, y1, alpha, color = INK) {
-    if (alpha <= 0.01) return
-    pen.save()
-    pen.strokeStyle = rgba(color, alpha)
-    pen.fillStyle = rgba(color, alpha)
-    pen.lineWidth = 1.7
-    pen.beginPath()
-    pen.moveTo(x, y0)
-    pen.lineTo(x, y1 - 5)
-    pen.stroke()
-    pen.beginPath()
-    pen.moveTo(x, y1)
-    pen.lineTo(x - 4.2, y1 - 6.5)
-    pen.lineTo(x + 4.2, y1 - 6.5)
-    pen.closePath()
-    pen.fill()
-    pen.restore()
-  }
-
-  function paintCell(pen, time, view) {
-    const { L } = view
-    const { narrow, cell, nuc, helixW } = P
-    card(pen, cell, narrow ? 20 : 28)
-    pen.strokeStyle = rgba(DEEP, 0.38)
-    pen.lineWidth = 2.2
-    pen.beginPath()
-    pen.roundRect(cell.x, cell.y, cell.w, cell.h, narrow ? 20 : 28)
-    pen.stroke()
-
-    // 세포질 & 세포핵 이름표
-    label(pen, L('세포질', 'Cytoplasm'), cell.x + (narrow ? 14 : 18), cell.y + (narrow ? 24 : 28), { size: narrow ? 12 : 13, weight: 600, color: DEEP }, view)
-    label(pen, L('DNA → mRNA → 단백질', 'DNA → mRNA → Protein'), cell.x + cell.w - (narrow ? 14 : 18), cell.y + (narrow ? 24 : 28), { size: narrow ? 11 : 12, weight: 600, color: [88, 108, 110], align: 'right' }, view)
-
-    // 세포핵
-    pen.fillStyle = '#eaf0f1'
-    pen.beginPath()
-    pen.roundRect(nuc.x, nuc.y, nuc.w, nuc.h, narrow ? 14 : 22)
-    pen.fill()
-    pen.setLineDash([8, 4])
-    pen.strokeStyle = rgba(INK, 0.3)
-    pen.lineWidth = 1.3
-    pen.stroke()
-    pen.setLineDash([])
-    label(pen, L('세포핵 (DNA 보관)', 'Nucleus (holds DNA)'), nuc.x + 12, nuc.y + (narrow ? 18 : 22), { size: narrow ? 11.5 : 12.5, weight: 600, color: INK }, view)
-
-    const gap = narrow ? 38 : 48
-    const mid = nuc.x + nuc.w / 2
-    const xs = [mid - gap / 2 - helixW, mid + gap / 2]
-    const hy = nuc.y + (narrow ? 64 : 80)
-    const mrnaY = nuc.y + nuc.h + (narrow ? 64 : 84)
-    const protY = mrnaY + (narrow ? 70 : 90)
-
-    const trans = phase(time, T_TRANS, T_TRANS + 1.4)
-    const exit = phase(time, T_TRANS + 1.6, T_TRANS + 4.0)
-    const transl = phase(time, T_TRANSL, T_TRANSL + 1.2)
-    const stopA = phase(time, T_STOP, T_STOP + 0.6)
-    const stopFlash = flash(time, T_STOP, 2.0)
-
-    // 중앙 단계 배지 (전사 / 번역)
-    const transBadgeA = phase(time, T_TRANS + 0.2, T_TRANS + 1.0)
-    const translBadgeA = phase(time, T_TRANSL + 0.2, T_TRANSL + 1.0)
-    const midX = mid
-    if (transBadgeA > 0) {
-      const by = nuc.y + nuc.h + (narrow ? 22 : 28)
-      pen.fillStyle = rgba(MARK, 0.35 * transBadgeA * (1 - 0.55 * phase(time, T_TRANSL, T_TRANSL + 0.8)))
-      pen.beginPath()
-      pen.roundRect(midX - (narrow ? 30 : 38), by - 12, narrow ? 60 : 76, 20, 10)
-      pen.fill()
-      label(pen, L('전사', 'Transcription'), midX, by + 2, { size: narrow ? 11.5 : 12, weight: 600, color: INK, align: 'center', alpha: transBadgeA }, view)
-    }
-    if (translBadgeA > 0) {
-      const by = mrnaY + (narrow ? 36 : 46)
-      pen.fillStyle = rgba(MARK, 0.35 * translBadgeA * (1 - 0.55 * phase(time, T_STOP, T_STOP + 0.8)))
-      pen.beginPath()
-      pen.roundRect(midX - (narrow ? 30 : 38), by - 12, narrow ? 60 : 76, 20, 10)
-      pen.fill()
-      label(pen, L('번역', 'Translation'), midX, by + 2, { size: narrow ? 11.5 : 12, weight: 600, color: INK, align: 'center', alpha: translBadgeA }, view)
-    }
-
-    xs.forEach((x, copy) => {
-      const col = COPY[copy]
-      const cx = x + helixW / 2
-      const isStopped = copy === 1 && stopA > 0.01
-      // 전사 중 DNA 위를 훑는 노란 형광
-      let scanU = -1
-      if (time >= T_TRANS && time < T_TRANSL + 0.4) {
-        scanU = clamp((time - T_TRANS) / 2.2)
-      } else if (time >= T_TRANSL && (!isStopped || copy === 0)) {
-        scanU = ((time - T_TRANSL) % 3.2) / 3.2
-      }
-
-      if (copy === 1 && stopFlash > 0.01) {
-        pen.fillStyle = rgba(MARK, 0.85 * stopFlash)
-        pen.beginPath()
-        pen.arc(x + helixW * 0.48, hy, 16, 0, Math.PI * 2)
-        pen.fill()
-      }
-      const spotX = helix(pen, x, hy, helixW, col, copy === 1 ? stopA : 0, scanU)
-
-      // 유전자 카피 이름표
-      const copyTitle = copy === 0
-        ? (narrow ? L('어머니 쪽 카피', 'Mother’s copy') : L('어머니 쪽 유전자 카피', 'Mother’s gene copy'))
-        : (narrow ? L('아버지 쪽 카피', 'Father’s copy') : L('아버지 쪽 유전자 카피', 'Father’s gene copy'))
-      label(pen, copyTitle, cx, hy - (narrow ? 19 : 22), { size: narrow ? 11.5 : 12.5, weight: 600, color: dark(col, 0.72), align: 'center' }, view)
-
-      // 기능 상실 변이 배지 (카피 2)
-      if (copy === 1 && stopA > 0.05) {
-        label(pen, L('기능 상실 변이 (멈춤)', 'Stop variant'), cx, hy + (narrow ? 23 : 27), { size: narrow ? 11 : 12, weight: 600, color: dark(CORAL, 0.85), align: 'center', alpha: stopA }, view)
+      const hit = i === spotIdx && change > 0.01
+      const y1 = at(px, 1)
+      const y2 = at(px, -1)
+      if (hit) {
+        c.strokeStyle = rgb(CORAL_EDGE, change)
+        c.lineWidth = 5.4
+        c.beginPath()
+        c.moveTo(x + px, y1)
+        c.lineTo(x + px, y2)
+        c.stroke()
+        c.strokeStyle = rgb(CORAL, change)
+        c.lineWidth = 3.2
+        c.beginPath()
+        c.moveTo(x + px, y1)
+        c.lineTo(x + px, y2)
+        c.stroke()
       } else {
-        label(pen, L('DNA 유전자', 'DNA gene'), cx, hy + (narrow ? 23 : 27), { size: 11, weight: 400, color: [96, 114, 116], align: 'center', alpha: phase(time, 0.4, 1.2) * (1 - (copy === 1 ? stopA : 0)) }, view)
+        c.lineWidth = Math.max(1.4, thick * 0.52)
+        c.strokeStyle = rgb(tint(copyTone.main, WHITE, 0.36))
+        c.beginPath()
+        c.moveTo(x + px, y1)
+        c.lineTo(x + px, y)
+        c.stroke()
+        c.strokeStyle = rgb(tint(copyTone.light, WHITE, 0.28))
+        c.beginPath()
+        c.moveTo(x + px, y)
+        c.lineTo(x + px, y2)
+        c.stroke()
+      }
+    }
+
+    drawRibbonSide(true)
+
+    // LoF 변이 위치의 입체 강조 링
+    if (change > 0.02) {
+      c.save()
+      c.globalAlpha *= clamp(change)
+      halo(c, spotX, y, P.narrow ? 14 : 18, CORAL, 0.48)
+      const r = P.narrow ? 4.2 : 5.0
+      const g = c.createRadialGradient(spotX - r * 0.35, y - r * 0.35, 0, spotX, y, r)
+      g.addColorStop(0, rgb(tint(CORAL, WHITE, 0.65)))
+      g.addColorStop(0.6, rgb(CORAL))
+      g.addColorStop(1, rgb(CORAL_EDGE))
+      c.fillStyle = g
+      c.beginPath()
+      c.arc(spotX, y, r, 0, TAU)
+      c.fill()
+      c.strokeStyle = rgb(CORAL_EDGE)
+      c.lineWidth = 1.2
+      c.stroke()
+      c.restore()
+    }
+
+    return spotX
+  }
+
+  /** 3중 리본 전령 RNA + 염기 돌기 */
+  function mrnaStrand(c, x, y, len, time, copyTone, alpha, frozen) {
+    if (alpha <= 0.004 || len < 2) return
+    const pts = []
+    const steps = Math.max(16, Math.round(len / 2.2))
+    for (let i = 0; i <= steps; i++) {
+      const px = (len * i) / steps
+      const yy = y + 2.4 * Math.sin(px / 3.8 + (frozen ? 0 : time * 2.1))
+      pts.push([x + px, yy])
+    }
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+
+    // 짧은 염기 돌기
+    c.strokeStyle = rgb(tint(copyTone.main, INK, 0.2), 0.68)
+    c.lineWidth = 1.25
+    for (let i = 2; i < pts.length - 1; i += 4) {
+      const [px, py] = pts[i]
+      c.beginPath()
+      c.moveTo(px, py)
+      c.lineTo(px, py + 4.4)
+      c.stroke()
+    }
+
+    const trace = () => {
+      c.beginPath()
+      pts.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px, py))
+      c.stroke()
+    }
+    c.strokeStyle = rgb(copyTone.edge)
+    c.lineWidth = 4.2
+    trace()
+    c.strokeStyle = rgb(copyTone.main)
+    c.lineWidth = 2.5
+    trace()
+    c.strokeStyle = rgb(tint(copyTone.main, WHITE, 0.56), 0.78)
+    c.lineWidth = 0.85
+    c.beginPath()
+    pts.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px, py - 0.55))
+    c.stroke()
+    c.restore()
+  }
+
+  /** 2층 입체 리보솜 (뒤층: 큰 소단위, 앞층: 작은 소단위) */
+  function ribosome(c, x, y, s, alpha, glow, layer) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    if (layer === 'back' && glow > 0.01) {
+      halo(c, x, y - 2 * s, 21 * s, MARK, 0.45 * glow)
+    }
+    c.translate(x, y)
+    c.scale(s, s)
+    const lw = 1.25 / Math.max(s, 0.6)
+    if (layer === 'back') {
+      fillLobe(c, RIBO_LARGE, SAND, SAND_EDGE, 0, -7, 17, lw)
+    } else {
+      fillLobe(c, RIBO_SMALL, tint(SAND, WHITE, 0.12), SAND_EDGE, 0, 4.5, 13, lw)
+    }
+    c.restore()
+  }
+
+  /** 자라는 아미노산 구슬 사슬 */
+  function aminoChain(c, x, y, beads, drop, copyTone, alpha) {
+    if (alpha <= 0.004 || beads < 1) return
+    const yOff = P.narrow ? 9.5 : 10.5
+    const step = P.narrow ? 3.0 : 3.3
+    const sway = P.narrow ? 2.0 : 2.4
+    const r = P.narrow ? 2.2 : 2.5
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    const pts = []
+    for (let i = 0; i < beads; i++) {
+      pts.push([x + sway * Math.sin(i * 1.45), y + yOff + i * step + drop])
+    }
+    if (pts.length > 1) {
+      c.strokeStyle = rgb(copyTone.edge, 0.65)
+      c.lineWidth = 1.35
+      c.beginPath()
+      pts.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px, py))
+      c.stroke()
+    }
+    for (const [px, py] of pts) {
+      const g = c.createRadialGradient(px - 0.8, py - 0.8, 0, px, py, r)
+      g.addColorStop(0, rgb(tint(copyTone.main, WHITE, 0.65)))
+      g.addColorStop(0.65, rgb(copyTone.main))
+      g.addColorStop(1, rgb(copyTone.edge))
+      c.fillStyle = g
+      c.beginPath()
+      c.arc(px, py, r, 0, TAU)
+      c.fill()
+      c.strokeStyle = rgb(copyTone.edge, 0.9)
+      c.lineWidth = 0.8
+      c.stroke()
+    }
+    c.restore()
+  }
+
+  /** 접힌 입체 단백질 분자 */
+  function protein(c, x, y, r, copyTone, alpha = 1, rot = 0) {
+    if (r <= 0.3 || alpha <= 0.004) return
+    const sc = r / 10.5
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    // 부드러운 바닥 접촉 그림자
+    c.fillStyle = 'rgba(34, 50, 54, 0.11)'
+    c.beginPath()
+    c.ellipse(x, y + r * 0.95, r * 0.92, r * 0.32, 0, 0, TAU)
+    c.fill()
+
+    c.translate(x, y)
+    c.rotate(rot)
+    c.scale(sc, sc)
+    const lw = 1.35 / Math.max(sc, 0.6)
+    fillLobe(c, PROT_BODY, copyTone.main, copyTone.edge, 0, 0, 14, lw)
+    fillLobe(c, PROT_LOBE, copyTone.light, copyTone.edge, 1, -2, 9.5, lw * 0.82)
+    c.restore()
+  }
+
+  /** 아래로 향하는 부드러운 단계 화살표 */
+  function downArrow(c, x, y0, y1, alpha, color = INK) {
+    if (alpha <= 0.004 || y1 - y0 < 8) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.strokeStyle = rgb(color)
+    c.fillStyle = rgb(color)
+    c.lineWidth = 1.75
+    c.lineCap = 'round'
+    c.beginPath()
+    c.moveTo(x, y0)
+    c.lineTo(x, y1 - 5.5)
+    c.stroke()
+    c.beginPath()
+    c.moveTo(x, y1)
+    c.lineTo(x - 4.4, y1 - 7)
+    c.lineTo(x + 4.4, y1 - 7)
+    c.closePath()
+    c.fill()
+    c.restore()
+  }
+
+  function paintCell(c, time, view) {
+    const { L } = view
+    const { narrow, cell, mem, nuc, helixW } = P
+
+    card(c, cell, () => {
+      // 세포막(이중 부드러운 파스텔 테두리)
+      const mr = narrow ? 16 : 22
+      const memG = c.createLinearGradient(0, mem.y, 0, mem.y + mem.h)
+      memG.addColorStop(0, '#f9fcfc')
+      memG.addColorStop(1, '#eef5f5')
+      c.fillStyle = memG
+      c.beginPath()
+      c.roundRect(mem.x, mem.y, mem.w, mem.h, mr)
+      c.fill()
+      c.strokeStyle = 'rgba(46, 138, 120, 0.24)'
+      c.lineWidth = 4.2
+      c.stroke()
+      c.strokeStyle = rgb(DEEP, 0.62)
+      c.lineWidth = 1.55
+      c.stroke()
+
+      // 세포질 & 중심원리 흐름 표지
+      const headY = mem.y + (narrow ? 16 : 18)
+      note(c, mem.x + (narrow ? 12 : 16), headY, L('세포질', 'Cytoplasm'), 1, {
+        size: narrow ? 12 : 13, weight: 700, color: DEEP, align: 'left',
+      })
+      note(c, mem.x + mem.w - (narrow ? 12 : 16), headY, L('DNA → mRNA → 단백질', 'DNA → mRNA → Protein'), 1, {
+        size: narrow ? 11 : 12, weight: 600, color: SUB_INK, align: 'right',
+      })
+
+      // 세포핵(입체 방사형 틴트 + 핵공이 있는 이중 점선 핵막)
+      const nr = narrow ? 14 : 18
+      const nucG = c.createLinearGradient(0, nuc.y, 0, nuc.y + nuc.h)
+      nucG.addColorStop(0, '#e5eff2')
+      nucG.addColorStop(1, '#dae6eb')
+      c.fillStyle = nucG
+      c.beginPath()
+      c.roundRect(nuc.x, nuc.y, nuc.w, nuc.h, nr)
+      c.fill()
+      c.save()
+      c.setLineDash([10, 5])
+      c.strokeStyle = 'rgba(56, 86, 94, 0.22)'
+      c.lineWidth = 3.2
+      c.stroke()
+      c.strokeStyle = 'rgba(56, 86, 94, 0.52)'
+      c.lineWidth = 1.25
+      c.stroke()
+      c.setLineDash([])
+      c.restore()
+
+      note(c, nuc.x + 12, nuc.y + (narrow ? 15 : 17), L('세포핵 (DNA 보관)', 'Nucleus (holds DNA)'), 1, {
+        size: narrow ? 11.5 : 12.5, weight: 700, color: INK, align: 'left', haloColor: '#e5eff2d8',
+      })
+
+      const gap = narrow ? 36 : 46
+      const mid = nuc.x + nuc.w / 2
+      const xs = [mid - gap / 2 - helixW, mid + gap / 2]
+      const hy = nuc.y + (narrow ? 63 : 78)
+      const mrnaY = nuc.y + nuc.h + (narrow ? 72 : 82)
+      const protY = mrnaY + (narrow ? 80 : 84)
+
+      const trans = phase(time, T_TRANS, T_TRANS + 1.4)
+      const exit = phase(time, T_TRANS + 1.1, T_TRANS + 3.2)
+      const transl = phase(time, T_TRANSL, T_TRANSL + 1.2)
+      const stopA = phase(time, T_STOP, T_STOP + 0.6)
+      const stopFlash = flash(time, T_STOP, 2.0)
+
+      // 중앙 단계 배지 (전사 / 번역)
+      const transBadgeA = phase(time, T_TRANS + 0.2, T_TRANS + 1.0)
+      const translBadgeA = phase(time, T_TRANSL + 0.2, T_TRANSL + 1.0)
+      if (transBadgeA > 0) {
+        const by = nuc.y + nuc.h + (narrow ? 19 : 22)
+        const act = 1 - phase(time, T_TRANSL, T_TRANSL + 0.8)
+        const bw = view.lang === 'en' ? (narrow ? 82 : 96) : (narrow ? 52 : 64)
+        pill(c, mid, by, bw, 22,
+          act > 0.2 ? '#fff4ca' : '#f2f6f7',
+          act > 0.2 ? '#f8dc84' : '#e2ebee',
+          act > 0.2 ? rgb(GOLD_EDGE, 0.72) : '#b9c9ce',
+          transBadgeA)
+        note(c, mid, by, L('전사', 'Transcription'), transBadgeA, {
+          size: narrow ? 11 : 12, weight: 700, color: act > 0.2 ? [94, 62, 10] : INK, haloColor: null,
+        })
+      }
+      if (translBadgeA > 0) {
+        const by = mrnaY + (narrow ? 43 : 45)
+        const act = 1 - phase(time, T_STOP, T_STOP + 0.8)
+        const bw = view.lang === 'en' ? (narrow ? 78 : 90) : (narrow ? 52 : 64)
+        pill(c, mid, by, bw, narrow ? 20 : 22,
+          act > 0.2 ? '#fff4ca' : '#f2f6f7',
+          act > 0.2 ? '#f8dc84' : '#e2ebee',
+          act > 0.2 ? rgb(GOLD_EDGE, 0.72) : '#b9c9ce',
+          translBadgeA)
+        note(c, mid, by, L('번역', 'Translation'), translBadgeA, {
+          size: narrow ? 11 : 12, weight: 700, color: act > 0.2 ? [94, 62, 10] : INK, haloColor: null,
+        })
       }
 
-      // 전사 화살표 + mRNA 이동
-      if (trans > 0) {
-        const arrowCol = copy === 1 ? [mix(col[0], CORAL[0], stopA), mix(col[1], CORAL[1], stopA), mix(col[2], CORAL[2], stopA)] : col
-        downArrow(pen, cx, nuc.y + nuc.h - 4, mrnaY - (narrow ? 32 : 34), trans * (copy === 1 ? 1 - 0.55 * stopA : 0.72), arrowCol)
-        const curY = mix(hy + 12, mrnaY, exit)
-        const mLen = helixW * clamp(trans * 1.15)
-        const mAlpha = trans * (copy === 1 ? 1 - 0.45 * stopA : 1)
-        pen.save()
-        pen.strokeStyle = rgba(col, mAlpha)
-        pen.lineWidth = 2.3
-        pen.beginPath()
-        for (let px = 0; px <= mLen; px += 1.5) {
-          const yy = curY + 2.4 * Math.sin(px / 3.4 + time * (copy === 1 && stopA > 0.5 ? 0 : 2.2))
-          px ? pen.lineTo(x + px, yy) : pen.moveTo(x, yy)
-        }
-        pen.stroke()
-        // 카피 2 mRNA 위 조기 종결 표시
-        if (copy === 1 && stopA > 0.05 && exit > 0.8) {
-          pen.fillStyle = rgba(CORAL, stopA)
-          pen.beginPath()
-          pen.arc(spotX, curY, 4.2, 0, Math.PI * 2)
-          pen.fill()
-        }
-        pen.restore()
-        label(pen, L('전령 RNA (mRNA)', 'mRNA'), cx, curY - (narrow ? 19 : 21), { size: 11, weight: 600, color: dark(col, 0.78), align: 'center', alpha: phase(time, T_TRANS + 2.4, T_TRANS + 3.2) * (copy === 1 ? 1 - 0.35 * stopA : 1) }, view)
-      }
+      xs.forEach((x, copy) => {
+        const tone = COPY[copy]
+        const cx = x + helixW / 2
+        const isStopped = copy === 1 && stopA > 0.01
 
-      // 번역: 리보솜이 mRNA를 따라 지나가며 단백질 조립
-      if (transl > 0) {
-        const s = narrow ? 0.84 : 1.0
-        const cycle = 2.4
-        const nRibo = 2
-        for (let k = 0; k < nRibo; k++) {
-          const raw = ((time - T_TRANSL + k * (cycle / nRibo)) % cycle) / cycle
-          if (time < T_TRANSL + k * 0.4) continue
-          const stopPos = (spotX - x) / helixW
-          let u = raw
-          let alpha = transl * clamp(u * 7) * clamp((1 - u) * 7)
-          let glow = 1 - phase(time, T_STOP, T_STOP + 1.0)
-          if (copy === 1 && stopA > 0.5) {
-            // 조기 종결 지점에서 멈추고 분해되어 사라짐
-            u = Math.min(raw, stopPos)
-            const over = raw - stopPos
-            alpha = over > 0 ? transl * (1 - clamp(over / 0.16)) : transl * clamp(u * 7)
-            glow = 0
-          }
-          const rx = x + u * helixW
-          // 자라는 아미노산 사슬
-          const beads = Math.max(1, Math.round(u * (narrow ? 6 : 7)))
-          const drop = copy === 1 && stopA > 0.5 && raw > stopPos ? 14 * clamp((raw - stopPos) / 0.16) : 0
-          pen.save()
-          pen.fillStyle = rgba(col, alpha * 0.9)
-          for (let i = 0; i < beads; i++) {
-            pen.beginPath()
-            pen.arc(rx + 2.2 * Math.sin(i * 1.6), mrnaY + 11 + i * 3.4 + drop, 2.2, 0, Math.PI * 2)
-            pen.fill()
-          }
-          pen.restore()
-          ribosome(pen, rx, mrnaY, s, alpha, glow)
+        let scanU = -1
+        if (time >= T_TRANS && time < T_TRANSL + 0.4) {
+          scanU = clamp((time - T_TRANS) / 2.2)
+        } else if (time >= T_TRANSL && (!isStopped || copy === 0)) {
+          scanU = ((time - T_TRANSL) % 3.2) / 3.2
         }
-        if (copy === 0) {
-          label(pen, L('리보솜', 'Ribosome'), x - 2, mrnaY + (narrow ? 28 : 30), { size: 11, weight: 600, color: [110, 92, 50], align: 'left', alpha: transl }, view)
+
+        if (copy === 1 && stopFlash > 0.01) {
+          halo(c, x + helixW * 0.48, hy, narrow ? 26 : 34, MARK, 0.9 * stopFlash)
+        }
+        const spotX = helix(c, x, hy, helixW, tone, copy === 1 ? stopA : 0, scanU)
+
+        // 유전자 카피 이름표
+        const copyTitle = copy === 0
+          ? (narrow ? L('어머니 쪽 카피', 'Mother’s copy') : L('어머니 쪽 유전자 카피', 'Mother’s gene copy'))
+          : (narrow ? L('아버지 쪽 카피', 'Father’s copy') : L('아버지 쪽 유전자 카피', 'Father’s gene copy'))
+        note(c, cx, hy - (narrow ? 23 : 27), copyTitle, 1, {
+          size: narrow ? 11.5 : 12.5, weight: 700, color: tone.edge, haloColor: '#e2ecf0d8',
+        })
+
+        // LoF 변이 이름표 (카피 2)
+        if (copy === 1 && stopA > 0.04) {
+          note(c, cx, hy + (narrow ? 25 : 30), L('LoF 변이 (멈춤)', 'Stop variant'), stopA, {
+            size: narrow ? 11 : 12, weight: 700, color: CORAL_EDGE, haloColor: '#dde8ecd8',
+          })
+        } else {
+          note(c, cx, hy + (narrow ? 25 : 30), L('DNA 유전자', 'DNA gene'),
+            phase(time, 0.4, 1.2) * (1 - (copy === 1 ? stopA : 0)), {
+              size: 11.5, weight: 600, color: SUB_INK, haloColor: '#dde8ecd8',
+            })
+        }
+
+        // 전사 화살표 + 전령 RNA 이동
+        if (trans > 0) {
+          const arrowCol = copy === 1
+            ? [mix(tone.main[0], CORAL[0], stopA), mix(tone.main[1], CORAL[1], stopA), mix(tone.main[2], CORAL[2], stopA)]
+            : tone.main
+          downArrow(c, cx, nuc.y + nuc.h - 2, mrnaY - (narrow ? 34 : 38),
+            trans * (copy === 1 ? 1 - 0.52 * stopA : 0.78), arrowCol)
+
+          const curY = mix(hy + 12, mrnaY, exit)
+          const mLen = helixW * clamp(trans * 1.15)
+          const mAlpha = trans * (copy === 1 ? 1 - 0.42 * stopA : 1)
+
+          // 번역 리보솜 상태 미리 계산하여 뒤층 -> mRNA -> 앞층 순서로 그린다
+          const riboList = []
+          const s = narrow ? 0.84 : 1.0
+          if (transl > 0) {
+            const cycle = 2.4
+            const nRibo = 2
+            const stopPos = (spotX - x) / helixW
+            for (let k = 0; k < nRibo; k++) {
+              if (time < T_TRANSL + k * 0.4) continue
+              const raw = ((time - T_TRANSL + k * (cycle / nRibo)) % cycle) / cycle
+              let u = raw
+              let alpha = transl * clamp(u * 7) * clamp((1 - u) * 7)
+              let glow = 1 - phase(time, T_STOP, T_STOP + 1.0)
+              if (copy === 1 && stopA > 0.5) {
+                u = Math.min(raw, stopPos)
+                const over = raw - stopPos
+                alpha = over > 0 ? transl * (1 - clamp(over / 0.16)) : transl * clamp(u * 7)
+                glow = 0
+              }
+              const rx = x + u * helixW
+              const beads = Math.max(1, Math.round(u * (narrow ? 4 : 5)))
+              const drop = copy === 1 && stopA > 0.5 && raw > stopPos ? (narrow ? 7 : 10) * clamp((raw - stopPos) / 0.16) : 0
+              riboList.push({ rx, alpha, glow, beads, drop })
+            }
+          }
+
+          for (const rb of riboList) ribosome(c, rb.rx, mrnaY, s, rb.alpha, rb.glow, 'back')
+
+          mrnaStrand(c, x, curY, mLen, time, tone, mAlpha, copy === 1 && stopA > 0.5)
+
+          if (copy === 1 && stopA > 0.05 && exit > 0.8) {
+            c.save()
+            c.globalAlpha *= stopA
+            const sr = 4.6
+            const sg = c.createRadialGradient(spotX - 1.5, curY - 1.5, 0, spotX, curY, sr)
+            sg.addColorStop(0, rgb(tint(CORAL, WHITE, 0.68)))
+            sg.addColorStop(0.65, rgb(CORAL))
+            sg.addColorStop(1, rgb(CORAL_EDGE))
+            c.fillStyle = sg
+            c.beginPath()
+            c.arc(spotX, curY, sr, 0, TAU)
+            c.fill()
+            c.strokeStyle = rgb(CORAL_EDGE)
+            c.lineWidth = 1.15
+            c.stroke()
+            c.restore()
+          }
+
+          for (const rb of riboList) {
+            aminoChain(c, rb.rx, mrnaY, rb.beads, rb.drop, tone, rb.alpha)
+            ribosome(c, rb.rx, mrnaY, s, rb.alpha, rb.glow, 'front')
+          }
+
+          note(c, cx, curY - (narrow ? 22 : 25), L('전령 RNA (mRNA)', 'mRNA'),
+            phase(time, T_TRANS + 2.8, T_TRANS + 3.6) * (copy === 1 ? 1 - 0.32 * stopA : 1), {
+              size: 11.5, weight: 700, color: tone.edge,
+            })
+
+          if (transl > 0 && copy === 0) {
+            note(c, x - 12, mrnaY + (narrow ? 31 : 33), L('리보솜', 'Ribosome'), transl, {
+              size: 11.5, weight: 700, color: SAND_EDGE, align: 'left',
+            })
+          }
         }
 
         // 완성 단백질 무리
-        downArrow(pen, cx, mrnaY + (narrow ? 26 : 32), protY - (narrow ? 22 : 28), transl * (copy === 1 ? 1 - 0.65 * stopA : 0.7), col)
-        const pr = narrow ? 8.5 : 10.5
-        const slots = narrow
-          ? [[-30, 0], [-10, -4], [10, 2], [30, -2], [-20, 18], [0, 18], [20, 18]]
-          : [[-42, -2], [-18, -6], [6, -1], [30, -5], [-30, 20], [-6, 20], [18, 20], [42, 18]]
-        const activeCount = copy === 0 ? slots.length : Math.round(slots.length * (1 - stopA))
-        slots.forEach(([dx, dy], idx) => {
-          const showP = phase(time, T_TRANSL + 0.8 + idx * 0.45, T_TRANSL + 1.4 + idx * 0.45)
-          const pAlpha = copy === 0 ? showP : showP * (1 - stopA)
-          if (pAlpha > 0.02) protein(pen, cx + dx, protY + dy, pr, col, pAlpha)
-        })
-        if (copy === 0) {
-          label(pen, L('단백질 생성 (50%)', 'Makes protein (50%)'), cx, protY + (narrow ? 42 : 48), { size: narrow ? 11 : 12, weight: 600, color: dark(col, 0.76), align: 'center', alpha: phase(time, T_TRANSL + 1.8, T_TRANSL + 2.6) * (1 - stopA) }, view)
-          label(pen, L('단백질 생성 유지 (50%)', 'Keeps making 50%'), cx, protY + (narrow ? 42 : 48), { size: narrow ? 11 : 12, weight: 600, color: dark(col, 0.76), align: 'center', alpha: stopA }, view)
-        } else {
-          label(pen, L('단백질 생성 (50%)', 'Makes protein (50%)'), cx, protY + (narrow ? 42 : 48), { size: narrow ? 11 : 12, weight: 600, color: dark(col, 0.76), align: 'center', alpha: phase(time, T_TRANSL + 1.8, T_TRANSL + 2.6) * (1 - stopA) }, view)
-          if (stopA > 0.05) {
-            // 빈 단백질 자리 점선 틀로 0% 대비를 또렷하게 보여 준다
-            pen.save()
-            pen.setLineDash([4, 3])
-            pen.strokeStyle = rgba(CORAL, 0.55 * stopA)
-            pen.lineWidth = 1.4
-            pen.beginPath()
-            pen.roundRect(cx - (narrow ? 42 : 52), protY - (narrow ? 12 : 16), narrow ? 84 : 104, narrow ? 38 : 44, 10)
-            pen.stroke()
-            pen.setLineDash([])
-            pen.restore()
-            label(pen, L('생성 없음', 'None made'), cx, protY + (narrow ? 11 : 10), { size: narrow ? 11 : 11.5, weight: 600, color: rgba(CORAL, 0.85) ? dark(CORAL, 0.82) : CORAL, align: 'center', alpha: stopA }, view)
+        if (transl > 0) {
+          downArrow(c, cx, mrnaY + (narrow ? 31 : 35), protY - (narrow ? 22 : 26),
+            transl * (copy === 1 ? 1 - 0.62 * stopA : 0.78), tone.main)
+          const pr = narrow ? 8.5 : 10.2
+          const slots = narrow
+            ? [[-31, -2], [-10, -5], [11, 0], [31, -3], [-21, 15], [0, 16], [21, 15]]
+            : [[-42, -3], [-18, -7], [6, -2], [30, -6], [-30, 17], [-6, 18], [18, 17], [42, 16]]
+
+          slots.forEach(([dx, dy], idx) => {
+            const showP = phase(time, T_TRANSL + 0.8 + idx * 0.45, T_TRANSL + 1.4 + idx * 0.45)
+            const pAlpha = copy === 0 ? showP : showP * (1 - stopA)
+            if (pAlpha > 0.02) protein(c, cx + dx, protY + dy, pr, tone, pAlpha, (idx % 3 - 1) * 0.35)
+          })
+
+          const bottomLabelY = protY + (narrow ? 34 : 42)
+          if (copy === 0) {
+            note(c, cx, bottomLabelY, L('단백질 생성 (50%)', 'Makes protein (50%)'),
+              phase(time, T_TRANSL + 1.8, T_TRANSL + 2.6) * (1 - stopA), {
+                size: narrow ? 11 : 12, weight: 700, color: tone.edge,
+              })
+            note(c, cx, bottomLabelY, L('단백질 생성 유지 (50%)', 'Keeps making 50%'), stopA, {
+              size: narrow ? 11 : 12, weight: 700, color: tone.edge,
+            })
+          } else {
+            note(c, cx, bottomLabelY, L('단백질 생성 (50%)', 'Makes protein (50%)'),
+              phase(time, T_TRANSL + 1.8, T_TRANSL + 2.6) * (1 - stopA), {
+                size: narrow ? 11 : 12, weight: 700, color: tone.edge,
+              })
+            if (stopA > 0.05) {
+              c.save()
+              c.globalAlpha *= stopA
+              const bx = cx - (narrow ? 44 : 54)
+              const by = protY - (narrow ? 14 : 18)
+              const bw = narrow ? 88 : 108
+              const bh = narrow ? 37 : 44
+              const eg = c.createLinearGradient(0, by, 0, by + bh)
+              eg.addColorStop(0, 'rgba(224, 124, 102, 0.11)')
+              eg.addColorStop(1, 'rgba(224, 124, 102, 0.04)')
+              c.fillStyle = eg
+              c.beginPath()
+              c.roundRect(bx, by, bw, bh, 10)
+              c.fill()
+              c.setLineDash([5, 3.5])
+              c.strokeStyle = rgb(CORAL, 0.78)
+              c.lineWidth = 1.5
+              c.stroke()
+              c.setLineDash([])
+              c.restore()
+              note(c, cx, protY + (narrow ? 5 : 4), L('생성 없음', 'None made'), stopA, {
+                size: narrow ? 11.5 : 12, weight: 700, color: CORAL_EDGE, haloColor: '#fdf6f4d8',
+              })
+            }
+            note(c, cx, bottomLabelY, L('단백질 생성 멈춤 (0%)', 'Protein stops (0%)'), stopA, {
+              size: narrow ? 11 : 12, weight: 700, color: CORAL_EDGE,
+            })
           }
-          label(pen, L('단백질 생성 멈춤 (0%)', 'Protein stops (0%)'), cx, protY + (narrow ? 42 : 48), { size: narrow ? 11 : 12, weight: 600, color: dark(CORAL, 0.85), align: 'center', alpha: stopA }, view)
         }
-      }
-    })
+      })
+    }, { r: narrow ? 10 : 12 })
   }
 
-  function paintMeter(pen, time, view) {
+  /** 입체 라운드 막대 한 조각 */
+  function barBlock(c, x, y, w, h, tone, radii, alpha = 1) {
+    if (h < 1 || alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.beginPath()
+    c.roundRect(x, y, w, h, radii)
+    const g = c.createLinearGradient(x, y, x + w, y)
+    g.addColorStop(0, rgb(tint(tone.main, WHITE, 0.28)))
+    g.addColorStop(0.28, rgb(tint(tone.main, WHITE, 0.12)))
+    g.addColorStop(0.75, rgb(tone.main))
+    g.addColorStop(1, rgb(shade(tone.main, 0.88)))
+    c.fillStyle = g
+    c.fill()
+
+    // 좌측 미세 광택 하이라이트
+    c.save()
+    c.clip()
+    c.fillStyle = 'rgba(255,255,255,0.24)'
+    c.fillRect(x + 4, y, Math.max(4, w * 0.16), h)
+    c.restore()
+
+    c.strokeStyle = rgb(tone.edge, 0.92)
+    c.lineWidth = 1.25
+    c.stroke()
+    c.restore()
+  }
+
+  function paintMeter(c, time, view) {
     const { L } = view
     const { narrow, meter } = P
-    card(pen, meter, narrow ? 18 : 24)
-    const { x, y, w, h } = meter
 
-    label(pen, L('세포 안 단백질 발현량', 'Protein level in the cell'), x + w / 2, y + (narrow ? 24 : 30), { size: narrow ? 13 : 14, weight: 600, color: INK, align: 'center' }, view)
+    card(c, meter, () => {
+      const { x, y, w, h } = meter
+      note(c, x + w / 2, y + (narrow ? 22 : 28), L('세포 안 단백질 발현량', 'Protein level in the cell'), 1, {
+        size: narrow ? 13 : 14, weight: 700, color: INK,
+      })
 
-    const floorY = y + h - (narrow ? 42 : 58)
-    const topY = y + (narrow ? 58 : 80)
-    const fullH = floorY - topY
-    const barW = narrow ? 62 : 62
-    const axisX = x + (narrow ? 52 : 50)
-    const b1x = axisX + (narrow ? 24 : 18)
-    const b2x = x + w - (narrow ? 34 : 24) - barW
+      const floorY = y + h - (narrow ? 38 : 58)
+      const topY = y + (narrow ? 58 : 80)
+      const fullH = floorY - topY
+      const barW = narrow ? 66 : 64
+      const axisX = x + (narrow ? 54 : 50)
+      const b1x = axisX + (narrow ? 26 : 18)
+      const b2x = x + w - (narrow ? 34 : 24) - barW
 
-    // 기준선 100%, 50%, 0%
-    const guideA = phase(time, T_TRANSL - 0.5, T_TRANSL + 0.5)
-    if (guideA > 0) {
-      pen.save()
-      pen.strokeStyle = rgba(INK, 0.16 * guideA)
-      pen.lineWidth = 1
-      pen.setLineDash([4, 4])
-      for (const frac of [1, 0.5]) {
-        const gy = floorY - fullH * frac
-        pen.beginPath()
-        pen.moveTo(axisX, gy)
-        pen.lineTo(x + w - 14, gy)
-        pen.stroke()
-      }
-      pen.setLineDash([])
-      pen.strokeStyle = rgba(INK, 0.4 * guideA)
-      pen.lineWidth = 1.4
-      pen.beginPath()
-      pen.moveTo(axisX, floorY)
-      pen.lineTo(x + w - 14, floorY)
-      pen.stroke()
-      pen.restore()
-      label(pen, '100%', axisX - 6, topY + 4, { size: 11, weight: 600, color: [90, 108, 110], align: 'right', alpha: guideA }, view)
-      label(pen, '50%', axisX - 6, floorY - fullH * 0.5 + 4, { size: 11, weight: 600, color: [90, 108, 110], align: 'right', alpha: guideA }, view)
-      label(pen, '0%', axisX - 6, floorY + 4, { size: 11, weight: 600, color: [90, 108, 110], align: 'right', alpha: guideA }, view)
-    }
+      // 기준선 100%, 50%, 0%
+      const guideA = phase(time, T_TRANSL - 0.5, T_TRANSL + 0.5)
+      if (guideA > 0) {
+        c.save()
+        c.globalAlpha *= guideA
+        c.strokeStyle = '#d6e2e5'
+        c.lineWidth = 1.15
+        c.setLineDash([4.5, 4])
+        for (const frac of [1, 0.5]) {
+          const gy = floorY - fullH * frac
+          c.beginPath()
+          c.moveTo(axisX, gy)
+          c.lineTo(x + w - 14, gy)
+          c.stroke()
+        }
+        c.setLineDash([])
+        c.strokeStyle = '#8fa4a8'
+        c.lineWidth = 1.4
+        c.beginPath()
+        c.moveTo(axisX, floorY)
+        c.lineTo(x + w - 14, floorY)
+        c.stroke()
+        c.restore()
 
-    // 막대 1: 두 카피 모두 작동 (50% + 50% = 100%)
-    const fill1 = phase(time, T_TRANSL + 0.6, T_FULL)
-    if (fill1 > 0) {
-      const hCopy1 = fullH * 0.5 * fill1
-      const hCopy2 = fullH * 0.5 * fill1
-      pen.fillStyle = rgba(COPY[0], 0.92)
-      pen.beginPath()
-      pen.roundRect(b1x, floorY - hCopy1, barW, hCopy1, [0, 0, 4, 4])
-      pen.fill()
-      pen.fillStyle = rgba(COPY[1], 0.92)
-      pen.beginPath()
-      pen.roundRect(b1x, floorY - hCopy1 - hCopy2, barW, hCopy2, [6, 6, 0, 0])
-      pen.fill()
-      if (fill1 > 0.65) {
-        const la = phase(fill1, 0.65, 1)
-        label(pen, '50%', b1x + barW / 2, floorY - hCopy1 / 2 + 4, { size: 11.5, weight: 600, color: [255, 255, 255], align: 'center', alpha: la }, view)
-        label(pen, '50%', b1x + barW / 2, floorY - hCopy1 - hCopy2 / 2 + 4, { size: 11.5, weight: 600, color: [255, 255, 255], align: 'center', alpha: la }, view)
-        label(pen, L('평소 100%', '100%'), b1x + barW / 2, topY - 10, { size: narrow ? 12 : 13, weight: 600, color: DEEP, align: 'center', alpha: la }, view)
-      }
-      label(pen, L('카피 2개 작동', 'Both copies'), b1x + barW / 2, floorY + 18, { size: narrow ? 11.5 : 12.5, weight: 600, color: INK, align: 'center', alpha: guideA }, view)
-    }
-
-    // 막대 2: 한 카피가 멈출 때 (50% 발현 + 50% 부족분)
-    const show2 = phase(time, T_STOP + 1.0, T_STOP + 2.2)
-    const drop2 = phase(time, T_STOP + 2.0, T_HALF)
-    if (show2 > 0) {
-      const hBase = fullH * 0.5 * show2
-      const hFade = fullH * 0.5 * show2 * (1 - drop2)
-      pen.fillStyle = rgba(COPY[0], 0.92 * show2)
-      pen.beginPath()
-      pen.roundRect(b2x, floorY - hBase, barW, hBase, [hFade < 2 ? 6 : 0, hFade < 2 ? 6 : 0, 4, 4])
-      pen.fill()
-      if (hFade > 1) {
-        pen.fillStyle = rgba(COPY[1], 0.8 * show2 * (1 - drop2))
-        pen.beginPath()
-        pen.roundRect(b2x, floorY - hBase - hFade, barW, hFade, [6, 6, 0, 0])
-        pen.fill()
+        note(c, axisX - 7, topY, '100%', guideA, { size: 11.5, weight: 600, color: SUB_INK, align: 'right' })
+        note(c, axisX - 7, floorY - fullH * 0.5, '50%', guideA, { size: 11.5, weight: 600, color: SUB_INK, align: 'right' })
+        note(c, axisX - 7, floorY, '0%', guideA, { size: 11.5, weight: 600, color: SUB_INK, align: 'right' })
       }
 
-      // 부족분 50% 점선 상자
-      const shortA = phase(time, T_HALF - 1.2, T_HALF + 0.6)
-      if (shortA > 0) {
-        pen.save()
-        pen.fillStyle = rgba(CORAL, 0.14 * shortA)
-        pen.beginPath()
-        pen.roundRect(b2x, topY, barW, fullH * 0.5, [6, 6, 0, 0])
-        pen.fill()
-        pen.setLineDash([5, 3])
-        pen.strokeStyle = rgba(CORAL, 0.95 * shortA)
-        pen.lineWidth = 2
-        pen.stroke()
-        pen.setLineDash([])
-        pen.restore()
-        label(pen, L('부족분\n50%', '50%\nshortfall'), b2x + barW / 2, topY + fullH * 0.25 - 4, { size: narrow ? 11.5 : 12.5, weight: 600, color: dark(CORAL, 0.85), align: 'center', alpha: shortA }, view)
+      // 막대 1: 두 카피 모두 작동 (50% + 50% = 100%)
+      const fill1 = phase(time, T_TRANSL + 0.6, T_FULL)
+      if (fill1 > 0) {
+        const hCopy1 = fullH * 0.5 * fill1
+        const hCopy2 = fullH * 0.5 * fill1
+        barBlock(c, b1x, floorY - hCopy1, barW, hCopy1, COPY[0], [0, 0, 5, 5], 1)
+        barBlock(c, b1x, floorY - hCopy1 - hCopy2, barW, hCopy2, COPY[1], [6, 6, 0, 0], 1)
+        if (fill1 > 0.65) {
+          const la = phase(fill1, 0.65, 1)
+          note(c, b1x + barW / 2, floorY - hCopy1 / 2, '50%', la, { size: 12, weight: 700, color: WHITE, haloColor: null })
+          note(c, b1x + barW / 2, floorY - hCopy1 - hCopy2 / 2, '50%', la, { size: 12, weight: 700, color: WHITE, haloColor: null })
+          note(c, b1x + barW / 2, topY - 13, L('평소 100%', '100%'), la, { size: narrow ? 12 : 13, weight: 700, color: DEEP })
+        }
+        note(c, b1x + barW / 2, floorY + 18, L('카피 2개 작동', 'Both copies'), guideA, {
+          size: narrow ? 11.5 : 12.5, weight: 700, color: INK,
+        })
       }
-      label(pen, '50%', b2x + barW / 2, floorY - fullH * 0.25 + 4, { size: 11.5, weight: 600, color: [255, 255, 255], align: 'center', alpha: show2 }, view)
-      label(pen, L('카피 1개만 작동', 'One copy'), b2x + barW / 2, floorY + 18, { size: narrow ? 11.5 : 12.5, weight: 600, color: dark(CORAL, 0.85), align: 'center', alpha: show2 }, view)
-      if (!narrow && shortA > 0.1) {
-        label(pen, L('일반적으로 발현되어야 하는 양의 절반', 'Half of normal expression'), x + w / 2, floorY + 42, { size: 11.5, weight: 400, color: [92, 110, 112], align: 'center', alpha: shortA }, view)
+
+      // 막대 2: 한 카피가 멈출 때 (50% 발현 + 50% 부족분)
+      const show2 = phase(time, T_STOP + 1.0, T_STOP + 2.2)
+      const drop2 = phase(time, T_STOP + 2.0, T_HALF)
+      if (show2 > 0) {
+        const hBase = fullH * 0.5 * show2
+        const hFade = fullH * 0.5 * show2 * (1 - drop2)
+        barBlock(c, b2x, floorY - hBase, barW, hBase, COPY[0], [hFade < 2 ? 6 : 0, hFade < 2 ? 6 : 0, 5, 5], show2)
+        if (hFade > 1.5) {
+          barBlock(c, b2x, floorY - hBase - hFade, barW, hFade, COPY[1], [6, 6, 0, 0], show2 * (1 - drop2))
+        }
+
+        // 부족분 50% 점선 상자
+        const shortA = phase(time, T_HALF - 1.2, T_HALF + 0.6)
+        if (shortA > 0) {
+          c.save()
+          c.globalAlpha *= shortA
+          const sg = c.createLinearGradient(0, topY, 0, topY + fullH * 0.5)
+          sg.addColorStop(0, 'rgba(224, 124, 102, 0.19)')
+          sg.addColorStop(1, 'rgba(224, 124, 102, 0.08)')
+          c.fillStyle = sg
+          c.beginPath()
+          c.roundRect(b2x, topY, barW, fullH * 0.5, [6, 6, 0, 0])
+          c.fill()
+          c.setLineDash([5, 3.5])
+          c.strokeStyle = rgb(CORAL, 0.95)
+          c.lineWidth = 1.85
+          c.stroke()
+          c.setLineDash([])
+          c.restore()
+
+          note(c, b2x + barW / 2, topY + fullH * 0.25, L('부족분\n50%', '50%\nshortfall'), shortA, {
+            size: narrow ? 11.5 : 12.5, weight: 700, color: CORAL_EDGE, haloColor: '#fdf2efcc',
+          })
+        }
+        note(c, b2x + barW / 2, floorY - fullH * 0.25, '50%', show2, { size: 12, weight: 700, color: WHITE, haloColor: null })
+        note(c, b2x + barW / 2, floorY + 18, L('카피 1개만 작동', 'One copy'), show2, {
+          size: narrow ? 11.5 : 12.5, weight: 700, color: CORAL_EDGE,
+        })
+        if (!narrow && shortA > 0.1) {
+          note(c, x + w / 2, floorY + 42, L('일반적으로 발현되어야 하는 양의 절반', 'Half of normal expression'), shortA, {
+            size: 11.5, weight: 600, color: SUB_INK,
+          })
+        }
       }
-    }
+    }, { r: narrow ? 10 : 12 })
   }
 
-  function paint(pen, time, view) {
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
-    pen.textBaseline = 'alphabetic'
-    paintCell(pen, time, view)
-    paintMeter(pen, time, view)
+  function paint(c, time, view) {
+    c.globalAlpha = 1
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+    paintCell(c, time, view)
+    paintMeter(c, time, view)
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 584] : [722, 440]),
+    size: ({ narrow }) => (narrow ? [350, 612] : [722, 444]),
     setup,
     paint,
     caption(time, { L }) {
       if (time < T_TRANS) return L('우리 세포의 핵 안을 들여다봅시다. 같은 유전자 자리에는 어머니와 아버지에게서 하나씩 물려받은 물리적 유전자 카피 2개가 나란히 놓여 있습니다.', 'Look inside the nucleus of a cell. At the same gene locus, two physical gene copies sit side by side, one inherited from each parent.')
-      if (time < T_TRANSL) return L('유전자가 켜지면 세포핵 속 DNA는 그대로 두고, 필요한 정보만 임시 작업지인 전령 RNA(mRNA)로 베껴 핵 밖으로 내보냅니다. 이 과정이 전사입니다.', 'When a gene is active, DNA stays safely inside the nucleus while its instructions are transcribed into messenger RNA (mRNA) and sent into the cytoplasm.')
+      if (time < T_TRANSL) return L('유전자가 켜지면 세포핵 속 DNA는 그대로 두고 필요한 정보만 임시 작업지인 전령 RNA(mRNA)로 베껴 핵 밖으로 내보냅니다. 이 과정이 전사입니다.', 'When a gene is active, DNA stays safely inside the nucleus while its instructions are transcribed into messenger RNA (mRNA) and sent into the cytoplasm.')
       if (time < T_STOP) return L('핵 밖 세포질에서는 리보솜이 mRNA를 읽으며 단백질을 조립합니다(번역). 유전자 카피 2개가 함께 일해 평소 필요한 단백질 발현량(100%)을 채웁니다.', 'In the cytoplasm, ribosomes translate mRNA into proteins. Both gene copies work together to supply 100% of the cell’s usual protein expression.')
-      if (time < T_HALF) return L('이제 유전자 카피 2개 가운데 한쪽에 기능 상실 변이가 생겨 작동을 멈추었다고 해 봅시다. 남은 카피는 평소 속도 그대로만 단백질을 만듭니다.', 'Now suppose a loss-of-function variant stops one of the two gene copies. The remaining copy keeps working at its usual pace, making only its own share.')
+      if (time < T_HALF) return L('이제 유전자 카피 2개 가운데 한쪽에 loss-of-function (LoF) 변이가 생겨 작동을 멈추었다고 해 봅시다. 남은 카피는 평소 속도 그대로만 단백질을 만듭니다.', 'Now suppose a loss-of-function variant stops one of the two gene copies. The remaining copy keeps working at its usual pace, making only its own share.')
       return L('그 결과 세포가 얻는 단백질은 일반적으로 발현되어야 하는 양의 절반(50%)에 그칩니다. 바로 이 50%의 부족분이 다음 장에서 볼 반수 불충분의 출발점입니다.', 'As a result, the cell produces only half (50%) of its normal expression. This 50% shortfall is the starting point of haploinsufficiency in the next chapter.')
     },
     alt: ({ L }) => L(

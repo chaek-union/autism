@@ -64,7 +64,7 @@
 
 형제자매도 함께 세면 한 번 더 확인할 수 있습니다. 어떤 변이가 절반보다 자주 전해진 것처럼 보일 때 유전체를 읽는 과정의 실수가 원인이 되었을 수도 있습니다. 그렇다면 진단을 받지 않은 형제자매에게서도 똑같이 절반을 넘어야 합니다. 진단을 받은 아이에게서만 절반을 넘고 형제자매에게서는 넘지 않는다면 자폐와 관련이 있다는 근거가 더 단단해집니다. 100집의 두 아이를 나란히 놓고 변이 전달 횟수를 1집씩 세어 봅시다.
 
-<iframe src="../assets/animations/transmission-count.html?v=4" title="부모의 희귀변이가 자녀에게 전달된 횟수를 세어 절반과 비교하는 과정" loading="lazy" style="display:block;width:100%;height:534px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/transmission-count.html?v=5" title="부모의 희귀변이가 자녀에게 전달된 횟수를 세어 절반과 비교하는 과정" loading="lazy" style="display:block;width:100%;height:562px;margin:1.5em 0 1em;border:0">
 
 ![부모의 희귀변이가 자녀에게 전달된 횟수를 세어 절반과 비교하는 과정](../assets/animations/transmission-count.png)
 
@@ -128,7 +128,7 @@
 
 이렇게 줄여도 한 집에서 후보가 1개만 추려지는 일은 드뭅니다. 걸러낸 후보 가운데 대부분은 자폐와 관계없이 우연히 두 아이에게 함께 간 것입니다. 우연히 겹친 변이는 대개 집마다 서로 다른 유전자에 걸쳐 나타납니다. 여러 집에서 저마다 후보를 줄인 다음 추려진 유전자를 맞대었을 때 같은 유전자가 거듭 나온다면 우연히 겹친 것이 아닐 가능성이 커집니다. 서로 다른 아이들의 같은 유전자에 신생 변이가 거듭 나오는지를 살피는 방법과 원리가 같습니다.
 
-<iframe src="../assets/animations/multiplex-filter.html?v=5" title="멀티플렉스 가족의 세 자녀를 비교해 유전된 변이의 후보를 좁히는 과정" loading="lazy" style="display:block;width:100%;height:583px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/multiplex-filter.html?v=6" title="멀티플렉스 가족의 세 자녀를 비교해 유전된 변이의 후보를 좁히는 과정" loading="lazy" style="display:block;width:100%;height:615px;margin:1.5em 0 1em;border:0">
 
 ![멀티플렉스 가족의 세 자녀를 비교해 유전된 변이의 후보를 좁히는 과정](../assets/animations/multiplex-filter.png)
 

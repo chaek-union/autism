@@ -20,7 +20,7 @@
 
 스위치 가운데 자리를 찾기가 가장 쉬운 것은 유전자가 시작되는 곳 바로 앞에 놓인 프로모터(promoter)입니다. 유전자의 글자를 전령 RNA로 옮겨 적는 효소가 이곳에 붙으며 효소가 일을 시작하도록 돕는 조절 단백질도 함께 모입니다. 어느 유전자에나 시작 지점이 있으니 프로모터 역시 유전자마다 존재합니다. 그런데 조절 단백질은 프로모터 안에서도 아무 데나 붙지 않습니다. 단백질마다 알아보는 특정 글자 배열이 있어서 예컨대 어떤 단백질은 TGACGTCA라고 적힌 자리를 찾아 결합합니다. 이 8글자 가운데 하나가 바뀌면 조절 단백질이 전보다 헐겁게 붙거나 아예 붙지 못할 수 있습니다. 프로모터에 생긴 변이는 엑손의 변이와 다른 방식으로 단백질 생산을 바꿉니다.
 
-<iframe src="../assets/animations/promoter-schedule.html?v=4" title="엑손의 변이와 프로모터의 변이가 단백질에 미치는 영향을 비교하는 애니메이션" loading="lazy" style="display:block;width:100%;height:544px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/promoter-schedule.html?v=5" title="엑손의 변이와 프로모터의 변이가 단백질에 미치는 영향을 비교하는 애니메이션" loading="lazy" style="display:block;width:100%;height:556px;margin:1.5em 0 1em;border:0">
 
 ![변이가 없을 때, 엑손에 변이가 있을 때, 프로모터에 변이가 있을 때 만들어진 단백질을 시간에 따라 비교하는 과정](../assets/animations/promoter-schedule.png)
 
@@ -64,7 +64,7 @@
 
 유전체 변이 묶음을 비교할 때도 똑같은 일이 생깁니다. 실제로 아무 차이가 없어도 P가 0.05보다 작은 결과는 20번에 1번꼴로 나옵니다. 따라서 51,801개의 묶음을 한 번씩 비교하면 진짜 차이가 하나도 없어도 2,590개쯤이 이 기준을 넘습니다. 그 수많은 우연 사이에 자폐와 실제로 관련된 묶음이 하나 섞여 있으면 일반적인 기준으로는 구분되지 않습니다. 진짜 차이가 있는 묶음 1개를 섞어 넣은 모의 자료에서 기준을 단계별로 올려 봅니다.
 
-<iframe src="../assets/animations/category-tests.html?v=3" title="범주 51,801개를 한꺼번에 검정할 때 우연한 신호를 가리는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:530px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/category-tests.html?v=4" title="범주 51,801개를 한꺼번에 검정할 때 우연한 신호를 가리는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:542px;margin:1.5em 0 1em;border:0">
 
 ![범주 51,801개를 한꺼번에 비교해 가족 수가 4배로 늘어난 뒤 실제 차이가 있는 범주 하나가 기준을 넘는 모습](../assets/animations/category-tests.png)
 
@@ -132,7 +132,7 @@
 
 100만 글자를 건너뛸 수 있는 것은 DNA가 접혀 있기 때문입니다. DNA에서 글자와 글자 사이의 간격은 0.34나노미터입니다. 세포 하나에는 어머니와 아버지에게서 받은 30억 글자가 한 벌씩 들어 있어서 모두 이어 곧게 펴면 2미터쯤 됩니다. 이 DNA가 지름이 10마이크로미터, 곧 100분의 1밀리미터쯤인 세포핵 안에 들어 있습니다. 100만 글자만 곧게 펴도 0.34밀리미터여서 세포핵 지름의 30배가 넘습니다. DNA가 좁은 핵 안에서 접히고 휘어지다 보면 서열상 멀리 떨어진 두 곳이 바로 곁에 놓이기도 합니다. 이때 DNA는 무작위로 엉켜 접히지 않습니다. 멀리 떨어진 두 곳을 붙들어 고리 모양으로 고정하는 단백질이 있어서 정해진 자리에 고리가 거듭 형성됩니다. 사람의 한 세포 종류에서만 이런 고리가 1만 개쯤 확인되었습니다([Rao et al. 2014](https://doi.org/10.1016/j.cell.2014.11.021)). 인핸서에서 새 변이가 나오면 고리 구조를 따라 실제로 맞닿아 있는 유전자를 찾아야 합니다.
 
-<iframe src="../assets/animations/chromatin-loop.html?v=3" title="DNA가 고리를 이루어 멀리 떨어진 인핸서가 유전자의 프로모터에 닿는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:599px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/chromatin-loop.html?v=4" title="DNA가 고리를 이루어 멀리 떨어진 인핸서가 유전자의 프로모터에 닿는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:618px;margin:1.5em 0 1em;border:0">
 
 ![DNA가 고리를 이루어 인핸서와 유전자 B의 프로모터가 맞닿은 모습과 그 접촉을 펼친 지도에 옮긴 장면](../assets/animations/chromatin-loop.png)
 
