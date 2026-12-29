@@ -16,7 +16,7 @@
 
 이렇게 같은 나이에서 새로 진단받는 속도를 비교한 값이 위험비(hazard ratio)입니다. 두 집단의 속도가 같으면 위험비는 1입니다. 출생 연도와 어머니의 건강 상태 등을 보정해 두 집단을 비교하자 자폐 진단의 위험비는 1.05로 나타났습니다([Ahlqvist et al. 2024](https://doi.org/10.1001/jama.2024.3172)). 복용군 진단 속도가 5% 높다는 뜻입니다. 때로 이 차이를 5~7%라고 묶어 말하지만 같은 연구에서 7%는 ADHD 진단의 수치입니다. 이 5%는 자폐 진단을 받는 아이가 1,000명 가운데 50명 더 많았다는 뜻일까요? 실제로 5%라는 상대 차이는 애초에 진단받는 소수 인원을 기준으로 계산합니다. 1,000명 중 20명이 진단받는 모의 예로 이 5%의 크기를 세어 봅시다.
 
-<iframe src="../assets/animations/five-percent-of-what.html?v=4" title="1,000명 가운데 20명 기준으로 위험비 1.05의 1명 차이와 형제 비교 위험비 0.98의 20명 대 20명 결과를 세는 과정" loading="lazy" style="display:block;width:100%;height:589px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/five-percent-of-what.html?v=5" title="1,000명 가운데 20명 기준으로 위험비 1.05의 1명 차이와 형제 비교 위험비 0.98의 20명 대 20명 결과를 세는 과정" loading="lazy" style="display:block;width:100%;height:592px;margin:1.5em 0 1em;border:0">
 
 ![1,000명 가운데 20명 기준으로 위험비 1.05의 1명 차이와 형제 비교 위험비 0.98의 20명 대 20명 결과를 세는 과정](../assets/animations/five-percent-of-what.png)
 
@@ -38,7 +38,7 @@
 
 어머니의 ADHD와 관련된 유전적 특성 가운데 일부가 자녀에게 전해졌다고 가정해 봅시다. 그 특성이 두 집단에 고르게 퍼져 있다면 약을 쓴 쪽과 쓰지 않은 쪽의 차이를 만들어 내지 못합니다. 하지만 같은 특성이 어머니가 두통으로 약을 찾는 빈도와도 연관된다면 사정이 달라집니다. 약을 쓴 집단에 그 특성을 지닌 가족이 더 많이 모여 약 자체와는 무관한 가짜 상관(spurious correlation)이 생깁니다. 물론 스웨덴 자료 분석이 특정 유전변이의 작용을 직접 입증하지는 않았습니다. 배경이 다른 집단과 같은 어머니의 임신 2건을 차례로 비교해 봅시다.
 
-<iframe src="../assets/animations/who-takes-medicine.html?v=4" title="임신 기록 100명씩의 배경 차이와 같은 어머니의 임신 2건을 비교한 자폐 위험비 0.98의 과정" loading="lazy" style="display:block;width:100%;height:528px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/who-takes-medicine.html?v=5" title="임신 기록 100명씩의 배경 차이와 같은 어머니의 임신 2건을 비교한 자폐 위험비 0.98의 과정" loading="lazy" style="display:block;width:100%;height:521px;margin:1.5em 0 1em;border:0">
 
 ![임신 기록 100명씩의 배경 차이와 같은 어머니의 임신 2건을 비교한 자폐 위험비 0.98의 과정](../assets/animations/who-takes-medicine.png)
 
@@ -54,7 +54,7 @@
 
 이번에는 자녀 2명 가운데 1명만 자폐 진단을 받은 가족을 대상으로 비교 방식을 따라가 봅시다. 먼저 각 아이 옆에 약 복용 여부를 표시합니다. 이어 자폐 진단을 받은 아이에게 보라색 표시를 붙입니다. 어떤 가족에서는 약을 먹은 임신의 아이가, 다른 가족에서는 먹지 않은 임신의 아이가 진단받습니다. 이런 형제자매 100쌍을 2무리로 나누는 과정을 살펴봅시다.
 
-<iframe src="../assets/animations/sibling-comparison.html?v=4" title="형제 가운데 1명만 자폐 진단을 받은 100쌍을 49쌍과 51쌍으로 나누고 형제 비교 위험비 0.98을 확인하는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/sibling-comparison.html?v=5" title="형제 가운데 1명만 자폐 진단을 받은 100쌍을 49쌍과 51쌍으로 나누고 형제 비교 위험비 0.98을 확인하는 과정" loading="lazy" style="display:block;width:100%;height:566px;margin:1.5em 0 1em;border:0">
 
 ![형제 가운데 1명만 자폐 진단을 받은 100쌍을 49쌍과 51쌍으로 나누고 형제 비교 위험비 0.98을 확인하는 과정](../assets/animations/sibling-comparison.png)
 

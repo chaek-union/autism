@@ -19,11 +19,28 @@
  */
 (() => {
   const { mix, phase, seeded, clamp } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const CORAL = [214, 106, 84]
-  const TEAL = [45, 106, 106]
-  const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`
+  const TAU = 2 * Math.PI
+
+  // 입체 디자인 팔레트 (본문 약속: 편안한 청록 물결, 범위를 넘는 빨간 물결, 동일 크기와 색의 아이 실루엣)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_EDGE = [34, 96, 86]
+  const CORAL = [216, 88, 72]
+  const CORAL_EDGE = [148, 52, 42]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [166, 112, 18]
+  const PERSON = [126, 150, 158]
+  const PERSON_EDGE = [62, 82, 88]
+  const GUT_WALL = [228, 168, 154]
+  const GUT_EDGE = [154, 88, 76]
+  const STOOL_COL = [168, 126, 86]
+  const STOOL_EDGE = [102, 70, 42]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   // 시각(초)
   const TASTE = 3.6
@@ -43,462 +60,875 @@
   ]
   // 세균 여덟 종류. food는 먹고 사는 음식이고 left는 그 음식이 오지 않을 때 남는 수다.
   const KINDS = [
-    { food: 0, color: [58, 142, 128], w: 14, h: 6.4, left: 0 },
-    { food: 1, color: [92, 126, 178], w: 0, h: 3, beads: 3, left: 2 },
-    { food: 1, color: [116, 156, 84], w: 21, h: 4.2, left: 3 },
-    { food: 2, color: [214, 106, 84], w: 9, h: 9, left: 0 },
-    { food: 3, color: [186, 146, 60], w: 11, h: 7.4, left: 0 },
-    { food: 4, color: [226, 142, 62], w: 0, h: 3.2, beads: 2, left: 0 },
-    { food: 5, color: [150, 112, 168], w: 16, h: 5, left: 2 },
-    { food: 5, color: [92, 108, 112], w: 0, h: 2.7, beads: 4, left: 0 },
+    { food: 0, color: [58, 148, 132], w: 14.5, h: 6.4, left: 0 },
+    { food: 1, color: [96, 134, 188], w: 0, h: 3.1, beads: 3, left: 2 },
+    { food: 1, color: [118, 162, 88], w: 20.5, h: 4.4, left: 3 },
+    { food: 2, color: [218, 110, 88], w: 9.2, h: 9.2, left: 0 },
+    { food: 3, color: [194, 152, 64], w: 11.4, h: 7.4, left: 0 },
+    { food: 4, color: [230, 146, 66], w: 0, h: 3.3, beads: 2, left: 0 },
+    { food: 5, color: [158, 120, 180], w: 16.5, h: 5.2, left: 2 },
+    { food: 5, color: [98, 116, 124], w: 0, h: 2.8, beads: 4, left: 0 },
   ]
   const EACH = 6
+  const TINT = {
+    rice: [232, 224, 198],
+    broccoli: [82, 146, 86],
+    apple: [218, 92, 78],
+    bread: [214, 162, 92],
+    carrot: [236, 142, 60],
+    beans: [158, 92, 98],
+  }
 
   let P
   function setup({ narrow, font }) {
     P = narrow
-      ? { W: 350, H: 652, narrow, font, cards: [0, 1].map((i) => [8, 8 + i * 313, 334, 305]), food: [70, 56, 90, 66], gut: [22, 189, 228, 104], stool: [293, 236], person: [30, 116] }
-      : { W: 722, H: 470, narrow, font, cards: [0, 1].map((i) => [12, 12 + i * 218, 698, 210]), food: [98, 66, 86, 80], gut: [354, 50, 240, 144], stool: [646, 116], person: [34, 150] }
+      ? {
+          W: 350, H: 696, narrow, font,
+          cards: [0, 1].map((i) => [6, 6 + i * 336, 338, 328]),
+          food: [92, 55, 88, 72],
+          gut: [20, 214, 222, 92],
+          stool: [291, 258],
+          person: [28, 130],
+        }
+      : {
+          W: 722, H: 476, narrow, font,
+          cards: [0, 1].map((i) => [10, 10 + i * 224, 702, 214]),
+          food: [100, 66, 86, 80],
+          gut: [352, 46, 240, 146],
+          stool: [648, 118],
+          person: [36, 152],
+        }
     const [gx, gy, gw, gh] = P.gut
     const random = seeded(23)
     const spots = []
     for (let tries = 0; spots.length < KINDS.length * EACH && tries < 20000; tries++) {
-      const p = [gx + 22 + random() * (gw - 44), gy + 24 + random() * (gh - 48), random() * 3, random() * 6]
-      const gap = tries < 8000 ? (narrow ? 17 : 21) : narrow ? 13 : 16
+      const p = [gx + 22 + random() * (gw - 44), gy + 22 + random() * (gh - 44), random() * 3, random() * 6]
+      const gap = tries < 8000 ? (narrow ? 16 : 21) : narrow ? 12.5 : 16
       if (spots.every(([a, b]) => Math.hypot(a - p[0], b - p[1]) > gap)) spots.push(p)
     }
     P.germs = spots.map((p, i) => ({ p, kind: i % KINDS.length, n: Math.floor(i / KINDS.length) }))
   }
 
-  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'left', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    str.split('\n').forEach((s, i) => pen.fillText(s, x, y + i * size * 1.3))
+  /* ---- 공통 입체 작도 도구 ---- */
+
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
   }
 
-  function disc(pen, x, y, r, fill, stroke, width = 1) {
-    pen.beginPath()
-    pen.arc(x, y, r, 0, Math.PI * 2)
-    if (fill) { pen.fillStyle = fill; pen.fill() }
-    if (stroke) { pen.strokeStyle = stroke; pen.lineWidth = width; pen.stroke() }
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.26, rgb(tint(hue, WHITE, 0.34), 0.86))
+    g.addColorStop(0.58, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  function person(pen, x, y, h, color) {
-    pen.fillStyle = rgba(color)
-    pen.beginPath()
-    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
-    pen.fill()
-    pen.beginPath()
-    pen.roundRect(x - h * 0.21, y - h * 0.63, h * 0.42, h * 0.63, [h * 0.19, h * 0.19, h * 0.05, h * 0.05])
-    pen.fill()
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 4
+    c.strokeStyle = haloColor
+    const lines = str.split('\n')
+    lines.forEach((line, i) => {
+      const ly = y + i * size * 1.28
+      c.strokeText(line, x, ly + 0.5)
+      c.fillStyle = rgb(color)
+      c.fillText(line, x, ly + 0.5)
+    })
+    c.restore()
   }
 
-  /** 접시 위의 음식. 접시의 반지름은 23 단위다 */
-  function food(pen, name, x, y, s, left) {
-    pen.save()
-    pen.translate(x, y)
-    pen.scale(s, s)
-    pen.fillStyle = 'rgb(255,255,255)'
-    pen.strokeStyle = rgba(INK, 0.38)
-    pen.lineWidth = 1.2
-    pen.beginPath()
-    pen.ellipse(0, 4, 26, 14, 0, 0, Math.PI * 2)
-    pen.fill()
-    pen.stroke()
-    pen.strokeStyle = rgba(INK, 0.15)
-    pen.beginPath()
-    pen.ellipse(0, 4, 18, 9, 0, 0, Math.PI * 2)
-    pen.stroke()
+  function card(c, x, y, w, h, fn, r = 12) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    c.translate(x, y)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.35) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+    g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.12)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function bead(c, x, y, r, hue, edge, lw = 0.85) {
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    const g = c.createRadialGradient(x - r * 0.35, y - r * 0.38, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.65)))
+    g.addColorStop(0.58, rgb(hue))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.22)))
+    c.fillStyle = g
+    c.fill()
+    if (edge) {
+      c.strokeStyle = rgb(edge)
+      c.lineWidth = lw
+      c.stroke()
+    }
+  }
+
+  /* ---- 입체 사람 실루엣 (두 아이가 완전히 같은 크기와 색) ---- */
+
+  function person(c, x, y, h) {
+    c.save()
+    // 바닥 접촉 그림자
+    const sh = c.createRadialGradient(x, y + 2, h * 0.04, x, y + 2, h * 0.32)
+    sh.addColorStop(0, 'rgba(34, 50, 54, 0.14)')
+    sh.addColorStop(1, 'rgba(34, 50, 54, 0)')
+    c.fillStyle = sh
+    c.beginPath()
+    c.ellipse(x, y + 2, h * 0.29, h * 0.075, 0, 0, TAU)
+    c.fill()
+
+    // 몸통
+    const torso = new Path2D()
+    torso.roundRect(x - h * 0.215, y - h * 0.625, h * 0.43, h * 0.625, [h * 0.2, h * 0.2, h * 0.06, h * 0.06])
+    fillLobe(c, torso, PERSON, PERSON_EDGE, x, y - h * 0.34, h * 0.42, 1.3)
+
+    // 머리
+    const headR = h * 0.165
+    const headY = y - h * 0.83
+    const head = new Path2D()
+    head.arc(x, headY, headR, 0, TAU)
+    fillLobe(c, head, PERSON, PERSON_EDGE, x, headY, headR * 1.15, 1.3)
+    c.restore()
+  }
+
+  /* ---- 입체 접시와 음식 6가지 ---- */
+
+  const APPLE_PATH = blob([
+    [0, -9.2], [-6.5, -12.5], [-13.4, -7.2], [-13.2, 2.2], [-6.2, 10.2],
+    [0, 8.6], [6.2, 10.2], [13.2, 2.2], [13.4, -7.2], [6.5, -12.5],
+  ])
+
+  function food(c, name, x, y, s, left) {
+    c.save()
+    c.translate(x, y)
+    c.scale(s, s)
+
+    // 접시 바닥 그림자
+    const sh = c.createRadialGradient(0, 8.2, 3, 0, 8.2, 28)
+    sh.addColorStop(0, 'rgba(34, 50, 54, 0.16)')
+    sh.addColorStop(1, 'rgba(34, 50, 54, 0)')
+    c.fillStyle = sh
+    c.beginPath()
+    c.ellipse(0, 8.2, 27, 13.5, 0, 0, TAU)
+    c.fill()
+
+    // 입체 도자기 접시
+    const pg = c.createRadialGradient(-8, -1, 3, 0, 4, 28)
+    pg.addColorStop(0, '#ffffff')
+    pg.addColorStop(0.68, '#f4f7f8')
+    pg.addColorStop(1, '#dce4e7')
+    c.fillStyle = pg
+    c.strokeStyle = '#7e9399'
+    c.lineWidth = 1.2
+    c.beginPath()
+    c.ellipse(0, 4, 26, 14, 0, 0, TAU)
+    c.fill()
+    c.stroke()
+
+    // 안쪽 오목 테두리
+    const ig = c.createLinearGradient(0, -4, 0, 13)
+    ig.addColorStop(0, '#e3ebee')
+    ig.addColorStop(1, '#ffffff')
+    c.fillStyle = ig
+    c.beginPath()
+    c.ellipse(0, 4.4, 18.5, 9.2, 0, 0, TAU)
+    c.fill()
+    c.strokeStyle = 'rgba(110, 132, 138, 0.34)'
+    c.lineWidth = 0.85
+    c.stroke()
+
     if (left > 0.01) {
-      pen.translate(0, 4)
-      pen.scale(left, left)
-      pen.translate(0, -4)
-      pen.lineWidth = 1.1
-      pen.lineJoin = 'round'
+      c.translate(0, 4)
+      c.scale(left, left)
+      c.translate(0, -4)
+      c.lineJoin = 'round'
+      c.lineCap = 'round'
+
+      // 음식 아래 은은한 접촉 그림자
+      c.fillStyle = 'rgba(42, 58, 60, 0.14)'
+      c.beginPath()
+      c.ellipse(0, 7.5, 14, 5.2, 0, 0, TAU)
+      c.fill()
+
       if (name === 'rice') {
-        pen.fillStyle = 'rgb(92,126,178)'
-        pen.beginPath()
-        pen.moveTo(-15, -6)
-        pen.quadraticCurveTo(-13, 9, -5, 10)
-        pen.lineTo(5, 10)
-        pen.quadraticCurveTo(13, 9, 15, -6)
-        pen.closePath()
-        pen.fill()
-        pen.fillStyle = 'rgb(252,250,244)'
-        pen.strokeStyle = 'rgb(196,190,172)'
-        pen.beginPath()
-        pen.moveTo(-15, -6)
-        pen.bezierCurveTo(-12, -18, 12, -18, 15, -6)
-        pen.closePath()
-        pen.fill()
-        pen.stroke()
-        for (const [a, b] of [[-7, -9], [0, -12], [6, -9], [-1, -8]]) { pen.beginPath(); pen.moveTo(a, b); pen.lineTo(a + 2.4, b - 1); pen.stroke() }
+        // 입체 밥공기
+        const bowl = new Path2D()
+        bowl.moveTo(-15.5, -5.5)
+        bowl.quadraticCurveTo(-13.5, 9, -5.5, 10)
+        bowl.lineTo(5.5, 10)
+        bowl.quadraticCurveTo(13.5, 9, 15.5, -5.5)
+        bowl.closePath()
+        const bg = c.createLinearGradient(-16, 0, 16, 0)
+        bg.addColorStop(0, '#6282b2')
+        bg.addColorStop(0.28, '#9ebce4')
+        bg.addColorStop(0.62, '#789cce')
+        bg.addColorStop(1, '#5473a2')
+        c.fillStyle = bg
+        c.fill(bowl)
+        c.strokeStyle = '#3f5b88'
+        c.lineWidth = 1.2
+        c.stroke(bowl)
+
+        // 수북한 흰쌀밥
+        const rice = new Path2D()
+        rice.moveTo(-14.8, -5.5)
+        rice.bezierCurveTo(-12.5, -18.5, 12.5, -18.5, 14.8, -5.5)
+        rice.quadraticCurveTo(0, -3.5, -14.8, -5.5)
+        rice.closePath()
+        const rg = c.createRadialGradient(-4, -12, 1.5, 0, -9, 16)
+        rg.addColorStop(0, '#ffffff')
+        rg.addColorStop(0.68, '#f8f4ea')
+        rg.addColorStop(1, '#dfd6c2')
+        c.fillStyle = rg
+        c.fill(rice)
+        c.strokeStyle = '#aba08b'
+        c.lineWidth = 1.1
+        c.stroke(rice)
+        c.strokeStyle = 'rgba(164, 152, 132, 0.7)'
+        c.lineWidth = 1.05
+        for (const [a, b] of [[-7.2, -9.2], [-0.8, -12.2], [5.8, -9.4], [-1.8, -7.8], [3.4, -7.6]]) {
+          c.beginPath()
+          c.moveTo(a, b)
+          c.lineTo(a + 2.5, b - 1.1)
+          c.stroke()
+        }
       } else if (name === 'broccoli') {
-        pen.fillStyle = 'rgb(168,196,120)'
-        pen.beginPath()
-        pen.moveTo(-4, 9)
-        pen.lineTo(-7, -4)
-        pen.lineTo(7, -4)
-        pen.lineTo(4, 9)
-        pen.closePath()
-        pen.fill()
-        for (const [a, b, r] of [[-9, -5, 6.4], [9, -5, 6.4], [-4, -11, 6.6], [5, -11, 6.6], [0, -5, 6.2]]) disc(pen, a, b, r, 'rgb(74,132,76)', 'rgb(50,100,58)', 1)
+        // 입체 줄기
+        const stalk = new Path2D()
+        stalk.moveTo(-4.5, 9.2)
+        stalk.lineTo(-7.2, -4)
+        stalk.lineTo(7.2, -4)
+        stalk.lineTo(4.5, 9.2)
+        stalk.closePath()
+        const sg = c.createLinearGradient(-7, 0, 7, 0)
+        sg.addColorStop(0, '#8fb86c')
+        sg.addColorStop(0.35, '#cde2a6')
+        sg.addColorStop(1, '#7ea85e')
+        c.fillStyle = sg
+        c.fill(stalk)
+        c.strokeStyle = '#486c3a'
+        c.lineWidth = 1.15
+        c.stroke(stalk)
+
+        // 입체 꽃송이 구름
+        const puffs = [[-9.2, -5.2, 6.2], [9.2, -5.2, 6.2], [-4.2, -11.2, 6.5], [4.8, -11.2, 6.5], [0, -5.6, 6.6]]
+        for (const [a, b, r] of puffs) {
+          bead(c, a, b, r, [84, 148, 86], [44, 88, 50], 1.15)
+        }
+        // 작은 광택 점
+        c.fillStyle = 'rgba(235, 252, 224, 0.55)'
+        for (const [a, b] of [[-5.8, -13.2], [3.2, -13.4], [-10.8, -7.2], [-1.5, -7.5]]) {
+          c.beginPath()
+          c.arc(a, b, 1.3, 0, TAU)
+          c.fill()
+        }
       } else if (name === 'apple') {
-        pen.fillStyle = 'rgb(206,84,72)'
-        pen.beginPath()
-        pen.moveTo(0, -9)
-        pen.bezierCurveTo(-7, -14, -16, -8, -13, 1)
-        pen.bezierCurveTo(-11, 9, -5, 11, 0, 8.6)
-        pen.bezierCurveTo(5, 11, 11, 9, 13, 1)
-        pen.bezierCurveTo(16, -8, 7, -14, 0, -9)
-        pen.fill()
-        pen.strokeStyle = 'rgb(110,78,50)'
-        pen.lineWidth = 1.8
-        pen.beginPath()
-        pen.moveTo(0, -9)
-        pen.quadraticCurveTo(0, -14, 3, -17)
-        pen.stroke()
-        pen.fillStyle = 'rgb(98,150,84)'
-        pen.beginPath()
-        pen.ellipse(7, -14.5, 5, 2.3, -0.4, 0, Math.PI * 2)
-        pen.fill()
+        fillLobe(c, APPLE_PATH, [218, 92, 78], [134, 46, 38], 0, -1, 16, 1.2)
+        // 사과 좌상단 광택 호
+        c.strokeStyle = 'rgba(255, 236, 230, 0.72)'
+        c.lineWidth = 2.0
+        c.beginPath()
+        c.arc(-4.5, -3.5, 5.5, Math.PI * 1.05, Math.PI * 1.48)
+        c.stroke()
+        // 꼭지
+        c.strokeStyle = '#6c482a'
+        c.lineWidth = 1.9
+        c.beginPath()
+        c.moveTo(0, -9.2)
+        c.quadraticCurveTo(0.4, -14.2, 3.2, -16.8)
+        c.stroke()
+        // 잎사귀
+        const leaf = new Path2D()
+        leaf.ellipse(7.2, -14.4, 5.2, 2.5, -0.38, 0, TAU)
+        fillLobe(c, leaf, [108, 164, 92], [52, 94, 48], 7, -14.5, 6, 1.0)
       } else if (name === 'bread') {
-        pen.fillStyle = 'rgb(250,232,196)'
-        pen.strokeStyle = 'rgb(190,134,72)'
-        pen.lineWidth = 2.6
-        pen.beginPath()
-        pen.moveTo(-11, 9)
-        pen.lineTo(-11, -4)
-        pen.bezierCurveTo(-19, -9, -12, -15, 0, -14)
-        pen.bezierCurveTo(12, -15, 19, -9, 11, -4)
-        pen.lineTo(11, 9)
-        pen.closePath()
-        pen.fill()
-        pen.stroke()
+        // 식빵 겉테두리 + 속살
+        const slice = new Path2D()
+        slice.moveTo(-11.2, 9.2)
+        slice.lineTo(-11.2, -3.8)
+        slice.bezierCurveTo(-18.8, -8.8, -12, -15, 0, -14.2)
+        slice.bezierCurveTo(12, -15, 18.8, -8.8, 11.2, -3.8)
+        slice.lineTo(11.2, 9.2)
+        slice.closePath()
+        const crg = c.createRadialGradient(-4, -7, 2, 0, -1, 18)
+        crg.addColorStop(0, '#fffaf0')
+        crg.addColorStop(0.65, '#f6e1b8')
+        crg.addColorStop(1, '#e2be84')
+        c.fillStyle = crg
+        c.fill(slice)
+        c.strokeStyle = '#b47436'
+        c.lineWidth = 2.8
+        c.stroke(slice)
+        c.strokeStyle = '#7e4c1d'
+        c.lineWidth = 0.85
+        c.stroke(slice)
+        // 빵 결 점
+        c.fillStyle = 'rgba(176, 128, 70, 0.35)'
+        for (const [a, b] of [[-5, -6], [4, -7], [-2, 1], [5, 3], [-6, 4]]) {
+          c.beginPath()
+          c.arc(a, b, 1.05, 0, TAU)
+          c.fill()
+        }
       } else if (name === 'carrot') {
-        pen.rotate(-0.5)
-        pen.fillStyle = 'rgb(98,150,84)'
-        for (const k of [-0.5, 0, 0.5]) { pen.beginPath(); pen.ellipse(15, k * 8, 7, 2.2, k, 0, Math.PI * 2); pen.fill() }
-        pen.fillStyle = 'rgb(232,138,58)'
-        pen.strokeStyle = 'rgb(190,100,34)'
-        pen.beginPath()
-        pen.moveTo(-18, 1)
-        pen.lineTo(8, -6.5)
-        pen.quadraticCurveTo(14, 0, 8, 6.5)
-        pen.closePath()
-        pen.fill()
-        pen.stroke()
-        pen.beginPath()
-        for (const a of [-6, 0, 5]) { pen.moveTo(a, -3.6); pen.lineTo(a + 0.6, 0) }
-        pen.stroke()
+        c.rotate(-0.46)
+        // 잎 다발
+        for (const k of [-0.45, 0, 0.45]) {
+          const lf = new Path2D()
+          lf.ellipse(15.2, k * 8.2, 7.2, 2.4, k, 0, TAU)
+          fillLobe(c, lf, [104, 162, 88], [50, 92, 46], 15, k * 8, 7, 1.0)
+        }
+        // 입체 당근 몸체
+        const body = new Path2D()
+        body.moveTo(-18.2, 0.8)
+        body.quadraticCurveTo(-5, -5.6, 8.2, -6.6)
+        body.quadraticCurveTo(14.2, 0, 8.2, 6.6)
+        body.quadraticCurveTo(-5, 5.6, -18.2, 0.8)
+        body.closePath()
+        const cg = c.createLinearGradient(0, -7, 0, 7)
+        cg.addColorStop(0, '#f7b268')
+        cg.addColorStop(0.45, '#e28438')
+        cg.addColorStop(1, '#bd5c1e')
+        c.fillStyle = cg
+        c.fill(body)
+        c.strokeStyle = '#8e4214'
+        c.lineWidth = 1.2
+        c.stroke(body)
+        // 당근 주름선
+        c.strokeStyle = 'rgba(138, 60, 16, 0.52)'
+        c.lineWidth = 1.0
+        c.beginPath()
+        for (const [a, t0, t1] of [[-7, -3.5, 0.2], [-1, -4.6, 0.8], [4.5, -5.2, -0.4]]) {
+          c.moveTo(a, t0)
+          c.lineTo(a + 0.7, t1)
+        }
+        c.stroke()
       } else {
-        for (const [a, b, t] of [[-10, 3, 0.4], [0, 5, -0.3], [10, 2, 0.5], [-5, -4, -0.5], [6, -5, 0.2]]) {
-          pen.save()
-          pen.translate(a, b)
-          pen.rotate(t)
-          pen.fillStyle = 'rgb(150,90,96)'
-          pen.strokeStyle = 'rgb(104,56,64)'
-          pen.beginPath()
-          pen.ellipse(0, 0, 6.6, 4.2, 0, 0, Math.PI * 2)
-          pen.fill()
-          pen.stroke()
-          pen.beginPath()
-          pen.ellipse(0, -1.8, 2.2, 0.8, 0, 0, Math.PI * 2)
-          pen.fillStyle = 'rgb(236,214,210)'
-          pen.fill()
-          pen.restore()
+        // 입체 강낭콩 5알
+        for (const [a, b, t] of [[-10, 3.2, 0.4], [0, 5.2, -0.3], [10, 2.2, 0.5], [-5, -4, -0.5], [6, -4.8, 0.2]]) {
+          c.save()
+          c.translate(a, b)
+          c.rotate(t)
+          const bn = new Path2D()
+          bn.ellipse(0, 0, 6.8, 4.3, 0, 0, TAU)
+          fillLobe(c, bn, [162, 92, 98], [94, 46, 52], 0, 0, 7.5, 1.1)
+          c.fillStyle = 'rgba(248, 232, 228, 0.86)'
+          c.beginPath()
+          c.ellipse(-0.5, -1.7, 2.4, 0.9, -0.15, 0, TAU)
+          c.fill()
+          c.restore()
         }
       }
     }
-    pen.restore()
+    c.restore()
   }
 
-  const TINT = { rice: [232, 226, 204], broccoli: [74, 132, 76], apple: [206, 84, 72], bread: [204, 156, 92], carrot: [232, 138, 58], beans: [150, 90, 96] }
+  /* ---- 입체 세균 ---- */
 
-  function germ(pen, { w, h, beads, color }, x, y, turn, s) {
+  function germ(c, { w, h, beads, color }, x, y, turn, s) {
     if (s <= 0.03) return
-    pen.save()
-    pen.translate(x, y)
-    pen.rotate(turn)
-    pen.scale(s, s)
-    pen.fillStyle = rgba(color)
-    pen.strokeStyle = 'rgba(255,255,255,0.85)'
-    pen.lineWidth = 0.8
-    if (beads) for (let i = 0; i < beads; i++) disc(pen, (i - (beads - 1) / 2) * h * 1.7, 0, h, rgba(color), 'rgba(255,255,255,0.85)', 0.6)
-    else {
-      pen.beginPath()
-      pen.roundRect(-w / 2, -h / 2, w, h, h / 2)
-      pen.fill()
-      pen.stroke()
+    const edge = tint(color, INK, 0.48)
+    c.save()
+    c.translate(x, y)
+    c.rotate(turn)
+    c.scale(s, s)
+    if (beads) {
+      for (let i = 0; i < beads; i++) {
+        bead(c, (i - (beads - 1) / 2) * h * 1.72, 0, h, color, edge, 0.85)
+      }
+    } else if (Math.abs(w - h) < 1) {
+      bead(c, 0, 0, w / 2, color, edge, 1.0)
+    } else {
+      const p = new Path2D()
+      p.roundRect(-w / 2, -h / 2, w, h, h / 2)
+      const g = c.createLinearGradient(0, -h / 2, 0, h / 2)
+      g.addColorStop(0, rgb(tint(color, WHITE, 0.52)))
+      g.addColorStop(0.42, rgb(color))
+      g.addColorStop(1, rgb(tint(color, INK, 0.24)))
+      c.fillStyle = g
+      c.fill(p)
+      c.strokeStyle = rgb(edge)
+      c.lineWidth = 1.0
+      c.stroke(p)
+      // 상단 광택 선
+      c.strokeStyle = rgb(tint(color, WHITE, 0.72), 0.7)
+      c.lineWidth = Math.max(0.8, h * 0.16)
+      c.lineCap = 'round'
+      c.beginPath()
+      c.moveTo(-w * 0.26, -h * 0.18)
+      c.lineTo(w * 0.26, -h * 0.18)
+      c.stroke()
     }
-    pen.restore()
+    c.restore()
   }
 
-  /** 씹을 때 느껴지는 세기. 점선 두 줄 안이 편안한 범위다 */
-  function wave(pen, x, y, w, amp, go, live, time, turns = 1) {
-    const band = 7
-    pen.fillStyle = 'rgba(58,142,128,0.12)'
-    pen.fillRect(x, y - band, w, 2 * band)
-    pen.setLineDash([2.5, 2.5])
-    pen.strokeStyle = rgba(TEAL, 0.5)
-    pen.lineWidth = 1
-    pen.beginPath()
-    for (const k of [-1, 1]) { pen.moveTo(x, y + k * band); pen.lineTo(x + w, y + k * band) }
-    pen.stroke()
-    pen.setLineDash([])
-    if (go <= 0) return
-    const over = amp > 1
-    pen.strokeStyle = rgba(over ? CORAL : TEAL)
-    pen.lineWidth = over ? 2 : 1.7
-    pen.lineJoin = 'round'
-    pen.beginPath()
-    const N = 60
-    for (let i = 0; i <= N * go; i++) {
-      const u = i / N
-      const env = Math.sin(Math.PI * u) ** 0.7
-      const shake = Math.sin(u * 44 * turns + live * time * 9) * 0.72 + Math.sin(u * 71 * turns + live * time * 5) * 0.28
-      pen[i ? 'lineTo' : 'moveTo'](x + u * w, y + band * amp * env * shake)
+  /* ---- 씹을 때 느껴지는 세기 (점선 두 줄 안이 편안한 범위) ---- */
+
+  function wave(c, x, y, w, amp, go, live, time, turns = 1, band = 6.5) {
+    c.save()
+    c.fillStyle = 'rgba(46, 138, 120, 0.11)'
+    c.beginPath()
+    c.roundRect(x, y - band, w, 2 * band, 3)
+    c.fill()
+
+    c.setLineDash([2.5, 2.5])
+    c.strokeStyle = rgb(TEAL, 0.56)
+    c.lineWidth = 1.05
+    c.beginPath()
+    for (const k of [-1, 1]) {
+      c.moveTo(x, y + k * band)
+      c.lineTo(x + w, y + k * band)
     }
-    pen.stroke()
+    c.stroke()
+    c.setLineDash([])
+
+    if (go > 0) {
+      const over = amp > 1
+      const path = new Path2D()
+      const N = 64
+      for (let i = 0; i <= N * go; i++) {
+        const u = i / N
+        const env = Math.sin(Math.PI * u) ** 0.7
+        const shake = Math.sin(u * 44 * turns + live * time * 9) * 0.72 + Math.sin(u * 71 * turns + live * time * 5) * 0.28
+        const px = x + u * w
+        const py = y + band * amp * env * shake
+        if (i === 0) path.moveTo(px, py)
+        else path.lineTo(px, py)
+      }
+      c.lineJoin = 'round'
+      c.lineCap = 'round'
+      if (over) {
+        c.strokeStyle = rgb(CORAL, 0.22)
+        c.lineWidth = band < 6 ? 4.4 : 4.8
+        c.stroke(path)
+      }
+      c.strokeStyle = rgb(over ? CORAL : TEAL)
+      c.lineWidth = over ? 2.0 : 1.7
+      c.stroke(path)
+    }
+    c.restore()
   }
 
-  /** 큰창자의 한 토막. 마디가 잘록하다 */
+  /* ---- 입체 큰창자 토막 ---- */
+
   function colon([x, y, w, h]) {
     const p = new Path2D()
     const n = 4
     const d = w / n
-    p.moveTo(x, y + 8)
-    for (let i = 0; i < n; i++) p.bezierCurveTo(x + d * i + 6, y - 5, x + d * (i + 1) - 6, y - 5, x + d * (i + 1), y + 8)
-    p.lineTo(x + w, y + h - 8)
-    for (let i = n; i > 0; i--) p.bezierCurveTo(x + d * i - 6, y + h + 5, x + d * (i - 1) + 6, y + h + 5, x + d * (i - 1), y + h - 8)
+    p.moveTo(x, y + 9)
+    for (let i = 0; i < n; i++) {
+      p.bezierCurveTo(x + d * i + 6, y - 5, x + d * (i + 1) - 6, y - 5, x + d * (i + 1), y + 9)
+    }
+    p.lineTo(x + w, y + h - 9)
+    for (let i = n; i > 0; i--) {
+      p.bezierCurveTo(x + d * i - 6, y + h + 5, x + d * (i - 1) + 6, y + h + 5, x + d * (i - 1), y + h - 9)
+    }
     p.closePath()
     return p
   }
 
-  /** 대변의 형태. soft가 0이면 모양이 잡혀 있고 1이면 무르다 */
-  function stool(pen, x, y, soft, alpha, s) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.translate(x, y)
-    pen.scale(s, s)
-    pen.fillStyle = 'rgb(162,122,84)'
-    pen.strokeStyle = 'rgb(122,88,56)'
-    pen.lineWidth = 1.4
-    if (soft) {
-      pen.beginPath()
-      pen.moveTo(-31, 6)
-      pen.bezierCurveTo(-37, -1, -25, -5, -18, -3)
-      pen.bezierCurveTo(-15, -12, 0, -12, 4, -6)
-      pen.bezierCurveTo(10, -10, 22, -8, 21, -2)
-      pen.bezierCurveTo(32, -4, 38, 4, 31, 8)
-      pen.bezierCurveTo(22, 13, 12, 9, 3, 11)
-      pen.bezierCurveTo(-8, 14, -24, 13, -31, 6)
-      pen.fill()
-      pen.stroke()
-      pen.strokeStyle = 'rgba(255,240,220,0.35)'
-      pen.lineWidth = 2
-      pen.lineCap = 'round'
-      pen.beginPath()
-      pen.moveTo(-12, -5)
-      pen.quadraticCurveTo(-5, -8, 0, -5)
-      pen.moveTo(12, -2)
-      pen.quadraticCurveTo(17, -4, 20, -1)
-      pen.stroke()
-    } else {
-      pen.beginPath()
-      pen.moveTo(-27, 5)
-      pen.bezierCurveTo(-32, -6, -12, -9, 0, -5)
-      pen.bezierCurveTo(12, -2, 24, -12, 29, -4)
-      pen.bezierCurveTo(33, 5, 16, 11, 2, 7)
-      pen.bezierCurveTo(-10, 4, -20, 12, -27, 5)
-      pen.fill()
-      pen.stroke()
+  function colonWalls([x, y, w, h]) {
+    const p = new Path2D()
+    const n = 4
+    const d = w / n
+    p.moveTo(x, y + 10)
+    for (let i = 0; i < n; i++) {
+      p.bezierCurveTo(x + d * i + 6, y - 5, x + d * (i + 1) - 6, y - 5, x + d * (i + 1), y + 10)
     }
-    pen.restore()
+    p.moveTo(x + w, y + h - 10)
+    for (let i = n; i > 0; i--) {
+      p.bezierCurveTo(x + d * i - 6, y + h + 5, x + d * (i - 1) + 6, y + h + 5, x + d * (i - 1), y + h - 10)
+    }
+    return p
   }
 
-  function row(pen, time, n, L) {
+  /* ---- 입체 대변 (soft: 0 모양이 잡힘, 1 무름) ---- */
+
+  const STOOL_FORMED = blob([
+    [-27, 4.5], [-26, -4.2], [-14, -7.2], [0, -5.2], [14, -7.8], [26.5, -4.5],
+    [28.5, 3.8], [16, 8.6], [2, 6.8], [-13, 9.2],
+  ])
+  const STOOL_SOFT = blob([
+    [-31, 5.8], [-32, -1.8], [-19, -4.2], [-10, -10.8], [3, -8.2], [16, -8.5],
+    [23, -2.5], [33.5, 2.2], [29, 8.5], [16, 10.6], [3, 10.4], [-14, 12.2],
+  ])
+
+  function stool(c, x, y, soft, alpha, s) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.translate(x, y)
+    c.scale(s, s)
+
+    // 접촉 그림자
+    const sh = c.createRadialGradient(0, 9.5, 3, 0, 9.5, soft ? 36 : 31)
+    sh.addColorStop(0, 'rgba(54, 42, 30, 0.18)')
+    sh.addColorStop(1, 'rgba(54, 42, 30, 0)')
+    c.fillStyle = sh
+    c.beginPath()
+    c.ellipse(0, 9.5, soft ? 34 : 29, 7, 0, 0, TAU)
+    c.fill()
+
+    const path = soft ? STOOL_SOFT : STOOL_FORMED
+    fillLobe(c, path, STOOL_COL, STOOL_EDGE, 0, 0, soft ? 34 : 29, 1.35)
+
+    // 상단 입체 하이라이트
+    c.strokeStyle = 'rgba(255, 244, 228, 0.42)'
+    c.lineWidth = 2.0
+    c.lineCap = 'round'
+    c.beginPath()
+    if (soft) {
+      c.moveTo(-13, -5.8)
+      c.quadraticCurveTo(-7, -8.8, -1, -5.6)
+      c.moveTo(11, -3.5)
+      c.quadraticCurveTo(16, -5.5, 19.5, -2.5)
+    } else {
+      c.moveTo(-18, -3.2)
+      c.quadraticCurveTo(-10, -5.4, -2, -3.2)
+      c.moveTo(8, -3.8)
+      c.quadraticCurveTo(15, -5.8, 21, -3.0)
+    }
+    c.stroke()
+    c.restore()
+  }
+
+  /* ---- 아이 1명의 카드 ---- */
+
+  function row(c, time, n, L) {
     const { narrow } = P
     const [x, y, w, h] = P.cards[n]
     const come = phase(time, 0.1 + 0.4 * n, 0.8 + 0.4 * n)
-    if (come <= 0) return
-    pen.save()
-    pen.globalAlpha = come
-    pen.save()
-    pen.shadowColor = 'rgba(28,52,56,0.2)'
-    pen.shadowBlur = 9
-    pen.shadowOffsetY = 2.5
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, 6)
-    pen.fill()
-    pen.restore()
-    pen.translate(x, y)
-    const test = phase(time, TEST, TEST + 0.8) * (1 - phase(time, BACK, BACK + 0.8))
-    const dim = 1 - 0.86 * test
+    if (come <= 0.004) return
 
-    // 식탁과 아이
-    pen.save()
-    pen.globalAlpha *= dim
-    const names = [L('음식의 질감과 맛이 편안하게 느껴지는 아이', 'Textures and tastes feel comfortable'), L('음식의 질감과 맛이 강하게 느껴지는 아이', 'Many textures and tastes feel intense')]
-    const small = [L('질감과 맛이 편안하게 느껴지는 아이', 'Textures and tastes feel comfortable'), L('질감과 맛이 강하게 느껴지는 아이', 'Many textures and tastes feel intense')]
-    text(pen, 14, narrow ? 23 : 28, (narrow ? small : names)[n], phase(time, TASTE - 1, TASTE - 0.2), { size: narrow ? 13 : 14 })
-    person(pen, ...P.person, narrow ? 62 : 78, [104, 126, 130])
-    const [fx, fy, dx, dy] = P.food
-    const fs = narrow ? 0.88 : 1
-    FOODS.forEach((name, i) => {
-      const px = fx + (i % 3) * dx + (narrow ? 20 : 0)
-      const py = fy + Math.floor(i / 3) * dy
-      const amp = FELT[n][i]
-      const eats = amp <= 1
-      const order = [0, 3, 1, 2, 4, 5].indexOf(i)
-      const gone = eats ? phase(time, EAT + 0.3 * order, EAT + 0.9 + 0.3 * order) * (1 - phase(time, REFILL, REFILL + 0.6)) : 0
-      const at = TASTE + STEP * i
-      const chew = phase(time, at, at + 0.25) * (1 - phase(time, at + 0.7, at + 1))
-      if (chew > 0) {
-        pen.fillStyle = rgba(MARK, 0.75 * chew)
-        pen.beginPath()
-        pen.ellipse(px, py + 4 * fs, 31 * fs, 18 * fs, 0, 0, Math.PI * 2)
-        pen.fill()
-      }
-      food(pen, name, px, py, fs, 1 - gone)
-      const ww = narrow ? 56 : 58
-      if (time > TASTE - 0.8) {
-        pen.save()
-        pen.globalAlpha *= phase(time, TASTE - 0.8, TASTE - 0.2)
-        wave(pen, px - ww / 2, py + (narrow ? 30 : 36), ww, amp, clamp((time - at) / 0.7), Math.max(chew, 0), time)
-        pen.restore()
-      }
-    })
-    pen.restore()
+    c.save()
+    c.globalAlpha *= come
+    card(c, x, y, w, h, () => {
+      const test = phase(time, TEST, TEST + 0.8) * (1 - phase(time, BACK, BACK + 0.8))
+      const dim = 1 - 0.84 * test
 
-    // 큰창자
-    const [gx, gy, gw, gh] = P.gut
-    const tube = colon(P.gut)
-    pen.fillStyle = 'rgb(250,244,230)'
-    pen.fill(tube)
-    pen.save()
-    pen.clip(tube)
-    // 먹은 음식의 조각이 흘러간다
-    const random = seeded(40 + n)
-    FOODS.forEach((name, i) => {
-      const eats = FELT[n][i] <= 1
-      for (let k = 0; k < 7; k++) {
-        const lane = gy + 18 + random() * (gh - 36)
-        const r = 2.2 + random() * 1.5
-        const lag = random() * 7
-        if (!eats) continue
-        const start = EAT + 2 + lag * 0.55
-        if (time < start) continue
-        const u = ((time - start) % 7) / 7
-        pen.fillStyle = rgba(TINT[name], 0.75)
-        pen.beginPath()
-        const fxx = gx - 6 + u * (gw + 12)
-        const fyy = lane + 4 * Math.sin(u * 9 + k)
-        for (let q = 0; q < 5; q++) pen[q ? 'lineTo' : 'moveTo'](fxx + r * (1.1 + 0.4 * Math.sin(q * 2.3 + k)) * Math.cos(q * 1.257), fyy + r * Math.sin(q * 1.257))
-        pen.closePath()
-        pen.fill()
-      }
-    })
-    // 세균
-    P.germs.forEach(({ p, kind, n: order }, i) => {
-      const k = KINDS[kind]
-      const fed = FELT[n][k.food] <= 1
-      const slow = 0.55 * order + 0.12 * (kind % 3)
-      const s = fed || order < k.left ? 1 : 1 - phase(time, LATER + slow, LATER + 1.6 + slow)
-      const bx = p[0] + 3 * Math.sin(time * 0.6 + p[3])
-      const by = p[1] + 2.4 * Math.sin(time * 0.8 + p[3] * 2)
-      germ(pen, k, bx, by, p[2] + 0.25 * Math.sin(time * 0.5 + p[3]), s * (narrow ? 0.86 : 1))
-    })
-    pen.restore()
-    pen.strokeStyle = 'rgb(196,128,114)'
-    pen.lineWidth = 6
-    pen.stroke(tube)
-    pen.strokeStyle = 'rgb(236,192,182)'
-    pen.lineWidth = 3.6
-    pen.stroke(tube)
-    // 이어지는 쪽을 튼다
-    pen.fillStyle = 'rgb(250,244,230)'
-    pen.fillRect(gx - 4, gy + 15, 8, gh - 30)
-    pen.fillRect(gx + gw - 4, gy + 15, 8, gh - 30)
+      // 1) 식탁과 아이
+      c.save()
+      c.globalAlpha *= dim
+      const names = [
+        L('음식의 질감과 맛이 편안하게 느껴지는 아이', 'Textures and tastes feel comfortable'),
+        L('음식의 질감과 맛이 강하게 느껴지는 아이', 'Many textures and tastes feel intense'),
+      ]
+      const small = [
+        L('질감과 맛이 편안하게 느껴지는 아이', 'Textures and tastes feel comfortable'),
+        L('질감과 맛이 강하게 느껴지는 아이', 'Many textures and tastes feel intense'),
+      ]
+      note(c, 14, narrow ? 21 : 24, (narrow ? small : names)[n], phase(time, TASTE - 1, TASTE - 0.2), {
+        size: narrow ? 12.5 : 13.8,
+        weight: 700,
+        color: INK,
+      })
 
-    // 먹은 음식의 조각이 두 줄 사이의 길로 모여 장으로 간다
-    const lane = fy + (narrow ? 48 : 55)
-    pen.save()
-    pen.globalAlpha *= dim
-    FOODS.forEach((name, i) => {
-      if (FELT[n][i] > 1) return
-      const order = [0, 3, 1, 2, 4, 5].indexOf(i)
-      const sx = fx + (i % 3) * dx + (narrow ? 20 : 0)
-      const sy = fy + Math.floor(i / 3) * dy
-      const way = narrow
-        ? [[sx, sy], [sx, lane], [56, lane], [56, gy - 18], [10, gy - 18], [10, gy + gh / 2], [gx + 8, gy + gh / 2]]
-        : [[sx, sy], [sx, lane], [gx + 8, lane]]
-      const leg = way.slice(1).map((q, j) => Math.hypot(q[0] - way[j][0], q[1] - way[j][1]))
-      const whole = leg.reduce((m, v) => m + v, 0)
-      const speed = narrow ? 105 : 95
-      const every = 1.4
-      for (let k = 0; k < 20; k++) {
-        const from = EAT + 0.3 * order + 0.15 * (order % 2) + k * every
-        for (let j = 0; j < 2; j++) {
-          let d = (time - from - 0.22 * j) * speed
-          if (d <= 0 || d >= whole) continue
-          const al = Math.min(1, d / 8, (whole - d) / 8)
-          let q = 0
-          while (d > leg[q]) d -= leg[q++]
-          const u = d / leg[q]
-          disc(pen, mix(way[q][0], way[q + 1][0], u), mix(way[q][1], way[q + 1][1], u) + 2 * Math.sin(k * 5 + order * 2 + j), 3.3, rgba(TINT[name], al), rgba(INK, 0.3 * al), 0.6)
+      person(c, ...P.person, narrow ? 62 : 78)
+
+      const [fx, fy, dx, dy] = P.food
+      const fs = narrow ? 0.8 : 0.92
+      const wBand = narrow ? 5.6 : 6.5
+      FOODS.forEach((name, i) => {
+        const px = fx + (i % 3) * dx
+        const py = fy + Math.floor(i / 3) * dy
+        const amp = FELT[n][i]
+        const eats = amp <= 1
+        const order = [0, 3, 1, 2, 4, 5].indexOf(i)
+        const gone = eats ? phase(time, EAT + 0.3 * order, EAT + 0.9 + 0.3 * order) * (1 - phase(time, REFILL, REFILL + 0.6)) : 0
+        const at = TASTE + STEP * i
+        const chew = phase(time, at, at + 0.25) * (1 - phase(time, at + 0.7, at + 1))
+
+        if (chew > 0.01) {
+          halo(c, px, py + 4 * fs, 38 * fs, MARK, 0.78 * chew)
         }
+        food(c, name, px, py, fs, 1 - gone)
+
+        const ww = narrow ? 56 : 58
+        if (time > TASTE - 0.8) {
+          c.save()
+          c.globalAlpha *= phase(time, TASTE - 0.8, TASTE - 0.2)
+          wave(c, px - ww / 2, py + (narrow ? 31.5 : 35.5), ww, amp, clamp((time - at) / 0.7), Math.max(chew, 0), time, 1, wBand)
+          c.restore()
+        }
+      })
+      c.restore()
+
+      // 2) 입체 큰창자 (양끝이 자연스럽게 열린 위/아래 주름 벽)
+      const [gx, gy, gw, gh] = P.gut
+      const tube = colon(P.gut)
+      const walls = colonWalls(P.gut)
+
+      // 큰창자 바닥 그림자
+      c.save()
+      c.shadowColor = 'rgba(72, 52, 46, 0.14)'
+      c.shadowBlur = 8
+      c.shadowOffsetY = 3
+      c.fillStyle = '#fbf6e8'
+      c.fill(tube)
+      c.restore()
+
+      // 큰창자 내부 강(오목 입체 음영)
+      const lum = c.createLinearGradient(0, gy, 0, gy + gh)
+      lum.addColorStop(0, '#eee0c4')
+      lum.addColorStop(0.16, '#fbf6e8')
+      lum.addColorStop(0.84, '#fbf5e6')
+      lum.addColorStop(1, '#ebd9b8')
+      c.fillStyle = lum
+      c.fill(tube)
+
+      // 클리핑 내부: 먹은 음식 조각 + 세균
+      c.save()
+      c.clip(tube)
+
+      const random = seeded(40 + n)
+      FOODS.forEach((name, i) => {
+        const eats = FELT[n][i] <= 1
+        for (let k = 0; k < 7; k++) {
+          const laneY = gy + 18 + random() * (gh - 36)
+          const r = 2.4 + random() * 1.4
+          const lag = random() * 7
+          if (!eats) continue
+          const start = EAT + 2 + lag * 0.55
+          if (time < start) continue
+          const u = ((time - start) % 7) / 7
+          const fxx = gx - 6 + u * (gw + 12)
+          const fyy = laneY + 4 * Math.sin(u * 9 + k)
+          const col = TINT[name]
+          const edge = tint(col, INK, 0.42)
+          c.fillStyle = rgb(col, 0.85)
+          c.strokeStyle = rgb(edge, 0.6)
+          c.lineWidth = 0.7
+          c.beginPath()
+          for (let q = 0; q < 5; q++) {
+            const rx = fxx + r * (1.1 + 0.35 * Math.sin(q * 2.3 + k)) * Math.cos(q * 1.257)
+            const ry = fyy + r * Math.sin(q * 1.257)
+            c[q ? 'lineTo' : 'moveTo'](rx, ry)
+          }
+          c.closePath()
+          c.fill()
+          c.stroke()
+        }
+      })
+
+      P.germs.forEach(({ p, kind, n: order }) => {
+        const k = KINDS[kind]
+        const fed = FELT[n][k.food] <= 1
+        const slow = 0.55 * order + 0.12 * (kind % 3)
+        const s = fed || order < k.left ? 1 : 1 - phase(time, LATER + slow, LATER + 1.6 + slow)
+        const bx = p[0] + 3 * Math.sin(time * 0.6 + p[3])
+        const by = p[1] + 2.4 * Math.sin(time * 0.8 + p[3] * 2)
+        germ(c, k, bx, by, p[2] + 0.25 * Math.sin(time * 0.5 + p[3]), s * (narrow ? 0.85 : 0.98))
+      })
+      c.restore()
+
+      // 양끝이 열린 3중 입체 장벽 윤곽선
+      c.save()
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      c.strokeStyle = rgb(GUT_EDGE)
+      c.lineWidth = 8.0
+      c.stroke(walls)
+      c.strokeStyle = rgb(GUT_WALL)
+      c.lineWidth = 5.4
+      c.stroke(walls)
+      c.strokeStyle = 'rgba(255, 240, 234, 0.58)'
+      c.lineWidth = 1.9
+      c.stroke(walls)
+      c.restore()
+
+      // 3) 먹은 음식 조각이 두 줄 사이의 길로 모여 장으로 이동
+      const lane = fy + (narrow ? 51.5 : 56)
+      c.save()
+      c.globalAlpha *= dim
+      FOODS.forEach((name, i) => {
+        if (FELT[n][i] > 1) return
+        const order = [0, 3, 1, 2, 4, 5].indexOf(i)
+        const sx = fx + (i % 3) * dx
+        const sy = fy + Math.floor(i / 3) * dy
+        const way = narrow
+          ? [[sx, sy], [sx, lane], [54, lane], [54, 179], [11, 179], [11, gy + gh / 2], [gx + 8, gy + gh / 2]]
+          : [[sx, sy], [sx, lane], [gx + 8, lane]]
+        const leg = way.slice(1).map((q, j) => Math.hypot(q[0] - way[j][0], q[1] - way[j][1]))
+        const whole = leg.reduce((m, v) => m + v, 0)
+        const speed = narrow ? 105 : 95
+        const every = 1.4
+        const col = TINT[name]
+        const edge = tint(col, INK, 0.45)
+        for (let k = 0; k < 20; k++) {
+          const from = EAT + 0.3 * order + 0.15 * (order % 2) + k * every
+          for (let j = 0; j < 2; j++) {
+            let d = (time - from - 0.22 * j) * speed
+            if (d <= 0 || d >= whole) continue
+            const al = Math.min(1, d / 8, (whole - d) / 8)
+            let q = 0
+            while (d > leg[q]) d -= leg[q++]
+            const u = d / leg[q]
+            c.save()
+            c.globalAlpha *= al
+            bead(
+              c,
+              mix(way[q][0], way[q + 1][0], u),
+              mix(way[q][1], way[q + 1][1], u) + 2 * Math.sin(k * 5 + order * 2 + j),
+              3.5,
+              col,
+              edge,
+              0.75
+            )
+            c.restore()
+          }
+        }
+      })
+      c.restore()
+
+      // 4) 라벨과 대변
+      const lab = phase(time, 1, 1.7)
+      if (narrow) {
+        note(c, gx + gw / 2, 196, L('장 속의 세균', 'Bacteria in the gut'), lab, { size: 11.5, align: 'center', color: INK })
+      } else {
+        note(c, gx + gw / 2, 24, L('장 속의 세균', 'Bacteria in the gut'), lab, { size: 13.8, align: 'center', color: INK })
       }
-    })
-    pen.restore()
 
-    const ls = { size: narrow ? 11.5 : 12.5 }
-    const lab = phase(time, 1, 1.7)
-    if (narrow) text(pen, 68, gy - 9, L('장 속의 세균', 'Bacteria in the gut'), lab, ls)
-    else text(pen, gx + gw / 2, 28, L('장 속의 세균', 'Bacteria in the gut'), lab, { ...ls, size: 14, align: 'center' })
-    const [tx, ty] = P.stool
-    const out = phase(time, STOOL + 0.6 * n, STOOL + 1.4 + 0.6 * n)
-    stool(pen, mix(gx + gw + 10, tx, out), ty, n, Math.min(1, out * 2), narrow ? 0.84 : 1.05)
-    if (narrow) text(pen, tx, gy - 8, L('대변', 'Stool'), phase(time, STOOL - 0.6, STOOL), { ...ls, align: 'center' })
-    else text(pen, tx, 28, L('대변', 'Stool'), phase(time, STOOL - 0.6, STOOL), { ...ls, size: 14, align: 'center' })
-    text(pen, tx, ty + (narrow ? 34 : 40), n ? L('무르다', 'Loose') : L('모양이 잡힌다', 'Formed'), out, { ...ls, weight: 400, align: 'center' })
+      const [tx, ty] = P.stool
+      const out = phase(time, STOOL + 0.6 * n, STOOL + 1.4 + 0.6 * n)
+      stool(c, mix(gx + gw + 10, tx, out), ty, n, Math.min(1, out * 2), narrow ? 0.82 : 1.02)
 
-    // 장만 검사할 때 보이는 자리
-    if (test > 0) {
-      pen.strokeStyle = rgba(MARK, test)
-      pen.lineWidth = 4
-      pen.beginPath()
-      if (narrow) pen.roundRect(4, gy - 26, w - 8, gh + 36, 6)
-      else pen.roundRect(gx - 14, 8, w - gx + 6, h - 16, 6)
-      pen.stroke()
-    }
-    pen.restore()
+      if (narrow) {
+        note(c, tx, 196, L('대변', 'Stool'), phase(time, STOOL - 0.6, STOOL), { size: 11.5, align: 'center', color: INK })
+      } else {
+        note(c, tx, 24, L('대변', 'Stool'), phase(time, STOOL - 0.6, STOOL), { size: 13.8, align: 'center', color: INK })
+      }
+      note(c, tx, ty + (narrow ? 36 : 42), n ? L('무르다', 'Loose') : L('모양이 잡힌다', 'Formed'), out, {
+        size: narrow ? 11.5 : 12.5,
+        weight: 600,
+        align: 'center',
+        color: MUTED,
+      })
+
+      // 5) 대변만 검사할 때의 강조 테두리
+      if (test > 0.004) {
+        const fx0 = narrow ? 6 : gx - 12
+        const fy0 = narrow ? 183 : 8
+        const fw0 = narrow ? w - 12 : w - gx + 4
+        const fh0 = narrow ? 136 : h - 16
+        c.save()
+        c.globalAlpha *= test
+        c.strokeStyle = rgb(MARK, 0.42)
+        c.lineWidth = narrow ? 6.8 : 7.5
+        c.beginPath()
+        c.roundRect(fx0, fy0, fw0, fh0, 10)
+        c.stroke()
+        c.strokeStyle = rgb(MARK)
+        c.lineWidth = 3.2
+        c.stroke()
+        c.strokeStyle = rgb(GOLD_EDGE, 0.72)
+        c.lineWidth = 1.1
+        c.stroke()
+        c.restore()
+      }
+    }, narrow ? 10 : 12)
+    c.restore()
   }
 
-  function paint(pen, time, { L }) {
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
-    row(pen, time, 0, L)
-    row(pen, time, 1, L)
+  function paint(c, time, { L }) {
+    c.globalAlpha = 1
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+    row(c, time, 0, L)
+    row(c, time, 1, L)
+
     const { narrow, W, H } = P
     const lab = phase(time, TASTE - 0.4, TASTE + 0.3)
-    const y = H - (narrow ? 8 : 13)
-    pen.save()
-    pen.globalAlpha = lab
-    wave(pen, 14, y - 4, 26, 0.7, 1, 0, 0, 0.45)
-    pen.restore()
-    text(pen, 46, y, L('편안한 범위', 'Comfortable range'), lab, { size: narrow ? 11 : 12, weight: 400 })
-    text(pen, W - 14, y, narrow ? L('세균의 수는 모형이다', 'Bacteria are a model') : L('음식과 세균의 짝, 세균의 수는 원리를 보이는 모형이다', 'Food–bacteria pairs and bacterial counts are a model'), lab, { size: narrow ? 11 : 12, weight: 400, align: 'right' })
+    const y = H - (narrow ? 12 : 13)
+    c.save()
+    c.globalAlpha = lab
+    wave(c, 12, y, 26, 0.7, 1, 0, 0, 0.45, narrow ? 5.6 : 6.5)
+    c.restore()
+    note(c, 44, y, L('편안한 범위', 'Comfortable range'), lab, {
+      size: narrow ? 11 : 12,
+      weight: 600,
+      color: INK,
+      haloColor: 'rgba(233, 238, 238, 0.85)',
+    })
+    note(
+      c,
+      W - 12,
+      y,
+      narrow
+        ? L('세균의 수는 모형이다', 'Bacteria are a model')
+        : L('음식과 세균의 짝, 세균의 수는 원리를 보이는 모형이다', 'Food–bacteria pairs and bacterial counts are a model'),
+      lab,
+      {
+        size: narrow ? 11 : 12,
+        weight: 400,
+        align: 'right',
+        color: MUTED,
+        haloColor: 'rgba(233, 238, 238, 0.85)',
+      }
+    )
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 652] : [722, 470]),
+    size: ({ narrow }) => (narrow ? [350, 696] : [722, 476]),
     setup,
     paint,
     caption(time, { L }) {

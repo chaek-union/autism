@@ -14,7 +14,7 @@
 
 이 RNA의 나머지 부분은 DNA를 자르는 단백질에 붙습니다. 단백질은 그대로 두고 DNA와 짝을 이루는 부분만 바꾸면 이번에는 SYNGAP1으로 같은 단백질을 데려갑니다. 이 역할을 맡는 RNA를 안내서 RNA(guide RNA)라고 부릅니다. 이때 안내서에 붙어 DNA를 자르는 단백질이 Cas9입니다. Cas9도 DNA 위에서 알아보는 짧은 글자 배열을 따로 지니고 있습니다. 그 배열을 만나면 바로 곁의 DNA가 벌어지고 안내서가 한쪽 가닥과 짝을 짓기 시작합니다([Geurts & Clevers 2023](https://doi.org/10.1038/s44222-022-00013-5)). 모의 장면에서는 DNA와 짝을 짓는 안내서 부분을 10글자로 줄여 보여 줍니다. 이제 DNA의 3곳이 차례로 벌어집니다.
 
-<iframe src="../assets/animations/guide-and-scissors.html?v=3" title="안내서 RNA가 맞는 자리를 찾고 Cas9이 DNA를 자르는 과정" loading="lazy" style="display:block;width:100%;height:469px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/guide-and-scissors.html?v=4" title="안내서 RNA가 맞는 자리를 찾고 Cas9이 DNA를 자르는 과정" loading="lazy" style="display:block;width:100%;height:486px;margin:1.5em 0 1em;border:0">
 
 ![안내서 RNA가 맞는 자리를 찾고 Cas9이 DNA를 자르는 과정](../assets/animations/guide-and-scissors.png)
 
@@ -38,7 +38,7 @@
 
 세포 20개에 안내서가 1개씩 들어갔다고 합시다. 빨간색 A는 유전자 A를 겨냥하고 파란색 B와 보라색 C도 저마다 다른 유전자를 겨냥합니다. 회색으로 표시한 세포 5개에도 안내서가 들어갔지만 어느 유전자도 겨냥하지 않는 대조군입니다. 세포마다 유전자 10개의 RNA를 읽어 양이 많을수록 진하게 칠했다고 해 봅시다. 세포 수도 RNA의 양도 설명을 위해 정한 모의 자료입니다. 각 세포에서 읽은 안내서와 유전자 10개의 RNA 양을 표에 1줄씩 기록합니다. 같은 안내서끼리 모으면 유전자 A의 변화가 드러납니다.
 
-<iframe src="../assets/animations/one-guide-per-cell.html?v=4" title="세포마다 다른 안내서가 들어가고 안내서와 RNA를 함께 읽는 과정" loading="lazy" style="display:block;width:100%;height:530px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/one-guide-per-cell.html?v=5" title="세포마다 다른 안내서가 들어가고 안내서와 RNA를 함께 읽는 과정" loading="lazy" style="display:block;width:100%;height:539px;margin:1.5em 0 1em;border:0">
 
 ![세포마다 다른 안내서가 들어가고 안내서와 RNA를 함께 읽는 과정](../assets/animations/one-guide-per-cell.png)
 
@@ -78,7 +78,7 @@
 
 뇌전증과 지적장애가 있는 사람에게서 LNPK의 기능 상실(loss-of-function) 변이가 보고된 적이 있습니다. 이 유전자가 만드는 단백질이 세포 안 어디에서 일하는지도 어느 정도 알려져 있었습니다. 세포 안에는 단백질이 접히고 가공되는 공간이 얇은 막에 싸여 있습니다. 이 막이 가느다란 관처럼 뻗어 이어진 곳에는 세 갈래로 갈라진 자리가 많습니다. 막이 이어져 이루는 이 구조가 소포체(endoplasmic reticulum)입니다. 세 갈래가 만나는 자리의 모양을 유지하는 데 LNPK 단백질이 관여한다는 점이 기존 연구에서 알려져 있었습니다. 이동 중인 뉴런의 소포체에도 형광 표시를 달아 관찰했습니다. 앞쪽 돌기가 길게 뻗어 나가고 핵이 제자리에 있을 때 소포체가 먼저 나아갑니다.
 
-<iframe src="../assets/animations/er-before-nucleus.html?v=4" title="이동하는 억제성 뉴런에서 소포체가 핵보다 먼저 나아가는 과정" loading="lazy" style="display:block;width:100%;height:493px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/er-before-nucleus.html?v=5" title="이동하는 억제성 뉴런에서 소포체가 핵보다 먼저 나아가는 과정" loading="lazy" style="display:block;width:100%;height:495px;margin:1.5em 0 1em;border:0">
 
 ![이동하는 억제성 뉴런에서 소포체가 핵보다 먼저 나아가는 과정](../assets/animations/er-before-nucleus.png)
 
@@ -96,7 +96,7 @@
 
 이번에는 유전자 1개를 바꿀 때마다 RNA 12가지의 양을 대조군과 비교해 카드에 그려 봅시다. 어느 카드에서나 같은 자리에 같은 종류의 RNA를 놓습니다. 대조군보다 늘었으면 빨간 막대를 위로, 줄었으면 파란 막대를 아래로 그립니다. 카드 맨 위에 적힌 유전자 이름은 실제로 쓰는 이름이지만 막대의 방향과 길이는 설명을 위해 정한 모의 자료입니다. SHANK3 카드의 맨 왼쪽 막대는 위로 뻗었고 CHD8 카드의 같은 자리에서는 막대가 아래로 뻗었습니다. 나머지 11자리까지 포개면 닮은 카드끼리 묶입니다.
 
-<iframe src="../assets/animations/matching-responses.html?v=4" title="유전자를 바꾸었을 때의 반응을 겹쳐 보고 닮은 것끼리 묶는 과정" loading="lazy" style="display:block;width:100%;height:503px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/matching-responses.html?v=5" title="유전자를 바꾸었을 때의 반응을 겹쳐 보고 닮은 것끼리 묶는 과정" loading="lazy" style="display:block;width:100%;height:539px;margin:1.5em 0 1em;border:0">
 
 ![유전자를 바꾸었을 때의 반응을 겹쳐 보고 닮은 것끼리 묶는 과정](../assets/animations/matching-responses.png)
 

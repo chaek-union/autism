@@ -17,90 +17,310 @@
  * 사람 수는 BASE와 HR에서 계산해 반올림한다.
  */
 (() => {
-  const { mix, phase, flash, seeded } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const MARK = [255, 205, 72]
-  const DX = [150, 112, 168] // 자폐 진단
-  const KID = [176, 190, 192]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const { clamp, mix, phase, flash, seeded } = motion
+  const TAU = 2 * Math.PI
+
+  // 저채도 파스텔 + 조화로운 진한 균일 윤곽선 팔레트 (본문 약속: 진단받은 아이는 보라색)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB_INK = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_MINT = [104, 186, 164]
+  const TEAL_EDGE = [34, 96, 86]
+  const PURPLE = [174, 142, 206]
+  const PURPLE_DEEP = [148, 112, 186]
+  const PURPLE_EDGE = [90, 62, 120]
+  const SLATE = [154, 174, 184]
+  const SLATE_EDGE = [86, 108, 120]
+  const GOLD = [242, 186, 56]
+  const MARK = [255, 206, 76]
+  const GOLD_EDGE = [148, 98, 14]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+
   let P
 
-  function text(pen, x, y, str, alpha, { size = 13, weight = 600, align = 'center', color = INK } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.fillStyle = rgba(color, alpha)
-    str.split('\n').forEach((line, i) => pen.fillText(line, x, y + size * 1.3 * i))
+  /* ---- 공통 입체 그리기 헬퍼 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.8)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.34), 0.85))
+    g.addColorStop(0.6, rgb(hue, 0.34))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  /** 사람 하나. (x, y)는 발의 가운데, h는 키 */
-  function person(pen, x, y, h, color, alpha, { glow = 0, ghost = false } = {}) {
-    if (alpha <= 0) return
-    pen.beginPath()
-    pen.arc(x, y - h * 0.83, h * 0.165, 0, Math.PI * 2)
-    pen.roundRect(x - h * 0.23, y - h * 0.62, h * 0.46, h * 0.62, [h * 0.2, h * 0.2, h * 0.05, h * 0.05])
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    const lines = String(str).split('\n')
+    const dy = size * 1.32
+    lines.forEach((line, i) => {
+      const ly = y + dy * i + 0.5
+      if (haloColor) {
+        c.lineWidth = 4
+        c.strokeStyle = haloColor
+        c.strokeText(line, x, ly)
+      }
+      c.fillStyle = rgb(color)
+      c.fillText(line, x, ly)
+    })
+    c.restore()
+  }
+
+  function card(c, x, y, w, h, fn, { r = 12, alpha = 1 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    // 카드 외곽 그림자
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    // 내부 미세 수직 그라데이션 + 클리핑
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    if (fn) fn(c)
+    c.restore()
+
+    // 선명한 1px 테두리
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+    c.restore()
+  }
+
+  function pillBadge(c, x, y, textStr, { align = 'right', size = 12, weight = 700, hue = PURPLE, edge = PURPLE_EDGE, textColor = PURPLE_EDGE, alpha = 1, px = 9, py = 4.5 } = {}) {
+    if (alpha <= 0.004) return 0
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    const tw = c.measureText(textStr).width
+    const bw = tw + px * 2
+    const bh = size + py * 2
+    const bx = align === 'right' ? x - bw : align === 'center' ? x - bw / 2 : x
+    const by = y - bh / 2
+
+    const g = c.createLinearGradient(0, by, 0, by + bh)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.86)))
+    g.addColorStop(1, rgb(tint(hue, WHITE, 0.72)))
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(bx, by, bw, bh, bh / 2)
+    c.fill()
+    c.strokeStyle = rgb(edge, 0.42)
+    c.lineWidth = 1
+    c.stroke()
+
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(textColor)
+    c.fillText(textStr, bx + bw / 2, y + 0.5)
+    c.restore()
+    return bw
+  }
+
+  /** 단정한 3D 단순 사람 실루엣. (x, y)는 발의 가운데, h는 키 */
+  function person(c, x, y, h, hue, edge, alpha, { glow = 0, ghost = false, shadow = false } = {}) {
+    if (alpha <= 0.004) return
+    const hr = h * 0.165
+    const hy = y - h * 0.825
+    const tw = h * 0.45
+    const th = h * 0.605
+    const tx = x - tw / 2
+    const ty = y - th
+    const rTop = h * 0.2
+    const rBot = h * 0.07
+
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
     if (ghost) {
-      pen.strokeStyle = rgba(color, alpha)
-      pen.lineWidth = 1.2
-      pen.setLineDash([3, 2.5])
-      pen.stroke()
-      pen.setLineDash([])
+      c.fillStyle = rgb(hue, 0.1)
+      c.beginPath()
+      c.arc(x, hy, hr, 0, TAU)
+      c.fill()
+      c.beginPath()
+      c.roundRect(tx, ty, tw, th, [rTop, rTop, rBot, rBot])
+      c.fill()
+
+      c.setLineDash([3.2, 2.6])
+      c.strokeStyle = rgb(edge, 0.72)
+      c.lineWidth = Math.max(1.1, h * 0.04)
+      c.beginPath()
+      c.arc(x, hy, hr, 0, TAU)
+      c.stroke()
+      c.beginPath()
+      c.roundRect(tx, ty, tw, th, [rTop, rTop, rBot, rBot])
+      c.stroke()
+      c.setLineDash([])
+      c.restore()
       return
     }
-    if (glow > 0) {
-      pen.strokeStyle = rgba(MARK, glow * alpha)
-      pen.lineWidth = Math.max(2.4, h * 0.16)
-      pen.lineJoin = 'round'
-      pen.stroke()
+
+    if (glow > 0.01) {
+      halo(c, x, y - h * 0.48, h * (h < 14 ? 0.95 : 0.72), MARK, glow * 0.92)
     }
-    pen.fillStyle = rgba(color, alpha)
-    pen.fill()
+
+    if (shadow && h >= 18) {
+      const sh = c.createRadialGradient(x, y + 1.2, 0.5, x, y + 1.2, tw * 0.72)
+      sh.addColorStop(0, 'rgba(36, 58, 57, 0.18)')
+      sh.addColorStop(1, 'rgba(36, 58, 57, 0)')
+      c.fillStyle = sh
+      c.beginPath()
+      c.ellipse(x, y + 1.2, tw * 0.68, h * 0.065, 0, 0, TAU)
+      c.fill()
+    }
+
+    if (h < 14) {
+      // 1,000명 격자용 경량 입체 실루엣(2톤 수직 그라데이션 + 섬세한 윤곽선)
+      const g = c.createLinearGradient(0, y - h, 0, y)
+      g.addColorStop(0, rgb(tint(hue, WHITE, 0.34)))
+      g.addColorStop(0.55, rgb(hue))
+      g.addColorStop(1, rgb(tint(hue, INK, 0.14)))
+      c.fillStyle = g
+      c.beginPath()
+      c.arc(x, hy, hr, 0, TAU)
+      c.roundRect(tx, ty, tw, th, [rTop, rTop, rBot, rBot])
+      c.fill()
+      c.strokeStyle = rgb(edge, 0.74)
+      c.lineWidth = Math.max(0.55, h * 0.068)
+      c.stroke()
+      c.restore()
+      return
+    }
+
+    const lw = Math.min(1.35, Math.max(1.0, h * 0.042))
+
+    // 몸통 (좌상단 광원 3D 그라데이션)
+    const bodyPath = new Path2D()
+    bodyPath.roundRect(tx, ty, tw, th, [rTop, rTop, rBot, rBot])
+    const bg = c.createRadialGradient(x - tw * 0.24, ty + th * 0.18, tw * 0.06, x, ty + th * 0.46, th * 0.95)
+    bg.addColorStop(0, rgb(tint(hue, WHITE, 0.58)))
+    bg.addColorStop(0.52, rgb(tint(hue, WHITE, 0.1)))
+    bg.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = bg
+    c.fill(bodyPath)
+    c.strokeStyle = rgb(edge, 0.92)
+    c.lineWidth = lw
+    c.stroke(bodyPath)
+
+    // 머리 (좌상단 광원 3D 구슬 그라데이션)
+    const headPath = new Path2D()
+    headPath.arc(x, hy, hr, 0, TAU)
+    const hg = c.createRadialGradient(x - hr * 0.34, hy - hr * 0.36, hr * 0.06, x, hy, hr * 1.05)
+    hg.addColorStop(0, rgb(tint(hue, WHITE, 0.66)))
+    hg.addColorStop(0.54, rgb(tint(hue, WHITE, 0.14)))
+    hg.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = hg
+    c.fill(headPath)
+    c.strokeStyle = rgb(edge, 0.92)
+    c.lineWidth = lw
+    c.stroke(headPath)
+
+    c.restore()
   }
 
-  /** 알약(캡슐) 하나 */
-  function capsule(pen, x, y, w, alpha) {
-    if (alpha <= 0) return
-    const h = w * 0.44
-    pen.save()
-    pen.globalAlpha = alpha
-    pen.translate(x, y)
-    pen.rotate(-0.35)
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(-w / 2, -h / 2, w, h, h / 2)
-    pen.fill()
-    pen.fillStyle = rgba(TEAL, 1)
-    pen.beginPath()
-    pen.roundRect(-w / 2, -h / 2, w / 2, h, [h / 2, 0, 0, h / 2])
-    pen.fill()
-    pen.strokeStyle = rgba(TEAL, 1)
-    pen.lineWidth = Math.max(0.7, w * 0.06)
-    pen.beginPath()
-    pen.roundRect(-w / 2, -h / 2, w, h, h / 2)
-    pen.stroke()
-    pen.restore()
+  /** 입체 광택 알약(캡슐) */
+  function capsule(c, x, y, w, alpha) {
+    if (alpha <= 0.004) return
+    const h = w * 0.45
+    const r = h / 2
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.translate(x, y)
+    c.rotate(-0.34)
+
+    // 바닥 은은한 그림자
+    c.save()
+    c.shadowColor = 'rgba(34, 58, 56, 0.2)'
+    c.shadowBlur = 4
+    c.shadowOffsetY = 1.6
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(-w / 2, -r, w, h, r)
+    c.fill()
+    c.restore()
+
+    // 내부 2톤 원통 그라데이션 클리핑
+    c.save()
+    c.beginPath()
+    c.roundRect(-w / 2, -r, w, h, r)
+    c.clip()
+
+    const wg = c.createLinearGradient(0, -r, 0, r)
+    wg.addColorStop(0, '#ffffff')
+    wg.addColorStop(0.52, '#f3f7f8')
+    wg.addColorStop(1, '#d3e0e3')
+    c.fillStyle = wg
+    c.fillRect(-w / 2, -r, w, h)
+
+    const tg = c.createLinearGradient(0, -r, 0, r)
+    tg.addColorStop(0, rgb(tint(TEAL_MINT, WHITE, 0.42)))
+    tg.addColorStop(0.45, rgb(TEAL))
+    tg.addColorStop(1, rgb(TEAL_EDGE))
+    c.fillStyle = tg
+    c.fillRect(-w / 2, -r, w * 0.52, h)
+
+    // 캡슐 이음새 음영
+    c.strokeStyle = 'rgba(30, 74, 68, 0.34)'
+    c.lineWidth = 1
+    c.beginPath()
+    c.moveTo(w * 0.02, -r)
+    c.lineTo(w * 0.02, r)
+    c.stroke()
+
+    // 상단 광택 하이라이트 선
+    c.strokeStyle = 'rgba(255, 255, 255, 0.65)'
+    c.lineWidth = Math.max(1.0, h * 0.18)
+    c.lineCap = 'round'
+    c.beginPath()
+    c.moveTo(-w * 0.33, -r * 0.42)
+    c.lineTo(w * 0.33, -r * 0.42)
+    c.stroke()
+    c.restore()
+
+    // 조화로운 진한 균일 윤곽선
+    c.strokeStyle = rgb(TEAL_EDGE, 0.94)
+    c.lineWidth = Math.max(0.9, w * 0.062)
+    c.beginPath()
+    c.roundRect(-w / 2, -r, w, h, r)
+    c.stroke()
+    c.restore()
   }
 
-  function sheet(pen, x, y, w, h, alpha) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha = alpha
-    pen.shadowColor = 'rgba(28,52,56,0.2)'
-    pen.shadowBlur = 8
-    pen.shadowOffsetY = 2
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, 5)
-    pen.fill()
-    pen.restore()
-  }
-
-  function ground(pen) {
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
-  }
+  /* ---- 수치와 결정적 시드 (기존 장면 100% 보존) ---- */
 
   const N = 1000
   const BASE = 20
@@ -127,82 +347,275 @@
 
   function setup({ narrow, font }) {
     P = narrow
-      ? { W: 350, H: 500, cols: 40, dx: 8.2, dy: 9.8, fh: 8.6, fx: 15, fy: 236, early: 130, panel: [8, 10, 334, 190], step: 14.4, h: 25, x0: 26, rows: [92, 158], narrow, font }
-      : { W: 722, H: 490, cols: 50, dx: 13.8, dy: 12.2, fh: 10.8, fx: 23, fy: 232, early: 128, panel: [14, 14, 694, 178], step: 20.4, h: 34, x0: 208, rows: [100, 156], narrow, font }
+      ? {
+          W: 350,
+          H: 522,
+          r: 10,
+          topCard: [6, 6, 338, 216],
+          botCard: [6, 230, 338, 286],
+          earlyCardY: 118,
+          cols: 40,
+          dx: 7.8,
+          dy: 9.4,
+          fh: 8.4,
+          step: 14.5,
+          h: 26,
+          x0: 30,
+          rows: [107, 179],
+          trackY: [50, 122],
+          trackH: 64,
+          narrow,
+          font,
+        }
+      : {
+          W: 722,
+          H: 516,
+          r: 12,
+          topCard: [10, 10, 702, 196],
+          botCard: [10, 216, 702, 290],
+          earlyCardY: 113,
+          cols: 50,
+          dx: 13.4,
+          dy: 11.8,
+          fh: 10.6,
+          step: 20.5,
+          h: 34,
+          x0: 212,
+          rows: [103, 163],
+          trackY: [60, 120],
+          trackH: 52,
+          narrow,
+          font,
+        }
   }
 
-  function paint(pen, time, { L }) {
-    ground(pen)
-    const { cols, dx, dy, fh, fx, step, h, x0, rows, panel, narrow } = P
+  function paint(c, time, { L }) {
+    const { W, H, r, topCard, botCard, earlyCardY, cols, dx, dy, fh, step, h, x0, rows, trackY, trackH, narrow } = P
+
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
     const open = phase(time, OPEN, OPEN + 1.2)
-    const top = mix(P.early, P.fy, open)
-    const cell = (i) => [fx + dx * (i % cols), top + dy * Math.floor(i / cols) + fh]
     const lit = phase(time, LIGHT, LIGHT + 1.4)
     const bad = phase(time, WRONG[0], WRONG[0] + 0.8) * (1 - phase(time, WRONG[1], WRONG[1] + 0.6))
-
-    text(pen, fx - 3, top - 9, L('아이 1,000명', '1,000 children'), phase(time, 0.2, 0.9), { align: 'left', size: 14 })
-    text(pen, P.W - 18, top - 9, L(`진단받은 아이 ${BASE}명 (2%)`, `${BASE} diagnosed (2%)`), lit, { align: 'right', size: 14, color: [118, 80, 138] })
-    for (let i = 0; i < N; i++) {
-      const [x, y] = cell(i)
-      const come = phase(time, 0.2 + 0.0012 * i, 0.6 + 0.0012 * i)
-      const color = isCase.has(i) ? KID.map((c, k) => mix(c, DX[k], lit)) : KID
-      person(pen, x, y, fh, color, come, { glow: wrong.has(i) ? bad : isCase.has(i) ? flash(time, LIGHT + 0.5, 2) : 0 })
-    }
-
-    if (open <= 0) return
-    sheet(pen, ...panel, open)
     const sib = phase(time, SIB, SIB + 0.8)
-    const left = panel[0] + 16
-    const title = { size: narrow ? 14 : 15.5, align: 'left' }
-    const ty = panel[1] + (narrow ? 25 : 28)
-    text(pen, left, ty, L('전체 인구의 위험비 1.05, 진단 속도 5% 차이', narrow ? 'Whole population: hazard ratio 1.05' : 'Whole population: hazard ratio 1.05, or 5% higher'), open * (1 - sib), title)
-    text(pen, left, ty, L('같은 어머니의 형제끼리 비교할 때: 위험비 0.98', narrow ? 'Siblings, same mother: hazard ratio 0.98' : 'Siblings with the same mother: hazard ratio 0.98'), sib, { ...title, color: TEAL })
 
-    // 잘못 읽기 쉬운 셈
-    text(pen, panel[0] + panel[2] / 2, panel[1] + panel[3] / 2 + 12, L(`1,000명의 5%라면 ${MISREAD}명?`, `5% of 1,000 would be ${MISREAD}?`), bad, { size: narrow ? 18 : 24 })
+    const bcy = mix(earlyCardY, botCard[1], open)
+    const gridX0 = botCard[0] + (botCard[2] - dx * (cols - 1)) / 2
+    const gridY0 = bcy + (narrow ? 40 : 42)
+    const cell = (i) => [gridX0 + dx * (i % cols), gridY0 + dy * Math.floor(i / cols) + fh]
 
-    // 진단받은 20명이 줄을 선다. 둘째 줄은 같은 수에서 시작한다.
-    const names = [L('약을 먹지 않은 임신', 'Without the medicine'), L('약을 먹은 임신', 'With the medicine')]
-    const label = [phase(time, LINE + 1.2, LINE + 2), phase(time, COPY, COPY + 0.8)]
-    names.forEach((name, r) => {
-      if (narrow) text(pen, left, rows[r] - h - 9, name, label[r], { align: 'left', size: 12.5 })
-      else text(pen, left, rows[r] - 11, name, label[r], { align: 'left', size: 13.5 })
-      if (r) capsule(pen, narrow ? left + L(94, 122) : left + L(107, 138), narrow ? rows[r] - h - 13 : rows[r] - 16, 19, label[r])
-    })
-    cases.forEach((i, k) => {
-      const go = phase(time, LINE + 0.05 * k, LINE + 1.1 + 0.05 * k)
-      const [x, y] = cell(i)
-      const tx = x0 + step * k
-      if (go > 0) person(pen, mix(x, tx, go), mix(y, rows[0], go), mix(fh, h, go), DX, 1)
-      const twin = phase(time, COPY + 0.03 * k, COPY + 0.8 + 0.03 * k)
-      if (twin > 0) person(pen, tx, mix(rows[0], rows[1], twin), h, DX, Math.min(1, twin * 2))
-    })
-    const count = { size: narrow ? 15 : 18, align: 'right' }
-    const cx = panel[0] + panel[2] - 14
-    const cy = (r) => (narrow ? rows[r] - h - 9 : rows[r] - 10)
-    text(pen, cx, cy(0), L(`${BASE}명`, `${BASE}`), phase(time, LINE + 2, LINE + 2.6), count)
+    // 1) 하단 아이 1,000명 코호트 카드
+    card(c, botCard[0], bcy, botCard[2], botCard[3], () => {
+      const headY = bcy + (narrow ? 21 : 23)
+      const padX = narrow ? 12 : 18
+      const appear = phase(time, 0.2, 0.9)
 
-    // 20명의 5%인 1명이 더해졌다가 형제 비교에서 사라진다.
-    const plus = phase(time, PLUS, PLUS + 0.8)
-    const gone = phase(time, SIB + 1.4, SIB + 2.6)
-    const px = x0 + step * BASE
-    person(pen, px, rows[1] - 26 * (1 - plus), h, DX, plus * (1 - gone), { glow: 1 - gone })
-    person(pen, px, rows[1], h, [120, 136, 138], gone, { ghost: true })
-    text(pen, cx, cy(1), L(`${BASE}명`, `${BASE}`), phase(time, COPY + 1.4, COPY + 1.8) * (1 - phase(time, PLUS + 0.3, PLUS + 0.6)), count)
-    text(pen, cx, cy(1), L(`${MORE}명`, `${MORE}`), plus * (1 - gone), count)
-    text(pen, cx, cy(1), L(`${SAME}명`, `${SAME}`), gone, { ...count, color: TEAL })
-    const note = { size: 12, align: 'right', weight: 400 }
-    const ny = rows[1] + (narrow ? 20 : 20)
-    text(pen, px + h * 0.25, ny, L(`${BASE}명의 5% = 1명`, `5% of ${BASE} = 1`), phase(time, PLUS + 0.8, PLUS + 1.4) * (1 - sib), { ...note, weight: 600, size: 13 })
-    text(pen, px + h * 0.25, ny, L('19.6명을 반올림한 20명', '19.6 rounds to 20'), phase(time, SIB + 2.4, SIB + 3), note)
+      note(c, botCard[0] + padX, headY, L('아이 1,000명', '1,000 children'), appear, {
+        size: narrow ? 13 : 14,
+        weight: 700,
+        align: 'left',
+        color: INK,
+        haloColor: null,
+      })
+
+      if (lit > 0.004) {
+        pillBadge(c, botCard[0] + botCard[2] - padX, headY, L(`진단받은 아이 ${BASE}명 (2%)`, `${BASE} diagnosed (2%)`), {
+          align: 'right',
+          size: narrow ? 11.5 : 12.5,
+          weight: 700,
+          hue: PURPLE,
+          edge: PURPLE_EDGE,
+          textColor: PURPLE_EDGE,
+          alpha: lit,
+          px: narrow ? 8 : 10,
+          py: 4,
+        })
+      }
+
+      // 1,000명 격자
+      for (let i = 0; i < N; i++) {
+        const [x, y] = cell(i)
+        const come = phase(time, 0.2 + 0.0012 * i, 0.6 + 0.0012 * i)
+        if (come <= 0.004) continue
+        const caseFlag = isCase.has(i)
+        const wrongFlag = wrong.has(i)
+        let hue = SLATE
+        let edge = SLATE_EDGE
+        if (caseFlag) {
+          hue = tint(SLATE, PURPLE_DEEP, lit)
+          edge = tint(SLATE_EDGE, PURPLE_EDGE, lit)
+        } else if (wrongFlag && bad > 0.01) {
+          hue = tint(SLATE, GOLD, bad * 0.92)
+          edge = tint(SLATE_EDGE, GOLD_EDGE, bad * 0.92)
+        }
+        const g = wrongFlag ? bad * 0.85 : caseFlag ? flash(time, LIGHT + 0.5, 2) : 0
+        person(c, x, y, fh, hue, edge, come, { glow: g })
+      }
+    }, { r })
+
+    // 2) 상단 비교 카드 (OPEN 이후 열림)
+    if (open > 0.004) {
+      const [tx0, ty0, tw, th] = topCard
+      const padX = narrow ? 12 : 18
+      const left = tx0 + padX
+      const right = tx0 + tw - padX
+      const headerY = ty0 + (narrow ? 22 : 24)
+      const divY = ty0 + (narrow ? 39 : 44)
+
+      card(c, tx0, ty0, tw, th, () => {
+        // 상단 헤더 바 미세 배경
+        const hg = c.createLinearGradient(0, ty0, 0, divY)
+        hg.addColorStop(0, rgb(tint(tint(PURPLE, TEAL, sib), WHITE, 0.92), 0.7))
+        hg.addColorStop(1, 'rgba(255,255,255,0)')
+        c.fillStyle = hg
+        c.fillRect(tx0, ty0, tw, divY - ty0)
+
+        c.strokeStyle = '#e1e9ec'
+        c.lineWidth = 1
+        c.beginPath()
+        c.moveTo(tx0 + 10, divY)
+        c.lineTo(tx0 + tw - 10, divY)
+        c.stroke()
+
+        // 제목 전환: 선행 문구가 완전히 사라진 뒤 후행 문구가 나타난다 (겹침 0)
+        const popTitleAlpha = open * (1 - phase(time, SIB, SIB + 0.35))
+        const sibTitleAlpha = phase(time, SIB + 0.45, SIB + 0.8)
+        const titleOpts = { size: narrow ? 12.5 : 14.5, weight: 700, align: 'left', haloColor: null }
+        note(c, left, headerY, L('전체 인구의 위험비 1.05, 진단 속도 5% 차이', narrow ? 'Whole population: hazard ratio 1.05' : 'Whole population: hazard ratio 1.05, or 5% higher'), popTitleAlpha, { ...titleOpts, color: INK })
+        note(c, left, headerY, L('같은 어머니의 형제끼리 비교할 때: 위험비 0.98', narrow ? 'Siblings, same mother: hazard ratio 0.98' : 'Siblings with the same mother: hazard ratio 0.98'), sibTitleAlpha, { ...titleOpts, color: TEAL_EDGE })
+
+        // 잘못 읽기 쉬운 셈 콜아웃 배지
+        if (bad > 0.004) {
+          const midX = tx0 + tw / 2
+          const midY = divY + (ty0 + th - divY) / 2
+          halo(c, midX, midY, narrow ? 66 : 96, MARK, bad * 0.42)
+          const bw = narrow ? 286 : 412
+          const bh = narrow ? 54 : 64
+          c.save()
+          c.globalAlpha *= bad
+          const cg = c.createLinearGradient(0, midY - bh / 2, 0, midY + bh / 2)
+          cg.addColorStop(0, '#fffaf0')
+          cg.addColorStop(1, '#fdf1d2')
+          c.fillStyle = cg
+          c.beginPath()
+          c.roundRect(midX - bw / 2, midY - bh / 2, bw, bh, 12)
+          c.fill()
+          c.strokeStyle = rgb(GOLD_EDGE, 0.45)
+          c.lineWidth = 1.2
+          c.stroke()
+          c.restore()
+          note(c, midX, midY, L(`1,000명의 5%라면 ${MISREAD}명?`, `5% of 1,000 would be ${MISREAD}?`), bad, {
+            size: narrow ? 17 : 22,
+            weight: 700,
+            color: [96, 64, 12],
+            haloColor: null,
+          })
+        }
+
+        // 두 비교 줄의 은은한 트랙 배경
+        const labelAlpha = [phase(time, LINE + 1.2, LINE + 2), phase(time, COPY, COPY + 0.8)]
+        trackY.forEach((ry, idx) => {
+          const a = labelAlpha[idx]
+          if (a <= 0.004) return
+          c.save()
+          c.globalAlpha *= a
+          c.fillStyle = idx === 1 ? 'rgba(232, 243, 240, 0.56)' : 'rgba(241, 245, 247, 0.72)'
+          c.strokeStyle = idx === 1 ? 'rgba(46, 138, 120, 0.18)' : 'rgba(132, 154, 174, 0.2)'
+          c.lineWidth = 1
+          c.beginPath()
+          c.roundRect(left - 4, ry, tw - padX * 2 + 8, trackH, 9)
+          c.fill()
+          c.stroke()
+          c.restore()
+        })
+
+        // 줄 이름표 + 알약 캡슐
+        const names = [L('약을 먹지 않은 임신', 'Without the medicine'), L('약을 먹은 임신', 'With the medicine')]
+        names.forEach((name, idx) => {
+          const a = labelAlpha[idx]
+          if (a <= 0.004) return
+          const fSize = narrow ? 12 : 13.5
+          const ly = narrow ? trackY[idx] + 15 : trackY[idx] + trackH / 2
+          note(c, left + 4, ly, name, a, { size: fSize, weight: 700, align: 'left', color: INK, haloColor: null })
+          if (idx === 1) {
+            c.font = `700 ${fSize}px ${P.font}`
+            const nw = c.measureText(name).width
+            capsule(c, left + 4 + nw + (narrow ? 16 : 18), ly - 0.5, narrow ? 18 : 21, a)
+          }
+        })
+
+        // 오른쪽 인원수 카운트 배지
+        const countY = (idx) => (narrow ? trackY[idx] + 15 : trackY[idx] + trackH / 2)
+        const cSize = narrow ? 14 : 17
+        const c0 = phase(time, LINE + 2, LINE + 2.6)
+        if (c0 > 0.004) {
+          note(c, right - 4, countY(0), L(`${BASE}명`, `${BASE}`), c0, { size: cSize, weight: 700, align: 'right', color: INK, haloColor: null })
+        }
+
+        const plus = phase(time, PLUS, PLUS + 0.8)
+        const gone = phase(time, SIB + 1.4, SIB + 2.6)
+        const px = x0 + step * BASE
+
+        // 21번째 아이 (더해졌다가 형제 비교에서 점선 유령으로)
+        if (plus > 0.004) {
+          if (plus * (1 - gone) > 0.004) {
+            person(c, px, rows[1] - 24 * (1 - plus), h, PURPLE, PURPLE_EDGE, plus * (1 - gone), { glow: 1 - gone, shadow: true })
+          }
+          if (gone > 0.004) {
+            person(c, px, rows[1], h, PURPLE, SLATE_EDGE, gone, { ghost: true })
+          }
+        }
+
+        // 둘째 줄 오른쪽 인원수 전환: 20명 -> 21명 -> 20명 (페이드 아웃 완료 뒤 페이드 인, 겹침 0)
+        const c1Base = phase(time, COPY + 1.4, COPY + 1.8) * (1 - phase(time, PLUS, PLUS + 0.35))
+        const c1More = phase(time, PLUS + 0.45, PLUS + 0.8) * (1 - phase(time, SIB + 1.4, SIB + 1.95))
+        const c1Same = phase(time, SIB + 2.05, SIB + 2.6)
+        if (c1Base > 0.004) {
+          note(c, right - 4, countY(1), L(`${BASE}명`, `${BASE}`), c1Base, { size: cSize, weight: 700, align: 'right', color: INK, haloColor: null })
+        }
+        if (c1More > 0.004) {
+          note(c, right - 4, countY(1), L(`${MORE}명`, `${MORE}`), c1More, { size: cSize, weight: 700, align: 'right', color: PURPLE_EDGE, haloColor: null })
+        }
+        if (c1Same > 0.004) {
+          note(c, right - 4, countY(1), L(`${SAME}명`, `${SAME}`), c1Same, { size: cSize, weight: 700, align: 'right', color: TEAL_EDGE, haloColor: null })
+        }
+
+        // 하단 어림 설명 주석
+        const ny = ty0 + th - (narrow ? 15 : 14)
+        const nx = Math.min(right - 4, px + h * 0.28)
+        const plusNote = phase(time, PLUS + 0.8, PLUS + 1.4) * (1 - phase(time, SIB, SIB + 0.35))
+        if (plusNote > 0.004) {
+          note(c, nx, ny, L(`${BASE}명의 5% = 1명`, `5% of ${BASE} = 1`), plusNote, { size: narrow ? 12 : 12.5, weight: 700, align: 'right', color: PURPLE_EDGE, haloColor: null })
+        }
+        const sibNote = phase(time, SIB + 2.4, SIB + 3)
+        if (sibNote > 0.004) {
+          note(c, nx, ny, L('19.6명을 반올림한 20명', '19.6 rounds to 20'), sibNote, { size: narrow ? 11.5 : 12, weight: 600, align: 'right', color: SUB_INK, haloColor: null })
+        }
+      }, { r, alpha: open })
+
+      // 3) 보라색 20명이 아래 1,000명 카드에서 상단 비교 카드로 날아와 줄 선다
+      cases.forEach((i, k) => {
+        const go = phase(time, LINE + 0.05 * k, LINE + 1.1 + 0.05 * k)
+        const [sx, sy] = cell(i)
+        const tx = x0 + step * k
+        if (go > 0.004) {
+          const curH = mix(fh, h, go)
+          person(c, mix(sx, tx, go), mix(sy, rows[0], go), curH, PURPLE, PURPLE_EDGE, 1, { shadow: go > 0.85 })
+        }
+        const twin = phase(time, COPY + 0.03 * k, COPY + 0.8 + 0.03 * k)
+        if (twin > 0.004) {
+          person(c, tx, mix(rows[0], rows[1], twin), h, PURPLE, PURPLE_EDGE, Math.min(1, twin * 2), { shadow: twin > 0.85 })
+        }
+      })
+    }
   }
 
   conceptAnimation({
     seconds: END,
-    size(view) {
-      setup(view)
-      return [P.W, P.H]
-    },
+    size: ({ narrow }) => (narrow ? [350, 522] : [722, 516]),
     setup,
     paint,
     caption(time, { L }) {

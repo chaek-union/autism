@@ -16,7 +16,7 @@
 
 어미 혈액의 신호에 태아 뇌가 반응하려면 IL-17a가 와서 붙는 단백질인 수용체(receptor)가 있어야 합니다. 태아의 세포는 이 수용체를 만들기 위해 자기 DNA의 해당 구간을 RNA로 옮겨 적습니다. 이 RNA는 주사한 합성 RNA와 다릅니다. 실제로 태아의 대뇌 피질을 분석하면 폴리아이씨를 맞은 어미의 태아에서 이 수용체 RNA가 식염수 집단보다 많았습니다. 다만 어미가 내보낸 IL-17a가 태반을 직접 건너가는지까지는 이 실험으로 밝혀지지 않았습니다. 어미의 IL-17a를 미리 막거나 태아 뇌에 직접 넣는 3가지 실험으로 이 경로의 작용을 비교했습니다.
 
-<iframe src="../assets/animations/il17a-to-fetal-brain.html?v=4" title="생쥐에서 어미의 IL-17a 신호가 태아 대뇌 피질에 미치는 영향과 이를 확인한 3가지 실험 과정" loading="lazy" style="display:block;width:100%;height:581px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/il17a-to-fetal-brain.html?v=5" title="생쥐에서 어미의 IL-17a 신호가 태아 대뇌 피질에 미치는 영향과 이를 확인한 3가지 실험 과정" loading="lazy" style="display:block;width:100%;height:568px;margin:1.5em 0 1em;border:0">
 
 ![생쥐에서 어미의 IL-17a 신호가 태아 대뇌 피질에 미치는 영향과 이를 확인한 3가지 실험 과정](../assets/animations/il17a-to-fetal-brain.png)
 
@@ -36,7 +36,7 @@
 
 TH17 세포가 많은 쪽 생쥐의 소장 벽에는 가느다란 실에 마디가 진 모양의 세균이 붙어 삽니다. 이 세균이 자리 잡으면 그 근처에서 TH17 세포가 늘어납니다. 생김새를 따서 분절 사상 세균(segmented filamentous bacteria, SFB)이라고 부릅니다. TH17 세포가 드물었던 쪽에는 이 세균이 없었습니다. 물론 서로 다른 공급처에서 자랐다면 장 속에 사는 다른 세균들도 얼마든지 다를 수 있습니다. SFB가 없던 생쥐 일부에게만 SFB를 옮겨 주어 어미 3마리의 반응을 나란히 비교했습니다.
 
-<iframe src="../assets/animations/gut-bacteria-three-mothers.html?v=3" title="장내 세균 SFB 유무에 따른 어미 생쥐 3마리의 면역 반응과 자란 새끼의 행동 모습" loading="lazy" style="display:block;width:100%;height:571px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/gut-bacteria-three-mothers.html?v=4" title="장내 세균 SFB 유무에 따른 어미 생쥐 3마리의 면역 반응과 자란 새끼의 행동 모습" loading="lazy" style="display:block;width:100%;height:558px;margin:1.5em 0 1em;border:0">
 
 ![장내 세균 SFB 유무에 따른 어미 생쥐 3마리의 면역 반응과 자란 새끼의 행동 모습](../assets/animations/gut-bacteria-three-mothers.png)
 
@@ -58,7 +58,7 @@ TH17 세포가 많은 쪽 생쥐의 소장 벽에는 가느다란 실에 마디�
 
 태어나기 전과 뒤의 영향을 따로 보려면 낳은 어미와 기르는 어미를 서로 갈라놓아야 합니다. 임신 중 폴리아이씨를 맞은 파란 어미 2마리와 식염수를 맞은 흰 어미 2마리가 나란히 새끼를 낳았다고 합시다. 양 끝 둥지에서는 낳은 어미가 새끼를 그대로 기르고 가운데 2개 둥지에서는 태어난 날 한배 새끼 전부를 맞바꿉니다. 다른 어미에게 새끼를 맡겨 기르는 이 방법이 교차 양육(cross-fostering)입니다. 파란 어미가 낳고 흰 어미가 기른 새끼를 따라가면 행동과 장 염증의 시기가 갈립니다.
 
-<iframe src="../assets/animations/birth-mother-foster-mother.html?v=3" title="어미 생쥐 4마리의 둥지에서 갓 태어난 새끼를 바꾸어 길러 행동과 장 염증 반응이 갈리는 과정" loading="lazy" style="display:block;width:100%;height:576px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/birth-mother-foster-mother.html?v=4" title="어미 생쥐 4마리의 둥지에서 갓 태어난 새끼를 바꾸어 길러 행동과 장 염증 반응이 갈리는 과정" loading="lazy" style="display:block;width:100%;height:588px;margin:1.5em 0 1em;border:0">
 
 ![어미 생쥐 4마리의 둥지에서 갓 태어난 새끼를 바꾸어 길러 행동과 장 염증 반응이 갈리는 과정](../assets/animations/birth-mother-foster-mother.png)
 

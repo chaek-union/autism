@@ -4,7 +4,7 @@
 
 이번에는 같은 종류의 세균이 같은 수만큼 사는 장을 지닌 아이 2명에게 똑같은 음식 6가지를 차려 주었다고 해 봅시다. 한 아이는 6가지를 골고루 먹습니다. 반면 다른 아이는 여러 음식을 씹을 때 느껴지는 질감과 맛이 지나치게 강해 밥과 빵만 먹습니다. 음식과 세균의 짝과 세균의 수는 원리를 설명하려고 정한 모의 예입니다. 식탁에서 장까지 이어지는 과정을 따라가 봅시다.
 
-<iframe src="../assets/animations/senses-to-gut.html?v=3" title="같은 음식이 놓인 식탁 2곳에서 감각의 차이가 식사를 거쳐 장내 세균의 차이로 이어지는 과정" loading="lazy" style="display:block;width:100%;height:569px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/senses-to-gut.html?v=4" title="같은 음식이 놓인 식탁 2곳에서 감각의 차이가 식사를 거쳐 장내 세균의 차이로 이어지는 과정" loading="lazy" style="display:block;width:100%;height:552px;margin:1.5em 0 1em;border:0">
 
 ![같은 음식이 놓인 식탁 2곳에서 감각의 차이가 식사를 거쳐 장내 세균의 차이로 이어지는 과정](../assets/animations/senses-to-gut.png)
 
@@ -68,7 +68,7 @@
 
 같은 식이 섬유에서 만들어진 지방산 3가지도 장을 떠날 때쯤이면 비율이 크게 달라집니다. 큰창자 안쪽을 덮은 세포가 부티르산을 흡수해 에너지원으로 먼저 소비합니다. 장에서 나온 혈액은 간을 먼저 거칩니다. 간에서는 프로피온산을 많이 쓰며 간을 지나 온몸을 도는 혈액에는 아세트산이 가장 높은 비율로 순환합니다. 그 뒤에도 혈액에서 뇌 조직으로 물질이 드나드는 것을 조절하는 혈뇌장벽(blood-brain barrier)을 통과해야 뇌에 닿습니다([Dalile et al. 2019](https://doi.org/10.1038/s41575-019-0157-3)). 하지만 지방산이 뇌에 직접 닿지 않아도 신경과 면역 신호까지 모두 3개 경로가 장과 뇌를 이어 줍니다.
 
-<iframe src="../assets/animations/gut-brain-routes.html?v=3" title="장과 뇌를 잇는 3개 경로인 단쇄 지방산, 미주신경, 면역 신호가 작동하는 모습" loading="lazy" style="display:block;width:100%;height:554px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/gut-brain-routes.html?v=4" title="장과 뇌를 잇는 3개 경로인 단쇄 지방산, 미주신경, 면역 신호가 작동하는 모습" loading="lazy" style="display:block;width:100%;height:558px;margin:1.5em 0 1em;border:0">
 
 ![장과 뇌를 잇는 3개 경로인 단쇄 지방산, 미주신경, 면역 신호가 작동하는 모습](../assets/animations/gut-brain-routes.png)
 
@@ -102,7 +102,7 @@
 
 분변 이식 실험에서는 표본을 어떤 단위로 세느냐에 따라 통계 결론이 크게 바뀝니다. 기증자 5명 가운데 유독 1명의 미생물을 물려받은 생쥐들이 구슬을 많이 파묻는다고 가정해 봅시다. 그 아이의 미생물을 받은 생쥐를 더 많이 길러 검사하면 그 우리 안에서 어쩌다 구슬을 많이 파묻는 개체가 섞였는지 알아볼 수 있습니다. 하지만 진짜 알고 싶은 대상은 다른 자폐 아동의 미생물을 옮겼을 때도 같은 결과가 나오는지 여부입니다. 이 물음에 답하려면 새 기증자가 필요합니다([Walter et al. 2020](https://doi.org/10.1016/j.cell.2019.12.025)). 생쥐 1마리 단위와 기증자 1명 단위의 차이를 모의 자료로 비교해 봅시다.
 
-<iframe src="../assets/animations/mice-or-donors.html?v=4" title="생쥐를 1마리씩 셀 때와 기증자를 1명씩 셀 때 분변 이식 실험의 추정 범위가 달라지는 과정" loading="lazy" style="display:block;width:100%;height:593px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/mice-or-donors.html?v=5" title="생쥐를 1마리씩 셀 때와 기증자를 1명씩 셀 때 분변 이식 실험의 추정 범위가 달라지는 과정" loading="lazy" style="display:block;width:100%;height:582px;margin:1.5em 0 1em;border:0">
 
 ![생쥐를 1마리씩 셀 때와 기증자를 1명씩 셀 때 분변 이식 실험의 추정 범위가 달라지는 과정](../assets/animations/mice-or-donors.png)
 

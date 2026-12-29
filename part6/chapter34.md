@@ -12,7 +12,7 @@
 
 상처가 생기기도 전부터 뇌에 살던 이 면역 세포의 기원은 뇌가 형태를 갖추기도 전으로 거슬러 올라갑니다. 몸속에서 세포 잔해나 침입한 병원체를 삼키는 면역 세포를 대식세포(macrophage)라고 부릅니다. 생쥐 배아 곁에는 혈액 세포가 일찍부터 만들어지는 작은 주머니가 달려 있습니다. 이 주머니가 난황낭(yolk sac)입니다. 난황낭에서 처음 혈액 세포가 생겨날 무렵 그 세포들에 분열 뒤에도 딸세포로 이어지는 표시를 해 두었습니다. 다 자란 생쥐의 뇌에 있는 미세아교세포에서도 그 표시가 확인되었습니다([Ginhoux et al. 2010](https://doi.org/10.1126/science.1194637)). 배아 바깥에서 태어난 이 세포들은 혈관을 타고 뇌로 이동합니다.
 
-<iframe src="../assets/animations/yolk-sac-to-brain.html?v=3" title="난황낭에서 만들어진 세포가 뇌로 들어가 미세아교세포가 되는 과정" loading="lazy" style="display:block;width:100%;height:528px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/yolk-sac-to-brain.html?v=4" title="난황낭에서 만들어진 세포가 뇌로 들어가 미세아교세포가 되는 과정" loading="lazy" style="display:block;width:100%;height:509px;margin:1.5em 0 1em;border:0">
 
 ![난황낭에서 만들어진 세포가 뇌로 들어가 미세아교세포가 되는 과정](../assets/animations/yolk-sac-to-brain.png)
 
@@ -30,7 +30,7 @@
 
 그런데 덜 활동한 쪽의 신경 끝이 더 많이 삼켜졌다는 결과에는 2가지 설명이 가능합니다. 처음부터 덜 활동한 신경 끝에만 보체 표지가 붙었을 수 있습니다. 반면 양쪽 모두에 표지가 붙었더라도 활발한 쪽만 보체 작용을 막아 연결이 유지되는 경로도 생각할 수 있습니다. 두 눈의 신경 끝에 색을 입힌 실험에서는 미세아교세포가 이미 삼킨 조각을 조사했기 때문에 이 2가지 가설을 가리기 어렵습니다. 첫 번째 가설대로 덜 활동한 쪽에만 표지가 붙는다고 가정하고 시냅스를 확대해 봅시다.
 
-<iframe src="../assets/animations/tagged-synapse-pruning.html?v=3" title="표지가 붙은 시냅스를 미세아교세포가 제거하는 과정" loading="lazy" style="display:block;width:100%;height:515px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/tagged-synapse-pruning.html?v=4" title="표지가 붙은 시냅스를 미세아교세포가 제거하는 과정" loading="lazy" style="display:block;width:100%;height:527px;margin:1.5em 0 1em;border:0">
 
 ![표지가 붙은 시냅스를 미세아교세포가 제거하는 과정](../assets/animations/tagged-synapse-pruning.png)
 
@@ -60,7 +60,7 @@
 
 SCN2A 기능이 줄어든 생쥐에서 미세아교세포 수를 인위적으로 줄이면 스파인 밀도가 달라지는지 확인한 실험이 있습니다. 미세아교세포가 살아가는 데에는 주변에서 오는 생존 신호가 필요합니다. 이 신호를 받는 표면 수용체가 CSF1R입니다. 생후 21일부터 CSF1R 작용을 막는 약인 PLX3397을 사료에 섞어 3~4주 동안 먹이자 미세아교세포 수가 크게 줄었습니다. 대조군과 SCN2A 변이 생쥐, 그리고 약을 먹인 변이 생쥐까지 3개 무리의 변화를 차례로 비교해 봅시다.
 
-<iframe src="../assets/animations/scn2a-microglia-mice.html?v=4" title="SCN2A의 작용이 줄어든 생쥐에서 미세아교세포가 시냅스를 더 많이 삼키는 과정" loading="lazy" style="display:block;width:100%;height:581px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/scn2a-microglia-mice.html?v=5" title="SCN2A의 작용이 줄어든 생쥐에서 미세아교세포가 시냅스를 더 많이 삼키는 과정" loading="lazy" style="display:block;width:100%;height:572px;margin:1.5em 0 1em;border:0">
 
 ![SCN2A의 작용이 줄어든 생쥐에서 미세아교세포가 시냅스를 더 많이 삼키는 과정](../assets/animations/scn2a-microglia-mice.png)
 
@@ -88,7 +88,7 @@ SCN2A 기능이 줄어든 생쥐에서 미세아교세포 수를 인위적으로
 
 대뇌 피질의 스파인 밀도를 생후 20일과 생후 29일에 각각 측정해 9일 사이의 변화를 비교했습니다. 2개 무리의 출발점을 같게 맞추어 생후 20일의 평균 밀도를 각각 100으로 환산해 봅시다. 대조군 생쥐에서는 생후 29일의 밀도가 처음보다 26% 낮았습니다. 반면 변이 생쥐의 감소 폭은 3%에 그쳤습니다. 별도의 TSC2 변이 생쥐 무리에는 생후 21일부터 28일까지 mTOR 작용을 억제하는 약인 라파마이신(rapamycin)을 투여했습니다. 3개 조건에서 스파인 밀도가 어떻게 달라지는지 차례로 살펴봅시다.
 
-<iframe src="../assets/animations/autophagy-spine-pruning.html?v=3" title="생쥐에서 자가포식과 스파인 정리 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/autophagy-spine-pruning.html?v=4" title="생쥐에서 자가포식과 스파인 정리 과정" loading="lazy" style="display:block;width:100%;height:550px;margin:1.5em 0 1em;border:0">
 
 ![생쥐에서 자가포식과 스파인 정리 과정](../assets/animations/autophagy-spine-pruning.png)
 

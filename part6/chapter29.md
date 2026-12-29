@@ -6,7 +6,7 @@
 
 세포가 엑손 2를 넣을지 건너뛸지는 엑손 2가 끝난 바로 뒤 자리와 맞물려 있습니다. 2개 구간을 따로 잘라 내든 한꺼번에 잘라 내든 이 자리는 결국 사라집니다. 하지만 잘려 나가기 전에 여기에 어떤 단백질이 붙느냐에 따라 바로 앞의 엑손 2가 유지될 가능성이 달라집니다. 이런 조절 단백질 가운데 하나가 RBFOX1입니다. RBFOX1은 엑손의 뒤쪽에 붙으면 그 엑손이 들어가도록 돕는 경우가 많고 앞쪽에 붙으면 거꾸로 작용하기도 합니다([Gehman et al. 2011](https://doi.org/10.1038/ng.841)). 결합 자리가 잘려 나간 뒤에는 완성된 RNA 가닥의 모양을 세어 비교합니다.
 
-<iframe src="../assets/animations/exon-skipping.html?v=3" title="발현량이 같은 조직 2곳에서 RBFOX1 결합에 따라 엑손 2의 스플라이싱이 달라지는 과정" loading="lazy" style="display:block;width:100%;height:550px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/exon-skipping.html?v=4" title="발현량이 같은 조직 2곳에서 RBFOX1 결합에 따라 엑손 2의 스플라이싱이 달라지는 과정" loading="lazy" style="display:block;width:100%;height:592px;margin:1.5em 0 1em;border:0">
 
 ![발현량이 같은 조직 2곳에서 RBFOX1 결합에 따라 엑손 2의 스플라이싱이 달라지는 과정](../assets/animations/exon-skipping.png)
 
@@ -22,7 +22,7 @@
 
 냉동해 둔 조직에서 뽑은 RNA는 일부를 짧은 조각으로 나누어 읽습니다. 여러 세포의 RNA가 섞여 어느 세포에서 나온 조각인지 알기 어렵습니다. 짧게 잘랐기 때문에 원래 가닥의 길이도 사라집니다. 그래도 조각의 글자를 DNA로 옮겨 순서대로 읽으면 단서가 생깁니다. 그 글자 순서와 일치하는 자리가 한 유전자에만 있다면 출처 유전자를 찾을 수 있습니다. 이렇게 자리를 찾은 조각으로 조직 2곳에서 유전자 3개를 비교해 봅시다.
 
-<iframe src="../assets/animations/tissue-to-expression.html?v=4" title="뇌 조직 2곳의 RNA 조각이 유전자별 발현 자료가 되는 과정" loading="lazy" style="display:block;width:100%;height:522px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/tissue-to-expression.html?v=5" title="뇌 조직 2곳의 RNA 조각이 유전자별 발현 자료가 되는 과정" loading="lazy" style="display:block;width:100%;height:503px;margin:1.5em 0 1em;border:0">
 
 ![뇌 조직 2곳의 RNA 조각이 유전자별 발현 자료가 되는 과정](../assets/animations/tissue-to-expression.png)
 
@@ -54,7 +54,7 @@
 
 기증자 한 분이 전두엽과 측두엽의 조직을 모두 기증해 주셨다고 합시다. 두 부위에서 같은 유전자의 RNA를 따로 세어 보니 전두엽에서 9가닥, 측두엽에서 3가닥이 나왔습니다. 두 조직을 처음부터 한데 섞었다면 합계 12가닥만 세고 끝났을 것입니다. 다른 분이 기증한 2개 부위에서도 합계 12가닥이 나왔다고 해 봅시다. 합계가 같아도 격차는 6가닥과 다를 수 있습니다.
 
-<iframe src="../assets/animations/regional-difference.html?v=3" title="전두엽과 측두엽의 유전자 10개 발현 차이를 비교하는 모습" loading="lazy" style="display:block;width:100%;height:522px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/regional-difference.html?v=4" title="전두엽과 측두엽의 유전자 10개 발현 차이를 비교하는 모습" loading="lazy" style="display:block;width:100%;height:509px;margin:1.5em 0 1em;border:0">
 
 ![전두엽과 측두엽의 유전자 10개 발현 차이를 비교하는 모습](../assets/animations/regional-difference.png)
 
@@ -84,7 +84,7 @@
 
 반응하는 상태의 미세아교세포를 찾았다는 결과를 보면 무엇에 반응했는지부터 궁금해집니다. 시냅스 유전자 발현이 낮아진 뒤에 미세아교세포가 달라졌는지는 시간 순서를 보아야 알 수 있습니다. 그 순서를 확인하려면 미세아교세포가 아직 변하지 않았을 때 시냅스 쪽에 이미 차이가 있었는지 살펴야 합니다. 기증받은 피질에서 두 종류의 세포를 아무리 정밀하게 갈라도 두 기록은 같은 시점의 모습입니다. 한 유전자의 RNA를 측정해 두 집단에서 각각 5와 9를 얻었다고 해 봅시다. 두 값이 언제부터 벌어졌는지 확인하려면 그보다 앞선 시점의 기록이 필요합니다.
 
-<iframe src="../assets/animations/one-time-point.html?v=3" title="서로 다른 3가지 과거 경로가 기증 뒤 1개 시점의 같은 측정값으로 모이는 모습" loading="lazy" style="display:block;width:100%;height:511px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/one-time-point.html?v=4" title="서로 다른 3가지 과거 경로가 기증 뒤 1개 시점의 같은 측정값으로 모이는 모습" loading="lazy" style="display:block;width:100%;height:515px;margin:1.5em 0 1em;border:0">
 
 ![서로 다른 3가지 과거 경로가 기증 뒤 1개 시점의 같은 측정값으로 모이는 모습](../assets/animations/one-time-point.png)
 

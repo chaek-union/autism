@@ -14,7 +14,7 @@
 
 이제 줄기세포를 접시 바닥에 한 겹으로 펼치지 않고 배양액에 띄워 봅시다. 세포들이 서로 붙어 둥근 공을 이루면 안에 묻힌 세포와 표면에 드러난 세포가 갈립니다. 이 공을 신경 조직이 자라기 좋은 배양액으로 옮깁니다. 세포들이 주위에서 받는 신호 가운데 BMP 단백질이 전하는 신호 등을 막아 신경계 쪽으로 방향을 잡는 방법도 쓰입니다. 이 과정을 신경 유도(neural induction)라고 합니다([Ardhanareeswaran et al. 2017](https://doi.org/10.1038/nrneurol.2017.45)). 신호 방향만 정해 주면 공 안의 세포들은 스스로 자리를 잡으며 뇌 초기 구조로 자랍니다.
 
-<iframe src="../assets/animations/skin-to-organoid.html?v=4" title="피부 세포가 유도만능줄기세포를 거쳐 렌즈콩만 한 뇌 오가노이드로 자라는 과정" loading="lazy" style="display:block;width:100%;height:538px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/skin-to-organoid.html?v=5" title="피부 세포가 유도만능줄기세포를 거쳐 렌즈콩만 한 뇌 오가노이드로 자라는 과정" loading="lazy" style="display:block;width:100%;height:521px;margin:1.5em 0 1em;border:0">
 
 ![피부 세포가 유도만능줄기세포를 거쳐 렌즈콩만 한 뇌 오가노이드로 자라는 과정](../assets/animations/skin-to-organoid.png)
 
@@ -36,7 +36,7 @@
 
 한 덩어리 안에 서로 다른 뇌 부위를 닮은 조직이 함께 생기기도 합니다. 다만 두 조직이 처음부터 붙어 있으면 경계에서 발견한 뉴런이 어느 쪽에서 왔는지 가려내기 어렵습니다. 이 문제를 풀려고 줄기세포를 2무리로 나누어 따로 기른 실험이 이루어졌습니다. 한쪽에서는 Wnt를 비롯한 세포 간 신호를 조절해 배쪽의 특징을 유도했습니다. 다른 쪽은 피질을 닮게 기르면서 두 조직이 떨어져 있을 때 배쪽에서 건너올 뉴런에 미리 형광 표시를 달았습니다. 두 조직은 3일 만에 서로 붙었습니다([Birey et al. 2017](https://doi.org/10.1038/nature22330)). 이처럼 따로 기른 조직을 이어 붙여 만든 것이 어셈블로이드(assembloid)입니다. 맞붙은 경계에서는 배쪽의 형광 표지 억제성 뉴런이 등쪽 피질 조직으로 건너갑니다.
 
-<iframe src="../assets/animations/interneuron-crossing.html?v=3" title="맞붙은 오가노이드 2개에서 억제성 뉴런이 배쪽에서 등쪽으로 건너가는 과정" loading="lazy" style="display:block;width:100%;height:528px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/interneuron-crossing.html?v=4" title="맞붙은 오가노이드 2개에서 억제성 뉴런이 배쪽에서 등쪽으로 건너가는 과정" loading="lazy" style="display:block;width:100%;height:515px;margin:1.5em 0 1em;border:0">
 
 ![맞붙은 오가노이드 2개에서 억제성 뉴런이 배쪽에서 등쪽으로 건너가는 과정](../assets/animations/interneuron-crossing.png)
 
@@ -60,7 +60,7 @@
 
 60일째 거둔 조직을 세포 하나하나로 풀어 각 세포가 만든 RNA를 읽었다고 합시다. 아직 분열 중인 세포와 억제성 뉴런의 특징을 갖추기 시작한 세포를 가려낼 수 있습니다. 하지만 그 세포가 120일째에 어떤 모습이 될지는 이미 조직을 풀어 버린 뒤라 알 수 없습니다. 그래서 그날 풀지 않고 남겨 둔 다른 조직이 필요합니다. 이 실험에서는 3차례에 걸쳐 모두 63개 조직에서 세포 75,060개의 RNA를 읽었습니다. CHD8 카피 수에 따른 두 집단의 차이는 배양 날짜별로 뚜렷이 갈립니다.
 
-<iframe src="../assets/animations/chd8-neuron-timing.html?v=5" title="CHD8 카피 2개가 작동하는 오가노이드와 카피 1개만 작동하는 오가노이드에서 억제성 뉴런과 흥분성 뉴런이 만들어지는 과정" loading="lazy" style="display:block;width:100%;height:577px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/chd8-neuron-timing.html?v=6" title="CHD8 카피 2개가 작동하는 오가노이드와 카피 1개만 작동하는 오가노이드에서 억제성 뉴런과 흥분성 뉴런이 만들어지는 과정" loading="lazy" style="display:block;width:100%;height:564px;margin:1.5em 0 1em;border:0">
 
 ![CHD8 카피 2개가 작동하는 오가노이드와 카피 1개만 작동하는 오가노이드에서 억제성 뉴런과 흥분성 뉴런이 만들어지는 과정](../assets/animations/chd8-neuron-timing.png)
 
@@ -106,7 +106,7 @@ M5에 속한 유전자 몇 개는 DNA의 포장 구조를 직접 바꾸는 일�
 
 렌즈콩만 한 오가노이드 1개를 가운데로 자르면 바깥쪽 세포는 배양액에 잠겨 있지만 한가운데 세포는 배양액에서 멀리 떨어져 있습니다. 세포가 살아가는 데 필요한 산소는 배양액에서 조직 안으로 조금씩 퍼져 들어갑니다. 농도가 높은 곳에서 낮은 곳으로 물질이 퍼져 가는 현상이 확산(diffusion)입니다. 그런데 산소가 안으로 들어가는 동안 바깥쪽 세포들도 쉴 새 없이 산소를 씁니다. 혈관이 없는 조직이 커지면 중심부는 산소가 모자랍니다.
 
-<iframe src="../assets/animations/organoid-size-limit.html?v=3" title="혈관이 없는 오가노이드의 산소 도달 범위와 실제 뇌 조직에서 혈관이 안쪽까지 산소를 나르는 모습" loading="lazy" style="display:block;width:100%;height:515px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/organoid-size-limit.html?v=4" title="혈관이 없는 오가노이드의 산소 도달 범위와 실제 뇌 조직에서 혈관이 안쪽까지 산소를 나르는 모습" loading="lazy" style="display:block;width:100%;height:523px;margin:1.5em 0 1em;border:0">
 
 ![혈관이 없는 오가노이드의 산소 도달 범위와 실제 뇌 조직에서 혈관이 안쪽까지 산소를 나르는 모습](../assets/animations/organoid-size-limit.png)
 
