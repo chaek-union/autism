@@ -6,7 +6,7 @@
 
 두 아이 가운데 1명과 같은 반에서 지내는 친구가 자폐 진단을 받은 적이 없다고 합시다. 유전적 부담만 따지면 그 아이는 자폐 진단을 받은 다른 아이보다 이 친구와 더 비슷할 수도 있습니다. 표에는 ‘예’와 ‘아니요’만 적혀 있어 그 거리는 보이지 않습니다. 이번에는 기록을 만드는 순서를 거꾸로 바꾸어 봅시다. 강물이 둑을 넘는지 볼 때처럼 세 사람의 유전적 부담을 먼저 정해 놓고 문턱을 하나 긋겠습니다. 유전 이외의 조건은 모두 같고 자폐 진단을 받을 가능성을 높이는 변이 하나의 효과도 똑같다고 가정합니다. 같은 자리에서 출발해 변이 하나마다 한 걸음씩 오른쪽으로 옮깁니다. 걸음을 멈췄을 때 문턱 너머에 선 사람에게만 ‘예’라고 적습니다. 이 모의 실험에 참여하는 200명 가운데 3명에게 A, B, C라는 이름을 붙였습니다. A와 C 중 누구의 기록에 B와 같은 답이 적히는지 살펴봅시다.
 
-<iframe src="../assets/animations/burden-and-diagnosis.html?v=4" title="유전적 부담의 순서로 선 200명을 역치로 나누면 부담이 거의 같은 2명도 진단이 갈리는 과정" loading="lazy" style="display:block;width:100%;height:593px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/burden-and-diagnosis.html?v=5" title="유전적 부담의 순서로 선 200명을 역치로 나누면 부담이 거의 같은 2명도 진단이 갈리는 과정" loading="lazy" style="display:block;width:100%;height:601px;margin:1.5em 0 1em;border:0">
 
 ![유전적 부담의 순서로 선 200명을 역치로 나누면 부담이 거의 같은 2명도 진단이 갈리는 과정](../assets/animations/burden-and-diagnosis.png)
 
@@ -58,7 +58,7 @@ B와 C의 기록에 나란히 ‘예’라고 적혔습니다. 문턱 오른쪽�
 
 이번에는 큰 얼음의 크기를 고정하고 처음부터 컵에 담긴 물의 양만 달리해 봅시다. 두 사람 A와 B가 똑같은 신생 변이를 지녔다고 합시다. 큰 얼음을 미리 녹여 주황색 물로 표시하면 두 컵의 수위는 똑같습니다. 이제 그림 21-2에서 바닥에 깔려 있던 물을 한 방울씩 세어 가며 붓습니다. 두 사람이 지닌 나머지 변이는 모두 효과가 작아서 변이 하나에 물 한 방울씩 더한다고 합시다. 두 컵에 물방울이 차례로 떨어집니다.
 
-<iframe src="../assets/animations/same-variant-ten-people.html?v=4" title="같은 신생 변이가 컵을 같은 높이까지 채운 뒤 효과가 작은 변이의 수에 따라 넘치는 컵과 넘치지 않는 컵이 갈리는 과정" loading="lazy" style="display:block;width:100%;height:546px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/same-variant-ten-people.html?v=5" title="같은 신생 변이가 컵을 같은 높이까지 채운 뒤 효과가 작은 변이의 수에 따라 넘치는 컵과 넘치지 않는 컵이 갈리는 과정" loading="lazy" style="display:block;width:100%;height:548px;margin:1.5em 0 1em;border:0">
 
 ![같은 신생 변이가 컵을 같은 높이까지 채운 뒤 효과가 작은 변이의 수에 따라 넘치는 컵과 넘치지 않는 컵이 갈리는 과정](../assets/animations/same-variant-ten-people.png)
 
@@ -92,7 +92,7 @@ B와 C의 기록에 나란히 ‘예’라고 적혔습니다. 문턱 오른쪽�
 
 2016년 스웨덴과 이스라엘의 대규모 가족 연구에서는 가족 기록에 지능검사와 진단 기록을 연결해 이 예측을 시험했습니다([Reichenberg et al. 2016](https://doi.org/10.1073/pnas.1508093112)). 분석에 포함된 형제자매는 두 나라를 합쳐 100만 쌍이 넘습니다. 지능검사 점수는 1등급부터 9등급까지 나뉘고 점수가 가장 낮은 쪽이 1등급입니다. 이 분석에서는 1등급을 받은 사람을 경도 지적장애 집단에 넣고 중도 지적장애 집단은 진단 기록에서 찾았습니다. 두 집단에서 형제자매를 100명씩 불러 점수 순서대로 늘어놓는 모의 실험을 보겠습니다. 전체 평균은 5등급으로 두었습니다. 중도 지적장애 집단의 형제자매가 경도 집단의 형제자매보다 왼쪽에 모이는지 확인해 봅시다.
 
-<iframe src="../assets/animations/siblings-tell-the-cause.html?v=4" title="경도와 중도 지적장애가 있는 사람의 형제자매가 받은 지능검사 점수를 전체 인구와 비교하는 과정" loading="lazy" style="display:block;width:100%;height:521px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/siblings-tell-the-cause.html?v=5" title="경도와 중도 지적장애가 있는 사람의 형제자매가 받은 지능검사 점수를 전체 인구와 비교하는 과정" loading="lazy" style="display:block;width:100%;height:544px;margin:1.5em 0 1em;border:0">
 
 ![경도와 중도 지적장애가 있는 사람의 형제자매가 받은 지능검사 점수를 전체 인구와 비교하는 과정](../assets/animations/siblings-tell-the-cause.png)
 

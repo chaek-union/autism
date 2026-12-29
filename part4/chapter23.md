@@ -12,7 +12,7 @@
 
 두 연구에 각각 수만 명이 참여했고 이렇게 맞출 수 있는 흔한 유전변이가 수백만 개라고 합시다. 대부분의 자리에서는 두 값이 모두 아주 작을 것입니다. 자폐 쪽에서 꽤 큰 차이를 보이는 자리를 골라도 ADHD 쪽에서는 차이가 거의 없을 수 있습니다. 1줄에 적힌 두 값으로 점 1개의 가로와 세로 위치를 정하면 수백만 변이의 경향을 좌표 평면 하나로 볼 수 있습니다. 진단 가능성이 같은 방향으로 움직이는 일이 잦은 조현병을 가로축에, 양극성 장애를 세로축에 놓아 봅시다. 각 진단 가능성이 높아질수록 오른쪽과 위쪽에, 낮아질수록 왼쪽과 아래쪽에 점을 찍습니다. 두 가능성이 함께 높아지면 오른쪽 위, 함께 낮아지면 왼쪽 아래입니다.
 
-<iframe src="../assets/animations/effects-side-by-side.html?v=4" title="변이마다 2개 질환의 효과를 점 1개로 찍어 모으면 조현병과 양극성 장애에서는 비스듬한 띠가 되고 알츠하이머병과 비교하면 사방으로 흩어지는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/effects-side-by-side.html?v=5" title="변이마다 2개 질환의 효과를 점 1개로 찍어 모으면 조현병과 양극성 장애에서는 비스듬한 띠가 되고 알츠하이머병과 비교하면 사방으로 흩어지는 과정" loading="lazy" style="display:block;width:100%;height:542px;margin:1.5em 0 1em;border:0">
 
 ![변이마다 2개 질환의 효과를 점 1개로 찍어 모으면 조현병과 양극성 장애에서는 비스듬한 띠가 되고 알츠하이머병과 비교하면 사방으로 흩어지는 과정](../assets/animations/effects-side-by-side.png)
 
@@ -44,7 +44,7 @@
 
 C4A라는 유전자 1개를 골라 대조군과 자폐 진단군의 차이를 막대로 그려 봅시다. 자폐 진단군과 대조군의 시료에서 따로 RNA 서열을 읽어 비교했을 때 자폐 진단군에 C4A 전령 RNA가 2배 가까이 많았습니다. 이 비율을 눈으로 보기 쉽게 대조군에서 전령 RNA가 10가닥 보인다고 가정해 봅시다. 자폐 진단군에서는 약 19가닥이 보일 것입니다. 대조군보다 많은 유전자는 위로, 적은 유전자는 아래로 뻗는 막대로 그립니다.
 
-<iframe src="../assets/animations/expression-profiles.html?v=4" title="뇌 조직에서 유전자마다 전령 RNA의 양을 세어 막대로 그리고 4개 질환의 막대를 나란히 놓아 달라진 폭과 모양을 비교하는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/expression-profiles.html?v=5" title="뇌 조직에서 유전자마다 전령 RNA의 양을 세어 막대로 그리고 4개 질환의 막대를 나란히 놓아 달라진 폭과 모양을 비교하는 과정" loading="lazy" style="display:block;width:100%;height:565px;margin:1.5em 0 1em;border:0">
 
 ![뇌 조직에서 유전자마다 전령 RNA의 양을 세어 막대로 그리고 4개 질환의 막대를 나란히 놓아 달라진 폭과 모양을 비교하는 과정](../assets/animations/expression-profiles.png)
 

@@ -24,7 +24,7 @@ CHD8 연구의 두 번째 표를 펴고 머리둘레가 크다고 기록된 사�
 
 자폐 진단을 받은 48명과 대조군 48명의 유전체에서 같은 자리 60곳을 읽었다고 합시다. 여기서 쓰는 수치는 모두 모의 자료입니다. 한 자리에서 사람마다 2글자씩 읽으니 양쪽에 각각 96글자가 모입니다. 그중 한 자리의 T를 세어 보니 자폐 진단군에서 14개, 대조군에서 4개였습니다. 이제 유전체를 덮어 두고 자폐 진단군을 4가지 특성 점수가 비슷한 사람끼리 16명씩 3묶음으로 나누어 봅시다. 첫 묶음에서 아까 그 자리의 T를 세면 12개입니다. 대조군의 T는 여전히 4개이고 이쪽의 T는 14개에서 12개로 줄었습니다. 그런데도 묶음으로 나눈 뒤에는 두 집단의 통계적 차이가 오히려 크게 벌어집니다.
 
-<iframe src="../assets/animations/mixed-signal.html?v=4" title="섞인 집단에 묻혀 있던 유전 신호가 나눈 뒤 드러나는 과정" loading="lazy" style="display:block;width:100%;height:584px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/mixed-signal.html?v=5" title="섞인 집단에 묻혀 있던 유전 신호가 나눈 뒤 드러나는 과정" loading="lazy" style="display:block;width:100%;height:609px;margin:1.5em 0 1em;border:0">
 
 ![자폐 진단군을 섞어 비교하면 기준선을 넘는 자리가 없고 특성 점수가 비슷한 3묶음으로 나누면 묶음마다 다른 자리가 기준선을 넘는 과정](../assets/animations/mixed-signal.png)
 
@@ -68,7 +68,7 @@ SPARK 참여 가족들은 아이에게 지적장애나 언어 발달 지연 등�
 
 앞에서 머리둘레와 함께 살펴본 CHD8은 자폐 연구와 발달 지연 연구 양쪽에 모두 등장하는 유전자입니다. 두 집단의 엑솜을 읽은 연구들에서 이 유전자에 생긴 신생 변이가 거듭 발견되었습니다([Fu et al. 2022](https://doi.org/10.1038/s41588-022-01104-0)). 연구진은 같은 기준으로 비교하려고 단백질이 도중에 잘리는 변이와 아미노산 하나가 바뀌어 기능에 큰 영향을 줄 만한 변이를 골랐습니다. CHD8에서 센 신생 변이는 자폐 연구에서 28개, 발달 지연 연구에서 22개였습니다. 차이는 6개뿐이었습니다. 하지만 참여자 수를 맞추어 환산하면 자폐 연구 쪽 빈도가 2배를 넘습니다.
 
-<iframe src="../assets/animations/two-cohort-genes.html?v=4" title="두 코호트에서 갈리는 유전자가 뉴런의 서로 다른 시기에 쓰이는 과정" loading="lazy" style="display:block;width:100%;height:583px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/two-cohort-genes.html?v=5" title="두 코호트에서 갈리는 유전자가 뉴런의 서로 다른 시기에 쓰이는 과정" loading="lazy" style="display:block;width:100%;height:586px;margin:1.5em 0 1em;border:0">
 
 ![신생 변이가 자폐 코호트에 치우친 유전자와 발달 지연 코호트에 치우친 유전자, 그리고 태아의 대뇌피질에서 두 묶음의 RNA가 많은 시기](../assets/animations/two-cohort-genes.png)
 

@@ -23,13 +23,31 @@
  */
 (() => {
   const { clamp, mix, phase } = motion
-  const INK = [38, 56, 58]
-  const MARK = [255, 205, 72]
-  const MEMBRANE = [200, 88, 64]
-  const NUCLEAR = [66, 104, 168]
-  const RNA = [206, 146, 24]
-  const DNA = [120, 142, 144]
-  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`
+  const TAU = 2 * Math.PI
+
+  // 저채도 파스텔 + 3D 광택 + 조화로운 진한 균일 윤곽선 팔레트
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB = [84, 108, 114]
+  const MARK = [255, 206, 76]
+  const MEMBRANE = [220, 112, 88]
+  const MEMBRANE_EDGE = [142, 56, 40]
+  const NUCLEAR = [104, 146, 208]
+  const NUCLEAR_EDGE = [44, 72, 122]
+  const RNA = [230, 166, 38]
+  const RNA_EDGE = [138, 92, 14]
+  const DNA_A = [82, 110, 140]
+  const DNA_B = [134, 158, 184]
+  const HISTONE = [228, 206, 162]
+  const HISTONE_EDGE = [122, 95, 48]
+  const GABA = [166, 134, 200]
+  const GABA_EDGE = [90, 62, 120]
+  const SOMA_EDGE = [106, 132, 138]
+  const NUC_EDGE = [74, 102, 148]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   // 시각(초)
   const MAKE = { SCN1A: 4.6, KCNB1: 6.6, GABRA1: 8.6, CHD8: 19.2, ARID1B: 20.6, SRSF11: 22 }
@@ -44,195 +62,485 @@
   }
   const normal = (p, t) => {
     const [a, b] = [bez(p, Math.max(0, t - 0.01)), bez(p, Math.min(1, t + 0.01))]
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
     return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
   }
+
+  function blob(points) {
+    const path = new Path2D()
+    const n = points.length
+    const at = (i) => points[(i + n) % n]
+    path.moveTo(...points[0])
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+      path.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
+        c[0], c[1]
+      )
+    }
+    path.closePath()
+    return path
+  }
+
+  // 유기적 입체 단백질 실루엣
+  const CHD8_SHAPE = blob([
+    [-11, -3], [-9, -11], [-2, -13], [8, -10], [11, -3],
+    [8, 6], [2, 10], [-7, 9], [-11, 3],
+  ])
+  const CHD8_LOBE = blob([
+    [-6, -9], [2, -12], [9, -7], [7, -1], [-3, -1],
+  ])
+  const ARID_SHAPE = blob([
+    [-11, 2], [-9, -7], [-1, -11], [8, -8], [12, 1],
+    [9, 9], [0, 11], [-9, 8],
+  ])
+  const ARID_LOBE = blob([
+    [-5, 1], [3, -1], [10, 4], [7, 10], [-3, 9],
+  ])
+  const SRSF_BACK = blob([
+    [-11, -2], [-8, -10], [1, -11], [10, -8], [11, 1],
+    [8, 9], [-1, 10], [-10, 6],
+  ])
+  const SRSF_FRONT = blob([
+    [-7, 1], [1, -2], [8, 1], [7, 8], [-1, 9], [-8, 7],
+  ])
 
   let P
   function setup({ narrow, font }) {
     P = narrow
       ? {
-          W: 350, H: 566, c: [168, 262], soma: [122, 112], nuc: [82, 74], narrow, font,
-          dendrites: [[[90, 190], [60, 160], [52, 130], [40, 84]], [[62, 280], [36, 290], [14, 300], [-14, 330]], [[240, 180], [270, 150], [300, 134], [330, 100]], [[86, 340], [60, 370], [44, 400], [20, 440]]],
-          axon: [[232, 330], [262, 380], [268, 420], [366, 452]],
-          gaba: 0.66,
-          kc: [100, 122, 144],
-          label: { SCN1A: [254, 436, 'right'], GABRA1: [120, 112, 'left'], KCNB1: [100, 392, 'left'] },
-          sum: [[14, 26], [14, 496]],
+          W: 350, H: 590, card: [6, 6, 338, 578],
+          c: [168, 276], soma: [116, 106], nuc: [78, 70], narrow, font,
+          dendrites: [
+            [[92, 206], [62, 176], [52, 148], [34, 92]],
+            [[66, 294], [38, 304], [14, 316], [-18, 344]],
+            [[238, 198], [268, 168], [298, 148], [334, 108]],
+            [[88, 352], [62, 384], [46, 414], [18, 460]],
+          ],
+          axon: [[230, 342], [260, 392], [272, 434], [364, 466]],
+          gaba: 0.64,
+          kc: [82, 102, 122],
+          label: { SCN1A: [244, 446, 'right'], GABRA1: [134, 128, 'left'], KCNB1: [100, 404, 'left'] },
+          sum: [[16, 14, 318, 58], [16, 494, 318, 78]],
         }
       : {
-          W: 722, H: 470, c: [268, 236], soma: [150, 132], nuc: [104, 90], narrow, font,
-          dendrites: [[[176, 150], [140, 120], [100, 96], [56, 34]], [[132, 252], [92, 262], [50, 262], [-14, 288]], [[330, 128], [356, 90], [372, 60], [392, -14]], [[190, 340], [160, 376], [128, 400], [100, 484]]],
-          axon: [[396, 262], [500, 292], [570, 262], [742, 288]],
-          gaba: 0.47,
-          kc: [62, 78, 94],
-          label: { SCN1A: [470, 228, 'left'], GABRA1: [188, 52, 'left'], KCNB1: [300, 396, 'left'] },
-          sum: [[470, 58], [470, 360]],
+          W: 722, H: 478, card: [10, 10, 702, 458],
+          c: [258, 240], soma: [144, 126], nuc: [98, 86], narrow, font,
+          dendrites: [
+            [[168, 156], [134, 126], [96, 100], [50, 34]],
+            [[126, 256], [86, 266], [46, 266], [-18, 294]],
+            [[318, 134], [344, 96], [362, 64], [386, -12]],
+            [[182, 342], [154, 378], [122, 404], [92, 490]],
+          ],
+          axon: [[382, 266], [488, 294], [562, 266], [738, 290]],
+          gaba: 0.48,
+          kc: [64, 80, 96],
+          label: { SCN1A: [458, 214, 'left'], GABRA1: [186, 52, 'left'], KCNB1: [288, 400, 'left'] },
+          sum: [[450, 26, 248, 72], [450, 352, 248, 96]],
         }
+
     // 가지돌기와 축삭이 세포체에서 매끄럽게 이어지도록 시작점을 안쪽에 둔다.
-    for (const d of [...P.dendrites, P.axon]) d[0] = [0, 1].map((k) => mix(d[0][k], P.c[k], 0.2))
+    for (const d of [...P.dendrites, P.axon]) {
+      d[0] = [0, 1].map((k) => mix(d[0][k], P.c[k], 0.22))
+    }
+
     const { c, nuc } = P
     // 핵 안의 크로마틴: 히스톤에 감긴 DNA가 두 줄로 놓인다.
     P.beads = []
-    const rows = narrow ? [-0.36, 0.34] : [-0.36, 0.34]
+    const rows = [-0.36, 0.34]
     rows.forEach((v, r) => {
       const half = nuc[0] * Math.sqrt(1 - v * v) - 14
       const n = narrow ? 6 : 7
-      for (let i = 0; i < n; i++) P.beads.push({ row: r, x: c[0] - half + (2 * half * i) / (n - 1), y: c[1] + v * nuc[1] + 5 * Math.sin(1.9 * i + r) })
+      for (let i = 0; i < n; i++) {
+        P.beads.push({
+          row: r,
+          x: c[0] - half + (2 * half * i) / (n - 1),
+          y: c[1] + v * nuc[1] + 4.5 * Math.sin(1.9 * i + r),
+        })
+      }
     })
     P.per = P.beads.length / 2
   }
 
-  function text(pen, x, y, str, alpha, { size = 12.5, weight = 600, align = 'left', color = INK, halo = false } = {}) {
-    if (alpha <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    if (halo) {
-      pen.strokeStyle = rgba([233, 238, 238], alpha)
-      pen.lineWidth = 4
-      pen.lineJoin = 'round'
-      pen.strokeText(str, x, y)
-    }
-    pen.fillStyle = rgba(color, alpha)
-    pen.fillText(str, x, y)
-  }
-  const disc = (pen, x, y, r, color) => {
-    pen.fillStyle = color
-    pen.beginPath()
-    pen.arc(x, y, r, 0, Math.PI * 2)
-    pen.fill()
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.84)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.36), 0.82))
+    g.addColorStop(0.6, rgb(hue, 0.3))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  /* ---- 뉴런 ---- */
+  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdf', haloWidth = 4.2 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = haloWidth
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
 
-  const axonR = (t) => mix(25, P.narrow ? 10.5 : 12.5, clamp(t / 0.27))
-  const dendR = (t) => mix(24, 6.5, Math.sqrt(t))
-  function body(pen, grow, color) {
-    const { c, soma, dendrites, axon } = P
-    pen.fillStyle = color
-    for (const d of dendrites) for (let i = 0; i <= 60; i++) {
-      const [x, y] = bez(d, i / 60)
-      disc(pen, x, y, dendR(i / 60) + grow, color)
-    }
-    for (let i = 0; i <= 150; i++) {
-      const [x, y] = bez(axon, i / 150)
-      disc(pen, x, y, axonR(i / 150) + grow, color)
-    }
-    pen.beginPath()
-    pen.ellipse(c[0], c[1], soma[0] + grow, soma[1] + grow, 0, 0, Math.PI * 2)
-    pen.fill()
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.3) {
+    const g = c.createRadialGradient(gx - 0.34 * r, gy - 0.42 * r, r * 0.05, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.62)))
+    g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.14)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
   }
-  function neuron(pen) {
-    body(pen, 1.6, 'rgb(142,160,160)')
-    body(pen, 0, '#fff')
-    const { c, nuc } = P
-    pen.beginPath()
-    pen.ellipse(c[0], c[1], nuc[0], nuc[1], 0, 0, Math.PI * 2)
-    pen.fillStyle = 'rgb(232,238,245)'
-    pen.fill()
-    pen.setLineDash([13, 5])
-    pen.strokeStyle = 'rgba(82,108,150,0.75)'
-    pen.lineWidth = 2
-    pen.stroke()
-    pen.setLineDash([])
+
+  function bead(c, x, y, r, hue, edge) {
+    const g = c.createRadialGradient(x - r * 0.36, y - r * 0.36, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.7)))
+    g.addColorStop(0.62, rgb(hue))
+    g.addColorStop(1, rgb(shade(hue, 0.76)))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    if (edge) {
+      c.strokeStyle = rgb(edge, 0.9)
+      c.lineWidth = 0.85
+      c.stroke()
+    }
   }
-  function chromatin(pen) {
+
+  function stageCard(c, x, y, w, h, fn, { r = 12 } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  /* ---- 입체 뉴런 ---- */
+
+  const axonR = (t) => {
+    const k = clamp(t / 0.32)
+    return mix(27, P.narrow ? 10.5 : 12.2, k * (2 - k))
+  }
+  const dendR = (t) => mix(23, 6.2, Math.sqrt(t))
+
+  function taperedTube(path, radiusFn, grow, steps = 44) {
+    const left = []
+    const right = []
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps
+      const [x, y] = bez(path, t)
+      const [nx, ny] = normal(path, t)
+      const r = radiusFn(t) + grow
+      left.push([x + nx * r, y + ny * r])
+      right.push([x - nx * r, y - ny * r])
+    }
+    const p = new Path2D()
+    p.moveTo(left[0][0], left[0][1])
+    for (let i = 1; i < left.length; i++) p.lineTo(left[i][0], left[i][1])
+    const [ex, ey] = bez(path, 1)
+    const rEnd = radiusFn(1) + grow
+    const [enx, eny] = normal(path, 1)
+    const ang = Math.atan2(eny, enx)
+    p.arc(ex, ey, rEnd, ang, ang + Math.PI, true)
+    for (let i = right.length - 1; i >= 0; i--) p.lineTo(right[i][0], right[i][1])
+    p.closePath()
+    return p
+  }
+
+  function neuronSilhouette(c, grow, fillStyle) {
+    const { c: center, soma, dendrites, axon } = P
+    c.fillStyle = fillStyle
+    for (const d of dendrites) c.fill(taperedTube(d, dendR, grow, 36))
+    c.fill(taperedTube(axon, axonR, grow, 56))
+    c.beginPath()
+    c.ellipse(center[0], center[1], soma[0] + grow, soma[1] + grow, 0, 0, TAU)
+    c.fill()
+  }
+
+  function neuron(c) {
+    const { c: center, soma, nuc } = P
+
+    // 1) 부드러운 세포 아래 그림자
+    c.save()
+    c.shadowColor = 'rgba(42, 66, 72, 0.14)'
+    c.shadowBlur = 12
+    c.shadowOffsetY = 4
+    neuronSilhouette(c, 2.2, rgb(SOMA_EDGE, 0.92))
+    c.restore()
+
+    // 2) 외곽 세포막 윤곽 + 얇은 이중막 광택층
+    neuronSilhouette(c, 2.1, rgb(SOMA_EDGE))
+    neuronSilhouette(c, 0.8, '#d4e2e5')
+
+    // 3) 입체 세포질 채움 (좌상단 광원)
+    const cg = c.createRadialGradient(
+      center[0] - soma[0] * 0.34, center[1] - soma[1] * 0.36, soma[0] * 0.08,
+      center[0], center[1], soma[0] * 1.45
+    )
+    cg.addColorStop(0, '#ffffff')
+    cg.addColorStop(0.58, '#f5f9fa')
+    cg.addColorStop(1, '#e4edf0')
+    neuronSilhouette(c, 0, cg)
+
+    // 4) 입체 핵과 핵공 이중막
+    const ng = c.createRadialGradient(
+      center[0] - nuc[0] * 0.34, center[1] - nuc[1] * 0.38, nuc[0] * 0.06,
+      center[0], center[1], nuc[0] * 1.1
+    )
+    ng.addColorStop(0, '#f3f7fd')
+    ng.addColorStop(0.58, '#e1ebf8')
+    ng.addColorStop(1, '#c8d9ef')
+    c.fillStyle = ng
+    c.beginPath()
+    c.ellipse(center[0], center[1], nuc[0], nuc[1], 0, 0, TAU)
+    c.fill()
+
+    // 핵막 외곽선과 안쪽 이중막(핵공 간격)
+    c.save()
+    c.lineCap = 'round'
+    c.setLineDash([12, 6])
+    c.strokeStyle = rgb(NUC_EDGE, 0.88)
+    c.lineWidth = 2.1
+    c.beginPath()
+    c.ellipse(center[0], center[1], nuc[0], nuc[1], 0, 0, TAU)
+    c.stroke()
+    c.strokeStyle = 'rgba(255, 255, 255, 0.65)'
+    c.lineWidth = 1.0
+    c.beginPath()
+    c.ellipse(center[0], center[1], nuc[0] - 2.3, nuc[1] - 2.3, 0, 0, TAU)
+    c.stroke()
+    c.setLineDash([])
+    c.restore()
+  }
+
+  /* ---- 3중 리본 DNA + 웜 샌드 입체 히스톤 크로마틴 ---- */
+
+  function chromatin(c) {
     for (let r = 0; r < 2; r++) {
       const row = P.beads.filter((b) => b.row === r)
-      pen.strokeStyle = rgba(DNA, 1)
-      pen.lineWidth = 2
-      pen.beginPath()
+      const linker = new Path2D()
       row.forEach((b, i) => {
-        if (!i) pen.moveTo(b.x - 9, b.y + 3)
+        if (!i) linker.moveTo(b.x - 10, b.y + 3)
         else {
           const a = row[i - 1]
-          pen.bezierCurveTo(a.x + 12, a.y - 9, b.x - 12, b.y + 9, b.x, b.y)
+          linker.bezierCurveTo(a.x + 12, a.y - 9, b.x - 12, b.y + 9, b.x, b.y)
         }
       })
-      pen.stroke()
+      const last = row[row.length - 1]
+      linker.lineTo(last.x + 10, last.y - 2)
+
+      // 3중 리본 연결 DNA
+      c.lineCap = 'round'
+      c.strokeStyle = rgb(tint(DNA_A, INK, 0.48))
+      c.lineWidth = 3.8
+      c.stroke(linker)
+      c.strokeStyle = rgb(DNA_B)
+      c.lineWidth = 2.3
+      c.stroke(linker)
+      c.strokeStyle = rgb(tint(DNA_B, WHITE, 0.56), 0.78)
+      c.lineWidth = 0.85
+      c.stroke(linker)
+
+      // 입체 히스톤 구슬 + 감긴 이중 DNA 띠
       for (const b of row) {
-        disc(pen, b.x, b.y, 7.2, 'rgb(190,203,208)')
-        pen.strokeStyle = rgba(DNA, 1)
-        pen.lineWidth = 1.7
-        for (const k of [-2.6, 2.2]) {
-          pen.beginPath()
-          pen.ellipse(b.x, b.y + k, 7.8, 2.6, -0.25, 0, Math.PI)
-          pen.stroke()
+        const hr = 7.4
+        const hg = c.createRadialGradient(b.x - hr * 0.34, b.y - hr * 0.36, 0.6, b.x, b.y, hr)
+        hg.addColorStop(0, rgb(tint(HISTONE, WHITE, 0.55)))
+        hg.addColorStop(0.6, rgb(HISTONE))
+        hg.addColorStop(1, rgb(shade(HISTONE, 0.8)))
+        c.fillStyle = hg
+        c.beginPath()
+        c.arc(b.x, b.y, hr, 0, TAU)
+        c.fill()
+        c.strokeStyle = rgb(HISTONE_EDGE, 0.85)
+        c.lineWidth = 1.05
+        c.stroke()
+
+        // 앞면 감긴 DNA 리본 2바퀴
+        for (const k of [-2.4, 2.3]) {
+          const wrap = new Path2D()
+          wrap.ellipse(b.x, b.y + k, 8.1, 2.7, -0.22, 0.12, Math.PI - 0.12)
+          c.strokeStyle = rgb(tint(DNA_A, INK, 0.5))
+          c.lineWidth = 2.8
+          c.stroke(wrap)
+          c.strokeStyle = rgb(DNA_A)
+          c.lineWidth = 1.6
+          c.stroke(wrap)
+          c.strokeStyle = rgb(tint(DNA_B, WHITE, 0.55), 0.7)
+          c.lineWidth = 0.6
+          c.stroke(wrap)
         }
       }
     }
   }
 
-  /* ---- 단백질 ---- */
+  /* ---- 입체 단백질(이온 채널 & 핵 단백질) ---- */
 
-  /** 막을 가로지르는 이온 채널. 두 기둥 사이가 통로다. angle은 막이 뻗은 방향 */
-  function channel(pen, x, y, angle, scale, color, alpha = 1) {
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.translate(x, y)
-    pen.rotate(angle)
-    pen.scale(scale, scale)
+  /** 막을 가로지르는 입체 이온 채널. 두 입체 소단위 사이가 이온이 지나는 구멍이다 */
+  function channel(c, x, y, angle, scale, hue, edge, alpha = 1, kind = 'ion', glow = 0) {
+    c.save()
+    c.globalAlpha *= alpha
+    c.translate(x, y)
+    c.rotate(angle)
+    c.scale(scale, scale)
+
+    if (glow > 0.02) {
+      halo(c, 0, 0, 15, kind === 'gaba' ? GABA : MARK, 0.65 * glow)
+    }
+
+    // 가운데 이온 채널 구멍(미세 밝은 코어)
+    c.fillStyle = glow > 0.05 ? rgb(tint(kind === 'gaba' ? GABA : MARK, WHITE, 0.55), 0.75) : 'rgba(255, 255, 255, 0.62)'
+    c.fillRect(-1.8, -8, 3.6, 16)
+
+    // 좌우 입체 막관통 소단위
     for (const s of [-1, 1]) {
-      pen.fillStyle = rgba(color, 1)
-      pen.beginPath()
-      pen.roundRect(s > 0 ? 1.4 : -7.4, -8.5, 6, 17, 3)
-      pen.fill()
-      pen.strokeStyle = rgba(color.map((v) => v * 0.68), 1)
-      pen.lineWidth = 0.9
-      pen.stroke()
+      const sub = new Path2D()
+      if (kind === 'gaba') {
+        // 시냅스 틈을 향해 살짝 벌어진 수용체 깔때기 모양
+        sub.moveTo(s * 1.6, -9.5)
+        sub.bezierCurveTo(s * 6.5, -10, s * 8.6, -6.5, s * 7.6, -1)
+        sub.lineTo(s * 7.0, 6.5)
+        sub.bezierCurveTo(s * 6.6, 9.5, s * 2.0, 9.5, s * 1.6, 6.5)
+        sub.closePath()
+      } else {
+        sub.roundRect(s > 0 ? 1.5 : -7.9, -8.8, 6.4, 17.6, 3.2)
+      }
+      const gx = s > 0 ? 4.4 : -4.4
+      const g = c.createRadialGradient(gx - 1.6, -3.2, 0.6, gx, 0, 10)
+      g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+      g.addColorStop(0.55, rgb(hue))
+      g.addColorStop(1, rgb(tint(hue, INK, 0.18)))
+      c.fillStyle = g
+      c.fill(sub)
+      c.strokeStyle = rgb(edge)
+      c.lineWidth = 1.15
+      c.lineJoin = 'round'
+      c.stroke(sub)
     }
-    pen.restore()
+    c.restore()
   }
-  /** 핵 안에서 일하는 단백질. 둥근 덩어리 */
-  function blob(pen, x, y, scale, color, alpha = 1) {
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.translate(x, y)
-    pen.scale(scale, scale)
-    pen.beginPath()
-    for (const [a, b, r] of [[-5, 1, 6.4], [4.5, 2, 6.2], [0, -4.6, 6.4]]) {
-      pen.moveTo(a + r, b)
-      pen.arc(a, b, r, 0, Math.PI * 2)
+
+  /** 핵 안의 입체 단백질 (CHD8, ARID1B, SRSF11) */
+  function nuclearProtein(c, x, y, scale, name, alpha = 1, layer = 'all') {
+    c.save()
+    c.globalAlpha *= alpha
+    c.translate(x, y)
+    c.scale(scale, scale)
+    const lw = 1.35 / Math.max(scale, 0.6)
+    if (name === 'CHD8') {
+      fillLobe(c, CHD8_SHAPE, NUCLEAR, NUCLEAR_EDGE, -2, -2, 16, lw)
+      fillLobe(c, CHD8_LOBE, tint(NUCLEAR, WHITE, 0.1), NUCLEAR_EDGE, 1, -6, 10, lw * 0.92)
+    } else if (name === 'ARID1B') {
+      fillLobe(c, ARID_SHAPE, NUCLEAR, NUCLEAR_EDGE, 0, -2, 16, lw)
+      fillLobe(c, ARID_LOBE, tint(NUCLEAR, INK, 0.06), NUCLEAR_EDGE, 2, 4, 10, lw * 0.92)
+    } else {
+      if (layer === 'back' || layer === 'all') fillLobe(c, SRSF_BACK, NUCLEAR, NUCLEAR_EDGE, 0, -3, 15, lw)
+      if (layer === 'front' || layer === 'all') fillLobe(c, SRSF_FRONT, tint(NUCLEAR, INK, 0.08), NUCLEAR_EDGE, 0, 4, 10, lw * 0.92)
     }
-    pen.strokeStyle = rgba(color.map((v) => v * 0.68), 1)
-    pen.lineWidth = 1.8
-    pen.stroke()
-    pen.fillStyle = rgba(color, 1)
-    pen.fill()
-    pen.restore()
+    c.restore()
   }
-  /** RNA 가닥. from에서 시작해 angle 쪽으로 뻗는다 */
-  function strand(pen, x, y, angle, length, alpha = 1, wave = 0) {
-    if (length < 2 || alpha <= 0) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.translate(x, y)
-    pen.rotate(angle)
-    pen.strokeStyle = rgba(RNA, 1)
-    pen.lineWidth = 2.4
-    pen.lineCap = 'round'
-    pen.beginPath()
-    for (let i = 0; i <= length; i += 1.5) pen.lineTo(i, 3.2 * Math.sin(i / 4.4 + wave))
-    pen.stroke()
-    pen.restore()
+
+  /** 3중 광택 RNA 리본 + 미세 염기 돌기 */
+  function strand(c, x, y, angle, length, alpha = 1, wave = 0, tipGlow = false) {
+    if (length < 2 || alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.translate(x, y)
+    c.rotate(angle)
+    const pts = []
+    for (let i = 0; i <= length; i += 2) {
+      pts.push([i, 3.1 * Math.sin(i / 4.4 + wave)])
+    }
+    // 작은 염기 돌기
+    c.strokeStyle = rgb(RNA_EDGE, 0.66)
+    c.lineWidth = 1.05
+    c.lineCap = 'round'
+    for (let i = 2; i < pts.length - 1; i += 3) {
+      const [px, py] = pts[i]
+      c.beginPath()
+      c.moveTo(px, py)
+      c.lineTo(px, py - 3.6)
+      c.stroke()
+    }
+    const drawCurve = () => {
+      c.beginPath()
+      pts.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px, py))
+      c.stroke()
+    }
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.strokeStyle = rgb(RNA_EDGE)
+    c.lineWidth = 3.9
+    drawCurve()
+    c.strokeStyle = rgb(RNA)
+    c.lineWidth = 2.3
+    drawCurve()
+    c.strokeStyle = rgb(tint(RNA, WHITE, 0.58), 0.8)
+    c.lineWidth = 0.8
+    drawCurve()
+
+    if (tipGlow && pts.length > 2) {
+      const [tx, ty] = pts[pts.length - 1]
+      halo(c, tx, ty, 10, MARK, 0.45)
+    }
+    c.restore()
   }
-  function ribosome(pen, x, y, alpha) {
-    if (alpha <= 0) return
-    pen.save()
-    pen.globalAlpha *= alpha
-    pen.strokeStyle = 'rgb(132,116,70)'
-    pen.lineWidth = 0.9
-    pen.fillStyle = 'rgb(205,188,138)'
-    pen.beginPath()
-    pen.ellipse(x, y - 5, 11, 8.5, 0, 0, Math.PI * 2)
-    pen.fill()
-    pen.stroke()
-    pen.fillStyle = 'rgb(187,168,115)'
-    pen.beginPath()
-    pen.ellipse(x, y + 5.5, 8.5, 5, 0, 0, Math.PI * 2)
-    pen.fill()
-    pen.stroke()
-    pen.restore()
+
+  /** 입체 2소단위 리보솜 */
+  function ribosome(c, x, y, alpha) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    // 큰 소단위
+    const big = new Path2D()
+    big.ellipse(x, y - 4.8, 11.5, 8.6, 0, 0, TAU)
+    fillLobe(c, big, HISTONE, HISTONE_EDGE, x, y - 5, 13, 1.15)
+    // 작은 소단위
+    const small = new Path2D()
+    small.ellipse(x, y + 5.6, 8.8, 5.2, 0, 0, TAU)
+    fillLobe(c, small, shade(HISTONE, 0.94), HISTONE_EDGE, x, y + 5.6, 9, 1.1)
+    c.restore()
   }
 
   /** 유전자마다 RNA가 나오는 곳, 리보솜이 있는 곳, 단백질이 일하는 자리 */
@@ -244,91 +552,128 @@
     }
     const edge = (deg) => {
       const a = (deg * Math.PI) / 180
-      return { x: c[0] + soma[0] * Math.cos(a), y: c[1] + soma[1] * Math.sin(a), angle: Math.atan2(soma[1] * Math.cos(a), -soma[0] * Math.sin(a)) }
+      return {
+        x: c[0] + soma[0] * Math.cos(a),
+        y: c[1] + soma[1] * Math.sin(a),
+        angle: Math.atan2(soma[1] * Math.cos(a), -soma[0] * Math.sin(a)),
+      }
     }
     const along = (path, t, side, r) => {
       const [x, y] = bez(path, t)
       const n = normal(path, t)
-      return { x: x + side * r * n[0], y: y + side * r * n[1], angle: Math.atan2(-n[0], n[1]) }
+      return { x: x + side * r * n[0], y: y + side * r * n[1], angle: Math.atan2(-n[0], n[1]), t }
     }
     const b = (i) => beads[i]
-    if (name === 'SCN1A') return { gene: b(per - 1), at: ring(P.narrow ? 38 : 6, 0.52), to: (P.narrow ? [0.42, 0.5, 0.58] : [0.38, 0.45, 0.52]).flatMap((t) => [-1, 1].map((s) => along(axon, t, s, axonR(t)))) }
+    if (name === 'SCN1A') {
+      return {
+        gene: b(per - 1),
+        at: ring(P.narrow ? 38 : 6, 0.52),
+        to: (P.narrow ? [0.42, 0.5, 0.58] : [0.38, 0.45, 0.52]).flatMap((t) => [-1, 1].map((s) => along(axon, t, s, axonR(t)))),
+      }
+    }
     if (name === 'KCNB1') return { gene: b(2 * per - 2), at: ring(P.narrow ? 90 : 48, 0.5), to: kc.map(edge) }
     if (name === 'GABRA1') {
       const d = dendrites[0]
-      return { gene: b(1), at: ring(P.narrow ? 236 : 226, 0.5), to: [-0.14, -0.03, 0.08].map((k) => along(d, gaba + k * (P.narrow ? 1.2 : 1), 1, dendR(gaba + k * (P.narrow ? 1.2 : 1)))) }
+      return {
+        gene: b(1),
+        at: ring(P.narrow ? 236 : 226, 0.5),
+        to: [-0.14, -0.03, 0.08].map((k) => along(d, gaba + k * (P.narrow ? 1.2 : 1), 1, dendR(gaba + k * (P.narrow ? 1.2 : 1)))),
+      }
     }
-    if (name === 'CHD8') return { gene: b(2), at: ring(P.narrow ? 282 : 282, 0.5), to: [{ ...b(per - 3), dy: -13 }] }
-    if (name === 'ARID1B') return { gene: b(per + 1), at: ring(P.narrow ? 132 : 142, 0.5), to: [{ ...b(per + 2), dy: 13 }] }
-    return { gene: b(per), at: ring(178, 0.52), to: [{ x: c[0] + (P.narrow ? 6 : 10), y: c[1] + 1, dy: 0 }] }
+    if (name === 'CHD8') return { gene: b(2), at: ring(282, 0.5), to: [{ ...b(per - 3), dy: P.narrow ? -8 : -11 }] }
+    if (name === 'ARID1B') return { gene: b(per + 1), at: ring(P.narrow ? 132 : 142, 0.5), to: [{ ...b(per + 2), dy: P.narrow ? 10.5 : 11.5 }] }
+    return { gene: b(per), at: ring(178, 0.52), to: [{ x: c[0] + (P.narrow ? 24 : 20), y: c[1] + (P.narrow ? 5 : 4), dy: 0 }] }
   }
 
-  function protein(pen, time, name) {
+  function channelGlow(name, time, goal) {
+    if (name === 'SCN1A') {
+      let g = 0
+      for (const t0 of FIRE) {
+        const t = (time - t0) / 1.5
+        const head = 0.36 + 0.8 * t
+        const dist = Math.abs(head - (goal.t ?? 0.45))
+        if (t >= 0 && t <= 1.1 && dist < 0.14) g = Math.max(g, 1 - dist / 0.14)
+      }
+      return g
+    }
+    if (name === 'GABRA1') {
+      return phase(time, CALM + 0.5, CALM + 1.0) * (1 - phase(time, CALM + 1.4, CALM + 2.2))
+    }
+    return 0
+  }
+
+  function protein(c, time, name, srsfLayer = 'all') {
     const t0 = MAKE[name]
     if (time < t0) return
-    const { c, nuc } = P
     const { gene, at, to } = plan(name)
-    const color = name in { SCN1A: 1, KCNB1: 1, GABRA1: 1 } ? MEMBRANE : NUCLEAR
-    // RNA가 유전자에서 만들어져 핵 밖의 리보솜으로 나간다.
-    const made = phase(time, t0, t0 + 0.9)
-    const out = phase(time, t0 + 0.8, t0 + 1.7)
-    const gone = 1 - phase(time, t0 + 3.6, t0 + 4.2)
-    if (gone > 0) {
-      const glow = (1 - phase(time, t0 + 0.9, t0 + 1.4)) * phase(time, t0 - 0.2, t0 + 0.1)
-      if (glow > 0) {
-        pen.save()
-        pen.globalCompositeOperation = 'multiply'
-        disc(pen, gene.x, gene.y, 14, rgba(MARK, 0.8 * glow))
-        pen.restore()
+    const isMembrane = name === 'SCN1A' || name === 'KCNB1' || name === 'GABRA1'
+
+    // RNA가 유전자에서 만들어져 핵 밖의 리보솜으로 나간다 (SRSF11 앞층 중복 방지)
+    if (srsfLayer !== 'front') {
+      const made = phase(time, t0, t0 + 0.9)
+      const out = phase(time, t0 + 0.8, t0 + 1.7)
+      const gone = 1 - phase(time, t0 + 3.6, t0 + 4.2)
+      if (gone > 0.004) {
+        const glow = (1 - phase(time, t0 + 0.9, t0 + 1.4)) * phase(time, t0 - 0.2, t0 + 0.1)
+        if (glow > 0.01) halo(c, gene.x, gene.y, 18, MARK, 0.82 * glow)
+        const x = mix(gene.x + 3, at[0] - 15, out)
+        const y = mix(gene.y - 7, at[1], out)
+        strand(c, x, y, mix(-0.7, 0, out), 32 * made, gone, time * 1.2 * (1 - out))
+        ribosome(c, at[0], at[1], phase(time, t0 + 1.2, t0 + 1.7) * gone)
       }
-      const x = mix(gene.x + 3, at[0] - 15, out)
-      const y = mix(gene.y - 7, at[1], out)
-      strand(pen, x, y, mix(-0.7, 0, out), 32 * made, gone, time * 1.2 * (1 - out))
-      ribosome(pen, at[0], at[1], phase(time, t0 + 1.2, t0 + 1.7) * gone)
     }
+
     // 단백질이 차례로 만들어져 일하는 자리로 간다.
     to.forEach((goal, i) => {
       const s = t0 + 1.9 + (i * 1.3) / to.length
       const size = phase(time, s, s + 0.5)
-      if (size <= 0) return
+      if (size <= 0.004) return
       const go = phase(time, s + 0.5, s + 1.9)
-      const start = [at[0], at[1] + (color === MEMBRANE ? 14 : 12)]
+      const start = [at[0], at[1] + (isMembrane ? 14 : 12)]
       const gx = goal.x
       const gy = goal.y + (goal.dy ?? 0)
       let x = mix(start[0], gx, go)
       let y = mix(start[1], gy, go)
       if (name === 'GABRA1' && go > 0 && go < 1) {
-        // 세포체에서 가지돌기 안쪽을 따라간다.
         const path = P.dendrites[0]
         const [px, py] = bez(path, P.gaba * go)
         const w = Math.sin(Math.PI * go)
         x = mix(x, px, w)
         y = mix(y, py, w)
       }
-      if (color === MEMBRANE) channel(pen, x, y, (goal.angle ?? 0) * go, (P.narrow ? 0.86 : 1) * mix(0.3, 1, size), color)
-      else blob(pen, x, y, (P.narrow ? 0.86 : 1) * mix(0.3, 1, size), color)
+      const sc = (P.narrow ? 0.86 : 1) * mix(0.32, 1, size)
+      if (isMembrane) {
+        const kind = name === 'GABRA1' ? 'gaba' : 'ion'
+        channel(c, x, y, (goal.angle ?? 0) * go, sc, MEMBRANE, MEMBRANE_EDGE, 1, kind, go > 0.9 ? channelGlow(name, time, goal) : 0)
+      } else {
+        nuclearProtein(c, x, y, sc, name, 1, name === 'SRSF11' ? srsfLayer : 'all')
+      }
     })
   }
 
   /** 핵 안 단백질이 붙은 뒤 유전자에서 RNA가 나온다. */
-  function reading(pen, time) {
-    const { c, beads, per, narrow } = P
+  function reading(c, time) {
+    const { c: center, beads, per, narrow } = P
     const t1 = MAKE.CHD8 + 4.2
     const t2 = MAKE.ARID1B + 4.2
-    // SRSF11이 다듬는 RNA
     const base = MAKE.SRSF11 + 1.6
     const k = narrow ? 0.78 : 1
-    strand(pen, c[0] - 38 * k, c[1] + 4, -0.03, 92 * k * phase(time, base, base + 1.6), 1)
+    const mainProg = phase(time, base, base + 1.6)
+    if (narrow) {
+      strand(c, center[0] - 34, center[1] + 6, -0.025, 74 * mainProg, 1, 0, mainProg > 0.5)
+    } else {
+      strand(c, center[0] - 38, center[1] + 6, -0.025, 96 * mainProg, 1, 0, mainProg > 0.5)
+    }
     const put = (t, b, angle) => {
       const g = phase(time, t, t + 1.4)
-      strand(pen, b.x + 4, b.y + (angle < 0 ? -8 : 8), angle, (narrow ? 20 : 25) * g, 1, 0.6)
+      strand(c, b.x + 4, b.y + (angle < 0 ? -8 : 8), angle, (narrow ? 20 : 25) * g, 1, 0.6, g > 0.5)
     }
     put(t1, beads[per - 2], -0.75)
     put(t2, beads[per + 3], 0.7)
   }
 
-  /** 가지돌기에 닿은 다른 뉴런의 끝과 GABA */
-  function synapse(pen, time) {
+  /** 가지돌기에 닿은 다른 뉴런의 끝(시냅스 말단)과 입체 GABA 소포 */
+  function synapse(c, time) {
     const d = P.dendrites[0]
     const [x, y] = bez(d, P.gaba)
     const n = normal(d, P.gaba)
@@ -336,25 +681,38 @@
     const bx = x + n[0] * (r + 23)
     const by = y + n[1] * (r + 23)
     P.boutonAt = [bx, by]
-    const far = P.narrow ? [366, 68] : [bx + 66, -14]
-    const bend = P.narrow ? [bx + 20, 66] : [bx + n[0] * 26, by + n[1] * 26]
-    for (const [grow, color] of [[1.4, 'rgb(142,160,160)'], [0, 'rgb(216,225,224)']]) {
-      pen.strokeStyle = color
-      pen.lineWidth = 8 + grow * 2
-      pen.lineCap = 'round'
-      pen.beginPath()
-      pen.moveTo(bx, by)
-      pen.quadraticCurveTo(...bend, ...far)
-      pen.stroke()
-      pen.save()
-      pen.translate(bx, by)
-      pen.rotate(Math.atan2(n[1], n[0]))
-      pen.fillStyle = color
-      pen.beginPath()
-      pen.ellipse(0, 0, 14 + grow, 20 + grow, 0, 0, Math.PI * 2)
-      pen.fill()
-      pen.restore()
-    }
+    const far = P.narrow ? [362, 92] : [bx + 66, -10]
+    const bend = P.narrow ? [bx + 28, 88] : [bx + n[0] * 26, by + n[1] * 26]
+
+    // 축삭 줄기 외곽 + 본체
+    c.lineCap = 'round'
+    c.strokeStyle = rgb(SOMA_EDGE)
+    c.lineWidth = 11.4
+    c.beginPath()
+    c.moveTo(bx, by)
+    c.quadraticCurveTo(...bend, ...far)
+    c.stroke()
+    c.strokeStyle = '#dce6e8'
+    c.lineWidth = 8.4
+    c.stroke()
+    c.strokeStyle = 'rgba(255,255,255,0.55)'
+    c.lineWidth = 2.4
+    c.stroke()
+
+    // 입체 시냅스 말단 팽대부
+    c.save()
+    c.translate(bx, by)
+    c.rotate(Math.atan2(n[1], n[0]))
+    const bout = new Path2D()
+    bout.ellipse(0, 0, 14.5, 20.5, 0, 0, TAU)
+    c.save()
+    c.shadowColor = 'rgba(42, 66, 72, 0.14)'
+    c.shadowBlur = 7
+    c.shadowOffsetY = 2
+    fillLobe(c, bout, [218, 228, 230], SOMA_EDGE, -3, -4, 22, 1.4)
+    c.restore()
+    c.restore()
+
     // 소포 안의 GABA가 틈을 건너 수용체에 닿는다.
     const tx = -n[1]
     const ty = n[0]
@@ -363,16 +721,25 @@
       const deep = i < 3 ? 3 : -5
       const go = phase(time, CALM + 0.12 * i, CALM + 0.8 + 0.12 * i)
       const end = 1 - phase(time, CALM + 1.2, CALM + 1.7)
-      const off = mix(deep, 21, go)
-      // 다음 신호에 쓸 GABA가 다시 찬다.
+      const off = mix(deep, 20.5, go)
       const refill = phase(time, CALM + 2.2, CALM + 2.9)
-      if (refill > 0) disc(pen, bx - n[0] * deep + tx * side * 9, by - n[1] * deep + ty * side * 9, 2.8, rgba([98, 86, 150], 0.9 * refill))
-      else disc(pen, bx - n[0] * off + tx * side * 9, by - n[1] * off + ty * side * 9, 2.8, rgba([98, 86, 150], go > 0 ? end : 0.9))
+      c.save()
+      if (refill > 0) {
+        c.globalAlpha *= 0.95 * refill
+        bead(c, bx - n[0] * deep + tx * side * 9, by - n[1] * deep + ty * side * 9, 3.1, GABA, GABA_EDGE)
+      } else {
+        c.globalAlpha *= go > 0 ? end : 0.95
+        const px = bx - n[0] * off + tx * side * 9
+        const py = by - n[1] * off + ty * side * 9
+        if (go > 0.1 && end > 0.1) halo(c, px, py, 7, GABA, 0.35 * end)
+        bead(c, px, py, 3.1, GABA, GABA_EDGE)
+      }
+      c.restore()
     }
   }
 
-  /** 축삭을 따라가는 전기 신호 */
-  function pulse(pen, time) {
+  /** 축삭을 따라가는 입체 황금 전기 신호 */
+  function pulse(c, time) {
     for (const t0 of FIRE) {
       const t = (time - t0) / 1.5
       if (t < 0 || t > 1.1) continue
@@ -381,21 +748,31 @@
         const s = head - i * 0.006
         if (s < 0.34 || s > 1) continue
         const [x, y] = bez(P.axon, s)
-        disc(pen, x, y, axonR(s) - 1, rgba(MARK, 0.2 * (1 - i / 27)))
+        const k = 1 - i / 27
+        const rr = axonR(s) - 1.2
+        c.fillStyle = rgb(MARK, 0.24 * k)
+        c.beginPath()
+        c.arc(x, y, rr, 0, TAU)
+        c.fill()
+      }
+      if (head >= 0.34 && head <= 1) {
+        const [hx, hy] = bez(P.axon, head)
+        halo(c, hx, hy, axonR(head) * 2.1, MARK, 0.72)
       }
     }
   }
 
-  function names(pen, time, L) {
-    const { label, c, nuc, soma, narrow } = P
+  function names(c, time, L) {
+    const { label, c: center, nuc, soma, narrow } = P
     const first = phase(time, 0.8, 1.4) * (1 - phase(time, 4, 4.6))
-    const at = (deg, k) => [c[0] + k * soma[0] * Math.cos((deg * Math.PI) / 180), c[1] + k * soma[1] * Math.sin((deg * Math.PI) / 180)]
-    text(pen, c[0], c[1] + 5, L('핵', 'Nucleus'), first, { size: 15, align: 'center', color: [52, 72, 112] })
-    text(pen, c[0], c[1] + mix(nuc[1], soma[1], 0.5) + 5, L('세포체', 'Cell body'), first, { size: 13, align: 'center' })
-    const [ax, ay] = bez(P.axon, narrow ? 0.5 : 0.56)
-    text(pen, narrow ? ax - 12 : ax, narrow ? ay + 34 : ay - 18, L('축삭', 'Axon'), first, { size: 13, align: narrow ? 'right' : 'center', halo: true })
-    const [dx, dy] = P.boutonAt
-    text(pen, dx + (narrow ? 20 : 26), dy + (narrow ? 4 : 4), L('다른 뉴런의 끝', 'End of another neuron'), first, { size: 13, halo: true })
+    if (first > 0.004) {
+      note(c, center[0], center[1], L('핵', 'Nucleus'), first, { size: 15, align: 'center', color: NUCLEAR_EDGE })
+      note(c, center[0], center[1] + mix(nuc[1], soma[1], 0.5), L('세포체', 'Cell body'), first, { size: 13, align: 'center', color: INK })
+      const [ax, ay] = bez(P.axon, narrow ? 0.5 : 0.56)
+      note(c, narrow ? ax - 14 : ax, narrow ? ay + 34 : ay - 22, L('축삭', 'Axon'), first, { size: 13, align: narrow ? 'right' : 'center', color: INK })
+      const [dx, dy] = P.boutonAt
+      note(c, dx + (narrow ? 22 : 26), dy + (narrow ? 4 : 2), L('다른 뉴런의 끝', 'End of another neuron'), first, { size: narrow ? 12.2 : 13, align: 'left', color: INK })
+    }
 
     const what = {
       SCN1A: L('나트륨이 지나는 채널', 'sodium channel'),
@@ -404,69 +781,134 @@
     }
     for (const n of ['SCN1A', 'GABRA1', 'KCNB1']) {
       const a = phase(time, MAKE[n] + 3.2, MAKE[n] + 3.8)
+      if (a <= 0.004) continue
       const [x, y, align] = label[n]
-      text(pen, x, y, n, a, { size: 14, align, color: MEMBRANE.map((v) => v * 0.86), halo: true })
-      text(pen, x, y + 16, what[n], a, { size: 12, weight: 400, align, halo: true })
+      note(c, x, y, n, a, { size: narrow ? 13 : 14, weight: 700, align, color: MEMBRANE_EDGE })
+      note(c, x, y + 16, what[n], a, { size: narrow ? 11.5 : 12, weight: 500, align, color: SUB })
     }
-    // 핵 안의 이름은 핵 가장자리에 둔다.
+
+    // 핵 안의 단백질 이름표(단백질 윤곽선과 히스톤 구슬, RNA 가닥과 겹치지 않게 배치)
     const put = (n, x, y, align = 'center') => {
       const a = phase(time, MAKE[n] + 3.4, MAKE[n] + 4)
-      if (a <= 0) return
-      pen.font = `600 ${narrow ? 11.5 : 13}px ${P.font}`
-      text(pen, x, y, n, a, { size: narrow ? 11.5 : 13, align, color: NUCLEAR.map((v) => v * 0.8) })
+      if (a <= 0.004) return
+      note(c, x, y, n, a, {
+        size: narrow ? 11.4 : 12.6,
+        weight: 700,
+        align,
+        color: NUCLEAR_EDGE,
+        haloColor: '#e8f0f9e8',
+        haloWidth: 3.4,
+      })
     }
     const g = (n) => plan(n).to[0]
-    put('CHD8', g('CHD8').x, g('CHD8').y - (narrow ? 24 : 27))
-    put('ARID1B', g('ARID1B').x, g('ARID1B').y + (narrow ? 33 : 36))
-    put('SRSF11', g('SRSF11').x + (narrow ? 13 : 17), g('SRSF11').y - (narrow ? 8 : 9), 'left')
+    put('CHD8', g('CHD8').x, g('CHD8').y - (narrow ? 30.2 : 36.8))
+    put('ARID1B', g('ARID1B').x, g('ARID1B').y + (narrow ? 32 : 35))
+    if (narrow) {
+      put('SRSF11', center[0] - 6, center[1] - 10.6, 'center')
+    } else {
+      put('SRSF11', g('SRSF11').x - 16, center[1] - 12, 'right')
+    }
   }
 
-  function summary(pen, time, L) {
+  function summary(c, time, L) {
     const rows = [
-      [MEMBRANE, L('세포막과 시냅스의 단백질', 'Membrane and synapse proteins'), L('뇌전증 관련 근거가 많습니다.', 'Strong evidence of a link to epilepsy.')],
-      [NUCLEAR, L('핵 안의 단백질', 'Proteins in the nucleus'), L('당시 네 자료에는 뇌전증과의', 'No link to epilepsy was listed'), L('관련 기록이 없습니다.', 'in the four sources at the time.')],
+      [MEMBRANE, MEMBRANE_EDGE, L('세포막과 시냅스의 단백질', 'Membrane and synapse proteins'), L('뇌전증 관련 근거가 많습니다.', 'Strong evidence of a link to epilepsy.')],
+      [NUCLEAR, NUCLEAR_EDGE, L('핵 안의 단백질', 'Proteins in the nucleus'), L('당시 네 자료에는 뇌전증과의', 'No link to epilepsy was listed'), L('관련 기록이 없습니다.', 'in the four sources at the time.')],
     ]
-    rows.forEach(([color, title, ...lines], n) => {
+    rows.forEach(([hue, edge, title, ...lines], n) => {
       const a = phase(time, GROUP + 0.9 * n, GROUP + 0.7 + 0.9 * n)
-      if (a <= 0) return
-      const [x, y] = P.sum[n]
-      pen.fillStyle = rgba(color, a)
-      pen.fillRect(x, y - 13, 4, 21 + 18 * lines.length)
-      text(pen, x + 13, y, title, a, { size: 14.5, color: color.map((v) => v * 0.84) })
-      lines.forEach((s, i) => text(pen, x + 13, y + 19 + 17 * i, s, a, { size: 13 }))
+      if (a <= 0.004) return
+      const [x, y, w, h] = P.sum[n]
+      c.save()
+      c.globalAlpha *= a
+      c.shadowColor = 'rgba(36, 58, 57, 0.09)'
+      c.shadowBlur = 7
+      c.shadowOffsetY = 2
+      const bg = c.createLinearGradient(0, y, 0, y + h)
+      bg.addColorStop(0, rgb(tint(hue, WHITE, 0.89)))
+      bg.addColorStop(1, rgb(tint(hue, WHITE, 0.81)))
+      c.fillStyle = bg
+      c.beginPath()
+      c.roundRect(x, y, w, h, 9)
+      c.fill()
+      c.restore()
+
+      c.save()
+      c.globalAlpha *= a
+      c.strokeStyle = rgb(edge, 0.34)
+      c.lineWidth = 1
+      c.beginPath()
+      c.roundRect(x, y, w, h, 9)
+      c.stroke()
+
+      // 왼쪽 강조 띠
+      c.fillStyle = rgb(hue)
+      c.beginPath()
+      c.roundRect(x + 1, y + 1, 4.5, h - 2, [8, 0, 0, 8])
+      c.fill()
+
+      const titleSize = P.narrow ? 13 : 13.8
+      const bodySize = P.narrow ? 11.8 : 12.4
+      const topPad = lines.length > 1 ? (P.narrow ? 16 : 20) : (P.narrow ? 19 : 24)
+      c.textAlign = 'left'
+      c.textBaseline = 'middle'
+      c.font = `700 ${titleSize}px ${P.font}`
+      c.fillStyle = rgb(edge)
+      c.fillText(title, x + 14, y + topPad)
+
+      c.font = `500 ${bodySize}px ${P.font}`
+      c.fillStyle = rgb(INK)
+      lines.forEach((s, i) => {
+        c.fillText(s, x + 14, y + topPad + (P.narrow ? 21 : 24) + (P.narrow ? 17 : 19) * i)
+      })
+      c.restore()
     })
   }
 
-  function paint(pen, time, { L }) {
-    const { W, H } = P
-    pen.globalAlpha = 1
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, W, H)
-    synapse(pen, time)
-    neuron(pen)
-    pulse(pen, time)
-    const { c, nuc } = P
-    const tint = phase(time, GROUP + 0.9, GROUP + 1.6)
-    if (tint > 0) {
-      pen.fillStyle = rgba(NUCLEAR, 0.1 * tint)
-      pen.beginPath()
-      pen.ellipse(c[0], c[1], nuc[0], nuc[1], 0, 0, Math.PI * 2)
-      pen.fill()
-    }
-    const open = phase(time, 4, 4.6)
-    pen.save()
-    pen.globalAlpha = mix(0.28, 1, open)
-    chromatin(pen)
-    pen.restore()
-    reading(pen, time)
-    for (const n in MAKE) protein(pen, time, n)
-    names(pen, time, L)
-    summary(pen, time, L)
+  function paint(c, time, { L }) {
+    const { W, H, card, narrow } = P
+    c.globalAlpha = 1
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, W, H)
+
+    stageCard(c, card[0], card[1], card[2], card[3], () => {
+      synapse(c, time)
+      neuron(c)
+      pulse(c, time)
+
+      const { c: center, nuc } = P
+      const glowNuc = phase(time, GROUP + 0.9, GROUP + 1.6)
+      if (glowNuc > 0.004) {
+        c.save()
+        c.fillStyle = rgb(NUCLEAR, 0.11 * glowNuc)
+        c.beginPath()
+        c.ellipse(center[0], center[1], nuc[0] - 1, nuc[1] - 1, 0, 0, TAU)
+        c.fill()
+        c.restore()
+      }
+
+      const open = phase(time, 4, 4.6)
+      c.save()
+      c.globalAlpha *= mix(0.32, 1, open)
+      chromatin(c)
+      c.restore()
+
+      // SRSF11 뒤층 -> RNA 가닥 -> 나머지 단백질 + SRSF11 앞층(RNA를 감싸는 입체감)
+      protein(c, time, 'SRSF11', 'back')
+      reading(c, time)
+      for (const n of ['SCN1A', 'KCNB1', 'GABRA1', 'CHD8', 'ARID1B']) protein(c, time, n)
+      protein(c, time, 'SRSF11', 'front')
+
+      names(c, time, L)
+      summary(c, time, L)
+    }, { r: narrow ? 10 : 12 })
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 566] : [722, 470]),
+    size: ({ narrow }) => (narrow ? [350, 590] : [722, 478]),
     setup,
     paint,
     caption(time, { L }) {
@@ -474,12 +916,12 @@
       if (time < 13.6) return L('SCN1A와 KCNB1 단백질은 이온이 지나는 통로를 이룹니다. GABRA1 단백질은 통로의 한 부분입니다.', 'SCN1A and KCNB1 proteins form channels for ions. The GABRA1 protein is part of a channel at the synapse.')
       if (time < 19) return L('세 단백질은 뉴런의 전기 신호를 조절합니다. 세 유전자 모두 뇌전증과 관련이 깊습니다.', 'These proteins help regulate electrical signals. All three genes have strong links to epilepsy.')
       if (time < 23.6) return L('CHD8, ARID1B, SRSF11의 단백질은 핵 안으로 들어갑니다.', 'The proteins made from CHD8, ARID1B and SRSF11 enter the nucleus.')
-      if (time < GROUP) return L('앞의 두 단백질은 크로마틴의 구조를 바꾸고, SRSF11 단백질은 RNA를 다듬는 데 관여합니다.', 'The first two help remodel chromatin. SRSF11 helps process RNA.')
+      if (time < GROUP) return L('앞의 두 단백질은 크로마틴의 구조를 바꾸고 SRSF11 단백질은 RNA를 다듬는 데 관여합니다.', 'The first two help remodel chromatin. SRSF11 helps process RNA.')
       return L('당시 네 자료에는 CHD8과 뇌전증의 관련성이 실리지 않았습니다. 그래도 CHD8 변이가 있는 사람 중에 발작을 겪은 사람이 있었습니다.', 'None of the four sources linked CHD8 to epilepsy at the time. Some people with CHD8 variants did have seizures.')
     },
     alt: ({ L }) =>
       L(
-        '뉴런 하나의 그림. SCN1A, GABRA1, KCNB1이 만드는 이온 채널은 축삭의 시작 부분, 시냅스, 세포체의 막에 있고, CHD8, ARID1B, SRSF11이 만드는 단백질은 핵 안의 DNA와 RNA에 붙어 있다.',
+        '뉴런 하나의 그림. SCN1A, GABRA1, KCNB1이 만드는 이온 채널은 축삭의 시작 부분, 시냅스, 세포체의 막에 있고 CHD8, ARID1B, SRSF11이 만드는 단백질은 핵 안의 DNA와 RNA에 붙어 있다.',
         'A drawing of one neuron. Ion channels made from SCN1A, GABRA1 and KCNB1 sit at the start of the axon, the synapse and the cell body membrane. Proteins made from CHD8, ARID1B and SRSF11 are attached to DNA and RNA inside the nucleus.'
       ),
   })

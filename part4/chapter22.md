@@ -32,7 +32,7 @@ CHD8에 변이가 있는 15명의 기록을 다시 들여다봅시다. 자폐나
 
 의사들은 오래전부터 피부 여러 곳에 작은 돌기가 생기고 머리둘레가 큰 사람들을 만나 왔습니다. 이 두 특징이 코든 증후군(Cowden syndrome)의 단서입니다. 이 증후군이 있는 사람 가운데는 갑상샘에 양성 종양이 생기는 경우가 있고 갑상샘암 위험도 보통보다 높습니다. 뇌와 피부, 갑상샘처럼 서로 멀리 떨어진 기관의 변화에 PTEN 유전자 하나가 함께 관여합니다([DeSpenza et al. 2021](https://doi.org/10.1016/j.tins.2021.08.007)). 수정란에 있는 PTEN 2카피 가운데 1카피에 단백질 기능을 떨어뜨리는 변이가 있다고 합시다. 이 변이가 뇌와 갑상샘 세포로 전해지는 과정을 따라가 봅시다.
 
-<iframe src="../assets/animations/one-gene-many-places.html?v=3" title="PTEN 변이가 온몸의 세포에 들어가 뇌와 갑상샘에서 서로 다른 특징으로 이어지는 과정" loading="lazy" style="display:block;width:100%;height:546px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/one-gene-many-places.html?v=4" title="PTEN 변이가 온몸의 세포에 들어가 뇌와 갑상샘에서 서로 다른 특징으로 이어지는 과정" loading="lazy" style="display:block;width:100%;height:554px;margin:1.5em 0 1em;border:0">
 
 ![PTEN 변이가 온몸의 세포에 들어가 뇌와 갑상샘에서 서로 다른 특징으로 이어지는 과정](../assets/animations/one-gene-many-places.png)
 
@@ -72,7 +72,7 @@ SCN2A, PTEN, CHD8은 뇌전증과의 관련성이 문헌에 얼마나 축적되�
 
 111개 모듈에서 구한 오즈비를 처음에 나눈 세 무리별로 모았습니다. SCN1A처럼 4곳 모두에 기록이 있던 유전자에서 출발한 모듈들과 CHD8처럼 기록이 없던 유전자에서 출발한 모듈들을 비교했습니다. 오즈비는 첫째 무리에서 평균적으로 더 높았습니다. 뇌전증 관련 기록이 많은 유전자에서 시작할수록 모듈 안에 뇌전증 환자의 신생 변이가 더 많이 몰리는 경향이 있었습니다. 출발점으로 삼은 유전자 가운데 첫째 무리와 셋째 무리에서 3개씩 골라 각 단백질이 일하는 자리를 뉴런 하나에 그려 봅시다. 위치를 알아보기 쉽도록 단백질은 뉴런보다 크게 그렸습니다.
 
-<iframe src="../assets/animations/where-proteins-work.html?v=3" title="유전자가 만드는 단백질이 뉴런의 세포막과 시냅스, 핵에서 일하는 모습" loading="lazy" style="display:block;width:100%;height:569px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/where-proteins-work.html?v=4" title="유전자가 만드는 단백질이 뉴런의 세포막과 시냅스, 핵에서 일하는 모습" loading="lazy" style="display:block;width:100%;height:577px;margin:1.5em 0 1em;border:0">
 
 ![유전자가 만드는 단백질이 뉴런의 세포막과 시냅스, 핵에서 일하는 모습](../assets/animations/where-proteins-work.png)
 
@@ -88,7 +88,7 @@ SCN2A, PTEN, CHD8은 뇌전증과의 관련성이 문헌에 얼마나 축적되�
 
 한 사람의 기록에서 자폐와 ADHD가 함께 나올 때는 두 진단 과정이 서로 영향을 주었을 가능성이 있습니다. 자폐가 있는 아이에게 ADHD를 함께 진단할 수 없던 시절에도 따로 확인한 방법이 있습니다. 동생에게 ADHD가 있는지 살피는 방법입니다. 2019년 발표된 가족 기록 연구에서는 손위 아이에게 자폐와 ADHD 진단이 모두 없는 가족을 찾아 동생들의 진단을 조사했습니다([Miller et al. 2019](https://doi.org/10.1001/jamapediatrics.2018.4076)). 이어서 손위 아이가 자폐 진단을 받은 가족과 ADHD 진단을 받은 가족의 동생들과 비교했습니다. 실제 표본의 동생 수는 두 진단이 모두 없는 집단 14,287명, 자폐 집단 158명, ADHD 집단 730명이었습니다. 인원수가 이만큼 다르면 진단 비율이 낮은 집단에서도 사람 수 자체는 더 많게 보입니다. 그래서 논문에서 보고한 비율을 집단마다 동생 200명에 맞추어 반올림한 모의 인원으로 바꾸어 비교해 봅시다([Miller et al. 2019](https://doi.org/10.1001/jamapediatrics.2018.4076)). 세 집단을 나란히 두면 동생에게 다른 진단이 얼마나 더 나오는지 보입니다.
 
-<iframe src="../assets/animations/younger-siblings.html?v=3" title="손위 아이의 진단에 따라 나눈 3개 집단에서 자폐나 ADHD 진단을 받은 동생의 수를 비교하는 모습" loading="lazy" style="display:block;width:100%;height:495px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/younger-siblings.html?v=4" title="손위 아이의 진단에 따라 나눈 3개 집단에서 자폐나 ADHD 진단을 받은 동생의 수를 비교하는 모습" loading="lazy" style="display:block;width:100%;height:509px;margin:1.5em 0 1em;border:0">
 
 ![손위 아이의 진단에 따라 나눈 3개 집단에서 자폐나 ADHD 진단을 받은 동생의 수를 비교하는 모습](../assets/animations/younger-siblings.png)
 

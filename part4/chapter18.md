@@ -34,7 +34,7 @@
 
 유전 질환 가운데는 진단명만으로 어느 염색체의 어느 유전자를 살펴볼지 아는 경우도 있습니다. 낭포성 섬유증이 대표적입니다. 이 질환은 부모에게서 변이를 1개씩 물려받을 때 생길 수 있습니다. 낭포성 섬유증이 의심되면 7번 염색체의 CFTR 유전자 2카피에서 질환의 원인이 되는 변이를 찾습니다([Riordan et al. 1989](https://doi.org/10.1126/science.2475911)). 낭포성 섬유증 진단을 받은 12명과 자폐 진단을 받은 12명을 나란히 두었다고 합시다. 자폐 쪽에서는 효과가 큰 희귀 유전변이를 찾은 사람들 가운데 변이 자리가 서로 다른 12명만 골라 봅니다. 한 사람씩 변이가 놓인 염색체 자리까지 선을 그으면 두 집단의 모양이 전혀 달라집니다.
 
-<iframe src="../assets/animations/one-gene-or-many.html?v=4" title="낭포성 섬유증에서는 변이가 한 유전자에 모이고 자폐에서는 여러 자리로 흩어지는 과정" loading="lazy" style="display:block;width:100%;height:572px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/one-gene-or-many.html?v=5" title="낭포성 섬유증에서는 변이가 한 유전자에 모이고 자폐에서는 여러 자리로 흩어지는 과정" loading="lazy" style="display:block;width:100%;height:586px;margin:1.5em 0 1em;border:0">
 
 ![낭포성 섬유증 진단을 받은 12명의 변이는 모두 7번 염색체의 CFTR에 모이고 자폐 진단을 받은 12명의 변이는 서로 다른 염색체 12곳으로 흩어지는 과정](../assets/animations/one-gene-or-many.png)
 
@@ -90,7 +90,7 @@ CHD8 연구의 두 번째 표에는 주로 자폐나 발달 지연으로 검사�
 
 같은 구간에 결실이 있는 네 사람이 서로 다른 출발점에 놓여 있다고 가정해 봅시다. 먼저 네 사람에게 이 결실이 없었다면 인지 기능과 자폐 특성이 어떠했을지 가정해 점을 하나씩 찍습니다. 오른쪽으로 갈수록 인지 검사 점수가 높고 위로 갈수록 자폐 특성이 두드러집니다. 양적유전 배경이 달라 처음 점의 위치도 제각각입니다. 이제 결실이 네 점을 같은 방향과 거리로 똑같이 옮긴다고 가정해 봅니다.
 
-<iframe src="../assets/animations/same-deletion-different-places.html?v=4" title="같은 16p11.2 결실을 가진 사람들이 서로 다른 자리에서 출발해 서로 다른 자리에 도착하는 과정" loading="lazy" style="display:block;width:100%;height:550px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/same-deletion-different-places.html?v=5" title="같은 16p11.2 결실을 가진 사람들이 서로 다른 자리에서 출발해 서로 다른 자리에 도착하는 과정" loading="lazy" style="display:block;width:100%;height:564px;margin:1.5em 0 1em;border:0">
 
 ![같은 16p11.2 결실이 4명을 같은 쪽으로 옮기지만 출발한 자리가 달라 도착한 자리도 달라지는 과정](../assets/animations/same-deletion-different-places.png)
 

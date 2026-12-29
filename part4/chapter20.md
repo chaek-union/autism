@@ -16,7 +16,7 @@
 
 남녀가 지닌 유전적 부담은 전체로 보면 똑같이 분포한다고 합시다. 다만 여성에게는 발달 과정에서 같은 변이의 영향을 줄여 주는 요인이 있다고 가정해 봅시다. 그러면 자폐 특성이 진단을 받을 만큼 뚜렷해지려면 여성 쪽에서 더 큰 유전적 부담이 필요합니다. 둑의 높이에 해당하는 이 경계를 역치(threshold)라고 합니다. 여성 쪽 역치가 높다고 가정해 남녀의 차이를 설명하는 가설이 여성 보호 효과(female protective effect)입니다. 물이 둑을 넘는 일은 자폐 특성이 나타나는 데 해당합니다. 마을 사람이 장부에 적는 일은 그 특성을 알아보고 진단을 내리는 데 해당합니다. 우선 둑을 넘은 날은 빠짐없이 적는다고 합시다. 그러면 진단받은 여성의 평균 유전적 부담이 남성보다 높게 나타납니다.
 
-<iframe src="../assets/animations/sex-thresholds.html?v=4" title="유전적 부담의 분포가 같은 남성과 여성에서 여성의 역치만 높이면 진단받는 여성은 줄고 그들의 평균 부담은 커지는 과정" loading="lazy" style="display:block;width:100%;height:575px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/sex-thresholds.html?v=5" title="유전적 부담의 분포가 같은 남성과 여성에서 여성의 역치만 높이면 진단받는 여성은 줄고 그들의 평균 부담은 커지는 과정" loading="lazy" style="display:block;width:100%;height:642px;margin:1.5em 0 1em;border:0">
 
 ![유전적 부담의 분포가 같은 남성과 여성에서 여성의 역치만 높이면 진단받는 여성은 줄고 그들의 평균 부담은 커지는 과정](../assets/animations/sex-thresholds.png)
 
@@ -62,7 +62,7 @@ DNA에서 긴 구간이 빠지지 않아도 염기 하나가 바뀌어 단백질
 
 아들이 어머니에게서 X 염색체를, 아버지에게서 Y 염색체를 물려받은 가족을 생각해 봅시다. 아들의 X 염색체에서 부모에게 물려받은 변이 하나가 발견되었다고 합시다. X와 Y에 공통으로 있는 구간 밖이라면 이 변이는 어머니에게서 왔습니다. 부모 중 누구에게서 변이를 물려받았는지 비교할 때 X를 빼고 상염색체만 고른 것도 이 때문입니다. 반면 같은 가족의 딸은 어머니에게서 남자 형제와 같은 변이를 받더라도 아버지에게서 받은 X 염색체가 한 벌 더 있습니다. 여성의 세포는 세포마다 두 벌 중 하나만 골라 씁니다.
 
-<iframe src="../assets/animations/one-x-two-x.html?v=4" title="남성의 세포는 모두 변이가 있는 X 염색체를 쓰고 여성의 세포는 저마다 X 염색체 하나를 쉬게 하여 절반쯤이 다른 X를 쓰게 되는 과정" loading="lazy" style="display:block;width:100%;height:538px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/one-x-two-x.html?v=5" title="남성의 세포는 모두 변이가 있는 X 염색체를 쓰고 여성의 세포는 저마다 X 염색체 하나를 쉬게 하여 절반쯤이 다른 X를 쓰게 되는 과정" loading="lazy" style="display:block;width:100%;height:573px;margin:1.5em 0 1em;border:0">
 
 ![남성의 세포는 모두 변이가 있는 X 염색체를 쓰고 여성의 세포는 저마다 X 염색체 하나를 쉬게 하여 절반쯤이 다른 X를 쓰게 되는 과정](../assets/animations/one-x-two-x.png)
 

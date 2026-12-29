@@ -21,17 +21,32 @@
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const GRAY = [142, 160, 162]
-  const PURPLE = [150, 112, 168]
-  const PURPLED = [116, 78, 136]
-  const ORANGED = [176, 84, 48]
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
+  const TAU = 2 * Math.PI
+
+  // 본문 색상 약속(회색 전체 인구 분포)을 유지하는 저채도 파스텔 + 조화로운 진한 균일 윤곽선 입체 팔레트
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const SUB = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_LIGHT = [104, 186, 164]
+  const TEAL_EDGE = [34, 96, 86]
+  const SLATE = [148, 168, 180]
+  const SLATE_EDGE = [68, 88, 102]
+  const PURPLE = [174, 142, 206]
+  const PURPLE_EDGE = [90, 62, 120]
+  const CORAL = [224, 124, 102]
+  const CORAL_LIGHT = [242, 168, 148]
+  const CORAL_EDGE = [148, 66, 48]
+  const MARK = [255, 206, 76]
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
 
   const POP = [4, 7, 12, 17, 20, 17, 12, 7, 4]
   const random = seeded(16)
   const shuffled = (counts) => counts.flatMap((n, g) => Array(n).fill(g + 1)).map((g) => [random(), g]).sort((a, b) => a[0] - b[0]).map((e) => e[1])
+
   // 시각(초)
   const END = 33
   const CAUSE = [24.6, 28.2]
@@ -53,222 +68,557 @@
       return { g, k: row, t }
     })
   }
+  const SHARED = [[0, 0.14], [0, 0.36], [0, 0.58], [0, 0.85], [1, 0.22], [1, 0.47], [1, 0.72]]
 
   let P
   function setup({ narrow, font }) {
     P = narrow
-      ? { W: 350, H: 684, at: [[14, 14], [14, 358]], w: 322, base: 282, row: 10.4, fig: 9.8, dx: 10, fam: { y: 100, h: 46 } }
-      : { W: 722, H: 446, at: [[22, 18], [376, 18]], w: 324, base: 362, row: 15.4, fig: 14.4, dx: 10.6, fam: { y: 124, h: 62 } }
+      ? {
+          W: 350, H: 740, r: 10,
+          cards: [[6, 6, 338, 359], [6, 375, 338, 359]],
+          ix: 14, iw: 310, base: 312, row: 11.2, fig: 10.4, dx: 10.0,
+          fam: { y: 114, h: 48, px: 36, sx: 216 },
+        }
+      : {
+          W: 722, H: 468, r: 12,
+          cards: [[10, 10, 345, 448], [367, 10, 345, 448]],
+          ix: 16, iw: 313, base: 398, row: 15.6, fig: 14.4, dx: 10.6,
+          fam: { y: 134, h: 62, px: 40, sx: 224 },
+        }
     P.narrow = narrow
     P.font = font
-    P.col = P.w / 9
+    P.col = P.iw / 9
   }
-  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
-    if (a <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.textBaseline = 'middle'
-    pen.fillStyle = rgba(color, a)
-    pen.fillText(s, x, y)
+
+  /* ---- 공통 입체 작도 헬퍼 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.34), 0.84))
+    g.addColorStop(0.6, rgb(hue, 0.32))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
-  function person(pen, x, y, h, color, a = 1) {
-    if (a <= 0) return
-    pen.fillStyle = rgba(color, a)
-    pen.beginPath()
-    pen.arc(x, y - h * 0.855, h * 0.145, 0, 7)
-    pen.fill()
-    pen.beginPath()
-    pen.roundRect(x - h * 0.19, y - h * 0.68, h * 0.38, h * 0.68, [h * 0.17, h * 0.17, h * 0.06, h * 0.06])
-    pen.fill()
+
+  function note(c, x, y, str, alpha = 1, { size = 12, weight = 700, align = 'left', color = INK, haloColor = '#ffffffdc' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 3.8
+    c.strokeStyle = haloColor
+    c.strokeText(str, x, y + 0.5)
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
   }
-  /** 지능검사 답안지와 등급 */
-  function sheet(pen, x, y, g, done, a, L) {
-    if (a <= 0) return
-    const [w, h] = P.narrow ? [38, 46] : [46, 58]
-    pen.save()
-    pen.globalAlpha = a
-    pen.shadowColor = 'rgba(28,52,56,0.22)'
-    pen.shadowBlur = 8
-    pen.shadowOffsetY = 2
-    pen.fillStyle = '#fff'
-    pen.fillRect(x, y - h, w, h)
-    pen.shadowColor = 'transparent'
-    pen.fillStyle = rgba(INK, 0.28)
-    const lines = P.narrow ? 3 : 4
-    for (let i = 0; i < lines; i++) {
-      if (done * lines > i) pen.fillRect(x + 6, y - h + 7 + i * 6, (w - 12) * Math.min(1, done * lines - i) * [1, 0.8, 0.95, 0.6][i], 2)
+
+  function card(c, x, y, w, h, fn, { r = P.r } = {}) {
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+  }
+
+  function fillLobe(c, path, hue, edge, gx, gy, r, lw = 1.25) {
+    const g = c.createRadialGradient(gx - 0.32 * r, gy - 0.42 * r, r * 0.06, gx, gy, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.56)))
+    g.addColorStop(0.55, rgb(tint(hue, WHITE, 0.12)))
+    g.addColorStop(1, rgb(tint(hue, INK, 0.16)))
+    c.fillStyle = g
+    c.fill(path)
+    c.strokeStyle = rgb(edge)
+    c.lineWidth = lw
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+
+  function badge(c, x, y, str, alpha, { bg = '#eef4f5', border = '#c8d7db', color = SUB, size = 11, align = 'right' } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `600 ${size}px ${P.font}`
+    const tw = c.measureText(str).width
+    const px = 7
+    const bh = size + 6
+    const bw = tw + px * 2
+    const bx = align === 'right' ? x - bw : align === 'center' ? x - bw / 2 : x
+    c.beginPath()
+    c.roundRect(bx, y - bh / 2, bw, bh, bh / 2)
+    c.fillStyle = bg
+    c.fill()
+    c.strokeStyle = border
+    c.lineWidth = 1
+    c.stroke()
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = rgb(color)
+    c.fillText(str, bx + bw / 2, y + 0.5)
+    c.restore()
+  }
+
+  function person(c, x, y, h, hue, edge, a = 1, { shadow = false } = {}) {
+    if (a <= 0.004) return
+    const r = h * 0.165
+    const w = h * 0.42
+    const bodyTop = y - h * 0.63
+    const bodyH = h * 0.63
+    const headY = y - h * 0.83
+
+    c.save()
+    c.globalAlpha *= clamp(a)
+    if (shadow && h >= 18) {
+      c.fillStyle = 'rgba(34, 54, 58, 0.11)'
+      c.beginPath()
+      c.ellipse(x, y + 0.8, w * 0.56, Math.max(1.5, h * 0.055), 0, 0, TAU)
+      c.fill()
     }
-    pen.restore()
-    text(pen, L(`${g}등급`, `score ${g}`), x + w / 2, y - 11, { size: L(13, 11), weight: 700, color: TEAL, a: a * clamp(done * 3 - 2), align: 'center' })
+
+    if (h >= 18) {
+      const body = new Path2D()
+      body.roundRect(x - w / 2, bodyTop, w, bodyH, [w * 0.46, w * 0.46, h * 0.08, h * 0.08])
+      const head = new Path2D()
+      head.arc(x, headY, r, 0, TAU)
+      const lw = Math.max(1.0, Math.min(1.35, h * 0.032))
+      fillLobe(c, body, hue, edge, x, bodyTop + bodyH * 0.5, bodyH * 0.88, lw)
+      fillLobe(c, head, hue, edge, x, headY, r * 1.45, lw)
+    } else {
+      const lw = h < 11 ? 0.58 : 0.72
+      const bg = c.createLinearGradient(x - w * 0.5, bodyTop, x + w * 0.5, y)
+      bg.addColorStop(0, rgb(tint(hue, WHITE, 0.36)))
+      bg.addColorStop(0.55, rgb(hue))
+      bg.addColorStop(1, rgb(tint(hue, INK, 0.14)))
+      c.fillStyle = bg
+      c.strokeStyle = rgb(edge, 0.82)
+      c.lineWidth = lw
+
+      c.beginPath()
+      c.roundRect(x - w / 2, bodyTop, w, bodyH, [w * 0.45, w * 0.45, h * 0.07, h * 0.07])
+      c.fill()
+      c.stroke()
+
+      c.beginPath()
+      c.arc(x, headY, r, 0, TAU)
+      c.fill()
+      c.stroke()
+    }
+    c.restore()
   }
-  /** 두 벌의 염색체. ticks는 함께 물려받은 작은 변이, one은 새로 생긴 변이의 자리 */
-  function chromosomes(pen, x, y, ticks, one, a) {
-    if (a <= 0) return
-    const h = P.fam.h
-    const rod = P.narrow ? 9 : 11
-    pen.save()
-    pen.globalAlpha = a
-    for (const c of [0, 1]) {
-      const left = x + c * (rod + 4)
-      pen.beginPath()
-      pen.roundRect(left, y - h, rod, h, rod / 2)
-      pen.fillStyle = '#fff'
-      pen.fill()
-      pen.strokeStyle = rgba(INK, 0.4)
-      pen.lineWidth = 0.9
-      pen.stroke()
-      pen.fillStyle = rgba(TEAL)
-      for (const [k, u] of ticks) if (k === c) pen.fillRect(left, y - h + u * h - 1.3, rod, 2.6)
-      if (one && c === 0) {
-        pen.fillStyle = rgba(ORANGED)
-        pen.fillRect(left - 2, y - h * 0.62, rod + 4, 6.5)
+
+  /** 접힌 모서리와 점수 배지가 있는 지능검사 답안지 */
+  function sheet(c, x, y, g, done, a, L) {
+    if (a <= 0.004) return
+    const [w, h] = P.narrow ? [48, 52] : [54, 62]
+    const fold = P.narrow ? 8 : 10
+    const y0 = y - h
+
+    c.save()
+    c.globalAlpha *= clamp(a)
+
+    // 종이 그림자
+    c.save()
+    c.shadowColor = 'rgba(34, 54, 58, 0.2)'
+    c.shadowBlur = 7
+    c.shadowOffsetY = 2
+    const paper = new Path2D()
+    paper.moveTo(x + 3, y0)
+    paper.lineTo(x + w - fold, y0)
+    paper.lineTo(x + w, y0 + fold)
+    paper.lineTo(x + w, y - 3)
+    paper.quadraticCurveTo(x + w, y, x + w - 3, y)
+    paper.lineTo(x + 3, y)
+    paper.quadraticCurveTo(x, y, x, y - 3)
+    paper.lineTo(x, y0 + 3)
+    paper.quadraticCurveTo(x, y0, x + 3, y0)
+    paper.closePath()
+
+    const pg = c.createLinearGradient(x, y0, x, y)
+    pg.addColorStop(0, '#ffffff')
+    pg.addColorStop(1, '#eef3f5')
+    c.fillStyle = pg
+    c.fill(paper)
+    c.restore()
+
+    c.strokeStyle = '#9db1b8'
+    c.lineWidth = 1.05
+    c.stroke(paper)
+
+    // 접힌 모서리 삼각형
+    c.beginPath()
+    c.moveTo(x + w - fold, y0)
+    c.lineTo(x + w - fold, y0 + fold)
+    c.lineTo(x + w, y0 + fold)
+    c.closePath()
+    c.fillStyle = '#d9e4e8'
+    c.fill()
+    c.strokeStyle = '#9db1b8'
+    c.lineWidth = 0.85
+    c.stroke()
+
+    // 답안 채워지는 줄
+    const lines = P.narrow ? 3 : 4
+    const widths = [0.85, 0.72, 0.92, 0.6]
+    for (let i = 0; i < lines; i++) {
+      const frac = clamp(done * lines - i)
+      if (frac <= 0) continue
+      const ly = y0 + (P.narrow ? 10 : 12) + i * (P.narrow ? 6 : 6.8)
+      c.fillStyle = 'rgba(88, 112, 116, 0.34)'
+      c.beginPath()
+      c.roundRect(x + 6, ly, (w - 14) * frac * widths[i], 2.2, 1.1)
+      c.fill()
+    }
+
+    // 점수 결과 알약 배지
+    const scoreA = clamp(done * 3 - 2)
+    if (scoreA > 0.01) {
+      const bx = x + 4
+      const by = y - (P.narrow ? 19 : 21)
+      const bw = w - 8
+      const bh = P.narrow ? 15 : 17
+      c.save()
+      c.globalAlpha *= scoreA
+      c.fillStyle = rgb(TEAL, 0.14)
+      c.strokeStyle = rgb(TEAL_EDGE, 0.65)
+      c.lineWidth = 0.9
+      c.beginPath()
+      c.roundRect(bx, by, bw, bh, 4)
+      c.fill()
+      c.stroke()
+      c.restore()
+      note(c, x + w / 2, by + bh / 2, L(`${g}등급`, `score ${g}`), scoreA, {
+        size: L(P.narrow ? 11.5 : 12.5, 11),
+        weight: 700,
+        color: TEAL_EDGE,
+        align: 'center',
+      })
+    }
+    c.restore()
+  }
+
+  /** 두 벌의 3D 염색체. ticks는 함께 물려받은 작은 변이, one은 새로 생긴 변이 */
+  function chromosomes(c, x, y, ticks, one, a) {
+    if (a <= 0.004) return
+    const h = P.fam.h - 2
+    const rod = P.narrow ? 9.5 : 11
+    c.save()
+    c.globalAlpha *= clamp(a)
+
+    for (const copy of [0, 1]) {
+      const left = x + copy * (rod + 4.5)
+      const g = c.createLinearGradient(left, 0, left + rod, 0)
+      g.addColorStop(0, '#eaf1f4')
+      g.addColorStop(0.35, '#ffffff')
+      g.addColorStop(0.76, '#f2f6f8')
+      g.addColorStop(1, '#d3dfe4')
+      c.beginPath()
+      c.roundRect(left, y - h, rod, h, rod / 2)
+      c.fillStyle = g
+      c.fill()
+      c.strokeStyle = 'rgba(72, 96, 106, 0.64)'
+      c.lineWidth = 1.05
+      c.stroke()
+
+      for (const [k, u] of ticks) {
+        if (k !== copy) continue
+        const ty = y - h + u * h
+        c.fillStyle = rgb(TEAL)
+        c.beginPath()
+        c.roundRect(left + 0.4, ty - 1.5, rod - 0.8, 3, 1.2)
+        c.fill()
+        c.strokeStyle = rgb(TEAL_EDGE, 0.72)
+        c.lineWidth = 0.55
+        c.stroke()
+      }
+
+      if (one && copy === 0) {
+        const oy = y - h * 0.62
+        halo(c, left + rod / 2, oy + 3.5, P.narrow ? 15 : 20, MARK, 0.55)
+        const og = c.createLinearGradient(left - 2, oy, left + rod + 2, oy + 7)
+        og.addColorStop(0, rgb(CORAL_LIGHT))
+        og.addColorStop(0.55, rgb(CORAL))
+        og.addColorStop(1, rgb(CORAL_EDGE))
+        c.fillStyle = og
+        c.beginPath()
+        c.roundRect(left - 2.2, oy, rod + 4.4, 7.2, 2.2)
+        c.fill()
+        c.strokeStyle = rgb(CORAL_EDGE)
+        c.lineWidth = 1.0
+        c.stroke()
       }
     }
-    pen.restore()
+    c.restore()
   }
-  const SHARED = [[0, 0.14], [0, 0.36], [0, 0.58], [0, 0.85], [1, 0.22], [1, 0.47], [1, 0.72]]
 
-  function panel(pen, i, time, view) {
+  function drawPanel(c, i, time, view) {
     const { L, narrow } = view
     const p = panels[i]
-    const [x, y] = P.at[i]
-    // 아직 차례가 아닌 쪽은 흐리게 보인다
-    const on = mix(0.38, 1, phase(time, p.start, p.start + 0.6)) * phase(time, 0, 0.5)
-    const base = y + P.base
-    const fy = y + P.fam.y
+    const [cx0, cy0, cw, ch] = P.cards[i]
+    // 아직 차례가 아닌 쪽의 내부 내용만 부드럽게 흐리게 둔다
+    const on = mix(0.4, 1, phase(time, p.start, p.start + 0.6)) * phase(time, 0, 0.5)
+    const ix = cx0 + P.ix
+    const base = cy0 + P.base
+    const fy = cy0 + P.fam.y
     const h = P.fam.h
-    const cx = (g) => x + (g - 0.5) * P.col
+    const gx = (g) => ix + (g - 0.5) * P.col
     const cause = phase(time, CAUSE[i], CAUSE[i] + 0.8)
 
-    text(pen, i ? L('중도 지적장애가 있는 사람의 형제자매', 'Siblings of people with severe ID') : L('경도 지적장애가 있는 사람의 형제자매', 'Siblings of people with mild ID'), x, y + 8, { size: narrow ? 13 : 13.5, weight: 600, a: on })
+    card(c, cx0, cy0, cw, ch, () => {
+      c.save()
+      c.globalAlpha *= clamp(on)
 
-    /* 한 가족: 본인과 형제자매 */
-    const px = x + (narrow ? 22 : 24)
-    const sx = x + (narrow ? 186 : 190)
-    pen.strokeStyle = rgba(INK, 0.45 * on)
-    pen.lineWidth = 1.2
-    pen.beginPath()
-    pen.moveTo(px, fy - h - 4)
-    pen.lineTo(px, fy - h - 11)
-    pen.lineTo(sx, fy - h - 11)
-    pen.lineTo(sx, fy - h - 4)
-    pen.stroke()
-    person(pen, px, fy, h, PURPLE, on)
-    text(pen, L('본인', 'person'), px, fy + 12, { size: 11.5, weight: 600, color: PURPLED, a: on, align: 'center' })
-    text(pen, L('형제자매', 'sibling'), sx, fy + 12, { size: 11.5, weight: 600, a: on, align: 'center' })
+      /* ---- 카드 헤더 ---- */
+      note(c, ix, cy0 + (narrow ? 23 : 28), i ? L('중도 지적장애가 있는 사람의 형제자매', 'Siblings of people with severe ID') : L('경도 지적장애가 있는 사람의 형제자매', 'Siblings of people with mild ID'), 1, {
+        size: narrow ? (view.lang === 'en' ? 12 : 12.6) : (view.lang === 'en' ? 12.6 : 13.2),
+        weight: 700,
+      })
+      badge(c, cx0 + cw - P.ix, cy0 + (narrow ? 23 : 28), L('모의 데이터', 'simulated'), 0.9, { size: 11, align: 'right' })
 
-    /* 전체 인구의 분포 */
-    const edge = () => {
-      pen.beginPath()
-      pen.moveTo(x, base)
+      /* ---- 상단 가족(본인과 형제자매) 영역 ---- */
+      const px = cx0 + P.fam.px
+      const sx = cx0 + P.fam.sx
+      const brTop = fy - h - (narrow ? 12 : 14)
+
+      // 둥근 모서리 가계 연결선
+      c.strokeStyle = 'rgba(78, 102, 110, 0.58)'
+      c.lineWidth = 1.4
+      c.beginPath()
+      c.moveTo(px, fy - h - 4)
+      c.lineTo(px, brTop + 4)
+      c.quadraticCurveTo(px, brTop, px + 4, brTop)
+      c.lineTo(sx - 4, brTop)
+      c.quadraticCurveTo(sx, brTop, sx, brTop + 4)
+      c.lineTo(sx, fy - h - 4)
+      c.stroke()
+
+      person(c, px, fy, h, PURPLE, PURPLE_EDGE, 1, { shadow: true })
+      note(c, px, fy + 13, L('본인', 'person'), 1, { size: 11.5, weight: 700, color: PURPLE_EDGE, align: 'center' })
+      note(c, sx, fy + 13, L('형제자매', 'sibling'), 1, { size: 11.5, weight: 700, color: INK, align: 'center' })
+
+      /* ---- 하단 분포: 회색 전체 인구 분포(본문 색상 약속) ---- */
+      const popPath = new Path2D()
+      popPath.moveTo(ix, base)
       POP.forEach((n, g) => {
         const top = base - 2 - (n / 3) * P.row
-        pen.lineTo(x + g * P.col, top)
-        pen.lineTo(x + (g + 1) * P.col, top)
+        popPath.lineTo(ix + g * P.col, top)
+        popPath.lineTo(ix + (g + 1) * P.col, top)
       })
-      pen.lineTo(x + P.w, base)
-    }
-    edge()
-    pen.fillStyle = rgba(INK, 0.1 * on)
-    pen.fill()
-    pen.fillStyle = rgba(INK, 0.6 * on)
-    pen.fillRect(x, base, P.w, 1.2)
-    for (let g = 1; g <= 9; g++) text(pen, String(g), cx(g), base + 13, { size: 12, a: on, align: 'center' })
-    text(pen, L('← 점수가 낮음', '← lower score'), x, base + 30, { size: 11.5, a: on * 0.8 })
-    text(pen, L('점수가 높음 →', 'higher score →'), x + P.w, base + 30, { size: 11.5, a: on * 0.8, align: 'right' })
-    // 전체 인구의 이름표
-    const sh = base - 2 - (POP[6] / 3) * P.row
-    text(pen, L('전체 인구', 'everyone'), x + P.w, sh - 8, { size: 11.5, a: on * 0.8, align: 'right' })
+      popPath.lineTo(ix + P.iw, base)
+      popPath.closePath()
 
-    /* 형제자매가 점수의 자리에 선다 */
-    let now = 0
-    while (now + 1 < p.people.length && p.people[now].t + 0.25 < time) now++
-    const cur = p.people[now]
-    const finished = time > p.people[99].t + 0.3
-    const spot = (q) => ({ x: cx(q.g) + ((q.k % 3) - 1) * P.dx, y: base - 1.5 - Math.floor(q.k / 3) * P.row })
-    p.people.forEach((q) => {
-      if (time < q.t) return
-      const u = phase(time, q.t, q.t + 0.75)
-      const to = spot(q)
-      // 처음 몇 명은 크게, 나머지는 작게 나와 겹치지 않게 한다
-      const slow = p.people.indexOf(q) < p.first.length
-      person(pen, mix(sx, to.x, u), mix(slow ? fy : fy + 32, to.y, u), slow ? mix(h, P.fig, Math.sqrt(u)) : P.fig * mix(1.5, 1, u), GRAY, slow ? 1 : clamp(u * 6))
-    })
-    // 다음 형제자매가 자리에 있다
-    const wait = finished ? phase(time, p.people[99].t + 0.4, p.people[99].t + 1) : 1
-    person(pen, sx, fy, h, GRAY, on * wait)
-    const prev = now ? p.people[now - 1].t + 0.25 : p.start + 0.4
-    const done = now < p.first.length ? clamp((time - prev) / Math.max(0.2, cur.t - prev - 0.3)) : 1
-    sheet(pen, sx + (narrow ? 18 : 24), fy, cur.g, done, on * (finished ? 1 - phase(time, p.people[99].t + 0.3, p.people[99].t + 0.8) : 1), L)
-    text(pen, L('모의 데이터', 'simulated'), x + P.w, y + 8, { size: 11, a: on * 0.75, align: 'right' })
+      const peakH = (20 / 3) * P.row
+      const popGrad = c.createLinearGradient(0, base - peakH, 0, base)
+      popGrad.addColorStop(0, 'rgba(138, 154, 162, 0.27)')
+      popGrad.addColorStop(1, 'rgba(138, 154, 162, 0.11)')
+      c.fillStyle = popGrad
+      c.fill(popPath)
 
-    /* 평균 */
-    const m = phase(time, p.end, p.end + 0.7)
-    if (m > 0) {
-      const top = base - 2 - (23 / 3) * P.row - (narrow ? 8 : 10)
-      const line = (g, c, dash, a) => {
-        pen.strokeStyle = rgba(c, a)
-        pen.lineWidth = 2
-        pen.setLineDash(dash)
-        pen.beginPath()
-        pen.moveTo(cx(g), base)
-        pen.lineTo(cx(g), mix(base, top, m))
-        pen.stroke()
-        pen.setLineDash([])
+      // 회색 계단 윤곽선
+      c.strokeStyle = 'rgba(116, 134, 142, 0.52)'
+      c.lineWidth = 1.25
+      c.beginPath()
+      POP.forEach((n, g) => {
+        const top = base - 2 - (n / 3) * P.row
+        if (g === 0) c.moveTo(ix, top)
+        else c.lineTo(ix + g * P.col, top)
+        c.lineTo(ix + (g + 1) * P.col, top)
+      })
+      c.stroke()
+
+      // 가로 축선과 1~9 눈금
+      c.fillStyle = rgb(INK, 0.62)
+      c.beginPath()
+      c.roundRect(ix, base - 0.5, P.iw, 1.5, 0.8)
+      c.fill()
+      c.strokeStyle = rgb(INK, 0.24)
+      c.lineWidth = 1
+      for (let g = 1; g < 9; g++) {
+        const tx = ix + g * P.col
+        c.beginPath()
+        c.moveTo(tx, base)
+        c.lineTo(tx, base + 4)
+        c.stroke()
       }
-      if (i === 0) {
-        line(5, INK, [4, 3], 0.8)
-        line(3, TEAL, [], 1)
-        text(pen, L('전체 평균 5', 'everyone: 5'), cx(5) - 4, top - 8, { size: 12, weight: 600, a: m })
-        text(pen, L('형제자매 평균 3', 'siblings: 3'), cx(3) + 12, top - 8, { size: 12, weight: 600, color: TEAL, a: m, align: 'right' })
-        const s = phase(time, p.end + 0.6, p.end + 1.3)
-        if (s > 0) {
-          const [u, v, ay] = [cx(5) - 4, mix(cx(5) - 4, cx(3) + 4, s), top + 7]
-          pen.strokeStyle = rgba(TEAL)
-          pen.fillStyle = rgba(TEAL)
-          pen.lineWidth = 2
-          pen.beginPath()
-          pen.moveTo(u, ay)
-          pen.lineTo(v + 5, ay)
-          pen.stroke()
-          pen.beginPath()
-          pen.moveTo(v, ay)
-          pen.lineTo(v + 8, ay - 4.5)
-          pen.lineTo(v + 8, ay + 4.5)
-          pen.fill()
+      for (let g = 1; g <= 9; g++) {
+        note(c, gx(g), base + 14, String(g), 1, { size: narrow ? 11.5 : 12, weight: 600, color: INK, align: 'center' })
+      }
+      note(c, ix, base + 31, L('← 점수가 낮음', '← lower score'), 0.9, { size: 11.5, weight: 600, color: SUB })
+      note(c, ix + P.iw, base + 31, L('점수가 높음 →', 'higher score →'), 0.9, { size: 11.5, weight: 600, color: SUB, align: 'right' })
+
+      const sh = base - 2 - (POP[6] / 3) * P.row
+      note(c, ix + P.iw, sh - 10, L('전체 인구', 'everyone'), 0.92, { size: 11.5, weight: 600, color: SUB, align: 'right' })
+
+      /* ---- 형제자매 100명이 점수 자리에 선다 ---- */
+      let now = 0
+      while (now + 1 < p.people.length && p.people[now].t + 0.25 < time) now++
+      const cur = p.people[now]
+      const finished = time > p.people[99].t + 0.3
+      const spot = (q) => ({ x: gx(q.g) + ((q.k % 3) - 1) * P.dx, y: base - 1.5 - Math.floor(q.k / 3) * P.row })
+      p.people.forEach((q, idx) => {
+        if (time < q.t) return
+        const u = phase(time, q.t, q.t + 0.75)
+        const to = spot(q)
+        const slow = idx < p.first.length
+        person(
+          c,
+          mix(sx, to.x, u),
+          mix(slow ? fy : fy + 32, to.y, u),
+          slow ? mix(h, P.fig, Math.sqrt(u)) : P.fig * mix(1.45, 1, u),
+          SLATE,
+          SLATE_EDGE,
+          slow ? 1 : clamp(u * 6),
+          { shadow: slow && u < 0.7 }
+        )
+      })
+
+      // 대기 중인 다음 형제자매와 답안지
+      const wait = finished ? phase(time, p.people[99].t + 0.4, p.people[99].t + 1) : 1
+      person(c, sx, fy, h, SLATE, SLATE_EDGE, wait, { shadow: true })
+      const prev = now ? p.people[now - 1].t + 0.25 : p.start + 0.4
+      const done = now < p.first.length ? clamp((time - prev) / Math.max(0.2, cur.t - prev - 0.3)) : 1
+      const sheetA = finished ? 1 - phase(time, p.people[99].t + 0.3, p.people[99].t + 0.8) : 1
+      sheet(c, sx + (narrow ? 16 : 20), fy, cur.g, done, sheetA, L)
+
+      /* ---- 평균 수직선과 이동 화살표 ---- */
+      const m = phase(time, p.end, p.end + 0.7)
+      if (m > 0) {
+        const top = base - 2 - (23 / 3) * P.row - (narrow ? 16 : 18)
+        const meanLine = (g, col, dash, alpha) => {
+          const lx = gx(g)
+          const curTop = mix(base, top, m)
+          c.save()
+          c.globalAlpha *= alpha
+          c.strokeStyle = 'rgba(255, 255, 255, 0.82)'
+          c.lineWidth = 4.2
+          c.setLineDash([])
+          c.beginPath()
+          c.moveTo(lx, base)
+          c.lineTo(lx, curTop)
+          c.stroke()
+          c.strokeStyle = rgb(col)
+          c.lineWidth = 2.1
+          c.setLineDash(dash)
+          c.beginPath()
+          c.moveTo(lx, base)
+          c.lineTo(lx, curTop)
+          c.stroke()
+          c.setLineDash([])
+          c.restore()
         }
-      } else {
-        line(5, TEAL, [], 1)
-        text(pen, L('형제자매 평균 5 = 전체 평균 5', 'siblings: 5 = everyone: 5'), cx(5), top - 8, { size: 12, weight: 600, color: TEAL, a: m, align: 'center' })
-      }
-    }
 
-    /* 원인을 나누어 가졌는가 */
-    if (cause > 0) {
-      const off = narrow ? 14 : 18
-      chromosomes(pen, px + off, fy, i ? [] : SHARED, i === 1, cause)
-      chromosomes(pen, sx + off, fy, i ? [] : SHARED.filter((_, k) => k !== 2 && k !== 5), false, cause)
-      const lx = px + off + (narrow ? 32 : 36)
-      const ty = fy - h * 0.5
-      const lines = i ? [L('본인에게만', 'a new variant'), L('생긴 변이', 'in one only'), L('(후보)', '(a candidate)')] : [L('함께 물려받은', 'small variants'), L('작은 변이들', 'inherited by both')]
-      lines.forEach((s, k) => text(pen, s, lx, ty + (k - (lines.length - 1) / 2) * 16, { size: narrow || view.lang === 'en' ? 11.5 : 12.5, weight: 600, color: i ? ORANGED : TEAL, a: cause }))
-    }
+        if (i === 0) {
+          meanLine(5, INK, [4, 3], 0.82)
+          meanLine(3, TEAL_EDGE, [], 1)
+          note(c, gx(5) - 6, top - 11, L('전체 평균 5', 'everyone: 5'), m, { size: narrow ? 11.5 : 12, weight: 700, color: INK, align: 'left' })
+          note(c, gx(3) + 10, top - 11, L('형제자매 평균 3', 'siblings: 3'), m, { size: narrow ? 11.5 : 12, weight: 700, color: TEAL_EDGE, align: 'right' })
+
+          const s = phase(time, p.end + 0.6, p.end + 1.3)
+          if (s > 0) {
+            const u = gx(5) - 4
+            const v = mix(u, gx(3) + 4, s)
+            const ay = top + (narrow ? 8 : 9)
+            c.save()
+            c.strokeStyle = 'rgba(255, 255, 255, 0.85)'
+            c.lineWidth = 4.5
+            c.beginPath()
+            c.moveTo(u, ay)
+            c.lineTo(v + 5, ay)
+            c.stroke()
+            c.strokeStyle = rgb(TEAL)
+            c.fillStyle = rgb(TEAL)
+            c.lineWidth = 2.2
+            c.beginPath()
+            c.moveTo(u, ay)
+            c.lineTo(v + 6, ay)
+            c.stroke()
+            c.beginPath()
+            c.moveTo(v, ay)
+            c.lineTo(v + 8.5, ay - 4.5)
+            c.lineTo(v + 8.5, ay + 4.5)
+            c.closePath()
+            c.fill()
+            c.restore()
+          }
+        } else {
+          meanLine(5, TEAL_EDGE, [], 1)
+          note(c, gx(5), top - 11, L('형제자매 평균 5 = 전체 평균 5', 'siblings: 5 = everyone: 5'), m, {
+            size: narrow ? 11.5 : 12,
+            weight: 700,
+            color: TEAL_EDGE,
+            align: 'center',
+          })
+        }
+      }
+
+      /* ---- 원인을 나누어 가졌는가 (3D 염색체 비교) ---- */
+      if (cause > 0) {
+        const off = narrow ? 15 : 18
+        chromosomes(c, px + off, fy, i ? [] : SHARED, i === 1, cause)
+        chromosomes(c, sx + off, fy, i ? [] : SHARED.filter((_, k) => k !== 2 && k !== 5), false, cause)
+
+        const lx = px + off + (narrow ? 30 : 35)
+        const ty = fy - h * 0.52
+        const lines = i
+          ? [L('본인에게만', 'a new variant'), L('생긴 변이', 'in one only'), L('(후보)', '(a candidate)')]
+          : [L('함께 물려받은', 'small variants'), L('작은 변이들', 'inherited by both')]
+        lines.forEach((s, k) => {
+          note(c, lx, ty + (k - (lines.length - 1) / 2) * (narrow ? 15 : 16.5), s, cause, {
+            size: narrow || view.lang === 'en' ? 11.5 : 12.2,
+            weight: 700,
+            color: i ? CORAL_EDGE : TEAL_EDGE,
+          })
+        })
+      }
+
+      c.restore()
+    })
   }
 
-  function paint(pen, time, view) {
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
-    const split = phase(time, 0, 0.5)
-    pen.fillStyle = rgba(INK, 0.18 * split)
-    if (P.narrow) pen.fillRect(14, 342, 322, 1)
-    else pen.fillRect(P.W / 2, 22, 1, P.H - 44)
-    panel(pen, 0, time, view)
-    panel(pen, 1, time, view)
+  function paint(c, time, view) {
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
+    drawPanel(c, 0, time, view)
+    drawPanel(c, 1, time, view)
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 684] : [722, 446]),
+    size: ({ narrow }) => (narrow ? [350, 740] : [722, 468]),
     setup,
     paint,
     caption(time, { L }) {

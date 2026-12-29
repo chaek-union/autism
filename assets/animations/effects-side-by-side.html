@@ -12,8 +12,8 @@
 /*
  * 23장. 유전적 상관이 무엇을 재는가.
  *
- * 염색체의 한 자리에서 변이를 골라, 이 변이가 조현병과 양극성 장애의 진단 가능성을 각각 높이는지 낮추는지 읽는다.
- * 두 효과가 점 하나의 가로와 세로 자리를 정한다. 변이 400개를 모으면 비스듬한 띠가 되고, 띠의 또렷한 정도가 유전적
+ * 염색체의 한 자리에서 변이를 골라 이 변이가 조현병과 양극성 장애의 진단 가능성을 각각 높이는지 낮추는지 읽는다.
+ * 두 효과가 점 하나의 가로와 세로 자리를 정한다. 변이 400개를 모으면 비스듬한 띠가 되고 띠의 또렷한 정도가 유전적
  * 상관이다. 상관이 0.70이어도 넷 중 하나는 방향이 반대다. 같은 변이를 알츠하이머병과 비교하면 점이 사방으로 흩어진다.
  *
  * 모의 데이터: 조현병의 효과 x와 따로 뽑은 값 e로 y = 0.7x + sqrt(1 - 0.49)e를 계산한다. 이 씨앗에서 400개의 상관은
@@ -23,23 +23,47 @@
  */
 (() => {
   const { clamp, mix, phase, seeded } = motion
-  const INK = [38, 56, 58]
-  const TEAL = [45, 106, 106]
-  const MARK = [255, 205, 72]
-  const SAME = [45, 122, 118]
-  const APART = [150, 112, 168]
-  const PLAIN = [104, 126, 130]
-  const BASE = { A: [58, 142, 128], C: [92, 126, 178], G: [214, 150, 20], T: [214, 106, 84] }
-  const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`
-  const blend = (a, b, u) => a.map((v, i) => Math.round(mix(v, b[i], u)))
+  const TAU = 2 * Math.PI
+
+  // 공통 입체 팔레트 (본문 약속: 같은 방향 초록색, 반대 방향 보라색)
+  const WHITE = [255, 255, 255]
+  const INK = [34, 50, 54]
+  const MUTED = [88, 112, 116]
+  const TEAL = [46, 138, 120]
+  const TEAL_LIGHT = [104, 186, 164]
+  const TEAL_EDGE = [30, 90, 80]
+  const SAME = [46, 138, 120]
+  const SAME_EDGE = [28, 86, 76]
+  const APART = [156, 118, 192]
+  const APART_LIGHT = [194, 164, 222]
+  const APART_EDGE = [90, 60, 122]
+  const PLAIN = [116, 140, 152]
+  const PLAIN_EDGE = [62, 82, 92]
+  const GOLD = [242, 186, 56]
+  const GOLD_EDGE = [148, 98, 14]
+  const MARK = [255, 206, 76]
+  const SLATE_A = [138, 162, 178]
+  const SLATE_B = [174, 194, 208]
+  const SLATE_EDGE = [70, 92, 108]
+  const BASE = {
+    A: [58, 142, 128],
+    C: [92, 126, 178],
+    G: [214, 150, 20],
+    T: [214, 106, 84],
+  }
+
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
+  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
+  const shade = (c, k) => c.map((v) => v * k)
+  const blend = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u)
 
   // 시각(초)
-  const SLOW = [1.2, 2.3] // 첫 변이를 읽는 때와 변이 하나에 쓰는 시간
-  const FAST = [10.4, 14.6] // 나머지 변이를 모으는 때
-  const BAND = 15 // 상관의 값이 나오는 때
-  const COUNT = 18 // 방향을 세는 때
-  const SLIDE = 23 // 그림이 옆으로 옮겨 가는 때
-  const SECOND = 24.2 // 알츠하이머병과 비교하는 때
+  const SLOW = [1.2, 2.3]
+  const FAST = [10.4, 14.6]
+  const BAND = 15
+  const COUNT = 18
+  const SLIDE = 23
+  const SECOND = 24.2
   const END = 33
 
   /* ---- 변이 400개의 모의 효과 ---- */
@@ -49,21 +73,28 @@
   const random = seeded(30793)
   const normal = () => {
     let v
-    do v = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
+    do v = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(TAU * random())
     while (Math.abs(v) > 2.9)
     return v
   }
   // 천천히 읽는 네 변이: 둘 다 높임, 둘 다 낮춤, 방향이 반대, 한쪽만 높임
-  const dots = [[1.6, 1.5], [-1.3, -1.0], [1.05, -0.7], [0.08, 1.3]].map(([x, y]) => ({ x, y, e: (y - R * x) / S }))
+  const dots = [[1.6, 1.5], [-1.3, -1.0], [1.05, -0.7], [0.08, 1.3]].map(([x, y]) => ({
+    x,
+    y,
+    e: (y - R * x) / S,
+  }))
   while (dots.length < N) {
     const x = normal()
     const e = normal()
     dots.push({ x, e, y: R * x + S * e })
   }
-  const same = (key) => dots.filter((d) => d.x * d[key] > 0).length
-  const SHARE = { y: Math.round((100 * same('y')) / N), e: Math.round((100 * same('e')) / N) }
-  // 방향을 셀 때 옮겨 갈 변이 100개. 전체와 같은 비율로 고른다
-  const picked = [...dots.filter((d) => d.x * d.y > 0).slice(0, SHARE.y), ...dots.filter((d) => d.x * d.y <= 0).slice(0, 100 - SHARE.y)]
+  const sameCount = (key) => dots.filter((d) => d.x * d[key] > 0).length
+  const SHARE = { y: Math.round((100 * sameCount('y')) / N), e: Math.round((100 * sameCount('e')) / N) }
+  // 방향을 셀 때 옮겨 갈 변이 100개(전체 비율 그대로 선택)
+  const picked = [
+    ...dots.filter((d) => d.x * d.y > 0).slice(0, SHARE.y),
+    ...dots.filter((d) => d.x * d.y <= 0).slice(0, 100 - SHARE.y),
+  ]
   const spare = seeded(7)
   dots.forEach((d, i) => {
     d.t = i < 4 ? SLOW[0] + SLOW[1] * i + 1.25 : FAST[0] + (FAST[1] - FAST[0] - 0.4) * Math.pow((i - 4) / (N - 5), 0.75)
@@ -72,39 +103,168 @@
   })
 
   const MB = [248, 242, 198, 190, 182, 171, 159, 145, 138, 134, 135, 133, 114, 107, 102, 90, 83, 80, 59, 64, 47, 51]
-  const total = MB.reduce((a, b) => a + b)
+  const totalMB = MB.reduce((a, b) => a + b)
 
   let P
   function setup({ narrow, font }) {
-    P = narrow
-      ? { W: 350, H: 640, card: { x: 14, y: 20, w: 322 }, live: { x: 48, y: 318, s: 270 }, grid: { x: 24, y: 40, c: 20 }, a: { x: 36, y: 44, s: 226 }, b: { x: 36, y: 362, s: 226 } }
-      : { W: 722, H: 460, card: { x: 22, y: 36, w: 306 }, live: { x: 396, y: 52, s: 306 }, grid: { x: 22, y: 86, c: 23 }, a: { x: 44, y: 52, s: 290 }, b: { x: 412, y: 52, s: 290 } }
-    P.narrow = narrow
-    P.font = font
+    if (narrow) {
+      P = {
+        narrow,
+        font,
+        W: 350,
+        H: 730,
+        rCard: 10,
+        slotA: { x: 6, y: 6, w: 338, h: 346 },
+        slotB: { x: 6, y: 360, w: 338, h: 346 },
+        plotOff: { dx: 50, dy: 39, s: 240 },
+        footY: 719,
+      }
+    } else {
+      P = {
+        narrow,
+        font,
+        W: 722,
+        H: 466,
+        rCard: 12,
+        slotA: { x: 10, y: 10, w: 346, h: 428 },
+        slotB: { x: 366, y: 10, w: 346, h: 428 },
+        plotOff: { dx: 44, dy: 52, s: 282 },
+        footY: 453,
+      }
+    }
   }
 
-  function text(pen, s, x, y, { size = 12, weight = 400, color = INK, a = 1, align = 'left' } = {}) {
-    if (a <= 0) return
-    pen.font = `${weight} ${size}px ${P.font}`
-    pen.textAlign = align
-    pen.textBaseline = 'middle'
-    pen.fillStyle = rgba(color, a)
-    pen.fillText(s, x, y)
-  }
-  function sheet(pen, x, y, w, h, a) {
-    pen.save()
-    pen.globalAlpha = a
-    pen.shadowColor = 'rgba(28,52,56,0.2)'
-    pen.shadowBlur = 14
-    pen.shadowOffsetY = 3
-    pen.fillStyle = '#fff'
-    pen.beginPath()
-    pen.roundRect(x, y, w, h, 3)
-    pen.fill()
-    pen.restore()
+  /* ---- 공통 입체 그리기 도구 ---- */
+
+  function halo(c, x, y, r, hue, opacity) {
+    if (opacity <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(opacity)
+    const g = c.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgb(tint(hue, WHITE, 0.82)))
+    g.addColorStop(0.24, rgb(tint(hue, WHITE, 0.34), 0.86))
+    g.addColorStop(0.56, rgb(hue, 0.32))
+    g.addColorStop(1, rgb(hue, 0))
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    c.fill()
+    c.restore()
   }
 
-  /** 지금 읽는 변이의 번호와, 읽기 시작한 뒤 지난 시간 */
+  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 700, align = 'center', color = INK, haloColor = '#ffffffea', strokeW = 4 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    if (strokeW > 0) {
+      c.lineWidth = strokeW
+      c.strokeStyle = haloColor
+      c.strokeText(str, x, y + 0.5)
+    }
+    c.fillStyle = rgb(color)
+    c.fillText(str, x, y + 0.5)
+    c.restore()
+  }
+
+  function drawCard(c, box, alpha, fn) {
+    if (alpha <= 0.004) return
+    const { x, y, w, h } = box
+    const r = P.rCard
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+
+    // 외곽 그림자
+    c.save()
+    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
+    c.shadowBlur = 10
+    c.shadowOffsetY = 3
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.restore()
+
+    // 카드 내부 수직 그라데이션 및 클리핑
+    c.save()
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.clip()
+    const bg = c.createLinearGradient(0, y, 0, y + h)
+    bg.addColorStop(0, '#ffffff')
+    bg.addColorStop(1, '#f1f5f7')
+    c.fillStyle = bg
+    c.fillRect(x, y, w, h)
+    fn()
+    c.restore()
+
+    // 카드 선명한 외곽선
+    c.strokeStyle = '#d4dfe1'
+    c.lineWidth = 1
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.stroke()
+
+    c.restore()
+  }
+
+  function pillBadge(c, x, y, textStr, { bgTop, bgBot, border, color, size = 12, weight = 700, align = 'center', px = 10, h = 23, alpha = 1 } = {}) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `${weight} ${size}px ${P.font}`
+    const tw = c.measureText(textStr).width
+    const w = tw + px * 2
+    const left = align === 'right' ? x - w : align === 'left' ? x : x - w / 2
+    const top = y - h / 2
+    const g = c.createLinearGradient(0, top, 0, top + h)
+    g.addColorStop(0, bgTop)
+    g.addColorStop(1, bgBot)
+    c.fillStyle = g
+    c.beginPath()
+    c.roundRect(left, top, w, h, h / 2)
+    c.fill()
+    c.strokeStyle = border
+    c.lineWidth = 1.15
+    c.stroke()
+    c.fillStyle = color
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(textStr, left + w / 2, y + 0.5)
+    c.restore()
+  }
+
+  function drawBead(c, x, y, r, fillCol, edgeCol, alpha = 1) {
+    if (alpha <= 0.004) return
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.beginPath()
+    c.arc(x, y, r, 0, TAU)
+    if (r >= 4.2) {
+      const g = c.createRadialGradient(x - r * 0.34, y - r * 0.36, r * 0.05, x, y, r)
+      g.addColorStop(0, rgb(tint(fillCol, WHITE, 0.56)))
+      g.addColorStop(0.55, rgb(fillCol))
+      g.addColorStop(1, rgb(tint(fillCol, INK, 0.22)))
+      c.fillStyle = g
+    } else {
+      c.fillStyle = rgb(fillCol)
+    }
+    c.fill()
+    c.strokeStyle = rgb(edgeCol, 0.82)
+    c.lineWidth = r >= 4.2 ? 1.1 : 0.72
+    c.stroke()
+    if (r >= 2.2 && r < 4.2) {
+      c.fillStyle = 'rgba(255,255,255,0.44)'
+      c.beginPath()
+      c.arc(x - r * 0.28, y - r * 0.28, r * 0.34, 0, TAU)
+      c.fill()
+    }
+    c.restore()
+  }
+
   function reading(time) {
     if (time < FAST[0]) {
       const i = Math.max(0, Math.min(3, Math.floor((time - SLOW[0]) / SLOW[1])))
@@ -115,283 +275,889 @@
     return [i, 9]
   }
 
-  /* ---- 한 변이를 읽는 자리 ---- */
-  function reader(pen, time, a, L) {
-    if (a <= 0) return
-    const { x, y, w } = P.card
+  /* ---- 카드 1A: 염색체와 변이 효과 판독기 ---- */
+
+  function drawReaderCard(c, time, alpha, L) {
+    if (alpha <= 0.004) return
+    const box = P.slotA
     const { narrow } = P
+    const padX = narrow ? 14 : 18
+    const ix = box.x + padX
+    const iw = box.w - padX * 2
     const [i, since] = reading(time)
     const d = dots[i]
     const lit = time > SLOW[0]
-    pen.save()
-    pen.globalAlpha = a
 
-    text(pen, L('염색체 1번부터 22번', 'Chromosomes 1 to 22'), x, y, { size: 12.5, weight: 600 })
-    let left = x
-    const gy = y + 16
-    MB.forEach((mb, c) => {
-      const cw = (w * mb) / total
-      pen.fillStyle = rgba(c % 2 ? [168, 184, 186] : [128, 148, 152])
-      pen.beginPath()
-      pen.roundRect(left + 0.6, gy, cw - 1.2, 11, 4)
-      pen.fill()
-      left += cw
+    drawCard(c, box, alpha, () => {
+      const topY = box.y + (narrow ? 22 : 28)
+      note(c, ix, topY, L('염색체 1번부터 22번', 'Chromosomes 1 to 22'), 1, {
+        size: narrow ? 13 : 13.5,
+        weight: 700,
+        align: 'left',
+        strokeW: 0,
+      })
+
+      if (lit) {
+        const badgeText = L(`변이 ${i + 1}`, `Variant ${i + 1}`)
+        pillBadge(c, ix + iw, topY, badgeText, {
+          bgTop: '#fff7db',
+          bgBot: '#fce69c',
+          border: '#cfa02c',
+          color: '#6b4706',
+          size: 11.5,
+          align: 'right',
+          px: 9,
+          h: 22,
+        })
+      }
+
+      // 입체 염색체 1~22번 막대
+      const gy = topY + (narrow ? 16 : 20)
+      const gh = narrow ? 14 : 16
+      let left = ix
+      MB.forEach((mb, idx) => {
+        const cw = (iw * mb) / totalMB
+        const bx = left + 0.65
+        const bw = Math.max(2, cw - 1.3)
+        const baseCol = idx % 2 ? SLATE_B : SLATE_A
+        const g = c.createLinearGradient(0, gy, 0, gy + gh)
+        g.addColorStop(0, rgb(tint(baseCol, WHITE, 0.34)))
+        g.addColorStop(0.5, rgb(baseCol))
+        g.addColorStop(1, rgb(tint(baseCol, INK, 0.16)))
+        c.fillStyle = g
+        c.beginPath()
+        c.roundRect(bx, gy, bw, gh, Math.min(4.5, bw / 2))
+        c.fill()
+        c.strokeStyle = rgb(SLATE_EDGE, 0.65)
+        c.lineWidth = 0.85
+        c.stroke()
+        left += cw
+      })
+
+      // 확대 빔과 서열 스트립
+      const at = ix + iw * d.u
+      const sy = gy + gh + (narrow ? 24 : 34)
+      const sh = narrow ? 50 : 58
+
+      if (lit) {
+        const beamG = c.createLinearGradient(0, gy + gh, 0, sy)
+        beamG.addColorStop(0, rgb(MARK, 0.44))
+        beamG.addColorStop(1, rgb(MARK, 0.09))
+        c.fillStyle = beamG
+        c.beginPath()
+        c.moveTo(at - 2.5, gy + gh)
+        c.lineTo(at + 2.5, gy + gh)
+        c.lineTo(ix + iw - 4, sy)
+        c.lineTo(ix + 4, sy)
+        c.closePath()
+        c.fill()
+
+        c.strokeStyle = rgb(GOLD_EDGE, 0.35)
+        c.lineWidth = 1
+        c.setLineDash([3, 3])
+        c.beginPath()
+        c.moveTo(at - 2.5, gy + gh)
+        c.lineTo(ix + 6, sy)
+        c.moveTo(at + 2.5, gy + gh)
+        c.lineTo(ix + iw - 6, sy)
+        c.stroke()
+        c.setLineDash([])
+
+        // 활성 자리 골드 핀
+        halo(c, at, gy + gh / 2, 16, MARK, 0.55)
+        const pg = c.createLinearGradient(0, gy - 4, 0, gy + gh + 4)
+        pg.addColorStop(0, '#fff0ad')
+        pg.addColorStop(0.55, '#f2ba38')
+        pg.addColorStop(1, '#d49518')
+        c.fillStyle = pg
+        c.beginPath()
+        c.roundRect(at - 3.2, gy - 4, 6.4, gh + 8, 3)
+        c.fill()
+        c.strokeStyle = rgb(GOLD_EDGE)
+        c.lineWidth = 1.2
+        c.stroke()
+      }
+
+      // 서열 트레이 배경
+      c.fillStyle = '#f5f9fa'
+      c.beginPath()
+      c.roundRect(ix, sy, iw, sh, 9)
+      c.fill()
+      c.strokeStyle = '#d3dfe2'
+      c.lineWidth = 1.1
+      c.stroke()
+
+      const midSeqX = ix + iw / 2
+      const twC = narrow ? 25 : 26
+      const sideW = iw / 2 - 6 - (twC / 2 + 0.85) - 3.2
+      const slotW = sideW / 6
+      const twF = slotW - 3.0
+      const tileX = (k) => (k === 6 ? midSeqX : k < 6 ? ix + 6 + (k + 0.5) * slotW : ix + iw - 6 - (12 - k + 0.5) * slotW)
+      const cy = sy + sh / 2
+
+      // 1패스: 양옆 일반 염기 타일(k !== 6)을 먼저 그려 강조 타일과 겹치지 않게 한다
+      d.seq.forEach((b, k) => {
+        if (k === 6) return
+        const col = BASE[b]
+        const cx = tileX(k)
+        const th = sh - 18
+        const tg = c.createLinearGradient(0, cy - th / 2, 0, cy + th / 2)
+        tg.addColorStop(0, rgb(tint(col, WHITE, 0.86)))
+        tg.addColorStop(1, rgb(tint(col, WHITE, 0.74)))
+        c.fillStyle = tg
+        c.beginPath()
+        c.roundRect(cx - twF / 2, cy - th / 2, twF, th, 4)
+        c.fill()
+        c.strokeStyle = rgb(col, 0.42)
+        c.lineWidth = 0.9
+        c.stroke()
+        note(c, cx, cy + 0.5, b, 0.82, {
+          size: narrow ? 12 : 13,
+          weight: 600,
+          color: tint(col, INK, 0.25),
+          strokeW: 0,
+        })
+      })
+
+      // 2패스: 중앙 변이 타일(k === 6)을 최상위 레이어에 그려 광채와 윤곽선이 가려지지 않게 한다
+      {
+        const b = d.seq[6]
+        const col = BASE[b]
+        const cx = midSeqX
+        if (lit) {
+          halo(c, cx, cy, narrow ? 23 : 27, MARK, 0.65)
+          const th = sh - 16
+          const tileY = cy + 2.5
+          const tg = c.createLinearGradient(0, tileY - th / 2, 0, tileY + th / 2)
+          tg.addColorStop(0, rgb(tint(col, WHITE, 0.72)))
+          tg.addColorStop(1, rgb(tint(col, WHITE, 0.36)))
+          c.fillStyle = tg
+          c.beginPath()
+          c.roundRect(cx - twC / 2, tileY - th / 2, twC, th, 6)
+          c.fill()
+          c.strokeStyle = rgb(tint(col, INK, 0.42))
+          c.lineWidth = 1.65
+          c.stroke()
+          // 상단 금색 화살표 표시 (트레이 안쪽 여백 유지)
+          c.fillStyle = rgb(GOLD)
+          c.strokeStyle = rgb(GOLD_EDGE)
+          c.lineWidth = 1
+          c.beginPath()
+          c.moveTo(cx, tileY - th / 2 + 0.5)
+          c.lineTo(cx - 4.0, tileY - th / 2 - 4.8)
+          c.lineTo(cx + 4.0, tileY - th / 2 - 4.8)
+          c.closePath()
+          c.fill()
+          c.stroke()
+          note(c, cx, tileY + 0.5, b, 1, {
+            size: narrow ? 18.5 : 20,
+            weight: 700,
+            color: tint(col, INK, 0.48),
+            haloColor: '#ffffffb0',
+            strokeW: 2.2,
+          })
+        } else {
+          const th = sh - 18
+          const tg = c.createLinearGradient(0, cy - th / 2, 0, cy + th / 2)
+          tg.addColorStop(0, rgb(tint(col, WHITE, 0.86)))
+          tg.addColorStop(1, rgb(tint(col, WHITE, 0.74)))
+          c.fillStyle = tg
+          c.beginPath()
+          c.roundRect(cx - twF / 2, cy - th / 2, twF, th, 4)
+          c.fill()
+          c.strokeStyle = rgb(col, 0.42)
+          c.lineWidth = 0.9
+          c.stroke()
+          note(c, cx, cy + 0.5, b, 0.82, {
+            size: narrow ? 12 : 13,
+            weight: 600,
+            color: tint(col, INK, 0.25),
+            strokeW: 0,
+          })
+        }
+      }
+
+      // 두 질환의 효과 막대
+      const leadY = sy + sh + (narrow ? 24 : 36)
+      note(c, ix + iw / 2, leadY, L('이 변이가 진단 가능성을', 'This variant makes a diagnosis'), 1, {
+        size: 12.5,
+        weight: 600,
+        color: MUTED,
+        strokeW: 0,
+      })
+
+      const step = narrow ? 74 : 92
+      const firstRowY = leadY + (narrow ? 34 : 44)
+      const pairs = [
+        ['x', L('조현병', 'Schizophrenia')],
+        ['y', L('양극성 장애', 'Bipolar disorder')],
+      ]
+      pairs.forEach(([key, name], k) => {
+        const ry = firstRowY + step * k
+        const mid = ix + iw / 2
+        note(c, mid, ry, name, 1, { size: 13.5, weight: 700, strokeW: 0 })
+        note(c, ix, ry, L('낮춘다', 'less likely'), 0.9, { size: 11.5, weight: 600, color: MUTED, align: 'left', strokeW: 0 })
+        note(c, ix + iw, ry, L('높인다', 'more likely'), 0.9, { size: 11.5, weight: 600, color: MUTED, align: 'right', strokeW: 0 })
+
+        // 오목 트랙
+        const ty = ry + 14
+        const th = narrow ? 19 : 22
+        const trG = c.createLinearGradient(0, ty, 0, ty + th)
+        trG.addColorStop(0, '#e8f0f2')
+        trG.addColorStop(1, '#f7fafb')
+        c.fillStyle = trG
+        c.beginPath()
+        c.roundRect(ix, ty, iw, th, th / 2)
+        c.fill()
+        c.strokeStyle = '#cedbe0'
+        c.lineWidth = 1
+        c.stroke()
+
+        // 눈금선
+        c.strokeStyle = '#d3e0e4'
+        c.lineWidth = 1
+        for (const frac of [-0.66, -0.33, 0.33, 0.66]) {
+          const tx = mid + frac * (iw / 2)
+          c.beginPath()
+          c.moveTo(tx, ty + 4)
+          c.lineTo(tx, ty + th - 4)
+          c.stroke()
+        }
+
+        // 효과 막대
+        const u = lit ? phase(since, 0.3 + 0.35 * k, 0.75 + 0.35 * k) : 0
+        const len = (d[key] / 3) * (iw / 2 - 4) * u
+        if (Math.abs(len) > 1) {
+          const bx = Math.min(mid, mid + len)
+          const bw = Math.abs(len)
+          const bg = c.createLinearGradient(0, ty + 2.5, 0, ty + th - 2.5)
+          bg.addColorStop(0, rgb(TEAL_LIGHT))
+          bg.addColorStop(0.55, rgb(TEAL))
+          bg.addColorStop(1, rgb(shade(TEAL, 0.84)))
+          c.fillStyle = bg
+          c.beginPath()
+          c.roundRect(bx, ty + 2.5, bw, th - 5, Math.min(7, bw / 2))
+          c.fill()
+          c.strokeStyle = rgb(TEAL_EDGE)
+          c.lineWidth = 1.15
+          c.stroke()
+          // 상단 광택선
+          if (bw > 8) {
+            c.strokeStyle = 'rgba(255,255,255,0.45)'
+            c.lineWidth = 1.1
+            c.beginPath()
+            c.moveTo(bx + 4, ty + 5)
+            c.lineTo(bx + bw - 4, ty + 5)
+            c.stroke()
+          }
+          if (i < 4 && u > 0.4) {
+            halo(c, mid + len, ty + th / 2, 13, TEAL_LIGHT, 0.42 * (1 - phase(since, 1.8, 2.2)))
+          }
+        }
+
+        // 중앙 기준선
+        c.strokeStyle = rgb(INK, 0.78)
+        c.lineWidth = 1.6
+        c.beginPath()
+        c.moveTo(mid, ty - 3)
+        c.lineTo(mid, ty + th + 3)
+        c.stroke()
+      })
     })
-    const at = x + w * d.u
-    const cy = gy + (narrow ? 32 : 46)
-    const ch = narrow ? 44 : 54
-    if (lit) {
-      pen.fillStyle = rgba(MARK, 0.38)
-      pen.beginPath()
-      pen.moveTo(at - 1.5, gy + 11)
-      pen.lineTo(at + 1.5, gy + 11)
-      pen.lineTo(x + w, cy)
-      pen.lineTo(x, cy)
-      pen.fill()
-      pen.fillStyle = rgba(MARK)
-      pen.fillRect(at - 2.5, gy - 4, 5, 19)
-    }
-    sheet(pen, x, cy, w, ch, 1)
-    const cell = w / 13.6
-    const x0 = x + 0.3 * cell
-    if (lit) {
-      pen.fillStyle = rgba(MARK, 0.9)
-      pen.fillRect(x0 + 6 * cell - 1, cy + 7, cell + 2, ch - 14)
-    }
-    d.seq.forEach((b, k) => text(pen, b, x0 + (k + 0.5) * cell, cy + ch / 2 + 1, { size: k === 6 ? 24 : 15, weight: k === 6 ? 700 : 400, color: BASE[b], a: k === 6 ? 1 : 0.5, align: 'center' }))
-
-    // 두 질환의 효과
-    const top = cy + ch + (narrow ? 30 : 46)
-    text(pen, L('이 변이가 진단 가능성을', 'This variant makes a diagnosis'), x + w / 2, top - (narrow ? 5 : 8), { size: 12, align: 'center' })
-    const step = narrow ? 50 : 72
-    ;[['x', L('조현병', 'Schizophrenia')], ['y', L('양극성 장애', 'Bipolar disorder')]].forEach(([key, name], k) => {
-      const ry = top + (narrow ? 24 : 34) + step * k
-      const mid = x + w / 2
-      text(pen, name, mid, ry, { size: 13.5, weight: 700, align: 'center' })
-      text(pen, L('낮춘다', 'less likely'), x, ry, { size: 12, a: 0.8 })
-      text(pen, L('높인다', 'more likely'), x + w, ry, { size: 12, a: 0.8, align: 'right' })
-      pen.fillStyle = '#fff'
-      pen.fillRect(x, ry + 12, w, 15)
-      const u = lit ? phase(since, 0.3 + 0.35 * k, 0.75 + 0.35 * k) : 0
-      const len = (d[key] / 3) * (w / 2) * u
-      pen.fillStyle = rgba(TEAL)
-      pen.fillRect(Math.min(mid, mid + len), ry + 12, Math.abs(len), 15)
-      pen.fillStyle = rgba(INK, 0.8)
-      pen.fillRect(mid - 0.75, ry + 9, 1.5, 21)
-    })
-    pen.restore()
   }
 
-  /* ---- 가로는 조현병, 세로는 다른 질환 ---- */
-  const X = (q, v) => q.x + q.s / 2 + (v / 3.05) * (q.s / 2)
-  const Y = (q, v) => q.y + q.s / 2 - (v / 3.05) * (q.s / 2)
-  function frame(pen, q, name, a, L) {
-    if (a <= 0) return
-    const { x, y, s } = q
-    sheet(pen, x, y, s, s, a)
-    pen.fillStyle = rgba(INK, 0.4 * a)
-    pen.fillRect(x + 6, y + s / 2 - 0.5, s - 12, 1)
-    pen.fillRect(x + s / 2 - 0.5, y + 6, 1, s - 12)
-    text(pen, L('조현병', 'Schizophrenia'), x + s / 2, y + s + 13, { size: 12.5, weight: 700, a, align: 'center' })
-    text(pen, L('낮춘다', 'less likely'), x, y + s + 13, { size: 11, a: 0.8 * a })
-    text(pen, L('높인다', 'more likely'), x + s, y + s + 13, { size: 11, a: 0.8 * a, align: 'right' })
-    pen.save()
-    pen.translate(x - 12, y + s)
-    pen.rotate(-Math.PI / 2)
-    text(pen, name, s / 2, 0, { size: 12.5, weight: 700, a, align: 'center' })
-    text(pen, L('낮춘다', 'less likely'), 0, 0, { size: 11, a: 0.8 * a })
-    text(pen, L('높인다', 'more likely'), s, 0, { size: 11, a: 0.8 * a, align: 'right' })
-    pen.restore()
-  }
-  /** 네 구석의 이름표. 점 위에 흰 테두리를 두르고 쓴다. */
-  function corners(pen, { x, y, s }, a, L) {
-    if (a <= 0) return
-    const put = (word, tx, ty, color, align) => {
-      pen.font = `600 11.5px ${P.font}`
-      pen.textAlign = align
-      pen.textBaseline = 'middle'
-      pen.lineJoin = 'round'
-      pen.lineWidth = 9
-      pen.strokeStyle = `rgba(255,255,255,${a})`
-      pen.strokeText(word, tx, ty)
-      text(pen, word, tx, ty, { size: 11.5, weight: 600, color, a, align })
-    }
-    put(L('둘 다 높인다', 'raises both'), x + s - 9, y + 13, SAME, 'right')
-    put(L('둘 다 낮춘다', 'lowers both'), x + 9, y + s - 12, SAME, 'left')
-    put(L('방향이 반대', 'opposite'), x + 9, y + 13, APART, 'left')
-    put(L('방향이 반대', 'opposite'), x + s - 9, y + s - 12, APART, 'right')
-  }
-  function dot(pen, x, y, r, color, a) {
-    pen.fillStyle = rgba(color, a)
-    pen.beginPath()
-    pen.arc(x, y, r, 0, 7)
-    pen.fill()
-  }
-  /** 상관의 값과, 변이 100개로 친 방향의 비율 */
-  function verdict(pen, q, value, note, share, a, grow, L) {
+  /* ---- 카드 1B: 변이 100개 방향 집계 카드 ---- */
+
+  function gridLayout() {
+    const box = P.slotA
     const { narrow } = P
-    const n = Math.round(share * grow)
-    const m = Math.round((100 - share) * grow)
-    if (narrow) {
-      const x = q.x + q.s + 9
-      text(pen, L('유전적', 'genetic'), x, q.y + 12, { size: 11.5, a })
-      text(pen, L('상관', 'correlation'), x, q.y + 27, { size: 11.5, a })
-      text(pen, value, x, q.y + 50, { size: 16, weight: 700, color: TEAL, a })
-      if (grow <= 0) return
-      const g = a * clamp(grow * 3)
-      const h = q.s - 78
-      const y = q.y + 78
-      pen.fillStyle = rgba(SAME, g)
-      pen.fillRect(x, y, 11, (h * n) / 100)
-      pen.fillStyle = rgba(APART, g)
-      pen.fillRect(x, y + h - (h * m) / 100, 11, (h * m) / 100)
-      text(pen, L('같은', 'same'), x + 17, y + 8, { size: 11.5, weight: 600, color: SAME, a: g })
-      text(pen, L('방향', 'way'), x + 17, y + 22, { size: 11.5, weight: 600, color: SAME, a: g })
-      text(pen, String(n), x + 17, y + 41, { size: 17, weight: 700, color: SAME, a: g })
-      text(pen, L('반대', 'oppo-'), x + 17, y + h - 41, { size: 11.5, weight: 600, color: APART, a: g })
-      text(pen, L('방향', 'site'), x + 17, y + h - 27, { size: 11.5, weight: 600, color: APART, a: g })
-      text(pen, String(m), x + 17, y + h - 8, { size: 17, weight: 700, color: APART, a: g })
-      return
-    }
-    text(pen, L('유전적 상관', 'Genetic correlation'), q.x, q.y - 22, { size: 13.5, weight: 600, a })
-    text(pen, value, q.x + q.s, q.y - 23, { size: note ? 17 : 23, weight: 700, color: TEAL, a, align: 'right' })
-    if (grow <= 0) return
-    const g = a * clamp(grow * 3)
-    const y = q.y + q.s + 36
-    pen.fillStyle = rgba(SAME, g)
-    pen.fillRect(q.x, y, (q.s * n) / 100, 15)
-    pen.fillStyle = rgba(APART, g)
-    pen.fillRect(q.x + q.s - (q.s * m) / 100, y, (q.s * m) / 100, 15)
-    text(pen, L('같은 방향 ', 'same way ') + n, q.x, y + 28, { size: 14, weight: 700, color: SAME, a: g })
-    text(pen, L('반대 방향 ', 'opposite ') + m, q.x + q.s, y + 28, { size: 14, weight: 700, color: APART, a: g, align: 'right' })
-    text(pen, L('100개 중', 'per 100'), q.x + q.s / 2, y + 28, { size: 11.5, a: 0.8 * g, align: 'center' })
+    const cSize = narrow ? 21 : 22
+    const gx = box.x + (narrow ? 16 : 18)
+    const gy = box.y + (narrow ? 82 : 104)
+    return { gx, gy, cSize, box }
   }
 
-  function paint(pen, time, view) {
+  function drawTallyCard(c, time, tally, L) {
+    if (tally <= 0.004) return
+    const { gx, gy, cSize, box } = gridLayout()
+    const { narrow } = P
+    const gridW = cSize * 10
+
+    let same = 0
+    let apart = 0
+    picked.forEach((d, k) => {
+      const start = COUNT + 0.6 + 2 * (k / 100)
+      const u = phase(time, start, start + 0.7)
+      if (u > 0.9) (d.x * d.y > 0 ? same++ : apart++)
+    })
+
+    drawCard(c, box, tally, () => {
+      note(c, box.x + (narrow ? 16 : 18), box.y + (narrow ? 24 : 30), L('변이 100개의 방향', 'Directions of 100 variants'), 1, {
+        size: narrow ? 13 : 13.5,
+        weight: 700,
+        align: 'left',
+        strokeW: 0,
+      })
+
+      // 10x10 트레이 배경
+      c.fillStyle = '#f5f9fa'
+      c.beginPath()
+      c.roundRect(gx - 6, gy - 6, gridW + 12, gridW + 12, 9)
+      c.fill()
+      c.strokeStyle = '#d4dfe2'
+      c.lineWidth = 1.1
+      c.stroke()
+
+      // 100개 빈 슬롯
+      c.fillStyle = '#e3ecef'
+      for (let k = 0; k < 100; k++) {
+        const sx = gx + (k % 10 + 0.5) * cSize
+        const sy = gy + (Math.floor(k / 10) + 0.5) * cSize
+        c.beginPath()
+        c.arc(sx, sy, cSize * 0.2, 0, TAU)
+        c.fill()
+      }
+
+      // 오른쪽 2개 집계 배지 카드
+      const bx = gx + gridW + (narrow ? 14 : 16)
+      const bw = box.x + box.w - bx - (narrow ? 12 : 14)
+      const bh = narrow ? 78 : 88
+
+      const firstA = phase(time, COUNT + 1.9, COUNT + 2.3)
+      if (firstA > 0.004) {
+        const by1 = gy + 12
+        c.save()
+        c.globalAlpha *= firstA
+        const g1 = c.createLinearGradient(0, by1, 0, by1 + bh)
+        g1.addColorStop(0, '#edf8f5')
+        g1.addColorStop(1, '#d8efe9')
+        c.fillStyle = g1
+        c.beginPath()
+        c.roundRect(bx, by1, bw, bh, 10)
+        c.fill()
+        c.strokeStyle = rgb(SAME, 0.55)
+        c.lineWidth = 1.25
+        c.stroke()
+        note(c, bx + bw / 2, by1 + 22, L('같은 방향', 'same way'), 1, { size: 12, weight: 700, color: SAME_EDGE, strokeW: 0 })
+        note(c, bx + bw / 2, by1 + 54, String(same), 1, { size: 26, weight: 700, color: SAME_EDGE, strokeW: 0 })
+        c.restore()
+      }
+
+      const lateA = phase(time, COUNT + 2.6, COUNT + 3.0)
+      if (lateA > 0.004) {
+        const by2 = gy + gridW - bh - 12
+        c.save()
+        c.globalAlpha *= lateA
+        const g2 = c.createLinearGradient(0, by2, 0, by2 + bh)
+        g2.addColorStop(0, '#f6f0fb')
+        g2.addColorStop(1, '#e8dcf4')
+        c.fillStyle = g2
+        c.beginPath()
+        c.roundRect(bx, by2, bw, bh, 10)
+        c.fill()
+        c.strokeStyle = rgb(APART, 0.55)
+        c.lineWidth = 1.25
+        c.stroke()
+        note(c, bx + bw / 2, by2 + 22, L('반대 방향', 'opposite'), 1, { size: 12, weight: 700, color: APART_EDGE, strokeW: 0 })
+        note(c, bx + bw / 2, by2 + 54, String(apart), 1, { size: 26, weight: 700, color: APART_EDGE, strokeW: 0 })
+        c.restore()
+      }
+    })
+  }
+
+  /* ---- 산점도 카드 (좌표계, 점, 타원, 상관 배지, 100개 중 비율 막대) ---- */
+
+  const plotBox = (cardBox) => ({
+    x: cardBox.x + P.plotOff.dx,
+    y: cardBox.y + P.plotOff.dy,
+    s: P.plotOff.s,
+  })
+  // 축 범위를 ±3.8로 두어 400개 점과 네 구석 배지가 겹치지 않게 한다
+  const LIM = 3.8
+  const X = (q, v) => q.x + q.s / 2 + (v / LIM) * (q.s / 2)
+  const Y = (q, v) => q.y + q.s / 2 - (v / LIM) * (q.s / 2)
+
+  function drawCornerPill(c, tx, ty, str, col, edgeCol, align, alpha) {
+    if (alpha <= 0.004) return
+    const size = P.narrow ? 11 : 11.5
+    c.save()
+    c.globalAlpha *= clamp(alpha)
+    c.font = `700 ${size}px ${P.font}`
+    const tw = c.measureText(str).width
+    const padX = 6
+    const pw = tw + padX * 2
+    const ph = P.narrow ? 18 : 19
+    const left = align === 'right' ? tx - pw : tx
+    c.fillStyle = 'rgba(255,255,255,0.92)'
+    c.beginPath()
+    c.roundRect(left, ty - ph / 2, pw, ph, 5)
+    c.fill()
+    c.strokeStyle = rgb(col, 0.36)
+    c.lineWidth = 0.9
+    c.stroke()
+    c.fillStyle = rgb(edgeCol)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(str, left + pw / 2, ty + 0.5)
+    c.restore()
+  }
+
+  function drawScatterCard(c, cardBox, opts, L) {
+    const {
+      alpha,
+      yName,
+      headerIdle,
+      corrAlpha,
+      corrValue,
+      corrStrong,
+      tintU,
+      bandU,
+      bandMode,
+      bandFade,
+      barGrow,
+      share,
+      liveCount,
+      liveCountAlpha,
+      drawDotsFn,
+    } = opts
+    if (alpha <= 0.004) return
+    const q = plotBox(cardBox)
+    const { narrow } = P
+
+    drawCard(c, cardBox, alpha, () => {
+      const headY = cardBox.y + (narrow ? 22 : 27)
+      const headLeft = cardBox.x + (narrow ? 14 : 18)
+      const headRight = cardBox.x + cardBox.w - (narrow ? 14 : 18)
+
+      // 상단 헤더: 초기 제목 -> 유전적 상관 + 배지
+      if (headerIdle && corrAlpha < 0.99) {
+        note(c, headLeft, headY, headerIdle, 1 - corrAlpha, {
+          size: narrow ? 12.5 : 13.5,
+          weight: 700,
+          color: INK,
+          align: 'left',
+          strokeW: 0,
+        })
+      }
+      if (corrAlpha > 0.004) {
+        note(c, headLeft, headY, L('유전적 상관', 'Genetic correlation'), corrAlpha, {
+          size: narrow ? 12.5 : 13.5,
+          weight: 700,
+          color: INK,
+          align: 'left',
+          strokeW: 0,
+        })
+        pillBadge(c, headRight, headY, corrValue, {
+          bgTop: corrStrong ? '#e7f6f2' : '#f1f5f7',
+          bgBot: corrStrong ? '#cdebe3' : '#dfe8ec',
+          border: corrStrong ? '#3b9b87' : '#96adb4',
+          color: corrStrong ? '#1d5e52' : '#3a545a',
+          size: narrow ? 13 : 14.5,
+          weight: 700,
+          align: 'right',
+          px: narrow ? 10 : 12,
+          h: narrow ? 24 : 27,
+          alpha: corrAlpha,
+        })
+      }
+
+      // 산점도 내부 패널 (클리핑)
+      c.save()
+      c.beginPath()
+      c.roundRect(q.x, q.y, q.s, q.s, 8)
+      c.clip()
+
+      c.fillStyle = '#fbfdfd'
+      c.fillRect(q.x, q.y, q.s, q.s)
+
+      // 사분면 은은한 색조
+      if (tintU > 0.004) {
+        const half = q.s / 2
+        c.fillStyle = rgb(SAME, 0.055 * tintU)
+        c.fillRect(q.x + half, q.y, half, half)
+        c.fillRect(q.x, q.y + half, half, half)
+        c.fillStyle = rgb(APART, 0.055 * tintU)
+        c.fillRect(q.x, q.y, half, half)
+        c.fillRect(q.x + half, q.y + half, half, half)
+      }
+
+      // 보조 격자선
+      c.strokeStyle = '#e5eef0'
+      c.lineWidth = 1
+      for (const v of [-2, -1, 1, 2]) {
+        const gx = X(q, v)
+        const gy = Y(q, v)
+        c.beginPath()
+        c.moveTo(gx, q.y)
+        c.lineTo(gx, q.y + q.s)
+        c.moveTo(q.x, gy)
+        c.lineTo(q.x + q.s, gy)
+        c.stroke()
+      }
+
+      // 기준 축 (0선)
+      c.strokeStyle = '#8fa4aa'
+      c.lineWidth = 1.25
+      c.beginPath()
+      c.moveTo(q.x + 5, q.y + q.s / 2)
+      c.lineTo(q.x + q.s - 5, q.y + q.s / 2)
+      c.moveTo(q.x + q.s / 2, q.y + 5)
+      c.lineTo(q.x + q.s / 2, q.y + q.s - 5)
+      c.stroke()
+
+      // 2 표준편차 분포 타원/원 (안쪽 은은한 빛 채움)
+      if (bandU > 0.004) {
+        const makeCurve = (maxT) => {
+          c.beginPath()
+          for (let t = 0; t <= maxT; t += 0.05) {
+            const vx = 2.25 * Math.cos(t)
+            const vy = bandMode === 'corr' ? 2.25 * (R * Math.cos(t) + S * Math.sin(t)) : 2.25 * Math.sin(t)
+            const px = X(q, vx)
+            const py = Y(q, vy)
+            if (t === 0) c.moveTo(px, py)
+            else c.lineTo(px, py)
+          }
+        }
+        if (bandU > 0.92) {
+          makeCurve(TAU + 0.05)
+          c.closePath()
+          c.fillStyle = rgb(MARK, (bandMode === 'corr' ? 0.09 : 0.055) * bandU * bandFade)
+          c.fill()
+        }
+        // 점들 그리기 전에 내부 채움만 하고 점 위에 외곽 테두리를 그린다
+      }
+
+      // 점 및 안내선 그리기
+      if (drawDotsFn) drawDotsFn(q)
+
+      // 분포 타원/원 테두리 (점 위에서 또렷하게)
+      if (bandU > 0.004) {
+        const drawStrokeCurve = () => {
+          c.beginPath()
+          for (let t = 0; t <= 6.32 * bandU; t += 0.05) {
+            const vx = 2.25 * Math.cos(t)
+            const vy = bandMode === 'corr' ? 2.25 * (R * Math.cos(t) + S * Math.sin(t)) : 2.25 * Math.sin(t)
+            const px = X(q, vx)
+            const py = Y(q, vy)
+            if (t === 0) c.moveTo(px, py)
+            else c.lineTo(px, py)
+          }
+          c.stroke()
+        }
+        c.lineCap = 'round'
+        c.strokeStyle = rgb(MARK, 0.28 * bandU * bandFade)
+        c.lineWidth = 6.5
+        drawStrokeCurve()
+        c.strokeStyle = rgb(bandMode === 'corr' ? [228, 166, 28] : [218, 174, 62], 0.92 * bandU * bandFade)
+        c.lineWidth = 2.35
+        drawStrokeCurve()
+      }
+
+      // 네 구석 이름표 배지
+      const m = 6
+      const pyTop = q.y + (narrow ? 15 : 15.5)
+      const pyBot = q.y + q.s - (narrow ? 15 : 15.5)
+      drawCornerPill(c, q.x + q.s - m, pyTop, L('둘 다 높인다', 'raises both'), SAME, SAME_EDGE, 'right', 1)
+      drawCornerPill(c, q.x + m, pyBot, L('둘 다 낮춘다', 'lowers both'), SAME, SAME_EDGE, 'left', 1)
+      drawCornerPill(c, q.x + m, pyTop, L('방향이 반대', 'opposite'), APART, APART_EDGE, 'left', 1)
+      drawCornerPill(c, q.x + q.s - m, pyBot, L('방향이 반대', 'opposite'), APART, APART_EDGE, 'right', 1)
+
+      c.restore()
+
+      // 산점도 외곽 테두리
+      c.strokeStyle = '#cfdde0'
+      c.lineWidth = 1.15
+      c.beginPath()
+      c.roundRect(q.x, q.y, q.s, q.s, 8)
+      c.stroke()
+
+      // 가로축 이름표 (조현병)
+      const xAxisY = q.y + q.s + (narrow ? 14 : 16)
+      note(c, q.x + q.s / 2, xAxisY, L('조현병', 'Schizophrenia'), 1, { size: narrow ? 12 : 12.5, weight: 700, strokeW: 0 })
+      note(c, q.x, xAxisY, L('낮춘다', 'less likely'), 0.88, { size: 11, weight: 600, color: MUTED, align: 'left', strokeW: 0 })
+      note(c, q.x + q.s, xAxisY, L('높인다', 'more likely'), 0.88, { size: 11, weight: 600, color: MUTED, align: 'right', strokeW: 0 })
+
+      // 세로축 이름표 (양극성 장애 / 알츠하이머병)
+      c.save()
+      c.translate(q.x - (narrow ? 18 : 19), q.y + q.s)
+      c.rotate(-Math.PI / 2)
+      note(c, q.s / 2, 0, yName, 1, { size: narrow ? 11.5 : 12.5, weight: 700, strokeW: 0 })
+      note(c, 0, 0, L('낮춘다', 'less likely'), 0.88, { size: 11, weight: 600, color: MUTED, align: 'left', strokeW: 0 })
+      note(c, q.s, 0, L('높인다', 'more likely'), 0.88, { size: 11, weight: 600, color: MUTED, align: 'right', strokeW: 0 })
+      c.restore()
+
+      // 하단 영역: 초기에는 변이 개수, 이후에는 100개 중 비율 막대
+      const barX = narrow ? cardBox.x + 16 : q.x
+      const barW = narrow ? cardBox.w - 32 : q.s
+      const barY = q.y + q.s + (narrow ? 28 : 38)
+      const barH = narrow ? 14 : 16
+
+      if (liveCountAlpha > 0.004 && barGrow < 0.99) {
+        const la = liveCountAlpha * (1 - clamp(barGrow * 3))
+        if (la > 0.004) {
+          pillBadge(c, barX + barW / 2, barY + barH / 2 + 4, L(`변이 ${liveCount}개`, `Variants: ${liveCount}`), {
+            bgTop: '#f3f8f9',
+            bgBot: '#e4eef1',
+            border: '#c6d6da',
+            color: '#223236',
+            size: 12.5,
+            weight: 700,
+            align: 'center',
+            px: 12,
+            h: 24,
+            alpha: la,
+          })
+        }
+      }
+
+      if (barGrow > 0.004) {
+        const gA = clamp(barGrow * 3)
+        const n = Math.round(share * barGrow)
+        const mCnt = Math.round((100 - share) * barGrow)
+        const w1 = (barW * n) / 100
+        const w2 = (barW * mCnt) / 100
+
+        c.save()
+        c.globalAlpha *= gA
+
+        // 트랙 바닥
+        c.fillStyle = '#e7eff1'
+        c.beginPath()
+        c.roundRect(barX, barY, barW, barH, 6)
+        c.fill()
+
+        // 같은 방향 (초록) 막대
+        if (w1 > 1) {
+          const g1 = c.createLinearGradient(0, barY, 0, barY + barH)
+          g1.addColorStop(0, rgb(TEAL_LIGHT))
+          g1.addColorStop(0.55, rgb(SAME))
+          g1.addColorStop(1, rgb(shade(SAME, 0.84)))
+          c.fillStyle = g1
+          c.beginPath()
+          c.roundRect(barX, barY, w1, barH, [6, w2 > 1 ? 0 : 6, w2 > 1 ? 0 : 6, 6])
+          c.fill()
+          c.strokeStyle = rgb(SAME_EDGE)
+          c.lineWidth = 1.15
+          c.stroke()
+        }
+
+        // 반대 방향 (보라) 막대
+        if (w2 > 1) {
+          const g2 = c.createLinearGradient(0, barY, 0, barY + barH)
+          g2.addColorStop(0, rgb(APART_LIGHT))
+          g2.addColorStop(0.55, rgb(APART))
+          g2.addColorStop(1, rgb(shade(APART, 0.84)))
+          c.fillStyle = g2
+          c.beginPath()
+          c.roundRect(barX + barW - w2, barY, w2, barH, [w1 > 1 ? 0 : 6, 6, 6, w1 > 1 ? 0 : 6])
+          c.fill()
+          c.strokeStyle = rgb(APART_EDGE)
+          c.lineWidth = 1.15
+          c.stroke()
+        }
+
+        // 상단 광택과 경계선
+        c.strokeStyle = 'rgba(255,255,255,0.42)'
+        c.lineWidth = 1.1
+        c.beginPath()
+        c.moveTo(barX + 5, barY + 3)
+        c.lineTo(barX + barW - 5, barY + 3)
+        c.stroke()
+        if (w1 > 2 && w2 > 2) {
+          c.strokeStyle = '#ffffff'
+          c.lineWidth = 1.8
+          c.beginPath()
+          c.moveTo(barX + w1, barY + 0.5)
+          c.lineTo(barX + w1, barY + barH - 0.5)
+          c.stroke()
+        }
+
+        const lblY = barY + barH + (narrow ? 14 : 16)
+        note(c, barX, lblY, L('같은 방향 ', 'same way ') + n, 1, { size: narrow ? 12.5 : 13.5, weight: 700, color: SAME_EDGE, align: 'left', strokeW: 0 })
+        note(c, barX + barW / 2, lblY, L('100개 중', 'per 100'), 0.85, { size: 11.5, weight: 600, color: MUTED, align: 'center', strokeW: 0 })
+        note(c, barX + barW, lblY, L('반대 방향 ', 'opposite ') + mCnt, 1, { size: narrow ? 12.5 : 13.5, weight: 700, color: APART_EDGE, align: 'right', strokeW: 0 })
+
+        c.restore()
+      }
+    })
+  }
+
+  /* ---- 메인 페인트 ---- */
+
+  function paint(c, time, view) {
     const { L, narrow } = view
-    pen.fillStyle = '#e9eeee'
-    pen.fillRect(0, 0, P.W, P.H)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.fillStyle = '#e9eeee'
+    c.fillRect(0, 0, P.W, P.H)
 
     const enter = phase(time, 0, 0.6)
-    reader(pen, time, enter * (1 - phase(time, COUNT - 0.7, COUNT - 0.1)), L)
-
     const go = phase(time, SLIDE, SLIDE + 1)
-    const q = { x: mix(P.live.x, P.a.x, go), y: mix(P.live.y, P.a.y, go), s: mix(P.live.s, P.a.s, go) }
-    const tint = phase(time, COUNT, COUNT + 0.8)
-    frame(pen, q, L('양극성 장애', 'Bipolar disorder'), enter, L)
-
-    /* 둘째 그림 */
-    const open = phase(time, SECOND, SECOND + 0.7)
-    frame(pen, P.b, L('알츠하이머병', 'Alzheimer’s disease'), open, L)
-
-    const size = narrow ? 2.1 : 2.4
-    const [i, since] = reading(time)
-    dots.forEach((d, k) => {
-      if (time < d.t) return
-      const x = X(q, d.x)
-      const y = Y(q, d.y)
-      const born = k < 4 ? 1 - phase(time, d.t + 0.7, d.t + 1.4) : 1 - phase(time, d.t, d.t + 0.35)
-      const calm = clamp((time - FAST[0]) / 1.5)
-      const r = k < 4 ? mix(5, size, calm) : size
-      if (born > 0) dot(pen, x, y, r + (k < 4 ? 5 : 2.5) * born, MARK, 0.95 * born)
-      dot(pen, x, y, r, blend(PLAIN, d.x * d.y > 0 ? SAME : APART, Math.max(tint, k < 4 ? 1 - calm : 0)), 0.85)
-    })
-    corners(pen, q, enter * (1 - (narrow ? go : 0)), L)
-    // 가로 자리와 세로 자리가 만나는 곳에 점이 찍힌다
-    if (i < 4 && time > SLOW[0] && time < FAST[0]) {
-      const d = dots[i]
-      const fade = 1 - phase(since, 1.75, 2.15)
-      const gx = phase(since, 0.3, 0.75)
-      const gy = phase(since, 0.65, 1.15)
-      pen.fillStyle = rgba(TEAL, 0.8 * fade)
-      const mx = X(q, 0)
-      const my = Y(q, 0)
-      const ex = mix(mx, X(q, d.x), gx)
-      const ey = mix(my, Y(q, d.y), gy)
-      pen.fillRect(Math.min(mx, ex), my - 2, Math.abs(ex - mx), 4)
-      pen.fillRect(ex - 2, Math.min(my, ey), 4, Math.abs(ey - my))
-    }
-
-    /* 띠와 상관의 값 */
+    const tintU = phase(time, COUNT, COUNT + 0.8)
     const band = phase(time, BAND, BAND + 1)
-    if (band > 0) {
-      pen.save()
-      pen.beginPath()
-      pen.rect(q.x, q.y, q.s, q.s)
-      pen.clip()
-      pen.strokeStyle = rgba(MARK, 0.95 * band * (1 - 0.35 * go))
-      pen.lineWidth = 2.6
-      pen.beginPath()
-      // 상관이 0.7인 자료를 감싸는 타원(2 표준편차)
-      for (let t = 0; t <= 6.3 * band; t += 0.05) pen.lineTo(X(q, 2.25 * Math.cos(t)), Y(q, 2.25 * (R * Math.cos(t) + S * Math.sin(t))))
-      pen.stroke()
-      pen.restore()
-    }
-    verdict(pen, q, L('약 0.70', narrow ? '~0.70' : 'about 0.70'), narrow, SHARE.y, band * (narrow ? go : 1), phase(time, SLIDE + 0.3, SLIDE + 1.1), L)
-    if (narrow && go < 1) text(pen, L('유전적 상관 약 0.70', 'Genetic correlation: about 0.70'), P.W / 2, 290, { size: 19, weight: 700, color: TEAL, a: band * (1 - go), align: 'center' })
-
-    /* 변이 100개를 옮겨 방향을 센다 */
+    const openB = phase(time, SECOND, SECOND + 0.7)
     const tally = phase(time, COUNT, COUNT + 0.5) * (1 - go)
-    if (tally > 0) {
-      const { x, y, c } = P.grid
-      let same = 0
-      let apart = 0
-      if (!narrow) text(pen, L('변이 100개의 방향', 'Directions of 100 variants'), x, y - 22, { size: 13.5, weight: 600, a: tally })
+
+    // 1) 왼쪽/상단 카드: 변이 판독기 -> 100개 방향 집계 카드
+    drawReaderCard(c, time, enter * (1 - phase(time, COUNT - 0.7, COUNT - 0.1)), L)
+    drawTallyCard(c, time, tally, L)
+
+    // 2) 첫째 산점도 카드 (오른쪽/하단 -> 왼쪽/상단으로 부드럽게 이동)
+    const cardA = {
+      x: mix(P.slotB.x, P.slotA.x, go),
+      y: mix(P.slotB.y, P.slotA.y, go),
+      w: P.slotA.w,
+      h: P.slotA.h,
+    }
+    const dotR = narrow ? 2.35 : 2.7
+    const [curIdx, since] = reading(time)
+    const got = dots.filter((d) => time >= d.t).length
+    const simAlpha = phase(time, FAST[0], FAST[0] + 0.6)
+
+    drawScatterCard(
+      c,
+      cardA,
+      {
+        alpha: enter,
+        yName: L('양극성 장애', 'Bipolar disorder'),
+        headerIdle: L('두 질환의 효과 비교', 'Effects on two conditions'),
+        corrAlpha: band,
+        corrValue: L('약 0.70', 'about 0.70'),
+        corrStrong: true,
+        tintU,
+        bandU: band,
+        bandMode: 'corr',
+        bandFade: 1 - 0.22 * go,
+        barGrow: phase(time, SLIDE + 0.3, SLIDE + 1.1),
+        share: SHARE.y,
+        liveCount: got,
+        liveCountAlpha: simAlpha * (1 - go),
+        drawDotsFn: (q) => {
+          // 초반 4개 변이: 가로와 세로 안내 막대
+          if (curIdx < 4 && time > SLOW[0] && time < FAST[0]) {
+            const d = dots[curIdx]
+            const fade = 1 - phase(since, 1.75, 2.15)
+            const gx = phase(since, 0.3, 0.75)
+            const gy = phase(since, 0.65, 1.15)
+            const mx = X(q, 0)
+            const my = Y(q, 0)
+            const ex = mix(mx, X(q, d.x), gx)
+            const ey = mix(my, Y(q, d.y), gy)
+            c.save()
+            c.globalAlpha *= 0.85 * fade
+            c.strokeStyle = rgb(TEAL)
+            c.lineWidth = 3.4
+            c.beginPath()
+            c.moveTo(mx, my)
+            c.lineTo(ex, my)
+            c.lineTo(ex, ey)
+            c.stroke()
+            c.strokeStyle = rgb(TEAL_LIGHT)
+            c.lineWidth = 1.2
+            c.stroke()
+            c.restore()
+          }
+          // 400개 점
+          const calm = clamp((time - FAST[0]) / 1.5)
+          dots.forEach((d, k) => {
+            if (time < d.t) return
+            const px = X(q, d.x)
+            const py = Y(q, d.y)
+            const born = k < 4 ? 1 - phase(time, d.t + 0.7, d.t + 1.4) : 1 - phase(time, d.t, d.t + 0.35)
+            const r = k < 4 ? mix(5.4, dotR, calm) : dotR
+            if (born > 0.01) halo(c, px, py, r + (k < 4 ? 13 : 6) * born, MARK, 0.85 * born)
+            const isSame = d.x * d.y > 0
+            const cMix = Math.max(tintU, k < 4 ? 1 - calm : 0)
+            const fillCol = blend(PLAIN, isSame ? SAME : APART, cMix)
+            const edgeCol = blend(PLAIN_EDGE, isSame ? SAME_EDGE : APART_EDGE, cMix)
+            drawBead(c, px, py, r, fillCol, edgeCol, 0.92)
+          })
+        },
+      },
+      L
+    )
+
+    // 3) 둘째 산점도 카드 (조현병 vs 알츠하이머병)
+    const sayB = phase(time, SECOND + 3, SECOND + 3.6)
+    drawScatterCard(
+      c,
+      P.slotB,
+      {
+        alpha: openB,
+        yName: L('알츠하이머병', 'Alzheimer’s disease'),
+        headerIdle: L('알츠하이머병과 비교', 'Compared with Alzheimer’s'),
+        corrAlpha: sayB,
+        corrValue: L('0에 가깝다', 'near 0'),
+        corrStrong: false,
+        tintU: openB,
+        bandU: sayB,
+        bandMode: 'zero',
+        bandFade: 0.85,
+        barGrow: phase(time, SECOND + 3.2, SECOND + 4.6),
+        share: SHARE.e,
+        liveCount: 0,
+        liveCountAlpha: 0,
+        drawDotsFn: (qB) => {
+          if (time <= SECOND + 0.6) return
+          dots.forEach((d, k) => {
+            const start = SECOND + 0.7 + 1.6 * (k / N)
+            const u = phase(time, start, start + 0.8)
+            if (u < 0.98) return
+            const isSame = d.x * d.e > 0
+            drawBead(c, X(qB, d.x), Y(qB, d.e), dotR, isSame ? SAME : APART, isSame ? SAME_EDGE : APART_EDGE, 0.92)
+          })
+        },
+      },
+      L
+    )
+
+    // 4) 카드 사이를 건너 날아가는 100개 구슬 (집계 단계)
+    if (tally > 0.004) {
+      const qA = plotBox(cardA)
+      const { gx, gy, cSize } = gridLayout()
       picked.forEach((d, k) => {
         const start = COUNT + 0.6 + 2 * (k / 100)
         const u = phase(time, start, start + 0.7)
-        if (u <= 0) return
-        const side = d.x * d.y > 0
-        if (u > 0.9) side ? same++ : apart++
-        dot(pen, mix(X(q, d.x), x + (k % 10 + 0.5) * c, u), mix(Y(q, d.y), y + (Math.floor(k / 10) + 0.5) * c, u), mix(size, c * 0.36, u), side ? SAME : APART, tally)
+        if (u <= 0.004) return
+        const isSame = d.x * d.y > 0
+        const px = mix(X(qA, d.x), gx + (k % 10 + 0.5) * cSize, u)
+        const py = mix(Y(qA, d.y), gy + (Math.floor(k / 10) + 0.5) * cSize, u)
+        const r = mix(dotR, cSize * 0.37, u)
+        drawBead(c, px, py, r, isSame ? SAME : APART, isSame ? SAME_EDGE : APART_EDGE, tally)
       })
-      const tx = x + 10 * c + (narrow ? 12 : 14)
-      const first = tally * phase(time, COUNT + 1.9, COUNT + 2.3)
-      text(pen, L('같은 방향', 'same way'), tx, y + c * 2.8, { size: 12.5, weight: 600, color: SAME, a: first })
-      text(pen, String(same), tx, y + c * 2.8 + 24, { size: 26, weight: 700, color: SAME, a: first })
-      const late = tally * phase(time, COUNT + 2.6, COUNT + 3)
-      text(pen, L('반대 방향', 'opposite'), tx, y + c * 8, { size: 12.5, weight: 600, color: APART, a: late })
-      text(pen, String(apart), tx, y + c * 8 + 24, { size: 26, weight: 700, color: APART, a: late })
     }
 
-    /* 같은 변이를 알츠하이머병과 비교한다 */
-    if (time > SECOND + 0.6) {
+    // 5) 카드 A에서 카드 B로 건너가는 400개 점 (비행 중에만 카드 위 레이어에 그림)
+    if (time > SECOND + 0.6 && time < SECOND + 3.4) {
+      const qA = plotBox(cardA)
+      const qB = plotBox(P.slotB)
       dots.forEach((d, k) => {
         const start = SECOND + 0.7 + 1.6 * (k / N)
         const u = phase(time, start, start + 0.8)
-        if (u <= 0) return
-        const x = mix(X(q, d.x), X(P.b, d.x), u)
-        const y = mix(Y(q, d.y), Y(P.b, d.e), u)
-        dot(pen, x, y, size, d.x * d.e > 0 ? SAME : APART, 0.85 * clamp(u * 4))
+        if (u <= 0.004 || u >= 0.98) return
+        const px = mix(X(qA, d.x), X(qB, d.x), u)
+        const py = mix(Y(qA, d.y), Y(qB, d.e), u)
+        const isSame = d.x * d.e > 0
+        drawBead(c, px, py, dotR, isSame ? SAME : APART, isSame ? SAME_EDGE : APART_EDGE, 0.92 * clamp(u * 4))
       })
-      corners(pen, P.b, narrow ? 0 : open, L)
-      const say = phase(time, SECOND + 3, SECOND + 3.6)
-      if (say > 0) {
-        pen.strokeStyle = rgba(MARK, 0.62 * say)
-        pen.lineWidth = 2.6
-        pen.beginPath()
-        for (let t = 0; t <= 6.3 * say; t += 0.05) pen.lineTo(X(P.b, 2.25 * Math.cos(t)), Y(P.b, 2.25 * Math.sin(t)))
-        pen.stroke()
-      }
-      verdict(pen, P.b, L('0에 가깝다', 'near 0'), true, SHARE.e, say, phase(time, SECOND + 3.2, SECOND + 4.6), L)
     }
 
-    const sim = phase(time, FAST[0], FAST[0] + 0.6)
-    const got = dots.filter((d) => time >= d.t).length
-    if (narrow) {
-      text(pen, L('점 하나가 변이 하나', 'one dot = one variant'), 14, 14, { size: 11, a: 0.75 * go })
-      text(pen, L('모의 데이터', 'Simulated data'), 336, go > 0 ? 14 : 620, { size: 11, a: 0.75 * (go > 0 ? go : sim * (1 - phase(time, SLIDE - 0.4, SLIDE))), align: 'right' })
-      text(pen, L('변이 ', 'Variants: ') + got + L('개', ''), P.live.x, 620, { size: 13, weight: 700, a: sim * (1 - phase(time, SLIDE - 0.4, SLIDE)) })
-    } else {
-      text(pen, L('변이 ', 'Variants: ') + got + L('개', ''), P.live.x, 392, { size: 13.5, weight: 700, a: sim * (1 - go) })
-      text(pen, L('점 하나가 변이 하나, 모의 데이터', 'one dot = one variant, simulated data'), P.live.x + P.live.s, 392, { size: 11, a: 0.75 * sim * (1 - go), align: 'right' })
-      text(pen, L('점 하나가 변이 하나, 모의 데이터', 'one dot = one variant, simulated data'), P.W / 2, 442, { size: 11, a: 0.75 * go, align: 'center' })
+    // 6) 하단 주석 (모의 데이터 안내)
+    const footA = Math.max(simAlpha, go)
+    if (footA > 0.004) {
+      note(c, P.W / 2, P.footY, L('점 하나가 변이 하나, 모의 데이터', 'one dot = one variant, simulated data'), 0.82 * footA, {
+        size: 11.5,
+        weight: 600,
+        color: MUTED,
+        align: 'center',
+        strokeW: 0,
+      })
     }
   }
 
   conceptAnimation({
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 640] : [722, 460]),
+    size: ({ narrow }) => (narrow ? [350, 730] : [722, 466]),
     setup,
     paint,
     caption(time, { L }) {
@@ -403,7 +1169,7 @@
       if (time < SECOND + 4.6) return L('세로축을 알츠하이머병으로 바꿔 봅시다. 상관을 0에 맞춘 이 예에서는 두 방향이 반반입니다.', 'With Alzheimer’s disease on the vertical axis, we simulate a correlation of zero. Half the effects point in opposite directions.')
       return L('유전적 상관은 한 사람이 두 진단을 함께 받을 확률이 아닙니다.', 'Genetic correlation does not give the probability that one person will receive both diagnoses.')
     },
-    alt: ({ L }) => L('변이마다 조현병과 양극성 장애에 주는 효과를 점 하나로 찍어 400개를 모으면 유전적 상관 0.70의 비스듬한 띠가 되고, 알츠하이머병과 비교하면 사방으로 흩어지는 애니메이션', 'Animation plotting each variant by its effects on schizophrenia and bipolar disorder until 400 dots form a slanted band with genetic correlation 0.70, then scattering when compared with Alzheimer’s disease'),
+    alt: ({ L }) => L('변이마다 조현병과 양극성 장애에 주는 효과를 점 하나로 찍어 400개를 모으면 유전적 상관 0.70의 비스듬한 띠가 되고 알츠하이머병과 비교하면 사방으로 흩어지는 애니메이션', 'Animation plotting each variant by its effects on schizophrenia and bipolar disorder until 400 dots form a slanted band with genetic correlation 0.70, then scattering when compared with Alzheimer’s disease'),
   })
 })()
 </script>
