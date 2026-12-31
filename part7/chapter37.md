@@ -14,7 +14,7 @@
 
 배양한 뉴런에서 3개 유전자의 단백질을 모두 줄인 뒤 SHANK3 단백질만 다시 발현시켜 뼈대의 결합력을 시험한 실험이 있습니다. 한쪽에는 서로 잘 이어지는 단백질을 넣고 다른 쪽에는 결합이 약하도록 바꾼 단백질을 넣었습니다. 살아 있는 세포에서 수용체에 표지를 붙여 1개씩 추적하자 뼈대끼리 잘 이어지지 않는 쪽에서 수용체가 더 빨리, 더 넓은 범위로 움직였습니다([Jia et al. 2025](https://doi.org/10.1016/j.cell.2025.07.047)). 움직인 자취를 지우고 어느 한순간의 수용체 전체 개수만 세면 두 시냅스의 차이를 놓치기 쉽습니다. 신경전달물질이 나오는 자리의 바로 맞은편에 수용체가 몇 개 붙들려 있는지 따로 비교해야 합니다.
 
-<iframe src="../assets/animations/shank-scaffold.html?v=4" title="SHANK 뼈대의 양에 따라 수용체 6개와 3개가 붙들리는 모습" loading="lazy" style="display:block;width:100%;height:509px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/shank-scaffold.html?v=5" title="SHANK 뼈대의 양에 따라 수용체 6개와 3개가 붙들리는 모습" loading="lazy" style="display:block;width:100%;height:546px;margin:1.5em 0 1em;border:0">
 
 ![SHANK 뼈대의 양에 따라 수용체 6개와 3개가 붙들리는 모습](../assets/animations/shank-scaffold.png)
 
