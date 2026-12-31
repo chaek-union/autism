@@ -14,7 +14,7 @@
 
 통로가 열리면 뉴런 바깥에 더 많이 모여 있던 나트륨 이온이 안으로 들어옵니다. 양전하가 안으로 들어오는 만큼 안쪽 전압이 더 올라가고 주위의 나트륨 채널도 잇달아 열리기 쉬워집니다. 처음에는 바깥에서 자극을 주어야 오르던 전압이 어느 지점을 넘으면 나트륨이 들어오면서 저절로 치솟습니다. 전압이 스스로 치솟기 시작하는 이 경계가 문턱값(threshold)입니다. 실제 뉴런에서는 어떤 채널이 얼마나 놓여 있는지에 따라 문턱값이 달라지지만 이 모형에서는 약 −55밀리볼트에 기준을 두었습니다. 이제 뉴런 모형에 약한 자극과 충분한 자극을 차례로 주어 봅시다.
 
-<iframe src="../assets/animations/sodium-channel-cycle.html?v=4" title="나트륨 채널이 열리고 막히며 활동 전위가 생기는 과정" loading="lazy" style="display:block;width:100%;height:621px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/sodium-channel-cycle.html?v=5" title="나트륨 채널이 열리고 막히며 활동 전위가 생기는 과정" loading="lazy" style="display:block;width:100%;height:617px;margin:1.5em 0 1em;border:0">
 
 ![나트륨 채널이 열리고 막히며 활동 전위가 생기는 과정](../assets/animations/sodium-channel-cycle.png)
 
