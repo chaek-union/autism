@@ -32,7 +32,7 @@
 
 태아 중기의 피질 시료 1조각에는 표면에서 가까운 세포와 깊숙이 들어앉은 세포가 섞여 있습니다. 어느 깊이에서 두 목록의 유전자들이 나란히 읽히는지 알려면 층별로 잘라 살펴야 합니다. 마침 태아 4명의 이마 쪽 피질을 깊이에 따라 레이저로 얇게 나누어 각 부분의 RNA 양을 잰 자료가 있었습니다. 수정 뒤 10~19주 목록의 유전자들이 유난히 나란히 읽힌 곳은 뉴런이 모여 층을 이루기 시작한 부분, 곧 피질판(cortical plate)의 안쪽이었습니다. 반면 13~24주 목록으로 같은 분석을 했을 때는 어느 한 깊이가 두드러지지 않았습니다. 이마 쪽 대뇌 피질에서는 뇌 표면에서 안쪽으로 들어가며 1층부터 6층까지 번호를 매깁니다. 6층 뉴런은 표면에서 가장 먼 곳에 있습니다. 그런데 6층 뉴런이 자리를 잡을 무렵에는 그 위의 5층도 4층도 아직 생기지 않았습니다([Greig et al. 2013](https://doi.org/10.1038/nrn3586)). 뒤늦게 태어난 뉴런이 먼저 온 뉴런을 지나 바깥쪽에 자리 잡으며 층이 쌓입니다.
 
-<iframe src="../assets/animations/cortex-inside-out.html?v=4" title="태아 대뇌 피질의 5층과 6층이 먼저 채워지고 깊은 층 투사 뉴런이 축삭을 뻗는 과정" loading="lazy" style="display:block;width:100%;height:560px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/cortex-inside-out.html?v=5" title="태아 대뇌 피질의 5층과 6층이 먼저 채워지고 깊은 층 투사 뉴런이 축삭을 뻗는 과정" loading="lazy" style="display:block;width:100%;height:640px;margin:1.5em 0 1em;border:0">
 
 ![태아 대뇌 피질에서 먼저 생긴 뉴런이 5층과 6층에, 나중에 생긴 뉴런이 2~4층에 자리 잡고 깊은 층 투사 뉴런이 시상, 뇌간, 척수로 축삭을 뻗는 모습](../assets/animations/cortex-inside-out.png)
 
