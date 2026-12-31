@@ -106,7 +106,7 @@ M5에 속한 유전자 몇 개는 DNA의 포장 구조를 직접 바꾸는 일�
 
 렌즈콩만 한 오가노이드 1개를 가운데로 자르면 바깥쪽 세포는 배양액에 잠겨 있지만 한가운데 세포는 배양액에서 멀리 떨어져 있습니다. 세포가 살아가는 데 필요한 산소는 배양액에서 조직 안으로 조금씩 퍼져 들어갑니다. 농도가 높은 곳에서 낮은 곳으로 물질이 퍼져 가는 현상이 확산(diffusion)입니다. 그런데 산소가 안으로 들어가는 동안 바깥쪽 세포들도 쉴 새 없이 산소를 씁니다. 혈관이 없는 조직이 커지면 중심부는 산소가 모자랍니다.
 
-<iframe src="../assets/animations/organoid-size-limit.html?v=4" title="혈관이 없는 오가노이드의 산소 도달 범위와 실제 뇌 조직에서 혈관이 안쪽까지 산소를 나르는 모습" loading="lazy" style="display:block;width:100%;height:523px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/organoid-size-limit.html?v=5" title="혈관이 없는 오가노이드의 산소 도달 범위와 실제 뇌 조직에서 혈관이 안쪽까지 산소를 나르는 모습" loading="lazy" style="display:block;width:100%;height:546px;margin:1.5em 0 1em;border:0">
 
 ![혈관이 없는 오가노이드의 산소 도달 범위와 실제 뇌 조직에서 혈관이 안쪽까지 산소를 나르는 모습](../assets/animations/organoid-size-limit.png)
 

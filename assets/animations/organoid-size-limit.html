@@ -6,558 +6,130 @@
 <title>혈관이 없는 오가노이드가 커질 수 있는 한계</title>
 </head>
 <body>
-<noscript><img src="organoid-size-limit.png" alt="혈관이 없는 오가노이드가 커지면 안쪽에 산소가 모자랍니다. 뇌에서는 혈관이 안쪽까지 산소를 나릅니다." style="width:100%"></noscript>
+<noscript><img src="organoid-size-limit.png" alt="혈관이 없는 오가노이드의 산소 도달 범위와 실제 뇌 조직에서 혈관이 안쪽까지 산소를 나르는 모습" style="width:100%"></noscript>
 <script src="player.js"></script>
+<script src="solid.js"></script>
 <script>
 /*
  * 30장. 혈관이 없는 오가노이드에서 산소가 닿는 깊이.
  *
- * 산소는 겉면에서 스며들며 세포가 쓴다. 공 모양 조직에서 산소가 0이 되는 반지름 n은
- * R² + 2n³/R - 3n² = Rc² 을 푼 값이다(R은 조직의 반지름). Rc = 0.62 mm로 두면 지름 4 mm일 때
- * 산소가 닿는 층이 0.37 mm로, 보고된 0.3~0.4 mm(Qian et al. 2020)와 맞는다.
- * 오른쪽은 같은 축척의 뇌 조직이다. 혈관의 갈래는 굵은 것만 그린다. 세포의 자리는 모의로 정한다.
+ * 반으로 자른 오가노이드가 커지는 동안 산소가 닿는 층을 계산해 자른 면의 파란색으로 그린다. 산소가 0이 되는 반지름 n은
+ * R² + 2n³/R - 3n² = Rc² 을 푼 값이다. Rc = 0.62 mm이면 지름 4 mm일 때 산소가 닿는 층이 0.37 mm로, 보고된 0.3~0.4 mm(Qian et al. 2020)와 맞는다.
+ * 뒤이어 같은 축척의 뇌 조직에서 혈관이 안쪽까지 갈라져 들어간다. 혈관은 굵은 것만 그리고 세포의 자리는 모의로 정한다.
+ * 본문 색상 약속: 파란 산소, 속이 빈 동그라미(산소가 모자라 죽은 세포).
+ * 입체 그림은 C++ 프로그램(organoid-size-limit.wasm)이 이 브라우저 안에서 계산하고, 이 파일은 글자를 얹는다. 시각은 원고 저장소의
+ * autism/part6/chapter30/organoid-size-limit-cpp/에 있는 원본과 같은 값이다.
  */
 (() => {
-  const { clamp, mix, phase, seeded } = motion
-  const TAU = Math.PI * 2
+  const { clamp, phase, mix } = motion
+  const INK = '#223236'
+  const [GAS, BLOOD, MUTED] = ['#2c559b', '#8e3828', '#51666b']
+  const T = { full: 15, slide: 16.6, slid: 18.4, come: 17.2, done: 25.6, end: 32 }
 
-  // 저채도 파스텔 + 조화로운 진한 균일 윤곽선 팔레트
-  // 본문 색상 약속: 파란 산소, 속이 빈 동그라미(산소가 모자란 안쪽 세포), 살아 있는 청록 세포, 코랄 혈관
-  const WHITE = [255, 255, 255]
-  const INK = [34, 50, 54]
-  const SUB = [88, 112, 116]
-  const CELL = [46, 138, 120]
-  const CELL_LIGHT = [118, 194, 174]
-  const CELL_EDGE = [30, 92, 82]
-  const BLOOD = [218, 102, 82]
-  const BLOOD_EDGE = [142, 52, 38]
-  const OXYGEN = [92, 136, 198]
-  const OXYGEN_EDGE = [44, 74, 124]
-
-  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
-  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
-
-  // 시각(초)
-  const GROW = 4.6
-  const FULL = 15
-  const BRAIN = 18.2
-  const SLIDE = [16.6, 18.2] // 오가노이드가 옆으로 비켜 자리를 낸다
-  const FLOW = 19.4
-  const DONE = 25.6
-  const END = 31
-
-  const RC = 0.62
-  const START = 0.4 // 처음 반지름(mm)
-  const LAST = 2 // 마지막 반지름(mm)
-  const radius = (time) => mix(START, LAST, phase(time, GROW, FULL))
-  /** 산소가 닿지 않기 시작하는 반지름(mm) */
-  function dry(R) {
-    if (R <= RC) return 0
-    let [low, high] = [0, R]
-    for (let i = 0; i < 30; i++) {
-      const n = (low + high) / 2
-      if (R * R + (2 * n ** 3) / R - 3 * n * n > RC * RC) low = n
-      else high = n
-    }
-    return (low + high) / 2
-  }
-  // 세포마다 산소가 끊긴 시각을 미리 찾는다.
-  const dryAt = (r) => {
-    if (r >= dry(LAST)) return 1e6
-    for (let t = GROW; t <= FULL; t += 0.1) if (dry(radius(t)) > r) return t
-    return 1e6
-  }
-
-  let P
-  function setup({ narrow, font }) {
-    P = narrow
-      ? {
-          W: 350, H: 622, card: [6, 6, 338, 610], rCard: 10,
-          mm: 58, from: [175, 276], to: [175, 186],
-          box: [34, 384, 282, 186], gap: 11, narrow, font,
-        }
-      : {
-          W: 722, H: 448, card: [10, 10, 702, 428], rCard: 12,
-          mm: 72, from: [361, 232], to: [184, 232],
-          box: [388, 86, 304, 294], gap: 13, narrow, font,
-        }
-    const { mm, gap, box } = P
-    const random = seeded(8)
-    // 오가노이드의 세포(mm 단위)
-    const step = gap / mm
-    P.cells = []
-    for (let row = -30; row <= 30; row++) {
-      for (let col = -30; col <= 30; col++) {
-        const x = step * (col + (row % 2) / 2) + 0.3 * step * (random() - 0.5)
-        const y = step * row * 0.87 + 0.3 * step * (random() - 0.5)
-        const r = Math.hypot(x, y)
-        if (r > LAST - 0.07) continue
-        P.cells.push({ x, y, r, dry: dryAt(r) + 0.7 * random(), size: 0.9 + 0.2 * random() })
-      }
-    }
-    // 뇌 조직의 혈관(화면 단위). 겉면에서 내려가며 좌우로 갈라진다.
-    const [, , w, h] = box
-    const pipes = []
-    const trunks = narrow ? 5 : 6
-    for (let i = 0; i < trunks; i++) {
-      const x0 = (w * (i + 0.5)) / trunks
-      const depth = h * (0.93 + 0.04 * random())
-      const wave = random() * 6
-      const at = (y) => x0 + 4 * Math.sin(y / 34 + wave)
-      const main = []
-      for (let y = 0; y <= depth; y += 6) main.push([at(y), y])
-      pipes.push({ pts: main, from: 0.05 * i, to: 0.05 * i + 0.62, width: 3.6 })
-      for (let y = 8 + 8 * random(), side = i % 2 ? 1 : -1; y < depth; y += 7 + 11 * random(), side = random() < 0.8 ? -side : side) {
-        const reach = (w / trunks) * (0.38 + 0.36 * random())
-        const drop = -8 + 26 * random()
-        const pts = Array.from({ length: 6 }, (_, k) => [at(y) + (side * reach * k) / 5, y + drop * (k / 5) ** 1.4 + 1.5 * Math.sin(k * 1.8 + i + y)])
-        const start = 0.05 * i + 0.62 * (y / depth)
-        pipes.push({ pts, from: start, to: start + 0.13, width: 1.35 + 0.7 * random() })
-        if (random() < 0.6) {
-          const [bx, by] = pts[2 + Math.floor(2 * random())]
-          const dive = (random() < 0.3 ? -1 : 1) * (8 + 8 * random())
-          pipes.push({ pts: [0, 1, 2, 3].map((k) => [bx + side * (2.4 * k + 1.2 * Math.sin(2 * k)), by + (dive * k) / 3]), from: start + 0.07, to: start + 0.17, width: 1.05 })
-        }
-      }
-    }
-    P.pipes = pipes
-    P.tissue = []
-    for (let row = 0; row * gap * 0.87 < h - 8; row++) {
-      for (let col = 0; col * gap < w - 6; col++) {
-        const x = 7 + gap * (col + (row % 2) / 2) + 0.3 * gap * (random() - 0.5)
-        const y = 9 + gap * row * 0.87 + 0.3 * gap * (random() - 0.5)
-        if (x > w - 5) continue
-        let best = { d: 1e9, at: 1 }
-        for (const p of pipes) {
-          p.pts.forEach(([px, py], k) => {
-            const d = Math.hypot(px - x, py - y)
-            if (d < best.d) best = { d, at: mix(p.from, p.to, k / (p.pts.length - 1)) }
-          })
-        }
-        P.tissue.push({ x, y, at: best.at + 0.02, size: 0.9 + 0.2 * random() })
-      }
-    }
-    // 산소 분자
-    P.gas = Array.from({ length: 110 }, () => ({ q: random() * TAU, off: random() * 3.4, turn: random() * 3, deep: random(), wob: random() * 6 }))
-    P.flow = Array.from({ length: 44 }, () => ({ pipe: Math.floor(random() * pipes.length), off: random() * 2.4, turn: random() * 3 }))
-  }
-
-  /* ---- 공통 입체 그리기 헬퍼 ---- */
-
-  function halo(c, x, y, r, hue, opacity) {
-    if (opacity <= 0.004) return
-    c.save()
-    c.globalAlpha *= clamp(opacity)
-    const g = c.createRadialGradient(x, y, 0, x, y, r)
-    g.addColorStop(0, rgb(tint(hue, WHITE, 0.8)))
-    g.addColorStop(0.28, rgb(tint(hue, WHITE, 0.32), 0.7))
-    g.addColorStop(0.6, rgb(hue, 0.28))
-    g.addColorStop(1, rgb(hue, 0))
-    c.fillStyle = g
-    c.beginPath()
-    c.arc(x, y, r, 0, TAU)
-    c.fill()
-    c.restore()
-  }
-
-  function note(c, x, y, str, alpha = 1, { size = 12.5, weight = 700, align = 'center', color = INK, haloColor = '#ffffffdc' } = {}) {
+  function note(pen, view, text, x, y, { size = 13, weight = 700, align = 'center', color = INK, alpha = 1 } = {}) {
     if (alpha <= 0.004) return
-    c.save()
-    c.globalAlpha *= clamp(alpha)
-    c.font = `${weight} ${size}px ${P.font}`
-    c.textAlign = align
-    c.textBaseline = 'middle'
-    c.lineJoin = 'round'
-    c.lineWidth = 4
-    c.strokeStyle = haloColor
-    c.strokeText(str, x, y + 0.5)
-    c.fillStyle = rgb(color)
-    c.fillText(str, x, y + 0.5)
-    c.restore()
+    pen.save()
+    pen.globalAlpha = clamp(alpha)
+    pen.font = `${weight} ${size}px ${view.font}`
+    pen.textAlign = align
+    pen.textBaseline = 'middle'
+    pen.lineJoin = 'round'
+    pen.lineWidth = 4
+    pen.strokeStyle = '#ffffffe0'
+    pen.strokeText(text, x, y)
+    pen.fillStyle = color
+    pen.fillText(text, x, y)
+    pen.restore()
+  }
+  function path(pen, points, color, alpha, width = 1.4) {
+    if (alpha <= 0.004) return
+    pen.save()
+    pen.globalAlpha = clamp(alpha)
+    pen.strokeStyle = color
+    pen.lineWidth = width
+    pen.lineJoin = 'round'
+    pen.beginPath()
+    points.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)))
+    pen.stroke()
+    pen.restore()
+  }
+  function pill(pen, x, y, w, h, alpha) {
+    pen.save()
+    pen.globalAlpha = clamp(alpha)
+    pen.fillStyle = '#fffffff2'
+    pen.strokeStyle = '#c9d6d9'
+    pen.lineWidth = 1.1
+    pen.beginPath()
+    pen.roundRect(x - w / 2, y - h / 2, w, h, 9)
+    pen.fill()
+    pen.stroke()
+    pen.restore()
   }
 
-  function card(c, x, y, w, h, fn, r = 12) {
-    c.save()
-    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
-    c.shadowBlur = 10
-    c.shadowOffsetY = 3
-    c.fillStyle = '#ffffff'
-    c.beginPath()
-    c.roundRect(x, y, w, h, r)
-    c.fill()
-    c.restore()
-
-    c.save()
-    c.beginPath()
-    c.roundRect(x, y, w, h, r)
-    c.clip()
-    const bg = c.createLinearGradient(0, y, 0, y + h)
-    bg.addColorStop(0, '#ffffff')
-    bg.addColorStop(1, '#f1f5f7')
-    c.fillStyle = bg
-    c.fillRect(x, y, w, h)
-    fn()
-    c.restore()
-
-    c.strokeStyle = '#d4dfe1'
-    c.lineWidth = 1
-    c.beginPath()
-    c.roundRect(x, y, w, h, r)
-    c.stroke()
-  }
-
-  /** 입체 산소 분자: 광택 있는 파란 원자 둘 */
-  function oxygen(c, x, y, turn, alpha, k = 1) {
-    if (alpha <= 0.01) return
-    const [dx, dy] = [1.85 * k * Math.cos(turn), 1.85 * k * Math.sin(turn)]
-    const r = 2.4 * k
-    c.save()
-    c.globalAlpha *= clamp(alpha)
-    for (const s of [-1, 1]) {
-      const ax = x + s * dx
-      const ay = y + s * dy
-      const g = c.createRadialGradient(ax - r * 0.35, ay - r * 0.38, r * 0.08, ax, ay, r * 1.05)
-      g.addColorStop(0, rgb(tint(OXYGEN, WHITE, 0.66)))
-      g.addColorStop(0.55, rgb(OXYGEN))
-      g.addColorStop(1, rgb(OXYGEN_EDGE))
-      c.fillStyle = g
-      c.beginPath()
-      c.arc(ax, ay, r, 0, TAU)
-      c.fill()
-      c.strokeStyle = rgb(OXYGEN_EDGE, 0.85)
-      c.lineWidth = 0.6
-      c.stroke()
+  function words(pen, time, view, at, { W, narrow }) {
+    const s = narrow ? 11.5 : 13
+    const [ox, oy] = [at[2], at[3]]
+    const aside = phase(time, T.slide, T.slid)
+    const come = phase(time, T.slid - 0.4, T.slid + 0.5)
+    // 1. 두 조직의 이름
+    const cx = narrow ? 175 : ox
+    note(pen, view, '오가노이드', cx, narrow ? 17 : 24, { size: narrow ? 14 : 15 })
+    note(pen, view, '혈관이 없습니다', cx, narrow ? 34 : 44, { size: narrow ? 11.5 : 12, weight: 600, color: MUTED })
+    const bx = narrow ? 175 : 541
+    note(pen, view, '실제 뇌 조직의 한 조각', bx, narrow ? 324 : 24, { size: narrow ? 14 : 15, alpha: come })
+    note(pen, view, '혈관이 안쪽까지 들어갑니다', bx, narrow ? 341 : 44, { size: narrow ? 11.5 : 12, weight: 600, color: MUTED, alpha: come })
+    // 2. 길이 막대와 범례
+    const by = narrow ? mix(598, 298, aside) : 451
+    const x0 = narrow ? 22 : 30
+    const long = at[0]
+    path(pen, [[x0, by - 4], [x0, by + 4]], INK, 1, 1.8)
+    path(pen, [[x0 + long, by - 4], [x0 + long, by + 4]], INK, 1, 1.8)
+    path(pen, [[x0, by], [x0 + long, by]], INK, 1, 1.8)
+    note(pen, view, '1 mm', x0 + long / 2, by - 13, { size: s })
+    const gx = narrow ? 262 : 296
+    const gy = narrow ? mix(594, 292, aside) : 447
+    note(pen, view, '산소', gx + 12, gy, { size: s, align: 'left', color: GAS })
+    note(pen, view, '혈관(굵은 것만 그림)', narrow ? 128 : 490, narrow ? 594 : 448, { size: s, align: 'left', color: BLOOD, alpha: come })
+    // 3. 산소가 닿는 층
+    const layer = phase(time, 8.4, 9.2) * (1 - phase(time, T.slide - 0.6, T.slide))
+    if (layer > 0.004) {
+      const [rx, ry, nx, ny] = [at[4], at[5], at[6], at[7]]
+      const l = Math.hypot(rx - nx, ry - ny) || 1
+      const [dx, dy] = [(ry - ny) / l, -(rx - nx) / l]
+      for (const [color, wide, alpha] of [['#ffffff', 5, 0.85], [GAS, 2.2, 1]]) {
+        path(pen, [[rx, ry], [nx, ny]], color, alpha * layer, wide)
+        for (const [x, y] of [[rx, ry], [nx, ny]]) path(pen, [[x - 6 * dx, y - 6 * dy], [x + 6 * dx, y + 6 * dy]], color, alpha * layer, wide)
+      }
+      const [lx, ly] = narrow ? [rx, ry - 34] : [rx + 62, ry - 34]
+      path(pen, [[(rx + nx) / 2, (ry + ny) / 2], [lx, ly]], GAS, layer, 1.4)
+      pen.font = `700 ${narrow ? 12 : 13}px ${view.font}`
+      pill(pen, lx, ly, pen.measureText('산소가 닿는 층').width + 18, 25, layer)
+      note(pen, view, '산소가 닿는 층', lx, ly, { size: narrow ? 12 : 13, color: GAS, alpha: layer })
     }
-    c.restore()
-  }
-
-  /** 입체 세포. live가 0이면 산소가 닿지 않은 세포로, 속이 빈 동그라미 테두리만 남는다. */
-  function cell(c, x, y, r, live) {
-    if (r <= 0.3) return
-    if (live > 0.02) {
-      c.save()
-      c.globalAlpha *= clamp(live)
-      // 반투명 청록 세포질
-      const cg = c.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r)
-      cg.addColorStop(0, rgb(tint(CELL_LIGHT, WHITE, 0.65), 0.72))
-      cg.addColorStop(0.62, rgb(CELL_LIGHT, 0.42))
-      cg.addColorStop(1, rgb(CELL, 0.34))
-      c.fillStyle = cg
-      c.beginPath()
-      c.arc(x, y, r, 0, TAU)
-      c.fill()
-      c.strokeStyle = rgb(CELL_EDGE, 0.32)
-      c.lineWidth = 0.6
-      c.stroke()
-
-      // 입체 청록 핵
-      const nr = r * 0.54
-      const ng = c.createRadialGradient(x - nr * 0.34, y - nr * 0.36, nr * 0.08, x, y, nr * 1.05)
-      ng.addColorStop(0, rgb(tint(CELL, WHITE, 0.55)))
-      ng.addColorStop(0.58, rgb(CELL))
-      ng.addColorStop(1, rgb(CELL_EDGE))
-      c.fillStyle = ng
-      c.beginPath()
-      c.arc(x, y, nr, 0, TAU)
-      c.fill()
-      c.restore()
-    }
-    if (live < 0.98) {
-      c.save()
-      c.strokeStyle = rgb([112, 128, 134], 0.36 * (1 - live))
-      c.lineWidth = 1.05
-      c.beginPath()
-      c.arc(x, y, r * 0.8, 0, TAU)
-      c.stroke()
-      c.restore()
+    const core = phase(time, 12.4, 13.2)
+    if (core > 0.004) {
+      pill(pen, ox, oy, narrow ? 92 : 104, narrow ? 40 : 44, core)
+      note(pen, view, '산소가', ox, oy - 8.5, { size: narrow ? 12 : 13, alpha: core })
+      note(pen, view, '모자란 안쪽', ox, oy + 8.5, { size: narrow ? 12 : 13, alpha: core })
     }
   }
 
-  /** 입체 3층 튜브형 혈관(어두운 벽 + 본체 + 광택 하이라이트) */
-  function strokeVessel(c, pts, progress, width) {
-    const last = progress * (pts.length - 1)
-    if (last <= 0.01) return
-    const build = (ox = 0, oy = 0) => {
-      c.beginPath()
-      c.moveTo(pts[0][0] + ox, pts[0][1] + oy)
-      for (let k = 1; k <= Math.ceil(last); k++) {
-        const f = Math.min(1, last - k + 1)
-        c.lineTo(mix(pts[k - 1][0], pts[k][0], f) + ox, mix(pts[k - 1][1], pts[k][1], f) + oy)
-      }
-      c.stroke()
-    }
-    c.strokeStyle = rgb(BLOOD_EDGE, 0.92)
-    c.lineWidth = width + 1.35
-    build()
-    c.strokeStyle = rgb(BLOOD)
-    c.lineWidth = width
-    build()
-    if (width >= 1.6) {
-      c.strokeStyle = 'rgba(255, 224, 214, 0.72)'
-      c.lineWidth = width * 0.28
-      build(-width * 0.16, -width * 0.14)
-    }
-  }
-
-  function paint(c, time, { L }) {
-    const { W, H, card: [cx0, cy0, cw, ch], rCard, mm, from, to, box, gap, narrow } = P
-    const aside = phase(time, ...SLIDE)
-    const cx = mix(from[0], to[0], aside)
-    const cy = mix(from[1], to[1], aside)
-    const drop = narrow ? cy - to[1] : 0
-    c.globalAlpha = 1
-    c.lineCap = 'round'
-    c.lineJoin = 'round'
-    c.fillStyle = '#e9eeee'
-    c.fillRect(0, 0, W, H)
-
-    const headSize = narrow ? 13 : 14
-    const come = phase(time, BRAIN, BRAIN + 0.9)
-
-    card(c, cx0, cy0, cw, ch, () => {
-      // 두 패널 사이의 은은한 구분선
-      if (come > 0.01) {
-        c.save()
-        c.globalAlpha *= come
-        c.strokeStyle = '#dbe5e8'
-        c.lineWidth = 1
-        c.beginPath()
-        if (narrow) {
-          c.moveTo(18, 348)
-          c.lineTo(332, 348)
-        } else {
-          c.moveTo(360, 28)
-          c.lineTo(360, 418)
-        }
-        c.stroke()
-        c.restore()
-      }
-
-      // 왼쪽(또는 위쪽): 배양액에 뜬 오가노이드
-      const R = radius(time)
-      const n = dry(R)
-
-      // 배양액의 은은한 산소 아우라
-      const bathR = R * mm + (narrow ? 22 : 28)
-      const bath = c.createRadialGradient(cx, cy, R * mm * 0.7, cx, cy, bathR)
-      bath.addColorStop(0, 'rgba(112, 156, 214, 0.12)')
-      bath.addColorStop(1, 'rgba(112, 156, 214, 0)')
-      c.fillStyle = bath
-      c.beginPath()
-      c.arc(cx, cy, bathR, 0, TAU)
-      c.fill()
-
-      // 오가노이드 본체(입체 반투명 구 + 산소 부족 중심부 은은한 음영)
-      c.save()
-      c.shadowColor = 'rgba(34, 56, 60, 0.16)'
-      c.shadowBlur = 10
-      c.shadowOffsetY = 3
-      c.beginPath()
-      c.arc(cx, cy, R * mm, 0, TAU)
-      const og = c.createRadialGradient(cx - R * mm * 0.25, cy - R * mm * 0.28, R * mm * 0.08, cx, cy, R * mm * 1.05)
-      og.addColorStop(0, '#ffffff')
-      og.addColorStop(0.75, '#f7fbfb')
-      og.addColorStop(1, '#e6eff1')
-      c.fillStyle = og
-      c.fill()
-      c.restore()
-
-      if (n > 0.05) {
-        const hyp = c.createRadialGradient(cx, cy, 0, cx, cy, n * mm * 1.05)
-        hyp.addColorStop(0, 'rgba(156, 170, 176, 0.14)')
-        hyp.addColorStop(0.82, 'rgba(156, 170, 176, 0.08)')
-        hyp.addColorStop(1, 'rgba(156, 170, 176, 0)')
-        c.fillStyle = hyp
-        c.beginPath()
-        c.arc(cx, cy, n * mm * 1.05, 0, TAU)
-        c.fill()
-      }
-
-      c.strokeStyle = rgb([92, 114, 118], 0.58)
-      c.lineWidth = 1.45
-      c.beginPath()
-      c.arc(cx, cy, R * mm, 0, TAU)
-      c.stroke()
-
-      const size = gap * 0.42
-      for (const cellItem of P.cells) {
-        const here = clamp((R - 0.03 - cellItem.r) / 0.06)
-        if (here <= 0) continue
-        cell(c, cx + cellItem.x * mm, cy + cellItem.y * mm, size * cellItem.size * here, 1 - phase(time, cellItem.dry, cellItem.dry + 1.2))
-      }
-
-      for (const g of P.gas) {
-        const u = ((time + g.off) % 3.4) / 3.4
-        const far = Math.min(R + 0.34, narrow ? 2.18 : 2.28)
-        const near = R - (R - n) * (0.35 + 0.65 * g.deep)
-        const r = mix(far, near, u)
-        const q = g.q + 0.05 * Math.sin(2 * time + g.wob)
-        const show = Math.min(1, u * 6, (1 - u) * 5) * (g.deep * 110 < 26 + 42 * R ? 1 : 0)
-        oxygen(c, cx + r * mm * Math.cos(q), cy + r * mm * Math.sin(q), g.turn + time, show * 0.96, narrow ? 0.86 : 0.98)
-      }
-
-      note(c, cx, narrow ? 26 + drop : 36, L('오가노이드', 'Organoid'), 1, { size: headSize, weight: 700 })
-      note(c, cx, narrow ? 44 + drop : 55, L('혈관이 없다', 'No blood vessels'), phase(time, 0.6, 1.2) * 0.9, {
-        size: 11.5,
-        weight: 500,
-        color: SUB,
-      })
-
-      // 산소가 닿지 않은 안쪽의 이름표
-      const core = phase(time, 12.6, 13.4)
-      if (core > 0.004) {
-        const w = L(108, 124)
-        c.save()
-        c.globalAlpha *= core
-        c.shadowColor = 'rgba(34, 56, 60, 0.12)'
-        c.shadowBlur = 7
-        c.shadowOffsetY = 2
-        c.fillStyle = 'rgba(255,255,255,0.95)'
-        c.beginPath()
-        c.roundRect(cx - w / 2, cy - 23, w, 46, 9)
-        c.fill()
-        c.shadowColor = 'transparent'
-        c.strokeStyle = '#d2dde0'
-        c.lineWidth = 1.1
-        c.stroke()
-        c.restore()
-        note(c, cx, cy - 8, L('산소가', 'Too little'), core, { size: 12.5, weight: 700 })
-        note(c, cx, cy + 9, L('모자란 안쪽', 'oxygen inside'), core, { size: 12.5, weight: 700 })
-      }
-
-      // 축척(1 mm)과 산소 범례
-      const by = narrow ? 330 + drop : 418
-      const bx = narrow ? 24 : 32
-      c.save()
-      c.strokeStyle = rgb(INK, 0.85)
-      c.lineWidth = 2.1
-      c.lineCap = 'butt'
-      c.beginPath()
-      c.moveTo(bx, by)
-      c.lineTo(bx + mm, by)
-      c.moveTo(bx, by - 3.5)
-      c.lineTo(bx, by + 3)
-      c.moveTo(bx + mm, by - 3.5)
-      c.lineTo(bx + mm, by + 3)
-      c.stroke()
-      c.restore()
-      note(c, bx + mm / 2, by - 11, '1 mm', 1, { size: 11.5, weight: 700 })
-
-      const lx = narrow ? 268 : 138
-      oxygen(c, lx, by - 3, 0.4, 1, 1.12)
-      note(c, lx + 12, by - 2, L('산소', 'Oxygen'), 1, { size: 12, weight: 700, align: 'left', color: OXYGEN_EDGE })
-
-      // 오른쪽(또는 아래쪽): 혈관이 있는 실제 뇌 조직
-      if (come > 0.004) {
-        const [x, y, w, h] = box
-        const go = clamp((time - FLOW) / (DONE - FLOW)) * 1.12
-        c.save()
-        c.globalAlpha *= come
-
-        // 조직 블록 그림자와 프레임
-        c.save()
-        c.shadowColor = 'rgba(34, 56, 60, 0.16)'
-        c.shadowBlur = 10
-        c.shadowOffsetY = 3
-        c.fillStyle = '#ffffff'
-        c.beginPath()
-        c.roundRect(x, y, w, h, 8)
-        c.fill()
-        c.restore()
-
-        c.save()
-        c.beginPath()
-        c.roundRect(x, y, w, h, 8)
-        c.clip()
-        const bg = c.createLinearGradient(0, y, 0, y + h)
-        bg.addColorStop(0, '#ffffff')
-        bg.addColorStop(1, '#f0f6f7')
-        c.fillStyle = bg
-        c.fillRect(x, y, w, h)
-
-        c.translate(x, y)
-        // 위쪽 연막 표면 미세 띠
-        c.fillStyle = 'rgba(218, 102, 82, 0.1)'
-        c.fillRect(0, 0, w, 5)
-
-        for (const tCell of P.tissue) {
-          cell(c, tCell.x, tCell.y, size * tCell.size, phase(go, tCell.at, tCell.at + 0.07))
-        }
-        c.lineCap = 'round'
-        c.lineJoin = 'round'
-        for (const p of P.pipes) {
-          const u = clamp((go - p.from) / (p.to - p.from))
-          if (u <= 0) continue
-          strokeVessel(c, p.pts, u, p.width)
-        }
-        for (const f of P.flow) {
-          const p = P.pipes[f.pipe]
-          if (go < p.to) continue
-          const u = ((time + f.off) % 2.4) / 2.4
-          const at = u * (p.pts.length - 1)
-          const k = Math.min(p.pts.length - 2, Math.floor(at))
-          const drift = p.width < 2 ? 5 * u : 0
-          const ox = mix(p.pts[k][0], p.pts[k + 1][0], at - k)
-          const oy = mix(p.pts[k][1], p.pts[k + 1][1], at - k) + drift
-          const a = Math.min(1, u * 6, (1 - u) * 5)
-          halo(c, ox, oy, 7, OXYGEN, 0.32 * a)
-          oxygen(c, ox, oy, f.turn + time, a, 0.92)
-        }
-        c.restore()
-
-        // 조직 블록 외곽 테두리
-        c.strokeStyle = '#b6c7cc'
-        c.lineWidth = 1.25
-        c.beginPath()
-        c.roundRect(x, y, w, h, 8)
-        c.stroke()
-        c.restore()
-
-        note(c, x + w / 2, narrow ? y - 16 : 36, L('실제 뇌 조직의 한 조각', 'A piece of real brain tissue'), come, {
-          size: headSize,
-          weight: 700,
-        })
-        if (!narrow) {
-          note(c, x + w / 2, 55, L('혈관이 안쪽까지 들어간다', 'Blood vessels reach inside'), come * 0.9, {
-            size: 11.5,
-            weight: 500,
-            color: SUB,
-          })
-        }
-
-        // 혈관 범례(3층 입체 혈관 견본)
-        const labelStr = L('혈관(굵은 것만 그림)', 'Vessels (only larger ones drawn)')
-        c.font = `700 12px ${P.font}`
-        const lw = c.measureText(labelStr).width
-        const ly = narrow ? y + h + 22 : 416
-        const vx = narrow ? (W - (28 + lw)) / 2 : x + (w - (28 + lw)) / 2
-        c.save()
-        c.globalAlpha *= come
-        strokeVessel(c, [[vx, ly], [vx + 22, ly]], 1, 3.6)
-        c.restore()
-        note(c, vx + 30, ly, labelStr, come, { size: 12, weight: 700, align: 'left', color: BLOOD_EDGE })
-      }
-    }, rCard)
-  }
-
-  conceptAnimation({
-    seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 622] : [722, 448]),
-    setup,
-    paint,
-    caption(time, { L }) {
-      if (time < 3.6) return L('작은 원 하나가 세포입니다. 배양액의 산소가 오가노이드 겉면을 지나 안으로 스며듭니다.', 'Look inside a cross-section of an organoid. Each tiny circle is a cell, and oxygen diffuses inward from the surrounding fluid.')
-      if (time < 7.6) return L('오가노이드가 작을 때는 가운데 세포까지 산소가 닿습니다.', 'While the organoid is small, oxygen reaches even the cells at the center.')
-      if (time < FULL + 0.6) return L('조직이 커져도 산소가 스며드는 깊이는 그만큼 늘지 않습니다. 안쪽부터 산소가 모자랍니다.', 'As the tissue grows, the depth that oxygen can reach does not grow with it. Cells inside run short of oxygen first.')
-      if (time < BRAIN) return L('안쪽 세포가 죽기 시작합니다. 혈관 없이 공 모양으로 기르면 지름이 수 밀리미터만 돼도 이런 일이 생깁니다.', 'Cells inside begin to die. This can happen in a sphere without blood vessels just a few millimeters across.')
-      if (time < DONE) return L('뇌에서는 혈관이 안쪽까지 갈라져 들어가 산소를 나릅니다. 두 쪽의 축척은 같습니다.', 'In a real brain, vessels branch deep inside and carry oxygen. Both pictures are at the same scale.')
-      return L('혈관이 없는 조직은 두꺼워질수록 안쪽에 산소가 부족해집니다. 세포는 크게 그렸고 위치는 모의로 정했습니다.', 'As tissue without blood vessels thickens, its interior runs short of oxygen. Cells are enlarged and their positions simulated.')
+  solidAnimation({
+    wasm: 'organoid-size-limit.wasm?v=1',
+    picture: 'organoid-size-limit.png',
+    describe: '혈관이 없는 오가노이드의 산소 도달 범위와 실제 뇌 조직에서 혈관이 안쪽까지 산소를 나르는 모습',
+    sizes: [[722, 470], [350, 612]],
+    seconds: T.end,
+    words,
+    caption(time) {
+      if (time < 4.4) return '오가노이드를 반으로 잘라 봅시다. 작은 공 하나가 세포입니다. 배양액의 산소가 겉면을 지나 안으로 스며듭니다.'
+      if (time < 7.6) return '오가노이드가 작을 때는 가운데 세포까지 산소가 닿습니다.'
+      if (time < T.full - 2) return '조직이 커져도 산소가 스며드는 깊이는 그만큼 늘지 않습니다. 안쪽부터 산소가 모자랍니다.'
+      if (time < T.slid) return '안쪽 세포가 죽어 빈 동그라미로 남습니다. 혈관 없이 공 모양으로 기르면 지름이 수 밀리미터만 돼도 이런 일이 생깁니다.'
+      if (time < T.done) return '뇌에서는 혈관이 안쪽까지 갈라져 들어가 산소를 나릅니다. 두 쪽의 축척은 같습니다.'
+      return '혈관이 없는 조직은 두꺼워질수록 안쪽에 산소가 부족해집니다. 세포는 크게 그렸고 위치는 모의로 정했습니다.'
     },
-    alt: ({ L }) =>
-      L(
-        '오가노이드가 커지면 안쪽에 산소가 모자랍니다. 뇌에서는 갈라져 들어간 혈관이 안쪽 세포까지 산소를 나릅니다.',
-        'As an organoid grows, oxygen reaches only a thin outer layer of cells and the inside runs short. In real brain tissue, branching blood vessels carry oxygen to cells deep inside.'
-      ),
+    alt: () => '오가노이드가 커지면 안쪽에 산소가 모자랍니다. 뇌에서는 갈라져 들어간 혈관이 안쪽 세포까지 산소를 나릅니다.',
   })
 })()
 </script>
