@@ -14,7 +14,7 @@
 
 이제 줄기세포를 접시 바닥에 한 겹으로 펼치지 않고 배양액에 띄워 봅시다. 세포들이 서로 붙어 둥근 공을 이루면 안에 묻힌 세포와 표면에 드러난 세포가 갈립니다. 이 공을 신경 조직이 자라기 좋은 배양액으로 옮깁니다. 세포들이 주위에서 받는 신호 가운데 BMP 단백질이 전하는 신호 등을 막아 신경계 쪽으로 방향을 잡는 방법도 쓰입니다. 이 과정을 신경 유도(neural induction)라고 합니다([Ardhanareeswaran et al. 2017](https://doi.org/10.1038/nrneurol.2017.45)). 신호 방향만 정해 주면 공 안의 세포들은 스스로 자리를 잡으며 뇌 초기 구조로 자랍니다.
 
-<iframe src="../assets/animations/skin-to-organoid.html?v=5" title="피부 세포가 유도만능줄기세포를 거쳐 렌즈콩만 한 뇌 오가노이드로 자라는 과정" loading="lazy" style="display:block;width:100%;height:521px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/skin-to-organoid.html?v=6" title="피부 세포가 유도만능줄기세포를 거쳐 렌즈콩만 한 뇌 오가노이드로 자라는 과정" loading="lazy" style="display:block;width:100%;height:584px;margin:1.5em 0 1em;border:0">
 
 ![피부 세포가 유도만능줄기세포를 거쳐 렌즈콩만 한 뇌 오가노이드로 자라는 과정](../assets/animations/skin-to-organoid.png)
 
