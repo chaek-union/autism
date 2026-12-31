@@ -12,7 +12,7 @@
 
 상처가 생기기도 전부터 뇌에 살던 이 면역 세포의 기원은 뇌가 형태를 갖추기도 전으로 거슬러 올라갑니다. 몸속에서 세포 잔해나 침입한 병원체를 삼키는 면역 세포를 대식세포(macrophage)라고 부릅니다. 생쥐 배아 곁에는 혈액 세포가 일찍부터 만들어지는 작은 주머니가 달려 있습니다. 이 주머니가 난황낭(yolk sac)입니다. 난황낭에서 처음 혈액 세포가 생겨날 무렵 그 세포들에 분열 뒤에도 딸세포로 이어지는 표시를 해 두었습니다. 다 자란 생쥐의 뇌에 있는 미세아교세포에서도 그 표시가 확인되었습니다([Ginhoux et al. 2010](https://doi.org/10.1126/science.1194637)). 배아 바깥에서 태어난 이 세포들은 혈관을 타고 뇌로 이동합니다.
 
-<iframe src="../assets/animations/yolk-sac-to-brain.html?v=4" title="난황낭에서 만들어진 세포가 뇌로 들어가 미세아교세포가 되는 과정" loading="lazy" style="display:block;width:100%;height:509px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/yolk-sac-to-brain.html?v=5" title="난황낭에서 만들어진 세포가 뇌로 들어가 미세아교세포가 되는 과정" loading="lazy" style="display:block;width:100%;height:546px;margin:1.5em 0 1em;border:0">
 
 ![난황낭에서 만들어진 세포가 뇌로 들어가 미세아교세포가 되는 과정](../assets/animations/yolk-sac-to-brain.png)
 
