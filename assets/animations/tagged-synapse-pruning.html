@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>표지가 붙은 시냅스를 미세아교세포가 제거하는 과정</title>
+<title>표지가 붙은 시냅스와 미세아교세포</title>
 </head>
 <body>
-<noscript><img src="tagged-synapse-pruning.png" alt="신호가 드문 시냅스에 표지가 붙는다는 가정 아래 미세아교세포가 시냅스의 일부를 삼키는 모습입니다." style="width:100%"></noscript>
+<noscript><img src="tagged-synapse-pruning.png" alt="표지가 붙은 시냅스를 미세아교세포가 제거하는 과정" style="width:100%"></noscript>
 <script src="player.js"></script>
+<script src="solid.js"></script>
 <script>
 /*
  * 34장. 시냅스 가지치기. 누구의 뇌에서나 일어나는 발달 과정이다.
@@ -15,875 +16,102 @@
  * 가로로 놓인 것이 신호를 받는 신경세포의 수상돌기이고 위에서 내려오는 것이 신호를 보내는 신경세포의 축삭이다.
  * 노란 빛이 신호다. 신호가 드문 시냅스에 C1q와 C3가 차례로 붙고 C3 수용체를 가진 미세아교세포의 돌기가 다가와
  * 시냅스 일부를 삼킨다. 시냅스의 수와 신호의 횟수는 이해를 돕기 위해 정했다.
+ * 입체 그림은 C++ 프로그램(tagged-synapse-pruning.wasm)이 이 브라우저 안에서 계산하고, 이 파일은 글자를 얹는다. 시각은 원고 저장소의
+ * autism/part6/chapter34/tagged-synapse-pruning-cpp/에 있는 원본과 같은 값이다.
  */
 (() => {
-  const { clamp, mix, phase, seeded, flash } = motion
-  const TAU = 2 * Math.PI
-
-  // 본문 색상 약속(노란 신호, 파란 C1q 표지, 붉은 C3 조각, 초록 미세아교세포)을
-  // 저채도 파스텔 3D 광택과 조화로운 진한 윤곽선 팔레트로 구현한다.
-  const WHITE = [255, 255, 255]
-  const INK = [34, 50, 54]
-  const TEAL = [46, 138, 120]
-  const MINT = [104, 186, 164]
-  const TEAL_EDGE = [28, 86, 76]
-  const BLUE = [118, 156, 212]
-  const BLUE_DARK = [76, 114, 174]
-  const BLUE_EDGE = [50, 78, 126]
-  const CORAL = [224, 124, 102]
-  const CORAL_DEEP = [208, 96, 76]
-  const CORAL_EDGE = [148, 66, 48]
-  const MARK = [255, 206, 76]
-  const GOLD_EDGE = [148, 98, 14]
-  const SLATE = [132, 154, 174]
-  const SLATE_EDGE = [78, 100, 116]
-  const AXON_BODY = [206, 220, 226]
-  const AXON_EDGE = [104, 126, 138]
-  const NEURON_BODY = [242, 247, 249]
-
-  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`
-  const tint = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k)
-  const shade = (c, k) => c.map((v) => v * k)
-
+  const { clamp, phase } = motion
+  const [INK, GLIA, GOLD, SLATE, BLUE, RED] = ['#223236', '#1c5e50', '#8a5c10', '#4a6170', '#2f5190', '#943f2e']
   const END = 33
-  const FIRE = 4.4 // 신호가 다니기 시작하는 시각
+  const FIRE = 4.4
   const C1Q = 11.4
   const C3 = 13.8
-  const HUNT = 17.4 // 미세아교세포가 돌기를 뻗는 시각
-  const EACH = 2.9 // 시냅스 하나를 삼키는 데 걸리는 시간
+  const HUNT = 17.4
 
-  let P
-  function setup({ narrow, font }) {
-    P = narrow
-      ? {
-          W: 350,
-          H: 448,
-          card: [6, 6, 338, 436],
-          rCard: 10,
-          x0: 36,
-          step: 55.6,
-          n: 6,
-          y: 204,
-          cell: [176, 340],
-          neck: 24,
-          head: 11,
-          weak: [4, 1, 3],
-          early: [0, 3, 5],
-          hold: 3,
-          r: 12.2,
-          reach: 66,
-          narrow,
-          font,
-        }
-      : {
-          W: 722,
-          H: 452,
-          card: [10, 10, 702, 432],
-          rCard: 12,
-          x0: 50,
-          step: 69.1,
-          n: 10,
-          y: 218,
-          cell: [372, 344],
-          neck: 28,
-          head: 12.6,
-          weak: [6, 8, 1, 3],
-          early: [0, 3, 5, 8, 9],
-          hold: 3,
-          r: 14.8,
-          reach: 88,
-          narrow,
-          font,
-        }
-    P.syn = Array.from({ length: P.n }, (_, i) => {
-      const x = P.x0 + i * P.step
-      const rank = P.weak.indexOf(i)
-      const k = P.early.indexOf(i)
-      return {
-        i,
-        x,
-        rank,
-        weak: rank >= 0,
-        born: k >= 0 ? -2 : 0.5 + 0.42 * ((i * 7) % P.n) * (P.n > 6 ? 0.6 : 0.9),
-        bend: 14 * Math.sin(i * 2.3 + 1),
-      }
-    })
-    P.last = P.weak.length - 1
-  }
-
-  /* ---- 공통 입체 그리기 도구 ---- */
-
-  function halo(c, x, y, r, hue, opacity) {
-    if (opacity <= 0.004) return
-    c.save()
-    c.globalAlpha *= clamp(opacity)
-    const g = c.createRadialGradient(x, y, 0, x, y, r)
-    g.addColorStop(0, rgb(tint(hue, WHITE, 0.84)))
-    g.addColorStop(0.25, rgb(tint(hue, WHITE, 0.34), 0.88))
-    g.addColorStop(0.56, rgb(hue, 0.36))
-    g.addColorStop(1, rgb(hue, 0))
-    c.fillStyle = g
-    c.beginPath()
-    c.arc(x, y, r, 0, TAU)
-    c.fill()
-    c.restore()
-  }
-
-  function note(c, x, y, str, alpha = 1, { size = 13, weight = 700, align = 'center', color = INK, haloColor = '#ffffffde' } = {}) {
+  function note(pen, view, text, x, y, { size = 13, weight = 700, align = 'center', color = INK, alpha = 1 } = {}) {
     if (alpha <= 0.004) return
-    c.save()
-    c.globalAlpha *= clamp(alpha)
-    c.font = `${weight} ${size}px ${P.font}`
-    c.textAlign = align
-    c.textBaseline = 'middle'
-    c.lineJoin = 'round'
-    c.lineWidth = 4.2
-    c.strokeStyle = haloColor
-    c.strokeText(str, x, y + 0.5)
-    c.fillStyle = rgb(color)
-    c.fillText(str, x, y + 0.5)
-    c.restore()
+    pen.save()
+    pen.globalAlpha = clamp(alpha)
+    pen.font = `${weight} ${size}px ${view.font}`
+    pen.textAlign = align
+    pen.textBaseline = 'middle'
+    pen.lineJoin = 'round'
+    pen.lineWidth = 4
+    pen.strokeStyle = '#ffffffe0'
+    pen.strokeText(text, x, y)
+    pen.fillStyle = color
+    pen.fillText(text, x, y)
+    pen.restore()
   }
-
-  function sphere(c, x, y, r, hue, edge, lw = 1.0) {
-    if (r <= 0.1) return
-    c.beginPath()
-    c.arc(x, y, r, 0, TAU)
-    const g = c.createRadialGradient(x - r * 0.35, y - r * 0.36, r * 0.05, x, y, r)
-    g.addColorStop(0, rgb(tint(hue, WHITE, 0.68)))
-    g.addColorStop(0.55, rgb(hue))
-    g.addColorStop(1, rgb(tint(hue, INK, 0.22)))
-    c.fillStyle = g
-    c.fill()
-    if (edge) {
-      c.strokeStyle = rgb(edge)
-      c.lineWidth = lw
-      c.stroke()
-    }
-  }
-
-  function blob(points) {
-    const path = new Path2D()
-    const n = points.length
-    const at = (i) => points[(i + n) % n]
-    path.moveTo(...points[0])
+  function words(pen, time, view, at, { W, H, narrow }) {
+    const size = narrow ? 12 : 14
+    const n = narrow ? 6 : 10
+    const syn = (i) => at.slice(20 + 4 * i, 24 + 4 * i)
+    const labelY = at[5] + (narrow ? 19 : 22)
+    // 1. 제거된 자리: 신호를 받던 쪽에만 점선을 남긴다
     for (let i = 0; i < n; i++) {
-      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
-      path.bezierCurveTo(
-        b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
-        c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6,
-        c[0], c[1]
-      )
+      const [x, y, r, gone] = syn(i)
+      if (gone <= 0.004) continue
+      pen.save()
+      pen.globalAlpha = clamp(gone)
+      pen.setLineDash([4, 3.2])
+      pen.strokeStyle = SLATE
+      pen.lineWidth = 1.5
+      pen.beginPath()
+      pen.ellipse(x, y, r * 1.12, r * 0.9, 0, 0, Math.PI * 2)
+      pen.stroke()
+      pen.restore()
     }
-    path.closePath()
-    return path
-  }
-
-  const shaft = (x) => P.y + 4.5 * Math.sin(x / 90)
-  const half = () => (P.narrow ? 12 : 14)
-
-  function taperPath(x0, y0, cx, cy, x1, y1, w0, w1, upto = 1) {
-    const L = []
-    const R = []
-    for (let i = 0; i <= 14; i++) {
-      const t = (i / 14) * upto
-      const s = 1 - t
-      const x = s * s * x0 + 2 * s * t * cx + t * t * x1
-      const y = s * s * y0 + 2 * s * t * cy + t * t * y1
-      const dx = s * (cx - x0) + t * (x1 - cx)
-      const dy = s * (cy - y0) + t * (y1 - cy)
-      const d = Math.hypot(dx, dy) || 1
-      const w = mix(w0, w1, i / 14) / 2
-      L.push([x - (dy / d) * w, y + (dx / d) * w])
-      R.push([x + (dy / d) * w, y - (dx / d) * w])
-    }
-    const path = new Path2D()
-    ;[...L, ...R.reverse()].forEach(([x, y], i) => path[i ? 'lineTo' : 'moveTo'](x, y))
-    path.closePath()
-    return path
-  }
-  const quad = (a, c, b, t) => [0, 1].map((k) => (1 - t) ** 2 * a[k] + 2 * (1 - t) * t * c[k] + t * t * b[k])
-
-  /** 입체 C1q 보체 표지(세 갈래 줄기와 광택 인식 머리) */
-  function c1q(c, x, y, turn, s, alpha) {
-    if (alpha <= 0.004) return
-    c.save()
-    c.globalAlpha *= clamp(alpha)
-    c.translate(x, y)
-    c.rotate(turn)
-    c.scale(s, s)
-    c.lineCap = 'round'
-    c.lineJoin = 'round'
-    // 줄기 외곽과 본체
-    for (const k of [-1, 0, 1]) {
-      c.strokeStyle = rgb(BLUE_EDGE)
-      c.lineWidth = 2.6
-      c.beginPath()
-      c.moveTo(0, -11.5)
-      c.lineTo(0, -6)
-      c.lineTo(k * 5.2, 0)
-      c.stroke()
-      c.strokeStyle = rgb(BLUE)
-      c.lineWidth = 1.3
-      c.stroke()
-    }
-    for (const k of [-1, 0, 1]) {
-      sphere(c, k * 5.2, 0.2, 2.7, BLUE_DARK, BLUE_EDGE, 0.8)
-    }
-    c.restore()
-  }
-
-  /** 시냅스마다 몇 번째 차례로 삼켜지는지에 따른 시각 */
-  function eaten(s, time) {
-    if (!s.weak) return { reach: 0, grip: 0, gone: 0, carry: 0 }
-    const t = time - HUNT - 0.9 - EACH * s.rank
-    const stay = s.i === P.hold && s.rank === P.last // 마지막 하나는 붙잡은 채 끝난다
-    return {
-      reach: phase(t, 0, 1.3) * (stay ? 1 : 1 - phase(t, 2.6, 3.8)),
-      grip: phase(t, 1.2, 1.7),
-      gone: stay ? 0 : phase(t, 1.8, 2.3),
-      carry: stay ? 0 : Math.max(0, Math.min(1, (t - 2.1) / 1.4)),
-      stay,
-    }
-  }
-
-  const signals = (s) => {
-    const list = []
-    if (s.weak) list.push(FIRE + 1.2 + 1.5 * s.rank)
-    else for (let t = FIRE + 0.17 * s.i; t < END + 1; t += 1.25 + 0.07 * (s.i % 3)) list.push(t)
-    return list
-  }
-
-  function place(s) {
-    const top = shaft(s.x) - half()
-    const hy = top - P.neck - P.head * 0.6
-    return { top, hy, by: hy - P.head * 2 - 4 }
-  }
-
-  /* ---- 신호를 보내는 축삭과 입체 시냅스 말단 ---- */
-
-  function axon(c, s, time, grow, away) {
-    const { by } = place(s)
-    const y = by - 25 * away
-    const big = P.head * (s.weak ? 0.92 : 1.08 + 0.12 * phase(time, FIRE + 2, END - 4))
-    const show = Math.min(1, grow * 1.6)
-    const y1 = mix(-26, y, phase(grow, 0, 0.8))
-    if (show <= 0.004) return
-
-    const drawStem = (ox = 0) => {
-      c.beginPath()
-      c.moveTo(s.x + s.bend + ox, -4)
-      c.bezierCurveTo(s.x + s.bend + ox, y1 * 0.4, s.x + ox, y1 * 0.5, s.x + ox, y1)
-      c.stroke()
-    }
-
-    c.save()
-    c.globalAlpha *= show
-    c.lineCap = 'round'
-
-    // 축삭 줄기(외곽선 -> 본체 -> 상단 광택)
-    c.strokeStyle = rgb(AXON_EDGE)
-    c.lineWidth = 8.4
-    drawStem()
-    c.strokeStyle = rgb(AXON_BODY)
-    c.lineWidth = 5.8
-    drawStem()
-    c.strokeStyle = rgb(tint(AXON_BODY, WHITE, 0.62), 0.72)
-    c.lineWidth = 1.6
-    drawStem(-1.1)
-
-    // 축삭 말단(입체 팽대부)
-    const rx = big * 1.12
-    const ry = big * 0.96
-    const bg = c.createRadialGradient(s.x - rx * 0.32, y1 - ry * 0.36, rx * 0.08, s.x, y1, rx * 1.2)
-    bg.addColorStop(0, rgb(tint(AXON_BODY, WHITE, 0.78)))
-    bg.addColorStop(0.55, rgb(AXON_BODY))
-    bg.addColorStop(1, rgb(tint(AXON_BODY, AXON_EDGE, 0.28)))
-    c.fillStyle = bg
-    c.beginPath()
-    c.ellipse(s.x, y1, rx, ry, 0, 0, TAU)
-    c.fill()
-    c.strokeStyle = rgb(AXON_EDGE)
-    c.lineWidth = 1.35
-    c.stroke()
-
-    // 말단 바닥 활성대 미세 음영
-    c.strokeStyle = rgb(AXON_EDGE, 0.5)
-    c.lineWidth = 1.6
-    c.beginPath()
-    c.ellipse(s.x, y1, rx * 0.72, ry * 0.76, 0, 0.45, Math.PI - 0.45)
-    c.stroke()
-
-    // 입체 시냅스 소포
-    for (const [dx, dy] of [[-5, -3], [1, -5], [6, -1], [-2, 2.2], [4, 3.8]]) {
-      sphere(c, s.x + dx * (big / 12), y1 + dy * (big / 12), 2.1, [146, 168, 178], AXON_EDGE, 0.65)
-    }
-
-    // 축삭을 타고 내려오는 노란 전기 신호
-    for (const at of signals(s)) {
-      const t = (time - at) / 0.75
-      if (t < 0 || t > 1.4) continue
-      const u = Math.min(1, t)
-      const q = 1 - u
-      const px = q ** 3 * (s.x + s.bend) + 3 * q * q * u * (s.x + s.bend) + 3 * q * u * u * s.x + u ** 3 * s.x
-      const py = q ** 3 * -4 + 3 * q * q * u * (y1 * 0.4) + 3 * q * u * u * (y1 * 0.5) + u ** 3 * y1
-      const a = t > 1 ? 1 - (t - 1) / 0.4 : 1
-      halo(c, px, py, 14, MARK, 0.72 * a)
-      sphere(c, px, py, 4.4, MARK, GOLD_EDGE, 0.85)
-    }
-    c.restore()
-  }
-
-  /* ---- 신호를 받는 스파인 ---- */
-
-  function spineShape(c, s, top, y, h, g) {
-    c.beginPath()
-    c.moveTo(s.x - 8.2 - g, top + 6)
-    c.quadraticCurveTo(s.x - 3.6 - g, top - 2, s.x - 3.6 - g, y)
-    c.lineTo(s.x + 3.6 + g, y)
-    c.quadraticCurveTo(s.x + 3.6 + g, top - 2, s.x + 8.2 + g, top + 6)
-    c.closePath()
-    c.fill()
-    c.beginPath()
-    c.ellipse(s.x, y, h * 1.14 + g, h * 0.92 + g, 0, 0, TAU)
-    c.fill()
-  }
-
-  function spine(c, s, time, grow, gone) {
-    const { top, hy } = place(s)
-    const left = Math.min(grow, 1 - gone)
-    if (left <= 0.01) return
-    const h = P.head * (s.weak ? 0.92 : 1.08 + 0.14 * phase(time, FIRE + 2, END - 4)) * left
-    const y = mix(top, hy, left)
-    let glow = 0
-    for (const at of signals(s)) glow = Math.max(glow, flash(time, at + 0.8, 0.72))
-
-    if (glow > 0.02) halo(c, s.x, y, h * 2.4, MARK, 0.75 * glow)
-
-    // 외곽선 실루엣
-    c.fillStyle = rgb(SLATE_EDGE)
-    spineShape(c, s, top, y, h, 1.45)
-
-    // 목 본체(좌우 입체 음영)
-    const ng = c.createLinearGradient(s.x - 6, y, s.x + 6, y)
-    ng.addColorStop(0, '#eef4f6')
-    ng.addColorStop(0.42, '#ffffff')
-    ng.addColorStop(1, '#dce6ea')
-    c.fillStyle = ng
-    c.beginPath()
-    c.moveTo(s.x - 8.2, top + 6)
-    c.quadraticCurveTo(s.x - 3.6, top - 2, s.x - 3.6, y)
-    c.lineTo(s.x + 3.6, y)
-    c.quadraticCurveTo(s.x + 3.6, top - 2, s.x + 8.2, top + 6)
-    c.closePath()
-    c.fill()
-
-    // 입체 스파인 머리
-    const rx = h * 1.14
-    const ry = h * 0.92
-    const hg = c.createRadialGradient(s.x - rx * 0.34, y - ry * 0.36, rx * 0.08, s.x, y, rx * 1.2)
-    hg.addColorStop(0, '#ffffff')
-    hg.addColorStop(0.58, rgb(NEURON_BODY))
-    hg.addColorStop(1, '#cfdde2')
-    c.fillStyle = hg
-    c.beginPath()
-    c.ellipse(s.x, y, rx, ry, 0, 0, TAU)
-    c.fill()
-
-    // 시냅스 후 밀도(PSD) 상단 아크
-    c.strokeStyle = glow > 0.05 ? rgb(tint(SLATE_EDGE, GOLD_EDGE, glow), 0.78) : rgb(SLATE, 0.55)
-    c.lineWidth = 2.0
-    c.lineCap = 'round'
-    c.beginPath()
-    c.ellipse(s.x, y, rx * 0.78, ry * 0.74, 0, -Math.PI + 0.55, -0.55)
-    c.stroke()
-
-    // 신호 수신 시 내부 따뜻한 황금빛
-    if (glow > 0.02) {
-      const ig = c.createRadialGradient(s.x, y - ry * 0.15, 0, s.x, y, rx * 0.85)
-      ig.addColorStop(0, rgb(tint(MARK, WHITE, 0.55), 0.95 * glow))
-      ig.addColorStop(0.65, rgb(MARK, 0.65 * glow))
-      ig.addColorStop(1, rgb(MARK, 0))
-      c.fillStyle = ig
-      c.beginPath()
-      c.ellipse(s.x, y, rx * 0.9, ry * 0.82, 0, 0, TAU)
-      c.fill()
-    }
-  }
-
-  /** 시냅스에 붙은 보체 표지(C1q + C3) */
-  function tags(c, s, time) {
-    if (!s.weak) return
-    const { hy } = place(s)
-    const e = eaten(s, time)
-    const a = 1 - e.gone
-    if (a <= 0.004) return
-    const h = P.head
-    ;[[-1, -0.55], [1, 0.5]].forEach(([side, up], k) => {
-      const t = phase(time, C1Q + 0.25 * s.rank + 0.3 * k, C1Q + 1.3 + 0.25 * s.rank + 0.3 * k)
-      if (t <= 0.004) return
-      const x = s.x + side * h * 1.2
-      const y = hy + up * h * 0.7
-      c1q(c, mix(x + side * 26, x, t), mix(y - 50, y, t), side * 1.35, P.narrow ? 0.82 : 0.94, Math.min(1, t * 3) * a)
-    })
-    for (let k = 0; k < 9; k++) {
-      const ang = 0.35 + (k / 8) * (Math.PI - 0.7)
-      const t = phase(time, C3 + 0.2 * s.rank + 0.16 * k, C3 + 0.9 + 0.2 * s.rank + 0.16 * k)
-      if (t <= 0.004) continue
-      const x = s.x + Math.cos(ang) * h * 1.18
-      const y = hy + Math.sin(ang) * h * 0.92
-      c.save()
-      c.globalAlpha *= Math.min(1, 3 * t) * a
-      sphere(c, mix(x + 30 * Math.cos(ang), x, t), mix(y + 36, y, t), 3.3, CORAL_DEEP, CORAL_EDGE, 0.8)
-      c.restore()
-    }
-  }
-
-  /* ---- 입체 미세아교세포와 표적 포식 돌기 ---- */
-
-  const SOMA_BLOB = blob([
-    [-25, -5], [-18, -17], [0, -19], [19, -14], [27, -2], [22, 13], [4, 19], [-16, 16], [-26, 7],
-  ])
-
-  function way(s) {
-    const [cx, cy] = P.cell
-    const { hy } = place(s)
-    const side = s.x < cx ? 1 : -1
-    const end = [s.x + side * P.head * 1.95, hy - P.head * 0.2]
-    return { from: [cx, cy], mid: [end[0] + side * 4, P.y + (P.narrow ? 62 : 60)], end, side }
-  }
-
-  function microgliaSystem(c, time) {
-    const [cx, cy] = P.cell
-    const { r, reach, narrow, syn } = P
-    const random = seeded(4)
-    const n = narrow ? 8 : 10
-    const arms = []
-
-    for (let i = 0; i < n; i++) {
-      const q = [random(), random(), random(), random(), random()]
-      const wob = 0.13 * Math.sin(time * 1.05 + i * 1.9)
-      const a = ((i + 0.3 * (q[0] - 0.5)) / n) * TAU + 0.3 + wob
-      const len = reach * (0.8 + 0.2 * q[1]) * (1 + 0.07 * Math.sin(time * 1.6 + i * 2))
-      const wide = narrow ? 1.38 : 1.82
-      const vScale = narrow ? 0.64 : 0.60
-      const ex = cx + Math.cos(a) * len * wide
-      const ey = cy + Math.sin(a) * len * vScale
-      const bend = (q[2] - 0.5) * len * 0.36
-      const mx = (cx + ex) / 2 - Math.sin(a) * bend
-      const my = (cy + ey) / 2 + Math.cos(a) * bend * vScale
-      const subs = []
-      ;[0.42, 0.68].forEach((t, k) => {
-        const [px, py] = quad([cx, cy], [mx, my], [ex, ey], t)
-        const side = (k + i) % 2 ? 1 : -1
-        const b = Math.atan2(ey - cy, ex - cx) + side * (0.58 + 0.28 * q[3 + k]) + 0.9 * wob
-        const l = len * (k ? 0.26 : 0.36)
-        subs.push([
-          px, py,
-          px + Math.cos(b - 0.2 * side) * l * 0.5, py + Math.sin(b - 0.2 * side) * l * 0.5 * vScale,
-          px + Math.cos(b) * l, py + Math.sin(b) * l * vScale,
-          r * 0.34, 0.9,
-        ])
-      })
-      arms.push({ main: [cx, cy, mx, my, ex, ey, r * 0.72, 1.2], subs })
-    }
-
-    const hunters = []
-    for (const s of syn) {
-      const e = eaten(s, time)
-      if (e.reach <= 0.004) continue
-      const w = way(s)
-      hunters.push([w.from[0], w.from[1], w.mid[0], w.mid[1], w.end[0], w.end[1], r * 0.82, 5.6, e.reach])
-    }
-
-    // 1) 부드러운 바닥 그림자
-    c.save()
-    const sh = c.createRadialGradient(cx + 2, cy + 5, r * 0.5, cx + 2, cy + 5, r * 3.6)
-    sh.addColorStop(0, 'rgba(28, 70, 64, 0.14)')
-    sh.addColorStop(1, 'rgba(28, 70, 64, 0)')
-    c.fillStyle = sh
-    c.beginPath()
-    c.ellipse(cx + 2, cy + 5, r * 3.6, r * 2.1, 0, 0, TAU)
-    c.fill()
-    c.restore()
-
-    // 2) 통합 외곽선 패스(모든 돌기 + 포식 돌기 + 세포체)
-    c.fillStyle = rgb(TEAL_EDGE)
-    for (const arm of arms) {
-      const m = arm.main
-      c.fill(taperPath(m[0], m[1], m[2], m[3], m[4], m[5], m[6] + 2.2, m[7] + 1.4))
-      for (const sb of arm.subs) c.fill(taperPath(sb[0], sb[1], sb[2], sb[3], sb[4], sb[5], sb[6] + 1.6, sb[7] + 1.1))
-    }
-    for (const h of hunters) {
-      c.fill(taperPath(h[0], h[1], h[2], h[3], h[4], h[5], h[6] + 2.4, h[7] + 2.2, h[8]))
-    }
-
-    const sc = r / 15
-    c.save()
-    c.translate(cx, cy)
-    c.scale(sc, sc)
-    c.fillStyle = rgb(TEAL_EDGE)
-    c.fill(SOMA_BLOB)
-    c.strokeStyle = rgb(TEAL_EDGE)
-    c.lineWidth = 2.6 / Math.max(sc, 0.7)
-    c.stroke(SOMA_BLOB)
-    c.restore()
-
-    // 3) 본체 그라데이션 채움
-    const gArm = c.createRadialGradient(cx - r * 0.6, cy - r * 0.6, r * 0.2, cx, cy, reach * 1.6)
-    gArm.addColorStop(0, rgb(tint(MINT, WHITE, 0.16)))
-    gArm.addColorStop(0.35, rgb(TEAL))
-    gArm.addColorStop(1, rgb(shade(TEAL, 0.86)))
-    c.fillStyle = gArm
-    for (const arm of arms) {
-      const m = arm.main
-      c.fill(taperPath(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7]))
-      for (const sb of arm.subs) c.fill(taperPath(sb[0], sb[1], sb[2], sb[3], sb[4], sb[5], sb[6], sb[7]))
-    }
-    for (const h of hunters) {
-      c.fill(taperPath(h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8]))
-    }
-
-    // 4) 돌기 상단 미세 광택선
-    c.save()
-    c.strokeStyle = rgb(tint(MINT, WHITE, 0.56), 0.36)
-    c.lineWidth = 1.25
-    c.lineCap = 'round'
-    for (const arm of arms) {
-      const [x0, y0, mx, my, ex, ey] = arm.main
-      c.beginPath()
-      c.moveTo(x0, y0 - 0.8)
-      c.quadraticCurveTo(mx, my - 0.8, mix(x0, ex, 0.58), mix(y0, ey, 0.58) - 0.8)
-      c.stroke()
-    }
-    c.restore()
-
-    // 5) 입체 세포체와 핵
-    c.save()
-    c.translate(cx, cy)
-    c.scale(sc, sc)
-    const sg = c.createRadialGradient(-9, -9, 2, 0, 0, 30)
-    sg.addColorStop(0, rgb(tint(MINT, WHITE, 0.52)))
-    sg.addColorStop(0.55, rgb(TEAL))
-    sg.addColorStop(1, rgb(shade(TEAL, 0.78)))
-    c.fillStyle = sg
-    c.fill(SOMA_BLOB)
-    c.restore()
-
-    // 세포 핵
-    const nx = cx - r * 0.72
-    const ny = cy
-    const nr = r * 0.56
-    const ng = c.createRadialGradient(nx - nr * 0.3, ny - nr * 0.35, nr * 0.08, nx, ny, nr)
-    ng.addColorStop(0, rgb(tint(TEAL, WHITE, 0.14)))
-    ng.addColorStop(0.55, rgb(TEAL_EDGE))
-    ng.addColorStop(1, rgb(shade(TEAL_EDGE, 0.7)))
-    c.fillStyle = ng
-    c.beginPath()
-    c.arc(nx, ny, nr, 0, TAU)
-    c.fill()
-    c.strokeStyle = rgb(shade(TEAL_EDGE, 0.75), 0.72)
-    c.lineWidth = 0.9
-    c.stroke()
-  }
-
-  function bite(c, x, y, alpha) {
-    c.save()
-    c.globalAlpha *= clamp(alpha)
-    sphere(c, x, y, 6.0, [242, 248, 248], TEAL_EDGE, 1.35)
-    sphere(c, x - 1.9, y + 1.1, 2.0, CORAL_DEEP, CORAL_EDGE, 0.55)
-    sphere(c, x + 2.0, y - 0.7, 2.0, CORAL_DEEP, CORAL_EDGE, 0.55)
-    c.restore()
-  }
-
-  /** 돌기 끝의 입체 포식 컵과 CR3 수용체 */
-  function hand(c, s, time) {
-    const e = eaten(s, time)
-    if (e.reach <= 0.004) return
-    const w = way(s)
-    const tip = quad(w.from, w.mid, w.end, e.reach)
-    const { hy } = place(s)
-    const wrap = e.grip * (1 - e.gone)
-    if (wrap > 0.004) {
-      const base = w.side > 0 ? 0 : Math.PI
-      const span = 0.35 + 1.75 * wrap
-      const rx = P.head * 1.95
-      const ry = P.head * 1.62
-      c.lineCap = 'round'
-      // 외곽선 + 본체 + 광택 3중 호
-      c.strokeStyle = rgb(TEAL_EDGE)
-      c.lineWidth = 7.8
-      c.beginPath()
-      c.ellipse(s.x, hy, rx, ry, 0, base - span * 0.72, base + span * 0.72)
-      c.stroke()
-      c.strokeStyle = rgb(TEAL)
-      c.lineWidth = 5.2
-      c.stroke()
-      c.strokeStyle = rgb(tint(MINT, WHITE, 0.45), 0.55)
-      c.lineWidth = 1.4
-      c.stroke()
-
-      // CR3 수용체(C3 조각을 알아보는 돌기 안쪽 수용체)
-      for (let k = -2; k <= 2; k++) {
-        const a = base + k * span * 0.3
-        const ca = Math.cos(a)
-        const sa = Math.sin(a)
-        const x1 = s.x + ca * P.head * 1.82
-        const y1 = hy + sa * P.head * 1.5
-        const x2 = s.x + ca * P.head * 1.48
-        const y2 = hy + sa * P.head * 1.18
-        c.strokeStyle = rgb(TEAL_EDGE)
-        c.lineWidth = 2.1
-        c.beginPath()
-        c.moveTo(x1, y1)
-        c.lineTo(x2, y2)
-        c.stroke()
-        c.fillStyle = rgb(TEAL_EDGE)
-        c.beginPath()
-        c.arc(x2, y2, 1.5, 0, TAU)
-        c.fill()
-      }
-    } else {
-      sphere(c, tip[0], tip[1], 4.5, TEAL, TEAL_EDGE, 1.1)
-    }
-
-    if (e.carry > 0 && e.carry < 1) {
-      const p = quad(w.from, w.mid, w.end, 1 - e.carry)
-      bite(c, p[0], p[1], 1)
-    }
-  }
-
-  /* ---- 메인 페인트 ---- */
-
-  function paint(c, time, { L }) {
-    const { W, H, card, rCard, cell, r, narrow, syn } = P
-    const [cx0, cy0, cw, ch] = card
-
-    c.globalAlpha = 1
-    c.lineCap = 'round'
-    c.lineJoin = 'round'
-    c.fillStyle = '#e9eeee'
-    c.fillRect(0, 0, W, H)
-
-    // 카드 그림자
-    c.save()
-    c.shadowColor = 'rgba(36, 58, 57, 0.16)'
-    c.shadowBlur = 10
-    c.shadowOffsetY = 3
-    c.fillStyle = '#ffffff'
-    c.beginPath()
-    c.roundRect(cx0, cy0, cw, ch, rCard)
-    c.fill()
-    c.restore()
-
-    // 카드 내부 클리핑
-    c.save()
-    c.beginPath()
-    c.roundRect(cx0, cy0, cw, ch, rCard)
-    c.clip()
-
-    const bg = c.createLinearGradient(0, cy0, 0, cy0 + ch)
-    bg.addColorStop(0, '#ffffff')
-    bg.addColorStop(1, '#f1f5f7')
-    c.fillStyle = bg
-    c.fillRect(cx0, cy0, cw, ch)
-
-    const grown = syn.map((s) => phase(time, s.born, s.born + 1.3))
-    const cellIn = phase(time, 0, 0.6)
-
-    // 1) 수상돌기 뒤쪽의 미세아교세포와 포식 돌기
-    c.save()
-    c.globalAlpha *= cellIn
-    microgliaSystem(c, time)
-    c.restore()
-
-    // 세포 안에 쌓인 삼킨 시냅스 조각
-    let k = 0
-    for (const s of syn) {
-      const e = eaten(s, time)
-      if (e.carry >= 1) {
-        bite(c, cell[0] + r * [0.34, 1.12, 0.38][k], cell[1] + r * [-0.46, 0.06, 0.52][k], 1)
-        k++
-      }
-    }
-
-    // 2) 위에서 내려오는 축삭
-    for (const s of syn) axon(c, s, time, grown[s.i], eaten(s, time).gone)
-
-    // 3) 가로 수상돌기와 스파인
-    const h = half()
-    const tubePath = (g) => {
-      const path = new Path2D()
-      for (let x = cx0 - 6; x <= cx0 + cw + 6; x += 8) path.lineTo(x, shaft(x) - h - g)
-      for (let x = cx0 + cw + 6; x >= cx0 - 6; x -= 8) path.lineTo(x, shaft(x) + h + g)
-      path.closePath()
-      return path
-    }
-
-    // 수상돌기 미세 그림자
-    c.save()
-    c.shadowColor = 'rgba(38, 56, 58, 0.09)'
-    c.shadowBlur = 5
-    c.shadowOffsetY = 3
-    c.fillStyle = rgb(SLATE_EDGE)
-    c.fill(tubePath(1.5))
-    c.restore()
-
-    for (const s of syn) spine(c, s, time, grown[s.i], eaten(s, time).gone)
-
-    // 수상돌기 3D 원통 채움
-    const dg = c.createLinearGradient(0, P.y - h - 4, 0, P.y + h + 4)
-    dg.addColorStop(0, '#f0f5f7')
-    dg.addColorStop(0.32, '#ffffff')
-    dg.addColorStop(0.75, '#f2f6f8')
-    dg.addColorStop(1, '#d7e3e8')
-    c.fillStyle = dg
-    c.fill(tubePath(0))
-
-    // 수상돌기 내부 미세 세포골격 라인
-    c.save()
-    c.clip(tubePath(0))
-    c.strokeStyle = 'rgba(132, 154, 174, 0.2)'
-    c.lineWidth = 1
-    for (const off of [-3.5, 2.5]) {
-      c.beginPath()
-      for (let x = cx0; x <= cx0 + cw; x += 12) c[x === cx0 ? 'moveTo' : 'lineTo'](x, shaft(x) + off)
-      c.stroke()
-    }
-    c.restore()
-
-    // 4) 제거된 자리 점선 + 보체 표지 + 돌기 끝 포식 컵
-    for (const s of syn) {
-      const e = eaten(s, time)
-      const { hy } = place(s)
-      if (e.gone > 0.004) {
-        c.save()
-        c.globalAlpha *= e.gone
-        c.fillStyle = 'rgba(132, 154, 174, 0.08)'
-        c.beginPath()
-        c.ellipse(s.x, hy, P.head * 1.08, P.head * 0.88, 0, 0, TAU)
-        c.fill()
-        c.setLineDash([3.5, 3])
-        c.strokeStyle = rgb(SLATE_EDGE, 0.82)
-        c.lineWidth = 1.35
-        c.stroke()
-        c.setLineDash([])
-        c.restore()
-      }
-      tags(c, s, time)
-      hand(c, s, time)
-    }
-
-    // 5) 이름표 (겹침 없음)
-    const size = narrow ? 12 : 13.5
-    const labelY = P.y + (narrow ? 34 : 38)
+    // 2. 시작할 때의 이름표
     const start = 1 - phase(time, FIRE + 0.2, FIRE + 0.8)
-    const first = syn[narrow ? 3 : 5]
     const seen = start * phase(time, 0.4, 1)
     if (seen > 0.004) {
-      const { hy, by } = place(first)
-      const top = by - P.head - 8
-      const low = hy + P.head + 6
-      c.save()
-      c.globalAlpha *= seen
-      c.strokeStyle = rgb(INK, 0.82)
-      c.lineWidth = 1.45
-      c.beginPath()
-      c.roundRect(first.x - P.head * 1.75, top, P.head * 3.5, low - top, 12)
-      c.moveTo(first.x + P.head * 1.2, low)
-      c.lineTo(first.x + P.head * 1.2, labelY - 11)
-      c.stroke()
-      c.restore()
-      note(c, first.x + P.head * 1.2, labelY, L('시냅스', 'Synapse'), seen, { size, color: INK })
+      const x = at[2]
+      const half = narrow ? 24 : 30
+      const [top, low] = [at[1] - 2, at[3] + 5]
+      pen.save()
+      pen.globalAlpha = clamp(seen)
+      pen.strokeStyle = INK
+      pen.lineWidth = 1.5
+      pen.beginPath()
+      pen.roundRect(x - half, top, half * 2, low - top, 12)
+      pen.moveTo(x + half * 0.62, low)
+      pen.lineTo(x + half * 0.62, labelY - 10)
+      pen.stroke()
+      pen.restore()
+      note(pen, view, '시냅스', x + half * 0.62, labelY, { size, alpha: seen })
     }
-    note(c, cx0 + (narrow ? 12 : 16), labelY, L('신호를 받는 신경세포', 'Neuron receiving signals'), start, {
-      size,
-      align: 'left',
-      color: SLATE_EDGE,
-    })
-
+    note(pen, view, '신호를 받는 신경세포', narrow ? 12 : 18, labelY, { size, align: 'left', color: SLATE, alpha: start })
+    // 3. 신호의 횟수와 마지막 상태
+    const often = syn(narrow ? 2 : 4)[0]
+    const rare = syn(narrow ? 4 : 6)[0]
     const fire = phase(time, FIRE + 0.8, FIRE + 1.5) * (1 - phase(time, C1Q - 0.8, C1Q - 0.2))
-    if (narrow) {
-      note(c, cx0 + 14, labelY, L('신호가 자주', 'Frequent signals'), fire, { size, align: 'left', color: GOLD_EDGE })
-      note(c, cx0 + cw - 14, labelY, L('신호가 드물게', 'Rare signals'), fire, { size, align: 'right', color: INK })
-    } else {
-      note(c, syn[4].x, labelY, L('신호가 자주', 'Frequent signals'), fire, { size, color: GOLD_EDGE })
-      note(c, syn[6].x, labelY, L('신호가 드물게', 'Rare signals'), fire, { size, color: INK })
-    }
-
-    // 하단 미세아교세포 이름표
-    note(c, cell[0], cy0 + ch - (narrow ? 16 : 18), L('미세아교세포', 'Microglia'), 1, {
-      size: narrow ? 13 : 14,
-      color: TEAL_EDGE,
-    })
-
-    // 좌하단 범례 카드(C1q, C3)
-    const aC1q = phase(time, C1Q, C1Q + 0.6)
-    const aC3 = phase(time, C3, C3 + 0.6)
-    if (aC1q > 0.004) {
-      const lx = cx0 + (narrow ? 12 : 16)
-      const ly = cy0 + ch - (narrow ? 58 : 66)
-      const lw = narrow ? 68 : 74
-      const lh = narrow ? 46 : 50
-      c.save()
-      c.globalAlpha *= aC1q
-      c.fillStyle = 'rgba(255, 255, 255, 0.88)'
-      c.strokeStyle = '#d4dfe1'
-      c.lineWidth = 1
-      c.beginPath()
-      c.roundRect(lx, ly, lw, lh, 8)
-      c.fill()
-      c.stroke()
-      c.restore()
-
-      c1q(c, lx + 16, ly + (narrow ? 18 : 20), 0, 0.88, aC1q)
-      note(c, lx + 30, ly + (narrow ? 13 : 14), L('C1q', 'C1q'), aC1q, { size: 12, align: 'left', color: BLUE_EDGE })
-      if (aC3 > 0.004) {
-        c.save()
-        c.globalAlpha *= aC3
-        sphere(c, lx + 16, ly + (narrow ? 34 : 36), 4.1, CORAL_DEEP, CORAL_EDGE, 0.85)
-        c.restore()
-        note(c, lx + 30, ly + (narrow ? 34 : 36), L('C3', 'C3'), aC3, { size: 12, align: 'left', color: CORAL_EDGE })
-      }
-    }
-
-    // 최종 상태 이름표(남은 시냅스 / 제거된 자리)
+    note(pen, view, '신호가 자주', often, labelY, { size, color: GOLD, alpha: fire })
+    note(pen, view, '신호가 드물게', rare, labelY, { size, alpha: fire })
     const done = phase(time, END - 4.4, END - 3.6)
-    if (narrow) {
-      note(c, cx0 + 14, labelY, L('남은 시냅스', 'Kept'), done, { size, align: 'left', color: GOLD_EDGE })
-      note(c, cx0 + cw - 14, labelY, L('제거된 자리', 'Removed'), done, { size, align: 'right', color: SLATE_EDGE })
-    } else {
-      note(c, syn[0].x - 24, labelY, L('남은 시냅스', 'Kept'), done, { size, align: 'left', color: GOLD_EDGE })
-      note(c, syn[8].x, labelY, L('제거된 자리', 'Removed'), done, { size, color: SLATE_EDGE })
-    }
-
-    c.restore()
-
-    // 카드 외곽 테두리
-    c.strokeStyle = '#d4dfe1'
-    c.lineWidth = 1
-    c.beginPath()
-    c.roundRect(cx0, cy0, cw, ch, rCard)
-    c.stroke()
+    note(pen, view, '남은 시냅스', narrow ? 12 : 18, labelY, { size, align: 'left', color: GOLD, alpha: done })
+    note(pen, view, '제거된 자리', syn(narrow ? 4 : 8)[0], labelY, { size, color: SLATE, alpha: done })
+    // 4. 미세아교세포와 표지의 이름
+    note(pen, view, '미세아교세포', at[6], H - (narrow ? 14 : 16), { size: narrow ? 13 : 15, color: GLIA })
+    note(pen, view, 'C1q', at[8] + 15, at[9] - 2, { size: narrow ? 12 : 13, align: 'left', color: BLUE, alpha: phase(time, C1Q, C1Q + 0.6) })
+    note(pen, view, 'C3 조각', at[10] + 15, at[11], { size: narrow ? 12 : 13, align: 'left', color: RED, alpha: phase(time, C3, C3 + 0.6) })
   }
 
-  conceptAnimation({
+  solidAnimation({
+    wasm: 'tagged-synapse-pruning.wasm?v=1',
+    picture: 'tagged-synapse-pruning.png',
+    describe: '표지가 붙은 시냅스를 미세아교세포가 제거하는 과정',
+    sizes: [[722, 470], [350, 500]],
     seconds: END,
-    size: ({ narrow }) => (narrow ? [350, 448] : [722, 452]),
-    setup,
-    paint,
-    caption(time, { L }) {
-      if (time < FIRE) return L('두 신경세포가 신호를 주고받는 자리가 시냅스입니다.', 'A synapse is a site where one neuron signals to another.')
-      if (time < C1Q - 0.4) return L('노란빛이 신호입니다. 시냅스마다 신호가 지나는 횟수가 다릅니다.', 'The yellow lights are signals. Some synapses are used often, and others carry a signal only rarely.')
-      if (time < HUNT) return L('신호가 드문 곳에 C1q가 붙고 이어 C3 조각이 붙는다고 가정해 봅시다.', 'In this model, C1q and then fragments of C3 mark less active synapses.')
-      if (time < END - 4.4) return L('미세아교세포가 돌기로 C3 조각을 알아보고 시냅스의 일부를 삼킵니다.', 'A microglial branch recognizes C3 fragments and engulfs part of the synapse.')
-      return L('이 모형에서는 신호가 잦은 연결이 유지됩니다. 신호 횟수는 예로 정했습니다.', 'The more active connections remain in this model. Signal counts are illustrative.')
+    words,
+    caption(time) {
+      if (time < FIRE) return '두 신경세포가 신호를 주고받는 자리가 시냅스입니다.'
+      if (time < C1Q - 0.4) return '노란빛이 신호입니다. 시냅스마다 신호가 지나는 횟수가 다릅니다.'
+      if (time < HUNT) return '신호가 드문 곳에 C1q가 붙고 이어 C3 조각이 붙는다고 가정해 봅시다.'
+      if (time < END - 4.4) return '미세아교세포가 돌기로 C3 조각을 알아보고 시냅스의 일부를 삼킵니다.'
+      return '이 모형에서는 신호가 잦은 연결이 유지됩니다. 신호 횟수는 예로 정했습니다.'
     },
-    alt: ({ L }) =>
-      L(
-        '이 모형에서는 신호가 드문 시냅스에 C1q와 C3 조각이 붙습니다. 미세아교세포가 돌기를 뻗어 표지가 붙은 부분을 삼킵니다. 신호가 잦은 시냅스는 유지됩니다.',
-        'This model shows synapses along a dendrite. Those with rare signals are marked by C1q and C3, and a microglial cell extends its branches and engulfs the marked parts of the synapses. Synapses with frequent signals remain.'
-      ),
+    alt: () => '이 모형에서는 신호가 드문 시냅스에 C1q와 C3 조각이 붙습니다. 미세아교세포가 돌기를 뻗어 표지가 붙은 부분을 삼킵니다. 신호가 잦은 시냅스는 유지됩니다.',
   })
 })()
 </script>

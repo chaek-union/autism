@@ -30,7 +30,7 @@
 
 그런데 덜 활동한 쪽의 신경 끝이 더 많이 삼켜졌다는 결과에는 2가지 설명이 가능합니다. 처음부터 덜 활동한 신경 끝에만 보체 표지가 붙었을 수 있습니다. 반면 양쪽 모두에 표지가 붙었더라도 활발한 쪽만 보체 작용을 막아 연결이 유지되는 경로도 생각할 수 있습니다. 두 눈의 신경 끝에 색을 입힌 실험에서는 미세아교세포가 이미 삼킨 조각을 조사했기 때문에 이 2가지 가설을 가리기 어렵습니다. 첫 번째 가설대로 덜 활동한 쪽에만 표지가 붙는다고 가정하고 시냅스를 확대해 봅시다.
 
-<iframe src="../assets/animations/tagged-synapse-pruning.html?v=4" title="표지가 붙은 시냅스를 미세아교세포가 제거하는 과정" loading="lazy" style="display:block;width:100%;height:527px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/tagged-synapse-pruning.html?v=5" title="표지가 붙은 시냅스를 미세아교세포가 제거하는 과정" loading="lazy" style="display:block;width:100%;height:546px;margin:1.5em 0 1em;border:0">
 
 ![표지가 붙은 시냅스를 미세아교세포가 제거하는 과정](../assets/animations/tagged-synapse-pruning.png)
 
