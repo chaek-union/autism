@@ -36,7 +36,7 @@
 
 한 덩어리 안에 서로 다른 뇌 부위를 닮은 조직이 함께 생기기도 합니다. 다만 두 조직이 처음부터 붙어 있으면 경계에서 발견한 뉴런이 어느 쪽에서 왔는지 가려내기 어렵습니다. 이 문제를 풀려고 줄기세포를 2무리로 나누어 따로 기른 실험이 이루어졌습니다. 한쪽에서는 Wnt를 비롯한 세포 간 신호를 조절해 배쪽의 특징을 유도했습니다. 다른 쪽은 피질을 닮게 기르면서 두 조직이 떨어져 있을 때 배쪽에서 건너올 뉴런에 미리 형광 표시를 달았습니다. 두 조직은 3일 만에 서로 붙었습니다([Birey et al. 2017](https://doi.org/10.1038/nature22330)). 이처럼 따로 기른 조직을 이어 붙여 만든 것이 어셈블로이드(assembloid)입니다. 맞붙은 경계에서는 배쪽의 형광 표지 억제성 뉴런이 등쪽 피질 조직으로 건너갑니다.
 
-<iframe src="../assets/animations/interneuron-crossing.html?v=4" title="맞붙은 오가노이드 2개에서 억제성 뉴런이 배쪽에서 등쪽으로 건너가는 과정" loading="lazy" style="display:block;width:100%;height:515px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/interneuron-crossing.html?v=5" title="맞붙은 오가노이드 2개에서 억제성 뉴런이 배쪽에서 등쪽으로 건너가는 과정" loading="lazy" style="display:block;width:100%;height:546px;margin:1.5em 0 1em;border:0">
 
 ![맞붙은 오가노이드 2개에서 억제성 뉴런이 배쪽에서 등쪽으로 건너가는 과정](../assets/animations/interneuron-crossing.png)
 
