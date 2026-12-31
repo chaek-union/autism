@@ -124,9 +124,9 @@ DSM-IV를 쓰던 시절에는 새로운 고민이 생겼습니다. 자폐 장애
 
 네 판을 한자리에 놓아 봅시다. 놀이터에 아이들이 모여 있고 바닥에 분필로 선이 그어져 있다고 해 봅시다. 선은 각 판의 기준이고 그 안에 있는 아이가 진단명을 받습니다. 1980년의 선은 좁고 1987년의 선은 넓습니다. 1994년에는 선이 여러 개로 나뉘었다가 2013년에 하나로 합쳐집니다.
 
-<iframe src="../assets/animations/dsm-editions.html?v=4" title="DSM의 판이 바뀔 때마다 같은 아이들의 진단명이 달라지는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:603px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/dsm-editions.html?v=5" title="DSM의 판이 바뀔 때마다 같은 아이들의 진단명이 달라지는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:620px;margin:1.5em 0 1em;border:0">
 
-![같은 놀이터의 같은 아이들을 DSM-III, DSM-IIIR, DSM-IV, DSM-5의 기준으로 묶은 사진 네 장](../assets/animations/dsm-editions.png)
+![같은 놀이터의 같은 아이들을 DSM-III, DSM-IIIR, DSM-IV, DSM-5의 기준으로 묶은 놀이터 네 개](../assets/animations/dsm-editions.png)
 
 </iframe>
 
