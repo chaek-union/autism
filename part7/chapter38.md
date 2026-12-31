@@ -92,7 +92,7 @@ CHD8의 1,072번째 자리를 바꾸자 원래 붙지 않던 자리에도 단백
 
 단백질 1종류가 단독으로 움직이는 CHD8과 달리 여러 단백질이 모여 크로마틴을 움직이는 복합체도 있습니다. ARID1B에는 DNA에 붙는 부위가 있습니다. 겉보기에는 다른 단백질들과 함께 있을 때도 그 부위로 곧게 뻗은 DNA를 붙들 것 같습니다. 하지만 실제 구조에서는 달랐습니다. 단백질 10개 넘게 모인 복합체가 히스톤에 감긴 DNA에 결합한 구조를 살피자 ARID1B는 DNA에 직접 닿지 않는 듯했습니다. 그 대신 다른 단백질 여럿과 맞닿아 복합체의 뼈대를 이루고 있었습니다([Moffat et al. 2022](https://doi.org/10.1038/s41380-021-01060-x)). 이 구조체가 포유류의 SWI/SNF 복합체 가운데 1가지인 BAF 복합체(BAF complex)입니다. 조립 순서를 알아보려고 세포에서 완성된 복합체와 일부만 모인 작은 덩어리들을 따로 골라냈습니다. ATP를 분해하는 단백질이 빠진 세포에서도 바탕 단백질끼리 모이고 거기에 ARID1B나 닮은 단백질인 ARID1A가 붙는 데까지는 문제가 없었습니다([Mashtalir et al. 2018](https://doi.org/10.1016/j.cell.2018.09.032)). 반대로 ARID1B와 ARID1A가 둘 다 빠지면 ATP를 쓰는 부분이 결합하지 못합니다.
 
-<iframe src="../assets/animations/baf-arid1b-seat.html?v=5" title="여러 단백질이 모여 BAF 복합체가 조립되는 과정과 ARID1B 카피 1개만 작동할 때 복합체가 줄어드는 모습" loading="lazy" style="display:block;width:100%;height:507px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/baf-arid1b-seat.html?v=6" title="여러 단백질이 모여 BAF 복합체가 조립되는 과정과 ARID1B 카피 1개만 작동할 때 복합체가 줄어드는 모습" loading="lazy" style="display:block;width:100%;height:495px;margin:1.5em 0 1em;border:0">
 
 ![여러 단백질이 모여 BAF 복합체가 조립되는 과정과 ARID1B 카피 1개만 작동할 때 복합체가 줄어드는 모습](../assets/animations/baf-arid1b-seat.png)
 
