@@ -132,7 +132,7 @@
 
 100만 글자를 건너뛸 수 있는 것은 DNA가 접혀 있기 때문입니다. DNA에서 글자와 글자 사이의 간격은 0.34나노미터입니다. 세포 하나에는 어머니와 아버지에게서 받은 30억 글자가 한 벌씩 들어 있어서 모두 이어 곧게 펴면 2미터쯤 됩니다. 이 DNA가 지름이 10마이크로미터, 곧 100분의 1밀리미터쯤인 세포핵 안에 들어 있습니다. 100만 글자만 곧게 펴도 0.34밀리미터여서 세포핵 지름의 30배가 넘습니다. DNA가 좁은 핵 안에서 접히고 휘어지다 보면 서열상 멀리 떨어진 두 곳이 바로 곁에 놓이기도 합니다. 이때 DNA는 무작위로 엉켜 접히지 않습니다. 멀리 떨어진 두 곳을 붙들어 고리 모양으로 고정하는 단백질이 있어서 정해진 자리에 고리가 거듭 형성됩니다. 사람의 한 세포 종류에서만 이런 고리가 1만 개쯤 확인되었습니다([Rao et al. 2014](https://doi.org/10.1016/j.cell.2014.11.021)). 인핸서에서 새 변이가 나오면 고리 구조를 따라 실제로 맞닿아 있는 유전자를 찾아야 합니다.
 
-<iframe src="../assets/animations/chromatin-loop.html?v=4" title="DNA가 고리를 이루어 멀리 떨어진 인핸서가 유전자의 프로모터에 닿는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:618px;margin:1.5em 0 1em;border:0">
+<iframe src="../assets/animations/chromatin-loop.html?v=5" title="DNA가 고리를 이루어 멀리 떨어진 인핸서가 유전자의 프로모터에 닿는 과정을 보여 주는 애니메이션" loading="lazy" style="display:block;width:100%;height:640px;margin:1.5em 0 1em;border:0">
 
 ![DNA가 고리를 이루어 인핸서와 유전자 B의 프로모터가 맞닿은 모습과 그 접촉을 펼친 지도에 옮긴 장면](../assets/animations/chromatin-loop.png)
 
