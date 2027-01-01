@@ -1,8 +1,8 @@
 # 자폐 연구의 역사: 빅데이터와 바이오뱅크의 시대
 
-저자: [안준용 (Joon-Yong An), 고려대학교 보건과학대학 바이오시스템의과학부](https://joonanlab.github.io/team/)
+저자: [안준용 (Joon-Yong An), 고려대학교 보건과학대학 바이오시스템의과학부](https://joonanlab.github.io/team/joonan)
 
-*마지막 수정: 2026년 12월 31일*
+*마지막 수정: 2027년 1월 1일*
 
 ![자폐 연구의 역사 표지](assets/autism-cover.png)
 
